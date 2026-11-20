@@ -16,6 +16,7 @@ import type { MachineCloudServer } from '@/components/integrations/integrations'
 import type { MachineTailnet } from '@/components/integrations/tailscale';
 import type { Machine } from '@/components/machines/machines';
 import CloudServerTray from '@/components/machines/server/CloudServerTray.vue';
+import MovePanel from '@/components/machines/MovePanel.vue';
 import MachineServerActions from '@/components/machines/server/MachineServerActions.vue';
 import type { ServerAction } from '@/components/machines/server/MachineServerActions.vue';
 import LogRulesCard from '@/components/machines/settings/LogRulesCard.vue';
@@ -47,6 +48,7 @@ const props = defineProps<{
     workspace: Workspace;
     machine: Machine;
     canManage: boolean;
+    moveTargets: { id: number; name: string }[];
     deployEnabled: boolean;
     detected: {
         provider: string | null;
@@ -286,6 +288,12 @@ onBeforeUnmount(() => {
                         :machine-name="machine.name"
                         :tunnel="tunnel"
                         :can-manage="canManage"
+                    />
+                    <MovePanel
+                        v-if="canManage && machine.id"
+                        :machine-id="machine.id"
+                        :machine-name="machine.name"
+                        :targets="moveTargets"
                     />
                 </div>
                 <SettingsRail
