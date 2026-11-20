@@ -7651,5 +7651,14 @@
     "· tentative": "· अनिश्चित",
     "· to :destination": "· :destination में",
     "“:first” and “:second” are both :scope tags. Something can have one of them.": "“:first” और “:second” दोनों :scope टैग हैं। किसी चीज़ पर इनमें से एक ही हो सकता है।",
-    "“Only problems” skips the “it’s back” and “good news” emails. The workspace webhook still gets everything.": "“सिर्फ़ समस्याएँ” “यह वापस आ गया” और “अच्छी खबर” वाले ईमेल छोड़ देता है। वर्कस्पेस वेबहुक को फिर भी सब कुछ मिलता है।"
+    "“Only problems” skips the “it’s back” and “good news” emails. The workspace webhook still gets everything.": "“सिर्फ़ समस्याएँ” “यह वापस आ गया” और “अच्छी खबर” वाले ईमेल छोड़ देता है। वर्कस्पेस वेबहुक को फिर भी सब कुछ मिलता है।",
+    "Add another machine to this workspace to check a move.": "Move जाँचने के लिए इस वर्कस्पेस में एक और मशीन जोड़ें।",
+    "Apps aren’t moved for you yet: this check and the machine file show what a move would take.": "ऐप अभी अपने आप move नहीं होते: यह जाँच और मशीन फ़ाइल बताती हैं कि move के लिए क्या चाहिए।",
+    "Check the move": "Move जाँचें",
+    "Download machine file": "मशीन फ़ाइल डाउनलोड करें",
+    "Machine to move to": "जिस मशीन पर move करना है",
+    "Move to another machine": "दूसरी मशीन पर move करें",
+    "Nothing blocks a move to :to.": ":to पर move में कोई रुकावट नहीं है।",
+    "The machine file lists the apps ServerOS deployed on :name and their settings, without their values. Check what a move to another machine would take. Nothing is changed on either machine.": "मशीन फ़ाइल में वे ऐप हैं जो ServerOS ने :name पर डिप्लॉय किए, और उनकी सेटिंग्स, बिना उनकी values के। जाँचें कि दूसरी मशीन पर move के लिए क्या चाहिए। किसी भी मशीन पर कुछ नहीं बदलता।",
+    "This move can’t start yet.": "यह move अभी शुरू नहीं हो सकता।"
 }
