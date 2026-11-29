@@ -159,13 +159,13 @@ class MachineController extends Controller
         if ($withLog->isNotEmpty()) {
             $logs = DaemonJob::query()->whereKey($withLog->modelKeys())->get(['id', 'log'])->keyBy('id');
             foreach ($withLog as $job) {
-                $job->setAttribute('log', $logs->get($job->id)?->log ?? []);
+                $job->setAttribute('log', $logs->get($job->id)->log ?? []);
             }
         }
 
-        return $jobs
+        return array_values($jobs
             ->map(fn (DaemonJob $job) => $job->toPageProps($seesConsole, $job->kind === 'service_exec'))
-            ->all();
+            ->all());
     }
 
     /** @return array<string, mixed> */

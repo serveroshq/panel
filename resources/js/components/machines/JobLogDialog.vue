@@ -129,7 +129,8 @@ const fetchedLog = ref<{ id: string; lines: string[] } | null>(null);
 let logPoll: ReturnType<typeof setInterval> | undefined;
 
 const lines = computed(() => {
-    if (fetchedLog.value?.id === props.job?.id) return fetchedLog.value.lines;
+    const fetched = fetchedLog.value;
+    if (fetched && fetched.id === props.job?.id) return fetched.lines;
 
     return props.job?.log ?? [];
 });
@@ -165,7 +166,9 @@ async function loadLog(): Promise<void> {
         fetchedLog.value = {
             id,
             lines: Array.isArray(body.log)
-                ? body.log.filter((line): line is string => typeof line === 'string')
+                ? body.log.filter(
+                      (line): line is string => typeof line === 'string',
+                  )
                 : [],
         };
     } catch {
