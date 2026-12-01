@@ -176,7 +176,7 @@ final class MachineFile
             'environment' => $machine->environment->value,
             'provider' => $machine->provider,
             'region' => $machine->region,
-            'labels' => $machine->labels ?? (object) [],
+            'tags' => $machine->tags()->orderBy('tags.name')->pluck('tags.name')->all(),
             'os' => trim(($facts['os_name'] ?? $facts['os'] ?? '').' '.($facts['os_version'] ?? '')) ?: null,
             'arch' => $facts['arch'] ?? null,
             'cpu_cores' => $facts['cpu_cores'] ?? null,
