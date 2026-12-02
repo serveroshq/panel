@@ -29,6 +29,21 @@ export type ImportSummary = {
         // Switched back, with apps still on Dokploy's network: Switch back again takes them off.
         joined: boolean;
     } | null;
+    // Ports 80 and 443, from Dokploy's Traefik to ServerOS's proxy.
+    handoff: {
+        state:
+            | 'checking'
+            | 'freeing'
+            | 'routing'
+            | 'handed'
+            | 'failed'
+            | 'restoring'
+            | 'restored';
+        note: string | null;
+        at: string | null;
+        // Stuck partway: Hand over ports, or Hand back, takes it over.
+        stale: boolean;
+    } | null;
     createdAt: string | null;
 };
 
