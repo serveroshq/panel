@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Import;
 use App\Models\ImportItem;
 use App\Support\DaemonJobQueue;
+use App\Support\Imports\Dokploy\DokployData;
 use App\Support\Imports\Imports;
 use Illuminate\Console\Command;
 
@@ -25,7 +26,7 @@ class TidyImports extends Command
                 'credentials' => null,
                 'updated_at' => now(),
             ]);
-        $settled = $this->settleStuck();
+        $settled = $this->settleStuck() + app(DokployData::class)->settleStuck();
         // What an import read includes every app's secrets: it isn't kept longer than it takes to move. One a service has
         // moved from stays, as what ties the moved apps to where they came from, but what it read goes after a month.
         $deleted = Import::query()->where('created_at', '<', now()->subDays(Imports::KEEP_DAYS))

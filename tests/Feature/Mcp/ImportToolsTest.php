@@ -151,3 +151,12 @@ test('an agent moves a Compose app only with a key that may run commands', funct
     expect($commands['error'])->toBeFalse()
         ->and($commands['data']['moves']['compose:c1']['state'])->toBe('deploying');
 });
+
+test('an agent copies an import’s data only once something has moved', function () {
+    $workspace = Workspace::factory()->create();
+    $import = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com', 'status' => Import::READY,
+        'snapshot' => DokploySnapshot::make([])]);
+
+    $copy = mcpCall($workspace, mcpKey($workspace), 'copy_import_data', ['import' => $import->id]);
+    expect($copy['error'])->toBeTrue()->and($copy['text'])->toContain('Nothing has moved yet');
+});
