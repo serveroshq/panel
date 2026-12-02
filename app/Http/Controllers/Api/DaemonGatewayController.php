@@ -22,6 +22,9 @@ use App\Support\Files\FileJobs;
 use App\Support\Fixes\FixRunner;
 use App\Support\Health\JobAlerts;
 use App\Support\Images\ImageUpdates;
+use App\Support\Imports\Dokploy\DokployData;
+use App\Support\Imports\Dokploy\DokploySwitch;
+use App\Support\Imports\Imports;
 use App\Support\Integrations\GitLab\GitLabHooks;
 use App\Support\Integrations\Sentry\SentryReleases;
 use App\Support\Integrations\Slack\SlackChat;
@@ -587,9 +590,15 @@ class DaemonGatewayController extends Controller
             if ($job->kind === 'deploy') {
                 app(ProjectLinks::class)->deployFinished($job);
                 app(ProjectData::class)->deployFinished($job);
+                Imports::jobFinished($job);
+                app(DokploySwitch::class)->jobFinished($job);
             }
             if ($job->kind === 'service_exec') {
                 app(ProjectData::class)->jobFinished($job);
+            }
+            if ($job->kind === 'service_exec' || $job->kind === 'adopt') {
+                app(DokployData::class)->jobFinished($job);
+                app(DokploySwitch::class)->jobFinished($job);
             }
             PointCloudflareDomains::afterJob($job);
             app(SentryReleases::class)->jobFinished($job);

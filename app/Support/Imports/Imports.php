@@ -3,11 +3,19 @@
 namespace App\Support\Imports;
 
 use App\Jobs\ReadImport;
+use App\Models\Activity;
+use App\Models\DaemonJob;
 use App\Models\Import;
+use App\Models\ImportItem;
 use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\DaemonJobQueue;
 use App\Support\Imports\Dokploy\DokployPreview;
+use App\Support\Imports\Dokploy\DokploySwitch;
+use App\Support\Projects\Placement;
+use App\Support\Projects\ProjectNetwork;
+use RuntimeException;
 
 /**
  * Starting an import and showing one, for the import page and the MCP tools
@@ -17,6 +25,9 @@ final class Imports
 {
     /** How long an import is kept: what it read includes every app's secrets, and it's a step on the way to moving, not a record. */
     public const KEEP_DAYS = 7;
+
+    /** How long a moved import keeps what it read (every app's env and passwords) for the steps after moving. */
+    public const KEEP_MOVED_DAYS = 30;
 
     /** How long a read may say it's reading before it counts as stopped. */
     public const READ_MINUTES = 10;
@@ -62,7 +73,7 @@ final class Imports
             ->map(fn (Import $import) => self::present($import))->all());
     }
 
-    /** @return array{id: int, platform: string, source: string, label: string, status: string, error: string|null, errorField: string|null, version: string|null, machine: int|null, readAt: string|null, createdAt: string|null} */
+    /** @return array{id: int, platform: string, source: string, label: string, status: string, error: string|null, errorField: string|null, version: string|null, machine: int|null, readAt: string|null, switch: array{state: string, note: string|null, at: string|null}|null, createdAt: string|null} */
     public static function present(Import $import): array
     {
         return [
@@ -76,6 +87,13 @@ final class Imports
             'version' => $import->version,
             'machine' => $import->machine_id,
             'readAt' => $import->read_at?->toIso8601String(),
+            'switch' => $import->switch_state === null ? null : [
+                'state' => $import->switch_state,
+                'note' => $import->switch_note,
+                'at' => $import->switched_at?->toIso8601String(),
+                // Stuck partway: Switch back, or Switch domains again, takes it over.
+                'stale' => in_array($import->switch_state, DokploySwitch::BUSY, true) && app(DokploySwitch::class)->stuck($import),
+            ],
             'createdAt' => $import->created_at?->toIso8601String(),
         ];
     }
@@ -91,6 +109,93 @@ final class Imports
             return null;
         }
 
-        return (new DokployPreview($import->snapshot, $import->workspace, $import->machine))->build();
+        return (new DokployPreview($import->snapshot, $import->workspace, $import->machine, self::own($import), self::pinned($import)))->build();
+    }
+
+    /**
+     * The name each service this import is moving, or has moved, has on the
+     * machine, by its preview key: it keeps that name on every run, and
+     * nothing else in the import gets it.
+     *
+     * @return array<string, string>
+     */
+    public static function pinned(Import $import): array
+    {
+        return $import->items()->whereNotNull('service')->whereIn('state', [ImportItem::DEPLOYING, ImportItem::DONE])
+            ->where('key', 'not like', 'project:%')->where('key', 'not like', 'environment:%')
+            ->pluck('service', 'key')->filter(fn ($name) => is_string($name))->all();
+    }
+
+    /**
+     * The apps an import has put on its machine, or is putting there.
+     *
+     * @return list<string>
+     */
+    public static function own(Import $import): array
+    {
+        return array_values(array_filter($import->items()->whereNotNull('service')->where('state', '!=', ImportItem::FAILED)->pluck('service')->all(), 'is_string'));
+    }
+
+    /**
+     * Where each service of an import stands in moving, by its preview key.
+     *
+     * @return array<string, array{state: string, service: string|null, error: string|null, project: string|null, data: array{state: string, note: string|null, at: string|null}|null}>
+     */
+    public static function moves(Import $import): array
+    {
+        $moves = [];
+        foreach ($import->items()->whereNotNull('service')->with('project:id,uid')->get() as $item) {
+            $moves[$item->key] = [
+                'state' => $item->state,
+                'service' => $item->service,
+                'error' => $item->error,
+                'project' => $item->project?->uid,
+                'data' => $item->data_state === null ? null : [
+                    'state' => $item->data_state,
+                    'note' => $item->data_note,
+                    'at' => $item->data_at?->toIso8601String(),
+                ],
+            ];
+        }
+
+        return $moves;
+    }
+
+    /**
+     * A deploy an import started has finished: the service has moved, or it
+     * failed and is taken back off its project and the machine, so Dokploy's
+     * copy stays the only one and running the import again retries it.
+     */
+    public static function jobFinished(DaemonJob $job): void
+    {
+        $item = ImportItem::query()->where('daemon_job_id', $job->id)->with('import.workspace', 'node.machine', 'project')->first();
+        if ($item === null || $item->state !== ImportItem::DEPLOYING) {
+            return;
+        }
+        if ($job->state === 'succeeded') {
+            $item->forceFill(['state' => ImportItem::DONE, 'error' => null])->save();
+
+            return;
+        }
+
+        $message = is_string($job->error['message'] ?? null) ? $job->error['message'] : __('The deploy didn’t finish.');
+        $item->forceFill(['state' => ImportItem::FAILED, 'error' => is_string($message) ? mb_substr($message, 0, 1000) : null])->save();
+        $user = $job->user ?? $item->import->user ?? $item->import->workspace->owner;
+        $node = $item->node;
+        if ($node !== null && $user !== null) {
+            foreach (Placement::containers($node->machine, $node->name) as $container) {
+                $key = (string) $container['key'];
+                try {
+                    app(DaemonJobQueue::class)->queue($node->machine, $user, 'service_remove', ['type' => 'service_remove', 'service' => $key, 'delete_data' => true, 'delete_adopted_volumes' => false], $key);
+                } catch (RuntimeException) {
+                    // The machine went away; the failed release has nothing serving anyway.
+                }
+            }
+            $node->delete();
+            if ($item->project !== null) {
+                app(ProjectNetwork::class)->sync($item->project, $user);
+            }
+        }
+        Activity::system($item->import->workspace_id, 'import.failed', $item->service, $node?->machine, ['error' => $item->error]);
     }
 }
