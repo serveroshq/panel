@@ -244,6 +244,21 @@ final class ActivityLine
                 ? $set('chose the machine for the import from', $t('(:name)', ['name' => $meta['machine']]))
                 : $set('cleared the machine for the import from'),
             'import.delete' => $set('discarded the import from', null, 'warn'),
+            'import.move' => $set('started moving the services from'),
+            'import.service' => $set('started moving', isset($meta['as']) ? $t('from Dokploy, as :name in :project', ['name' => $meta['as'], 'project' => $meta['project'] ?? '']) : null),
+            'import.failed' => $set('couldn’t move', $t('from Dokploy'), 'bad'),
+            'import.copy' => $set('started copying the databases’ data from'),
+            'import.switch' => $set('started switching the domains of the import from'),
+            'import.switch_back' => $set('started switching the domains back to Dokploy for the import from', null, 'warn'),
+            'import.switched' => $set('switched the domains to ServerOS for the import from', is_string($meta['note'] ?? null) ? '('.$meta['note'].')' : null, 'good'),
+            'import.switch_failed' => $set('couldn’t switch the domains for the import from', $t('(Dokploy still serves them)'), 'bad'),
+            'import.handoff' => $set('started handing ports 80 and 443 to ServerOS for the import from'),
+            'import.handoff_back' => $set('started handing ports 80 and 443 back to Dokploy for the import from', null, 'warn'),
+            'import.handoff_cancel' => $set('stopped a check of Dokploy’s Traefik that hadn’t changed anything, for the import from'),
+            'import.handed' => $set('handed ports 80 and 443 to ServerOS for the import from', null, 'good'),
+            'import.handed_back' => $set('handed ports 80 and 443 back to Dokploy for the import from', null, 'warn'),
+            'import.handoff_failed' => $set('couldn’t hand ports 80 and 443 over for the import from', null, 'bad'),
+            'import.data' => $set('copied the data of', $t('from Dokploy').(is_string($meta['note'] ?? null) ? ' ('.$meta['note'].')' : '')),
             'tag.create' => $set('created the tag'),
             'tag.update' => isset($meta['from'])
                 ? $set('renamed a tag to', $t('(was :name)', ['name' => $meta['from']]))

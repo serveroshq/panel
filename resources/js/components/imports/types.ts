@@ -9,6 +9,35 @@ export type ImportSummary = {
     version: string | null;
     machine: number | null;
     readAt: string | null;
+    switch: {
+        state:
+            | 'preparing'
+            | 'adopting'
+            | 'switching'
+            | 'switched'
+            | 'failed'
+            | 'reverting'
+            | 'reverted';
+        note: string | null;
+        at: string | null;
+        // Stuck partway: Switch back, or Switch domains again, takes it over.
+        stale: boolean;
+    } | null;
+    // Ports 80 and 443, from Dokploy's Traefik to ServerOS's proxy.
+    handoff: {
+        state:
+            | 'checking'
+            | 'freeing'
+            | 'routing'
+            | 'handed'
+            | 'failed'
+            | 'restoring'
+            | 'restored';
+        note: string | null;
+        at: string | null;
+        // Stuck partway: Hand over ports, or Hand back, takes it over.
+        stale: boolean;
+    } | null;
     createdAt: string | null;
 };
 
@@ -39,6 +68,20 @@ export type ImportPreview = {
     domains: number;
     databases: number;
     warnings: string[];
+};
+
+export type ImportData = {
+    state: 'adopting' | 'copying' | 'copied' | 'failed' | 'skipped';
+    note: string | null;
+    at: string | null;
+};
+
+export type ImportMove = {
+    state: 'deploying' | 'done' | 'failed';
+    service: string | null;
+    error: string | null;
+    project: string | null;
+    data: ImportData | null;
 };
 
 export type ImportSetup = {

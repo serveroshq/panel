@@ -5,12 +5,15 @@ use App\Mcp\Tools\Import\ImportFromDokploy;
 use App\Mcp\Tools\ImportTools;
 use App\Models\Activity;
 use App\Models\Import;
+use App\Models\ImportItem;
 use App\Models\Machine;
 use App\Models\McpToken;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Imports\Dokploy\DokploySnapshot;
 use App\Support\Monitors\HostResolver;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     config()->set('mcp.groups', [ImportTools::class]);
@@ -93,4 +96,67 @@ test('the import tool says it calls outside, and an agent can’t start a second
     expect($second['error'])->toBeTrue()
         ->and($second['text'])->toContain('An import is still being read.')
         ->and(Import::query()->count())->toBe(1);
+});
+
+test('an agent moves a read import, and only with a machine', function () {
+    config()->set('daemon.commands_enabled', true);
+    config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
+    config()->set('daemon.gateway_secret', 'test-gateway-secret');
+    Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
+    $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'daemon_version' => '0.1.1-pre.53', 'facts' => ['docker_version' => '28.5.0']])->save();
+    $snapshot = DokploySnapshot::make([[
+        'project' => ['projectId' => 'p', 'name' => 'Blog'],
+        'environments' => [['environmentId' => 'e', 'name' => 'production']],
+        'services' => [['kind' => 'redis', 'redisId' => 'r1', 'environmentId' => 'e', 'name' => 'cache', 'appName' => 'blog-cache-x1', 'databasePassword' => 'redis-secret']],
+    ]]);
+    $import = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com', 'status' => Import::READY, 'snapshot' => $snapshot]);
+    $key = mcpKey($workspace);
+
+    $none = mcpCall($workspace, $key, 'move_import', ['import' => $import->id]);
+    expect($none['error'])->toBeTrue()->and($none['text'])->toContain('Choose the machine');
+
+    $import->forceFill(['machine_id' => $machine->id])->save();
+    $moved = mcpCall($workspace, $key, 'move_import', ['import' => $import->id]);
+    expect($moved['error'])->toBeFalse()
+        ->and($moved['data']['moves']['redis:r1'])->toMatchArray(['state' => 'deploying', 'service' => 'cache'])
+        ->and($moved['text'])->not->toContain('redis-secret')
+        ->and(mcpCall($workspace, $key, 'get_import', ['import' => $import->id])['data']['moves']['redis:r1']['state'])->toBe('deploying');
+});
+
+test('an agent moves a Compose app only with a key that may run commands', function () {
+    config()->set('daemon.commands_enabled', true);
+    config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
+    config()->set('daemon.gateway_secret', 'test-gateway-secret');
+    Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
+    $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'daemon_version' => '0.1.1-pre.53', 'facts' => ['docker_version' => '28.5.0']])->save();
+    // Its text passes every check, and still mounts the machine's whole disk.
+    $snapshot = DokploySnapshot::make([[
+        'project' => ['projectId' => 'p', 'name' => 'Edge'],
+        'environments' => [['environmentId' => 'e', 'name' => 'production']],
+        'services' => [['kind' => 'compose', 'composeId' => 'c1', 'environmentId' => 'e', 'name' => 'edge', 'appName' => 'edge-x1', 'sourceType' => 'raw', 'composeType' => 'docker-compose',
+            'composeFile' => "services:\n  web:\n    image: alpine\n    volumes:\n      - /:/host\n"]],
+    ]]);
+    $import = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com', 'status' => Import::READY, 'snapshot' => $snapshot]);
+
+    $writeOnly = mcpCall($workspace, mcpKey($workspace, scopes: [Scopes::READ, Scopes::WRITE]), 'move_import', ['import' => $import->id]);
+    expect($writeOnly['error'])->toBeTrue()
+        ->and($writeOnly['text'])->toContain('moving it needs a connection allowed to run commands')
+        ->and(ImportItem::query()->count())->toBe(0);
+
+    $commands = mcpCall($workspace, mcpKey($workspace, scopes: [Scopes::READ, Scopes::WRITE, Scopes::COMMANDS]), 'move_import', ['import' => $import->id]);
+    expect($commands['error'])->toBeFalse()
+        ->and($commands['data']['moves']['compose:c1']['state'])->toBe('deploying');
+});
+
+test('an agent copies an import’s data only once something has moved', function () {
+    $workspace = Workspace::factory()->create();
+    $import = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com', 'status' => Import::READY,
+        'snapshot' => DokploySnapshot::make([])]);
+
+    $copy = mcpCall($workspace, mcpKey($workspace), 'copy_import_data', ['import' => $import->id]);
+    expect($copy['error'])->toBeTrue()->and($copy['text'])->toContain('Nothing has moved yet');
 });
