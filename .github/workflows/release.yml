@@ -87,7 +87,7 @@ jobs:
         permissions:
             contents: read
             packages: write # push ghcr.io/serveroshq/panel
-        uses: ./.github/workflows/self-hosted-image.yml
+        uses: $/.github/workflows/self-hosted-image.yml
         with:
             version: ${{ needs.plan.outputs.version }}
 
