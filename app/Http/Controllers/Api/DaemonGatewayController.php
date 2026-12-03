@@ -424,6 +424,10 @@ class DaemonGatewayController extends Controller
         } elseif (isset($changes['inventory']) || isset($changes['facts'])) {
             MachineReadmes::changed($machine);
         }
+        // A Dokploy handoff's step that's done leaves its container, which shows up here: it's removed.
+        if (isset($changes['inventory'])) {
+            rescue(fn () => app(DokployHandoff::class)->tidy($machine));
+        }
 
         return response()->json(['ok' => true]);
     }
