@@ -87,7 +87,9 @@ jobs:
         permissions:
             contents: read
             packages: write # push ghcr.io/serveroshq/panel
-        uses: $/.github/workflows/self-hosted-image.yml
+        # actionlint 1.7.12 doesn't know the $/ form yet. A job-level call can't be
+        # swapped out by an earlier step, which is what that form guards against.
+        uses: ./.github/workflows/self-hosted-image.yml # zizmor: ignore[self-repository]
         with:
             version: ${{ needs.plan.outputs.version }}
 
