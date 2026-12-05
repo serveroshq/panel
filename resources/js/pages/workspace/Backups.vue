@@ -175,7 +175,11 @@ const saving = ref<number | null>(null);
 
 function saveMachine(
     machine: BackupMachine,
-    change: { destinationId?: number | null; schedule?: Schedule },
+    change: {
+        destinationId?: number | null;
+        schedule?: Schedule;
+        keep?: number;
+    },
 ): void {
     const destinationId =
         change.destinationId !== undefined
@@ -191,11 +195,21 @@ function saveMachine(
 
     router.put(
         workspacePath(`/machines/${machine.id}/backups`),
-        { destination_id: destinationId, schedule },
+        {
+            destination_id: destinationId,
+            schedule,
+            ...(change.keep === undefined ? {} : { keep: change.keep }),
+        },
         {
             preserveScroll: true,
             preserveState: true,
-            only: ['machines', 'destinations', 'summary'],
+            // How many are kept decides which backups History can restore.
+            only: [
+                'machines',
+                'destinations',
+                'summary',
+                ...(change.keep === undefined ? [] : ['history']),
+            ],
             onStart: () => (saving.value = machine.id),
             onFinish: () => (saving.value = null),
             onError: (bag) =>
