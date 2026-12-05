@@ -61,7 +61,7 @@ function moveSetup(): array
         'env' => ['POSTGRES_PASSWORD' => 'pg-secret'], 'port' => 5433,
     ]);
 
-    return [$workspace, $from, $to, 'https://'.$workspace->host().'/machines/'.$from->id];
+    return [$workspace, $from, $to, $workspace->url('machines/'.$from->id)];
 }
 
 /** @param  array<string, mixed>  $spec */
@@ -210,7 +210,7 @@ test('nothing to move is a blocker', function () {
     $to->forceFill(['inventory' => ['services' => []]])->save();
 
     $check = $this->actingAs($workspace->owner)
-        ->postJson('https://'.$workspace->host().'/machines/'.$to->id.'/move-check', ['to' => $from->id])
+        ->postJson($workspace->url('machines/'.$to->id.'/move-check'), ['to' => $from->id])
         ->assertOk()->json();
 
     expect($check['ready'])->toBeFalse()

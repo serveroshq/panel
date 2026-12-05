@@ -4,6 +4,7 @@ import { SelectMenu } from '@/components/ui/select';
 import type { SelectMenuOption } from '@/components/ui/select';
 import AppButton from '@/components/workspace/AppButton.vue';
 import { errorMessage, failIfBad } from '@/lib/errors';
+import { workspacePath } from '@/lib/workspaceRoute';
 
 const props = defineProps<{
     machineId: number;
@@ -47,7 +48,7 @@ async function run(): Promise<void> {
     problem.value = null;
     try {
         const response = await fetch(
-            `/machines/${props.machineId}/move-check`,
+            workspacePath(`/machines/${props.machineId}/move-check`),
             {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -93,7 +94,7 @@ async function run(): Promise<void> {
                 </p>
             </div>
             <a
-                :href="`/machines/${machineId}/machine-file`"
+                :href="workspacePath(`/machines/${machineId}/machine-file`)"
                 class="ds-raised-button inline-flex h-8 items-center rounded-md px-3 text-[13px] font-medium"
                 download
             >
