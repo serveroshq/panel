@@ -21,6 +21,7 @@ use App\Support\Deploys\DeployOnPush;
 use App\Support\GitHub\GitHubApp;
 use App\Support\Integrations\GitLab\GitLabRepositories;
 use App\Support\Integrations\Sentry\SentryReleases;
+use App\Support\Machines\MachineMoves;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -153,7 +154,9 @@ class DaemonJobQueue
         }
         $record->forceFill(['held' => false, 'phase' => null, 'log' => [...($record->log ?? []), 'The deploy before it finished: starting now.']])->save();
 
-        if (($reason = self::needsPlan($record->machine, $record->kind)) !== null) {
+        $reason = self::needsPlan($record->machine, $record->kind)
+            ?? ($record->kind === 'deploy' ? MachineMoves::deployRefusal($record->machine, $record->service) : null);
+        if ($reason !== null) {
             $record->forceFill(['state' => 'refused', 'error' => ['phase' => 'queue', 'message' => $reason], 'finished_at' => now()])->save();
 
             return;
@@ -189,6 +192,11 @@ class DaemonJobQueue
         // Copies of another machine's app change only with that app.
         if ($trigger !== AppNodes::TRIGGER && (($reason = AppNodes::copyRefusal($machine, $kind, $job, $service)) !== null
             || ($then !== null && ($reason = AppNodes::copyRefusal($machine, $then['kind'], $then['job'], $then['service'])) !== null))) {
+            throw new RuntimeException($reason);
+        }
+        // An app a move is switching over from here would start again: pushes,
+        // deploy hooks and Docker Hub redeploys all come through here.
+        if ($kind === 'deploy' && ($reason = MachineMoves::deployRefusal($machine, $service)) !== null) {
             throw new RuntimeException($reason);
         }
         if ($hold && $secretEnv !== []) {
@@ -615,6 +623,18 @@ class DaemonJobQueue
     public static function canAddPackages(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.package_add_since'));
+    }
+
+    /**
+     * Whether the daemon restores a snapshot another machine sent to its
+     * receiver, and takes the receiver's keys as an exact list. Unset until
+     * a daemon release carries it: no move with data starts before then.
+     */
+    public static function canReceiveMoves(Machine $machine): bool
+    {
+        $since = config('daemon.move_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
     }
 
     public static function canQueryHostDatabases(Machine $machine): bool
