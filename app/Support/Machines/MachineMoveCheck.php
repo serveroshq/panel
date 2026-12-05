@@ -70,8 +70,8 @@ final class MachineMoveCheck
                 $blocking[] = self::say('ServerOS doesn’t know :to’s address, so :from can’t send it data.', ['to' => $to->name, 'from' => $from->name]);
             }
         }
-        if (MachineMoves::active($from) !== null) {
-            $blocking[] = self::say('A move from :from is already under way.', ['from' => $from->name]);
+        if (($busy = MachineMoves::busy($from, $to)) !== null) {
+            $blocking[] = $busy;
         }
 
         $warnings = [...$warnings, ...self::capacity($from, $to)];

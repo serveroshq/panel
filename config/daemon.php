@@ -60,8 +60,10 @@ return [
     // network (elsewhere deploys, the upstreams and retire jobs). Unset
     // until a daemon release carries it.
     'multi_server_since' => env('DAEMON_MULTI_SERVER_SINCE'),
-    // Restores a snapshot another machine sent it (moving apps between machines).
-    'move_since' => env('DAEMON_MOVE_SINCE', '0.1.1-pre.51'),
+    // Restoring a snapshot another machine sent it (moving apps with their
+    // data between machines). Unset until a daemon release carries it: a
+    // move with data is blocked, and one without data still works.
+    'move_since' => env('DAEMON_MOVE_SINCE'),
     'install_url' => env('DAEMON_INSTALL_URL', rtrim((string) env('APP_URL', ''), '/').'/install.sh'),
     'install_script' => null,
     'releases_url' => env('DAEMON_RELEASES_URL', 'https://releases.serveros.com'),

@@ -5,6 +5,7 @@ import { SelectMenu } from '@/components/ui/select';
 import type { SelectMenuOption } from '@/components/ui/select';
 import AppButton from '@/components/workspace/AppButton.vue';
 import { errorMessage, failIfBad } from '@/lib/errors';
+import { workspacePath } from '@/lib/workspaceRoute';
 
 type Check = {
     ready: boolean;
@@ -18,7 +19,7 @@ export type Move = {
     state: string;
     round: number;
     error: string | null;
-    from: { id: number; name: string };
+    from: { id: number; name: string; address: string | null };
     to: { id: number; name: string; address: string | null };
     domains: string[];
     stopped: number;
@@ -76,9 +77,23 @@ const targetName = computed(
 const moving = computed(
     () =>
         current.value !== null &&
-        ['copying', 'ready', 'switching', 'switched', 'failed'].includes(
+        [
+            'copying',
+            'ready',
+            'switching',
+            'switched',
+            'rolling_back',
+            'failed',
+        ].includes(current.value.state),
+);
+// A move still at work, or a cancelled one still clearing the destination.
+const working = computed(
+    () =>
+        current.value !== null &&
+        (['copying', 'switching', 'rolling_back'].includes(
             current.value.state,
-        ),
+        ) ||
+            current.value.apps.some((app) => app.state === 'removing')),
 );
 
 const STATES: Record<string, string> = {
@@ -86,6 +101,7 @@ const STATES: Record<string, string> = {
     ready: 'Ready to switch over',
     switching: 'Switching over',
     switched: 'Switched over',
+    rolling_back: 'Rolling back',
     completed: 'Finished',
     rolled_back: 'Rolled back',
     cancelled: 'Cancelled',
@@ -100,6 +116,9 @@ const STATES: Record<string, string> = {
     copied: 'Copied',
     opening: 'Opening',
     opened: 'Opened',
+    removing_domains: 'Taking its domains off',
+    removing: 'Removing',
+    removed: 'Removed',
 };
 
 function label(state: string): string {
@@ -159,7 +178,7 @@ async function run(action: () => Promise<void>): Promise<void> {
 function runCheck(): Promise<void> {
     return run(async () => {
         check.value = (await request(
-            `/machines/${props.machineId}/move-check`,
+            workspacePath(`/machines/${props.machineId}/move-check`),
             { to: target.value },
         )) as Check;
     });
@@ -167,9 +186,12 @@ function runCheck(): Promise<void> {
 
 function start(): Promise<void> {
     return run(async () => {
-        current.value = (await request(`/machines/${props.machineId}/moves`, {
-            to: target.value,
-        })) as Move;
+        current.value = (await request(
+            workspacePath(`/machines/${props.machineId}/moves`),
+            {
+                to: target.value,
+            },
+        )) as Move;
         check.value = null;
         confirming.value = null;
     });
@@ -180,7 +202,9 @@ function step(name: Step): Promise<void> {
     if (move === null) return Promise.resolve();
     return run(async () => {
         current.value = (await request(
-            `/machines/${props.machineId}/moves/${move.id}/${name}`,
+            workspacePath(
+                `/machines/${props.machineId}/moves/${move.id}/${name}`,
+            ),
             {},
         )) as Move;
         confirming.value = null;
@@ -190,13 +214,13 @@ function step(name: Step): Promise<void> {
 function follow(): void {
     clearTimeout(timer);
     const move = current.value;
-    if (move === null || !['copying', 'switching'].includes(move.state)) {
+    if (move === null || !working.value) {
         return;
     }
     timer = setTimeout(async () => {
         try {
             current.value = (await request(
-                `/machines/${props.machineId}/moves/${move.id}`,
+                workspacePath(`/machines/${props.machineId}/moves/${move.id}`),
             )) as Move;
         } catch {
             // Try again on the next round.
@@ -205,7 +229,7 @@ function follow(): void {
     }, 5000);
 }
 
-watch(() => current.value?.state, follow, { immediate: true });
+watch(working, follow, { immediate: true });
 onBeforeUnmount(() => clearTimeout(timer));
 </script>
 
@@ -230,7 +254,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 </p>
             </div>
             <a
-                :href="`/machines/${machineId}/machine-file`"
+                :href="workspacePath(`/machines/${machineId}/machine-file`)"
                 class="ds-raised-button inline-flex h-8 items-center rounded-md px-3 text-[13px] font-medium"
                 download
             >
@@ -453,6 +477,27 @@ onBeforeUnmount(() => clearTimeout(timer));
                 }}
             </p>
 
+            <p
+                v-if="
+                    current.state === 'rolled_back' &&
+                    current.domains.length &&
+                    current.tunnel === null
+                "
+                class="text-(--ds-text-muted)"
+            >
+                {{
+                    $t(
+                        'If you pointed :domains at :to, point them back at :address (:from). Records in a connected Cloudflare account were pointed back for you.',
+                        {
+                            domains: current.domains.join(', '),
+                            address: current.from.address ?? '',
+                            to: current.to.name,
+                            from: current.from.name,
+                        },
+                    )
+                }}
+            </p>
+
             <p v-if="confirming === 'switch'" class="text-(--ds-text-muted)">
                 {{
                     $t(
@@ -464,7 +509,7 @@ onBeforeUnmount(() => clearTimeout(timer));
             <p v-if="confirming === 'rollback'" class="text-(--ds-text-muted)">
                 {{
                     $t(
-                        'This starts :from’s apps again and takes the domains off the copies on :to. Anything written on :to since the switch-over isn’t copied back.',
+                        'This starts :from’s apps again, and keeps trying until they have if :from is offline. The copies on :to lose their domains, and records in a connected Cloudflare account point back at :from. Anything written on :to since the switch-over isn’t copied back.',
                         { from: current.from.name, to: current.to.name },
                     )
                 }}
@@ -472,7 +517,7 @@ onBeforeUnmount(() => clearTimeout(timer));
             <p v-if="confirming === 'cancel'" class="text-(--ds-text-muted)">
                 {{
                     $t(
-                        'The copies already on :to stay there. Remove them from :to if you don’t want them.',
+                        'The apps this move deployed on :to are removed from it, with the data copied there. Nothing on :from changes.',
                         { to: current.to.name },
                     )
                 }}

@@ -617,10 +617,16 @@ class DaemonJobQueue
         return self::atLeast($machine, (string) config('daemon.package_add_since'));
     }
 
-    // Restores a snapshot another machine sent to its receiver, and takes the receiver's keys as an exact list.
+    /**
+     * Whether the daemon restores a snapshot another machine sent to its
+     * receiver, and takes the receiver's keys as an exact list. Unset until
+     * a daemon release carries it: no move with data starts before then.
+     */
     public static function canReceiveMoves(Machine $machine): bool
     {
-        return self::atLeast($machine, (string) config('daemon.move_since'));
+        $since = config('daemon.move_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
     }
 
     public static function canQueryHostDatabases(Machine $machine): bool

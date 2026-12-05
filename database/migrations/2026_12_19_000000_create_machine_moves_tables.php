@@ -17,8 +17,12 @@ return new class extends Migration
             $table->foreignId('from_machine_id')->constrained('machines')->cascadeOnDelete();
             $table->foreignId('to_machine_id')->constrained('machines')->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
-            // copying, ready, switching, switched, completed, rolled_back, cancelled or failed
+            // copying, ready, switching, switched, rolling_back, completed, rolled_back, cancelled or failed
             $table->string('state', 20)->index();
+            // The source machine while the move is under way, null once it's
+            // over: at most one move at a time from a machine, however many
+            // people press start at once.
+            $table->unsignedBigInteger('active_from')->nullable()->unique();
             // 1 while copying, 2 for the final copy at the switch-over
             $table->unsignedTinyInteger('round')->default(1);
             $table->text('error')->nullable();
@@ -30,8 +34,14 @@ return new class extends Migration
             // setting_up, ready, failed or revoked
             $table->string('receiver_state', 20)->nullable();
             $table->uuid('receiver_job_id')->nullable()->index();
-            // Source containers stopped for the switch-over: [{key, job}]
+            // Source containers stopped for the switch-over, recorded before
+            // any stop is sent, and the jobs that start them on a rollback:
+            // [{key, job, start, error}]
             $table->json('stopped')->nullable();
+            // Deploys on push and deploy hooks, held on the source at the
+            // switch-over and handed to the destination once it has the
+            // domains: {state, apps: {name: push}, hooks: [id], docker_hub: [id]}
+            $table->json('handover')->nullable();
             // Ports ServerOS opened on the source, opened on the destination too: [{rule, state, job, error}]
             $table->json('firewall')->nullable();
             // The source's Cloudflare Tunnel, moved at the switch-over: {state, job}
@@ -47,7 +57,9 @@ return new class extends Migration
             $table->foreignId('machine_move_id')->constrained()->cascadeOnDelete();
             $table->string('name', 63);
             $table->string('source', 10);
-            // deploying, deployed, ready, deploying_domains, switched or failed
+            // deploying, deployed, ready, deploying_domains, switched or failed;
+            // on a rollback removing_domains then rolled_back; on a cancel
+            // removing then removed
             $table->string('state', 20);
             $table->uuid('deploy_job_id')->nullable()->index();
             $table->text('error')->nullable();

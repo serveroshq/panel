@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property int $to_machine_id
  * @property int|null $user_id
  * @property string $state
+ * @property int|null $active_from
  * @property int $round
  * @property string|null $error
  * @property string|null $private_key
@@ -25,7 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property string|null $host_key
  * @property string|null $receiver_state
  * @property string|null $receiver_job_id
- * @property list<array{key: string, job: string}>|null $stopped
+ * @property list<array{key: string, job: string|null, start?: string|null, error?: string|null}>|null $stopped
+ * @property array{state: string, apps: array<string, bool>, hooks: list<int>, docker_hub: list<int>}|null $handover
  * @property list<array{rule: string, state: string, job: string|null, error: string|null}>|null $firewall
  * @property array{state: string, job: string|null}|null $tunnel
  * @property CarbonImmutable|null $switched_at
@@ -43,8 +45,17 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 #[Hidden(['private_key'])]
 class MachineMove extends Model
 {
-    /** States a machine can't start another move from. */
-    public const array ACTIVE = ['copying', 'ready', 'switching', 'switched', 'failed'];
+    /** States a machine can't start another move from, or be removed in. */
+    public const array ACTIVE = ['copying', 'ready', 'switching', 'switched', 'rolling_back', 'failed'];
+
+    protected static function booted(): void
+    {
+        // The unique active_from lets the database refuse a second move
+        // from a machine, even when two starts race past every check.
+        static::saving(function (MachineMove $move) {
+            $move->active_from = $move->isActive() ? $move->from_machine_id : null;
+        });
+    }
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -52,6 +63,7 @@ class MachineMove extends Model
         return [
             'private_key' => 'encrypted',
             'stopped' => 'array',
+            'handover' => 'array',
             'firewall' => 'array',
             'tunnel' => 'array',
             'switched_at' => 'datetime',

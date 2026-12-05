@@ -5,7 +5,9 @@ namespace App\Support\Machines;
 use App\Http\Controllers\MachineFirewallController;
 use App\Mcp\Tools\Deploy\Deploys;
 use App\Models\Activity;
+use App\Models\AppDeployHook;
 use App\Models\DaemonJob;
+use App\Models\DockerHubApp;
 use App\Models\Machine;
 use App\Models\MachineMove;
 use App\Models\MachineMoveApp;
@@ -16,8 +18,10 @@ use App\Support\Backups\ReceiverKey;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppReleases;
 use App\Support\Firewall;
+use App\Support\Integrations\Cloudflare\CloudflareDns;
 use App\Support\Projects\Placement;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -26,29 +30,44 @@ use RuntimeException;
  * restarts and moves on as the machines report jobs finished (and once a
  * minute from moves:tick):
  *
- *   copying    each app is deployed on the destination from its last deploy,
- *              without its domains, and its data is sent over (a snapshot
- *              the source sends to the destination's backup receiver, which
- *              the destination restores and checks against its checksums)
- *   ready      every app runs on the destination with its data
- *   switching  the source's apps are stopped (databases keep running to be
- *              dumped), the data is copied again, and the apps are deployed
- *              on the destination with their domains
- *   switched   the domains are served by the destination once DNS points there
+ *   copying       each app is deployed on the destination from its last
+ *                 deploy, without its domains, and its data is sent over (a
+ *                 snapshot the source sends to the destination's backup
+ *                 receiver, which the destination restores and checks)
+ *   ready         every app runs on the destination with its data
+ *   switching     the source's apps are stopped (databases keep running to
+ *                 be dumped), the data is copied again, and the apps are
+ *                 deployed on the destination with their domains
+ *   switched      the domains are served by the destination once DNS points
+ *                 there; deploys on push and deploy hooks follow the apps
+ *   rolling_back  the source's apps start again, retried until they have;
+ *                 DNS and the tunnel go back to the source
  *   completed, rolled_back, cancelled or failed
  *
- * The source is only ever stopped, never removed, and a rollback starts it
- * again. The key the source sends data with is allowed in on the destination
- * only while the move needs it.
+ * The source is only ever stopped, never removed. Each step runs in one
+ * transaction, and the jobs it queues are sent only once it commits, so a
+ * step that fails part way sends nothing and what a step sent is always on
+ * record. The key the source sends data with is allowed in on the
+ * destination only while the move needs it.
  */
 final class MachineMoves
 {
     private const int DATA_TIMEOUT = 6 * 3600;
 
+    /** States the tick moves on. */
+    private const array WORKING = ['copying', 'switching', 'rolling_back'];
+
+    /** @var list<DaemonJob> jobs queued by the step running now */
+    private array $queued = [];
+
+    /** Settling refused jobs now: a step this starts leaves its own refusals to the tick, so a machine that refuses everything can't loop. */
+    private bool $settling = false;
+
     public function __construct(
         private readonly DaemonJobQueue $queue,
         private readonly MachineMoveCheck $check,
         private readonly ReceiverKey $keys,
+        private readonly CloudflareDns $dns,
     ) {}
 
     /**
@@ -72,45 +91,91 @@ final class MachineMoves
             ->whereIn('state', MachineMove::ACTIVE)->latest('id')->first();
     }
 
+    /**
+     * Why a move from one machine to the other can't start now: one is
+     * already moving, or receiving a move the other would undo half of.
+     */
+    public static function busy(Machine $from, Machine $to): ?string
+    {
+        $moves = MachineMove::query()->whereIn('state', MachineMove::ACTIVE)
+            ->where(fn ($q) => $q->whereIn('from_machine_id', [$from->id, $to->id])->orWhere('to_machine_id', $from->id))
+            ->with(['from:id,name', 'to:id,name'])->orderBy('id')->get();
+        if ($moves->contains(fn (MachineMove $m) => $m->from_machine_id === $from->id)) {
+            return self::say('A move from :from is already under way.', ['from' => $from->name]);
+        }
+        $move = $moves->first();
+        if ($move === null) {
+            return null;
+        }
+
+        return $move->from_machine_id === $to->id
+            ? self::say(':to is moving its apps to :other. Finish that move first.', ['to' => $to->name, 'other' => $move->to->name])
+            : self::say(':from is receiving apps from :other. Finish that move first.', ['from' => $from->name, 'other' => $move->from->name]);
+    }
+
+    /** Why the machine can't be removed now: a move to or from it is under way, and removing it would lose the move. */
+    public static function blocksRemoval(Machine $machine): ?string
+    {
+        $move = MachineMove::query()->whereIn('state', MachineMove::ACTIVE)
+            ->where(fn ($q) => $q->where('from_machine_id', $machine->id)->orWhere('to_machine_id', $machine->id))
+            ->with(['from:id,name', 'to:id,name'])->first();
+
+        return $move === null ? null : self::say('A move from :from to :to is under way. Finish, roll back or cancel it before removing :machine.', [
+            'from' => $move->from->name, 'to' => $move->to->name, 'machine' => $machine->name,
+        ]);
+    }
+
     /** @throws RuntimeException */
     public function start(Machine $from, Machine $to, User $user): MachineMove
     {
-        if (self::active($from) !== null) {
-            throw new RuntimeException(self::say('A move from :from is already under way.', ['from' => $from->name]));
+        if (($reason = self::busy($from, $to)) !== null) {
+            throw new RuntimeException($reason);
         }
         $check = $this->check->run($from, $to);
         if (! $check['ready']) {
             throw new RuntimeException($check['blocking'][0] ?? self::say('This move can’t start yet.'));
         }
 
-        $move = DB::transaction(function () use ($from, $to, $user) {
-            $move = MachineMove::query()->create([
-                'workspace_id' => $from->workspace_id,
-                'from_machine_id' => $from->id,
-                'to_machine_id' => $to->id,
-                'user_id' => $user->id,
-                'state' => 'copying',
-            ]);
-            if (Firewall::report($to) !== null) {
-                $move->forceFill(['firewall' => array_map(fn (string $rule) => ['rule' => $rule, 'state' => 'waiting', 'job' => null, 'error' => null], MachineFile::openedPorts($from))])->save();
-            }
-            foreach (MachineFile::apps($from) as $app) {
-                $row = $move->apps()->create(['name' => $app['name'], 'source' => $app['source'], 'state' => 'deploying']);
-                foreach (self::dataOf($from, $app['name']) as $service) {
-                    $row->copies()->create($service + ['state' => 'waiting']);
+        try {
+            $move = $this->step(function () use ($from, $to, $user) {
+                // Both machines are locked, so two starts at once, or A to B
+                // beside B to A, can't both get past this check.
+                Machine::query()->whereKey([$from->id, $to->id])->orderBy('id')->lockForUpdate()->get();
+                if (($reason = self::busy($from, $to)) !== null) {
+                    throw new RuntimeException($reason);
                 }
-            }
 
-            return $move;
-        });
+                $move = MachineMove::query()->create([
+                    'workspace_id' => $from->workspace_id,
+                    'from_machine_id' => $from->id,
+                    'to_machine_id' => $to->id,
+                    'user_id' => $user->id,
+                    'state' => 'copying',
+                ]);
+                if (Firewall::report($to) !== null) {
+                    $move->forceFill(['firewall' => array_map(fn (string $rule) => ['rule' => $rule, 'state' => 'waiting', 'job' => null, 'error' => null], MachineFile::openedPorts($from))])->save();
+                }
+                foreach (MachineFile::apps($from) as $app) {
+                    $row = $move->apps()->create(['name' => $app['name'], 'source' => $app['source'], 'state' => 'deploying']);
+                    foreach (self::dataOf($from, $app['name']) as $service) {
+                        $row->copies()->create($service + ['state' => 'waiting']);
+                    }
+                }
 
-        if ($move->copies()->exists()) {
-            $this->setUpReceiver($move, $user);
+                if ($move->copies()->exists()) {
+                    $this->setUpReceiver($move, $user);
+                }
+                foreach ($move->apps as $app) {
+                    $this->deploy($move, $app, $user, false);
+                }
+                Activity::record($move->workspace_id, 'machine.move_start', $from->name, $from, $user, ['to' => $to->name, 'apps' => $move->apps->count()]);
+
+                return $move;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw new RuntimeException(self::say('A move from :from is already under way.', ['from' => $from->name]));
         }
-        foreach ($move->apps as $app) {
-            $this->deploy($move, $app, $user, false);
-        }
-        Activity::record($move->workspace_id, 'machine.move_start', $from->name, $from, $user, ['to' => $to->name, 'apps' => $move->apps->count()]);
+
         $this->advance($move);
 
         return $move->refresh();
@@ -119,8 +184,10 @@ final class MachineMoves
     /** @throws RuntimeException */
     public function switchOver(MachineMove $move, User $user): void
     {
-        DB::transaction(function () use ($move, $user) {
-            $locked = MachineMove::query()->lockForUpdate()->findOrFail($move->id);
+        // What's stopped is recorded in the same transaction as the stops,
+        // which go out only once it commits: a failure part way sends none.
+        $this->step(function () use ($move, $user) {
+            $locked = self::lock($move);
             if ($locked->state !== 'ready') {
                 throw new RuntimeException(self::say('Only a move that’s ready can switch over.'));
             }
@@ -138,117 +205,144 @@ final class MachineMoves
                     if (in_array($service['details']['backup'] ?? null, MachineMoveCopy::DUMPS, true) || ($service['status'] ?? null) !== 'running') {
                         continue;
                     }
-                    $job = $this->queue->queue($locked->from, $user, 'service_action', ['type' => 'service_action', 'service' => $service['key'], 'action' => 'stop'], $service['key']);
-                    $stopped[] = ['key' => (string) $service['key'], 'job' => $job->id];
+                    $job = $this->send($locked->from, $user, 'service_action', ['type' => 'service_action', 'service' => $service['key'], 'action' => 'stop'], $service['key']);
+                    $stopped[] = ['key' => (string) $service['key'], 'job' => $job->id, 'start' => null, 'error' => null];
                 }
             }
 
-            $locked->copies()->update(['state' => 'waiting', 'round' => 2, 'backup_job_id' => null, 'restore_job_id' => null, 'snapshot' => null, 'received' => null, 'error' => null]);
+            MachineMoveCopy::query()->whereIn('machine_move_app_id', MachineMoveApp::query()->where('machine_move_id', $locked->id)->select('id'))
+                ->update(['state' => 'waiting', 'round' => 2, 'backup_job_id' => null, 'restore_job_id' => null, 'snapshot' => null, 'received' => null, 'error' => null]);
             $tunnel = CloudflareTunnel::active($locked->from) && CloudflareTunnel::supported($locked->to) && self::tunnelToken($locked->from) !== null
                 ? ['state' => 'pending', 'job' => null] : null;
-            $locked->forceFill(['state' => 'switching', 'round' => 2, 'stopped' => $stopped, 'tunnel' => $tunnel, 'error' => null])->save();
+            $locked->forceFill([
+                'state' => 'switching',
+                'round' => 2,
+                'stopped' => $stopped,
+                'tunnel' => $tunnel,
+                'handover' => $this->holdPushes($locked),
+                'error' => null,
+            ])->save();
             Activity::record($locked->workspace_id, 'machine.move_switch', $locked->from->name, $locked->from, $user, ['to' => $locked->to->name]);
         });
 
         $this->advance($move);
     }
 
-    /** @throws RuntimeException */
+    /**
+     * Starts the source's apps again, and keeps trying until each has: a
+     * source that's offline now gets them started once it's back. DNS and
+     * the tunnel go back to the source, and the destination's copies lose
+     * their domains.
+     *
+     * @throws RuntimeException
+     */
     public function rollBack(MachineMove $move, User $user): void
     {
-        if (! in_array($move->state, ['ready', 'switching', 'switched', 'failed'], true)) {
-            throw new RuntimeException(self::say('This move can’t be rolled back.'));
-        }
+        $this->step(function () use ($move, $user) {
+            $locked = self::lock($move);
+            if (! in_array($locked->state, ['switching', 'switched', 'failed'], true) || $locked->round !== 2) {
+                throw new RuntimeException(self::say('This move can’t be rolled back.'));
+            }
+            $locked->forceFill([
+                'state' => 'rolling_back',
+                'error' => null,
+                'stopped' => array_map(fn (array $s) => ['key' => $s['key'], 'job' => $s['job'], 'start' => null, 'error' => null], $locked->stopped ?? []),
+            ])->save();
+            $this->giveBackPushes($locked);
+            Activity::record($locked->workspace_id, 'machine.move_rollback', $locked->from->name, $locked->from, $user, ['to' => $locked->to->name]);
+        });
 
-        foreach ($move->stopped ?? [] as $stopped) {
-            try {
-                $this->queue->queue($move->from, $user, 'service_action', ['type' => 'service_action', 'service' => $stopped['key'], 'action' => 'start'], $stopped['key']);
-            } catch (RuntimeException $e) {
-                report($e);
-            }
-        }
-        // The tunnel goes back to the source, started there before it stops here.
-        if (in_array($move->tunnel['state'] ?? null, ['starting', 'stopping_source', 'moved'], true) && ($token = self::tunnelToken($move->from) ?? self::tunnelToken($move->to)) !== null) {
-            try {
-                $this->queue->queue($move->from, $user, CloudflareTunnel::KIND, ['type' => 'tunnel', 'action' => 'up', 'token' => $token], null, 600);
-                $this->queue->queue($move->to, $user, CloudflareTunnel::KIND, ['type' => 'tunnel', 'action' => 'down'], null, 600);
-            } catch (RuntimeException $e) {
-                report($e);
-            }
-        }
-        // Apps sent their domains go back to serving none on the destination.
-        foreach ($move->apps as $app) {
-            if (in_array($app->state, ['deploying_domains', 'switched'], true) || ($app->state === 'failed' && $move->round === 2 && $app->deploy_job_id !== null)) {
-                $this->deploy($move, $app, $user, false, rollingBack: true);
-            }
-        }
-
-        $move->forceFill(['state' => 'rolled_back', 'finished_at' => now()])->save();
-        $this->revoke($move, $user);
-        Activity::record($move->workspace_id, 'machine.move_rollback', $move->from->name, $move->from, $user, ['to' => $move->to->name]);
+        $this->advance($move);
     }
 
     /** @throws RuntimeException */
     public function finish(MachineMove $move, User $user): void
     {
-        if ($move->state !== 'switched') {
-            throw new RuntimeException(self::say('Only a move that has switched over can be finished.'));
-        }
-        $move->forceFill(['state' => 'completed', 'finished_at' => now()])->save();
-        $this->revoke($move, $user);
-        Activity::record($move->workspace_id, 'machine.move_finish', $move->from->name, $move->from, $user, ['to' => $move->to->name]);
+        $this->step(function () use ($move, $user) {
+            $locked = self::lock($move);
+            if ($locked->state !== 'switched') {
+                throw new RuntimeException(self::say('Only a move that has switched over can be finished.'));
+            }
+            $locked->forceFill(['state' => 'completed', 'finished_at' => now()])->save();
+            $this->revoke($locked, $user);
+            Activity::record($locked->workspace_id, 'machine.move_finish', $locked->from->name, $locked->from, $user, ['to' => $locked->to->name]);
+        });
     }
 
-    /** @throws RuntimeException */
+    /**
+     * Stops a move before the switch-over, and removes what it deployed on
+     * the destination (with the data copied there), so trying again starts
+     * clean. Nothing on the source changes.
+     *
+     * @throws RuntimeException
+     */
     public function cancel(MachineMove $move, User $user): void
     {
-        if (! in_array($move->state, ['copying', 'ready', 'failed'], true) || $move->round !== 1) {
-            throw new RuntimeException(self::say('A move that has started switching over is rolled back instead.'));
-        }
-        $move->forceFill(['state' => 'cancelled', 'finished_at' => now()])->save();
-        $this->revoke($move, $user);
-        Activity::record($move->workspace_id, 'machine.move_cancel', $move->from->name, $move->from, $user, ['to' => $move->to->name]);
+        $this->step(function () use ($move, $user) {
+            $locked = self::lock($move);
+            if (! in_array($locked->state, ['copying', 'ready', 'failed'], true) || $locked->round !== 1) {
+                throw new RuntimeException(self::say('A move that has started switching over is rolled back instead.'));
+            }
+            $locked->forceFill(['state' => 'cancelled', 'finished_at' => now()])->save();
+            foreach ($locked->apps as $app) {
+                if ($app->deploy_job_id !== null) {
+                    $app->forceFill(['state' => 'removing', 'error' => null])->save();
+                }
+            }
+            $this->revoke($locked, $user);
+            Activity::record($locked->workspace_id, 'machine.move_cancel', $locked->from->name, $locked->from, $user, ['to' => $locked->to->name]);
+        });
+
+        $this->cleanUp($move);
     }
 
     /** @throws RuntimeException */
     public function retry(MachineMove $move, User $user): void
     {
-        if ($move->state !== 'failed') {
-            throw new RuntimeException(self::say('Only a move that failed can be tried again.'));
-        }
-        $move->forceFill(['state' => $move->round === 1 ? 'copying' : 'switching', 'error' => null])->save();
+        $this->step(function () use ($move, $user) {
+            $locked = self::lock($move);
+            if ($locked->state !== 'failed') {
+                throw new RuntimeException(self::say('Only a move that failed can be tried again.'));
+            }
+            $locked->forceFill(['state' => $locked->round === 1 ? 'copying' : 'switching', 'error' => null])->save();
 
-        if ($move->receiver_state === 'failed') {
-            $this->setUpReceiver($move, $user);
-        }
-        foreach ($move->apps as $app) {
-            foreach ($app->copies as $copy) {
-                if ($copy->state === 'failed') {
-                    $copy->forceFill(['state' => $copy->received !== null ? 'sent' : 'waiting', 'error' => null])->save();
+            if ($locked->receiver_state === 'failed') {
+                $this->setUpReceiver($locked, $user);
+            }
+            if ($locked->round === 2) {
+                $this->stopAgain($locked, $user);
+            }
+            foreach ($locked->apps as $app) {
+                foreach ($app->copies as $copy) {
+                    if ($copy->state === 'failed') {
+                        $copy->forceFill(['state' => $copy->received !== null ? 'sent' : 'waiting', 'error' => null])->save();
+                    }
+                }
+                if ($app->state !== 'failed') {
+                    continue;
+                }
+                $deployed = $app->deploy_job_id !== null && DaemonJob::query()->whereKey($app->deploy_job_id)->value('state') === 'succeeded';
+                if ($deployed) {
+                    $app->forceFill(['state' => $locked->round === 1 ? 'deployed' : 'ready', 'error' => null])->save();
+                } else {
+                    $this->deploy($locked, $app, $user, $locked->round === 2 && $app->copies->every(fn (MachineMoveCopy $c) => $c->state === 'copied'));
                 }
             }
-            if ($app->state !== 'failed') {
-                continue;
-            }
-            $deployed = $app->deploy_job_id !== null && DaemonJob::query()->whereKey($app->deploy_job_id)->value('state') === 'succeeded';
-            if ($deployed) {
-                $app->forceFill(['state' => $move->round === 1 ? 'deployed' : 'ready', 'error' => null])->save();
-            } else {
-                $this->deploy($move, $app, $user, $move->round === 2 && $app->copies->every(fn (MachineMoveCopy $c) => $c->state === 'copied'));
-            }
-        }
-        Activity::record($move->workspace_id, 'machine.move_retry', $move->from->name, $move->from, $user, ['to' => $move->to->name]);
+            Activity::record($locked->workspace_id, 'machine.move_retry', $locked->from->name, $locked->from, $user, ['to' => $locked->to->name]);
+        });
+
         $this->advance($move);
     }
 
     public function jobFinished(DaemonJob $job): void
     {
-        if (in_array($job->state, ['queued', 'running'], true)) {
+        if ($job->isActive()) {
             return;
         }
         $ok = $job->state === 'succeeded';
         $error = mb_substr((string) ($job->error['message'] ?? self::say('The job didn’t finish.')), 0, 1000);
         $moves = [];
+        $cleanUps = [];
 
         foreach (MachineMove::query()->where('receiver_job_id', $job->id)->where('receiver_state', 'setting_up')->get() as $move) {
             $move->forceFill($ok
@@ -256,10 +350,16 @@ final class MachineMoves
                 : ['receiver_state' => 'failed', 'error' => self::say(':to couldn’t be set up to receive data: :error', ['to' => $move->to->name, 'error' => $error])])->save();
             $moves[$move->id] = $move;
         }
-        foreach (MachineMoveApp::query()->where('deploy_job_id', $job->id)->whereIn('state', ['deploying', 'deploying_domains'])->get() as $app) {
-            $app->forceFill($ok
-                ? ['state' => $app->state === 'deploying' ? 'deployed' : 'switched', 'error' => null]
-                : ['state' => 'failed', 'error' => $error])->save();
+        foreach (MachineMoveApp::query()->where('deploy_job_id', $job->id)->get() as $app) {
+            if (in_array($app->state, ['deploying', 'deploying_domains'], true)) {
+                $app->forceFill($ok
+                    ? ['state' => $app->state === 'deploying' ? 'deployed' : 'switched', 'error' => null]
+                    : ['state' => 'failed', 'error' => $error])->save();
+            } elseif ($app->state === 'removing_domains') {
+                $this->domainsRemoved($app, $ok ? null : $error);
+            } elseif ($app->state === 'removing') {
+                $cleanUps[$app->machine_move_id] = $app->move;
+            }
             $moves[$app->machine_move_id] = $app->move;
         }
         foreach (MachineMoveCopy::query()->where('backup_job_id', $job->id)->where('state', 'sending')->get() as $copy) {
@@ -274,8 +374,8 @@ final class MachineMoves
             $moves[$copy->app->machine_move_id] = $copy->app->move;
         }
         if (in_array($job->kind, ['service_action', 'firewall_rule', CloudflareTunnel::KIND], true)) {
-            // The source's apps stopping, ports opening, or the tunnel moving.
-            $waiting = MachineMove::query()->whereIn('state', ['copying', 'switching'])
+            // The source's apps stopping or starting, ports opening, or the tunnel moving.
+            $waiting = MachineMove::query()->whereIn('state', self::WORKING)
                 ->where(fn ($q) => $q->where('from_machine_id', $job->machine_id)->orWhere('to_machine_id', $job->machine_id))->get();
             foreach ($waiting as $move) {
                 $moves[$move->id] = $move;
@@ -285,16 +385,19 @@ final class MachineMoves
         foreach ($moves as $move) {
             $this->advance($move);
         }
+        foreach ($cleanUps as $move) {
+            $this->cleanUp($move);
+        }
     }
 
     public function tick(CarbonImmutable $now): void
     {
-        foreach (MachineMove::query()->whereIn('state', ['copying', 'switching'])->get() as $move) {
+        foreach (MachineMove::query()->whereIn('state', self::WORKING)->get() as $move) {
             foreach ($this->inFlight($move) as [$id, $timeout]) {
                 $job = DaemonJob::query()->find($id);
                 if ($job === null) {
                     $this->jobGone($id, self::say('The job is gone. Try the move again.'));
-                } elseif (! in_array($job->state, ['queued', 'running'], true)) {
+                } elseif (! $job->isActive()) {
                     $this->jobFinished($job);
                 } elseif ($job->created_at?->lt($now->subSeconds($timeout + 15 * 60))) {
                     $this->jobGone($id, self::say(':machine didn’t report the job finishing.', ['machine' => $job->machine->name]));
@@ -303,11 +406,18 @@ final class MachineMoves
             $this->advance($move);
         }
 
+        // What a cancelled move deployed, removed once the destination can.
+        $cancelled = MachineMove::query()->where('state', 'cancelled')
+            ->whereHas('apps', fn ($q) => $q->where('state', 'removing'))->get();
+        foreach ($cancelled as $move) {
+            $this->cleanUp($move);
+        }
+
         // Keys a finished move left allowed in (the destination was offline, say).
         foreach (MachineMove::query()->whereNotIn('state', MachineMove::ACTIVE)->whereIn('receiver_state', ['setting_up', 'ready'])->get() as $move) {
             $owner = $move->user ?? $move->workspace->owner;
             if ($owner !== null) {
-                $this->revoke($move, $owner);
+                $this->step(fn () => $this->revoke($move, $owner));
             }
         }
     }
@@ -327,7 +437,7 @@ final class MachineMoves
             'state' => $move->state,
             'round' => $move->round,
             'error' => $move->error,
-            'from' => ['id' => $move->from->id, 'name' => $move->from->name],
+            'from' => ['id' => $move->from->id, 'name' => $move->from->name, 'address' => $move->from->ip_address],
             'to' => ['id' => $move->to->id, 'name' => $move->to->name, 'address' => $move->to->ip_address],
             'domains' => array_values(array_unique($domains)),
             'stopped' => count($move->stopped ?? []),
@@ -350,7 +460,7 @@ final class MachineMoves
             ])->values()->all(),
             'can' => [
                 'switch' => $move->state === 'ready',
-                'rollBack' => in_array($move->state, ['ready', 'switching', 'switched', 'failed'], true) && $move->round === 2,
+                'rollBack' => in_array($move->state, ['switching', 'switched', 'failed'], true) && $move->round === 2,
                 'finish' => $move->state === 'switched',
                 'cancel' => in_array($move->state, ['copying', 'ready', 'failed'], true) && $move->round === 1,
                 'retry' => $move->state === 'failed',
@@ -358,15 +468,75 @@ final class MachineMoves
         ];
     }
 
+    /**
+     * Runs one step of a move in a transaction, with the jobs it queues sent
+     * to their machines only once it commits. A job the gateway refuses then
+     * is finished at once, so the move notices without waiting for the tick.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    private function step(callable $work): mixed
+    {
+        $outer = $this->queued;
+        $this->queued = [];
+        try {
+            $result = DB::transaction(fn () => DaemonJobQueue::afterCommit($work));
+            /** @var list<DaemonJob> $queued filled by send() while `$work` ran */
+            $queued = $this->queued;
+        } finally {
+            $this->queued = $outer;
+        }
+        if (! $this->settling) {
+            $this->settling = true;
+            try {
+                foreach ($queued as $job) {
+                    if ($job->refresh()->state === 'refused') {
+                        $this->jobFinished($job);
+                    }
+                }
+            } finally {
+                $this->settling = false;
+            }
+        }
+
+        return $result;
+    }
+
+    private static function lock(MachineMove $move): MachineMove
+    {
+        return MachineMove::query()->lockForUpdate()->findOrFail($move->id);
+    }
+
+    /**
+     * @param  array<string, mixed>  $job
+     *
+     * @throws RuntimeException
+     */
+    private function send(Machine $machine, User $user, string $kind, array $job, ?string $service, int $timeout = 300): DaemonJob
+    {
+        $record = $this->queue->queue($machine, $user, $kind, $job, $service, $timeout);
+        $this->queued[] = $record;
+
+        return $record;
+    }
+
     private function advance(MachineMove $move): void
     {
-        DB::transaction(function () use ($move) {
+        $this->step(function () use ($move) {
             $move = MachineMove::query()->lockForUpdate()->find($move->id);
-            if ($move === null || ! in_array($move->state, ['copying', 'switching'], true)) {
+            if ($move === null || ! in_array($move->state, self::WORKING, true)) {
                 return;
             }
             $user = $move->user ?? $move->workspace->owner;
             if ($user === null) {
+                return;
+            }
+            if ($move->state === 'rolling_back') {
+                $this->advanceRollback($move, $user);
+
                 return;
             }
             if ($move->receiver_state === 'failed') {
@@ -376,7 +546,7 @@ final class MachineMoves
             }
             if ($move->round === 2 && ($stops = $this->stops($move)) !== 'done') {
                 if ($stops === 'failed') {
-                    $move->forceFill(['state' => 'failed', 'error' => self::say('Some of :from’s apps couldn’t be stopped for the final copy. Roll back to start them again.', ['from' => $move->from->name])])->save();
+                    $move->forceFill(['state' => 'failed', 'error' => self::say('Some of :from’s apps couldn’t be stopped for the final copy. Try again, or roll back to start them again.', ['from' => $move->from->name])])->save();
                 }
 
                 return;
@@ -399,7 +569,7 @@ final class MachineMoves
         foreach ($entries as $i => $entry) {
             if ($entry['state'] === 'opening') {
                 $job = $entry['job'] === null ? null : DaemonJob::query()->find($entry['job']);
-                if ($job !== null && in_array($job->state, ['queued', 'running'], true)) {
+                if ($job !== null && $job->isActive() && ! $job->isStale()) {
                     return;
                 }
                 $entries[$i] = $job?->state === 'succeeded'
@@ -411,7 +581,7 @@ final class MachineMoves
             if ($entry['state'] === 'waiting') {
                 try {
                     [$port, $proto] = explode('/', $entry['rule']);
-                    $job = $this->queue->queue($move->to, $user, 'firewall_rule', MachineFirewallController::job('open', (int) $port, $proto), null, 120);
+                    $job = $this->send($move->to, $user, 'firewall_rule', MachineFirewallController::job('open', (int) $port, $proto), null, 120);
                     $entries[$i] = ['state' => 'opening', 'job' => $job->id] + $entry;
                     Activity::record($move->workspace_id, 'machine.firewall', $move->to->name, $move->to, $user, ['action' => 'open', 'port' => $entry['rule']]);
                 } catch (RuntimeException $e) {
@@ -435,11 +605,11 @@ final class MachineMoves
             return true;
         }
         $job = $tunnel['job'] === null ? null : DaemonJob::query()->find($tunnel['job']);
-        if ($job !== null && in_array($job->state, ['queued', 'running'], true)) {
+        if ($job !== null && $job->isActive() && ! $job->isStale()) {
             return false;
         }
         if ($tunnel['state'] !== 'pending' && $job?->state !== 'succeeded') {
-            $move->forceFill(['state' => 'failed', 'error' => self::say('The Cloudflare Tunnel couldn’t be moved: :error', ['error' => (string) ($job?->error['message'] ?? self::say('the job is gone'))])])->save();
+            $move->forceFill(['state' => 'failed', 'error' => self::say('The Cloudflare Tunnel couldn’t be moved: :error', ['error' => (string) ($job?->error['message'] ?? self::say('the job didn’t finish'))])])->save();
 
             return false;
         }
@@ -450,7 +620,7 @@ final class MachineMoves
                 'starting' => [$move->from, ['type' => 'tunnel', 'action' => 'down'], 'stopping_source'],
                 default => [null, null, 'moved'],
             };
-            $id = $machine === null || $step === null ? null : $this->queue->queue($machine, $user, CloudflareTunnel::KIND, $step, null, 600)->id;
+            $id = $machine === null || $step === null ? null : $this->send($machine, $user, CloudflareTunnel::KIND, $step, null, 600)->id;
             $move->forceFill(['tunnel' => ['state' => $next, 'job' => $id]])->save();
         } catch (RuntimeException $e) {
             $move->forceFill(['state' => 'failed', 'error' => $e->getMessage()])->save();
@@ -483,7 +653,7 @@ final class MachineMoves
     {
         if ($copy->state === 'waiting' && $move->receiver_state === 'ready') {
             try {
-                $job = $this->queue->queue($move->from, $user, 'backup_to', [
+                $job = $this->send($move->from, $user, 'backup_to', [
                     'type' => 'backup_to',
                     'service' => self::keyOf($move->from, $copy->container) ?? $copy->service,
                     'reason' => 'move',
@@ -505,7 +675,7 @@ final class MachineMoves
                 return;
             }
             try {
-                $job = $this->queue->queue($move->to, $user, 'restore', [
+                $job = $this->send($move->to, $user, 'restore', [
                     'type' => 'restore',
                     'service' => $key,
                     'snapshot' => $copy->snapshot,
@@ -548,12 +718,331 @@ final class MachineMoves
             if (! $this->advanceTunnel($move, $user)) {
                 return;
             }
-            $move->forceFill(['state' => 'switched', 'switched_at' => now()])->save();
+            $move->forceFill(['state' => 'switched', 'switched_at' => now(), 'handover' => $this->handOver($move)])->save();
             $this->revoke($move, $user);
         }
     }
 
-    private function deploy(MachineMove $move, MachineMoveApp $app, User $user, bool $withDomains, bool $rollingBack = false): void
+    /**
+     * One pass of a rollback. Done once every container the switch stopped
+     * has started, the tunnel is back on the source, and no app on the
+     * destination is still between deploys. A source that can't be reached
+     * is tried again on every pass; a start the source tried and failed is
+     * reported, not tried forever.
+     */
+    private function advanceRollback(MachineMove $move, User $user): void
+    {
+        $done = true;
+        $problems = [];
+        $offline = $this->queue->unavailable($move->from);
+
+        $stopped = $move->stopped ?? [];
+        foreach ($stopped as $i => $entry) {
+            $job = ($entry['start'] ?? null) === null ? null : DaemonJob::query()->find($entry['start']);
+            if ($job?->state === 'succeeded' || ($entry['error'] ?? null) !== null) {
+                continue;
+            }
+            if ($job !== null && $job->isActive() && ! $job->isStale()) {
+                $done = false;
+
+                continue;
+            }
+            if ($job?->state === 'failed') {
+                $stopped[$i]['error'] = mb_substr((string) ($job->error['message'] ?? self::say('It didn’t start.')), 0, 500);
+
+                continue;
+            }
+            $done = false;
+            if ($offline !== null) {
+                continue;
+            }
+            try {
+                $stopped[$i]['start'] = $this->send($move->from, $user, 'service_action', ['type' => 'service_action', 'service' => $entry['key'], 'action' => 'start'], $entry['key'])->id;
+            } catch (RuntimeException $e) {
+                $problems[] = $e->getMessage();
+            }
+        }
+        $move->forceFill(['stopped' => $stopped])->save();
+
+        if (! $this->tunnelBack($move, $user, $offline)) {
+            $done = false;
+        }
+
+        foreach ($move->apps as $app) {
+            if (in_array($app->state, ['deploying_domains', 'removing_domains'], true)) {
+                // A deploy still on its way finishes first, so it can't take the domains back after.
+                $done = false;
+            } elseif ($app->state === 'switched' || ($app->state === 'failed' && $app->deploy_job_id !== null)) {
+                $this->removeDomains($move, $app, $user);
+                $done = $done && $app->state !== 'removing_domains';
+            }
+        }
+
+        if ($offline !== null && ! $done) {
+            $problems[] = self::say(':from is offline. Its apps are started once it’s back.', ['from' => $move->from->name]);
+        }
+        $failed = array_values(array_filter(array_map(fn (array $s) => ($s['error'] ?? null) === null ? null : $s['key'].': '.$s['error'], $stopped)));
+        if ($failed !== []) {
+            $problems[] = self::say('These didn’t start on :from, so start them from their pages: :list', ['from' => $move->from->name, 'list' => implode('; ', $failed)]);
+        }
+        $problems = [...$problems, ...$move->apps->pluck('error')->filter()->all()];
+        $error = $problems === [] ? null : mb_substr(implode(' ', array_unique($problems)), 0, 2000);
+
+        $move->forceFill($done
+            ? ['state' => 'rolled_back', 'finished_at' => now(), 'error' => $error]
+            : ['error' => $error])->save();
+        if ($done) {
+            $this->revoke($move, $user);
+        }
+    }
+
+    /** Puts the tunnel back on the source: started there first, then stopped on the destination. True once it's back. */
+    private function tunnelBack(MachineMove $move, User $user, ?string $offline): bool
+    {
+        $tunnel = $move->tunnel;
+        if (! in_array($tunnel['state'] ?? null, ['starting', 'stopping_source', 'moved', 'returning'], true)) {
+            return true;
+        }
+        $job = $tunnel['job'] === null ? null : DaemonJob::query()->find($tunnel['job']);
+        if ($tunnel['state'] === 'returning' && $job !== null && $job->isActive() && ! $job->isStale()) {
+            return false;
+        }
+        if ($tunnel['state'] === 'returning' && $job?->state === 'succeeded') {
+            try {
+                $this->send($move->to, $user, CloudflareTunnel::KIND, ['type' => 'tunnel', 'action' => 'down'], null, 600);
+            } catch (RuntimeException) {
+                // The destination stops serving it once it's removed or the token changes.
+            }
+            $move->forceFill(['tunnel' => ['state' => 'returned', 'job' => null]])->save();
+
+            return true;
+        }
+        if ($tunnel['state'] === 'returning' && $job?->state === 'failed') {
+            $move->forceFill(['tunnel' => ['state' => 'returned', 'job' => null], 'error' => self::say('The Cloudflare Tunnel didn’t start on :from: :error', ['from' => $move->from->name, 'error' => (string) ($job->error['message'] ?? '')])])->save();
+
+            return true;
+        }
+
+        $token = self::tunnelToken($move->from) ?? self::tunnelToken($move->to);
+        if ($token === null) {
+            $move->forceFill(['tunnel' => ['state' => 'returned', 'job' => null]])->save();
+
+            return true;
+        }
+        if ($offline !== null) {
+            return false;
+        }
+        try {
+            $id = $this->send($move->from, $user, CloudflareTunnel::KIND, ['type' => 'tunnel', 'action' => 'up', 'token' => $token], null, 600)->id;
+            $move->forceFill(['tunnel' => ['state' => 'returning', 'job' => $id]])->save();
+        } catch (RuntimeException) {
+            // Tried again on the next pass.
+        }
+
+        return false;
+    }
+
+    /**
+     * Deploys the app on the destination again without its domains. Its DNS
+     * records go back to the source once that's finished, before the
+     * destination's own record keeping would let go of them.
+     */
+    private function removeDomains(MachineMove $move, MachineMoveApp $app, User $user): void
+    {
+        $spec = Deploys::lastDeploy($move->to, $app->name)?->command['job'] ?? Deploys::lastDeploy($move->from, $app->name)?->command['job'] ?? null;
+        if (! is_array($spec) || $this->queue->unavailable($move->to) !== null) {
+            $this->domainsRemoved($app, is_array($spec)
+                ? self::say('Its domains are still on :to, which is offline. Remove them there.', ['to' => $move->to->name])
+                : null);
+
+            return;
+        }
+        $spec['domains'] = [];
+        unset($spec['snapshot_before'], $spec['snapshot_also']);
+
+        try {
+            $job = $this->queue->deploy($move->to, $user, $spec);
+            $this->queued[] = $job;
+            $app->forceFill(['state' => 'removing_domains', 'deploy_job_id' => $job->id, 'error' => null])->save();
+        } catch (RuntimeException $e) {
+            $this->domainsRemoved($app, $e->getMessage());
+        }
+    }
+
+    /** The app is back to serving its domains from the source, with its Cloudflare records pointed there. */
+    private function domainsRemoved(MachineMoveApp $app, ?string $error): void
+    {
+        $app->forceFill(['state' => 'rolled_back', 'error' => $error])->save();
+        $move = $app->move;
+        $domains = Deploys::lastDeploy($move->from, $app->name)?->command['job']['domains'] ?? [];
+        DB::afterCommit(function () use ($move, $app, $domains) {
+            if ((array) $domains === [] || ! $this->dns->connected($move->workspace_id)) {
+                return;
+            }
+            try {
+                $this->dns->point($move->from, $app->name, (array) $domains, null, $move->user);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
+    }
+
+    /**
+     * Removes what a cancelled move deployed on the destination, once each
+     * deploy has ended and the destination has reported what it runs since.
+     */
+    private function cleanUp(MachineMove $move): void
+    {
+        $this->step(function () use ($move) {
+            $move = MachineMove::query()->lockForUpdate()->find($move->id);
+            if ($move === null || $move->state !== 'cancelled') {
+                return;
+            }
+            $user = $move->user ?? $move->workspace->owner;
+            if ($user === null) {
+                return;
+            }
+            $to = $move->to;
+            foreach ($move->apps as $app) {
+                if ($app->state !== 'removing') {
+                    continue;
+                }
+                $job = $app->deploy_job_id === null ? null : DaemonJob::query()->find($app->deploy_job_id);
+                if ($job !== null && $job->isActive() && ! $job->isStale()) {
+                    continue;
+                }
+                $since = $job->finished_at ?? $job?->updated_at;
+                if ($since !== null && ($to->inventory_scanned_at === null || $to->inventory_scanned_at->lt($since))) {
+                    $this->queue->rescan($to, $user);
+
+                    continue;
+                }
+                if (($reason = $this->queue->unavailable($to)) !== null) {
+                    $app->forceFill(['error' => $reason])->save();
+
+                    continue;
+                }
+
+                $containers = array_values(array_filter(Placement::containers($to, $app->name), fn (array $s) => is_string($s['key'] ?? null) && ($s['details']['managed'] ?? null) === 'true'));
+                usort($containers, fn (array $a, array $b) => AppReleases::retired($to, $b) <=> AppReleases::retired($to, $a));
+                try {
+                    foreach ($containers as $i => $container) {
+                        // The data goes with the last of them: it's the copy this move made.
+                        $this->send($to, $user, 'service_remove', [
+                            'type' => 'service_remove',
+                            'service' => $container['key'],
+                            'delete_data' => $i === count($containers) - 1,
+                            'delete_adopted_volumes' => false,
+                        ], $container['key']);
+                    }
+                    $app->forceFill(['state' => 'removed', 'error' => null])->save();
+                } catch (RuntimeException $e) {
+                    $app->forceFill(['error' => $e->getMessage()])->save();
+                }
+            }
+        });
+    }
+
+    /**
+     * Stops the source's apps answering pushes while they switch over, so a
+     * push can't start them again there. What each was set to is kept, for
+     * the destination at the switch-over or the source on a rollback.
+     *
+     * @return array{state: string, apps: array<string, bool>, hooks: list<int>, docker_hub: list<int>}
+     */
+    private function holdPushes(MachineMove $move): array
+    {
+        $from = $move->from;
+        $settings = $from->app_settings ?? [];
+        $apps = [];
+        foreach ($move->apps as $app) {
+            $apps[$app->name] = (bool) ($settings[$app->name]['deploy_on_push'] ?? false);
+            if ($apps[$app->name]) {
+                $settings[$app->name]['deploy_on_push'] = false;
+            }
+        }
+        $from->forceFill(['app_settings' => $settings])->save();
+
+        return ['state' => 'held', 'apps' => $apps, 'hooks' => [], 'docker_hub' => []];
+    }
+
+    /**
+     * The apps now live on the destination: their settings, deploys on push
+     * and deploy hooks go with them, so a push deploys where they run.
+     *
+     * @return array{state: string, apps: array<string, bool>, hooks: list<int>, docker_hub: list<int>}|null
+     */
+    private function handOver(MachineMove $move): ?array
+    {
+        $handover = $move->handover;
+        if ($handover === null || $handover['state'] !== 'held') {
+            return $handover;
+        }
+        [$from, $to] = [$move->from, $move->to];
+        $source = $from->app_settings ?? [];
+        $target = $to->app_settings ?? [];
+        foreach ($handover['apps'] as $app => $push) {
+            $target[$app] = [...($target[$app] ?? []), ...($source[$app] ?? []), 'deploy_on_push' => $push];
+        }
+        $to->forceFill(['app_settings' => $target])->save();
+
+        foreach ([AppDeployHook::class => 'hooks', DockerHubApp::class => 'docker_hub'] as $model => $key) {
+            foreach ($model::query()->where('machine_id', $from->id)->whereIn('service', array_keys($handover['apps']))->get() as $row) {
+                if (! $model::query()->where('machine_id', $to->id)->where('service', $row->service)->exists()) {
+                    $row->forceFill(['machine_id' => $to->id])->save();
+                    $handover[$key][] = $row->id;
+                }
+            }
+        }
+
+        return ['state' => 'handed'] + $handover;
+    }
+
+    /** A rollback: deploys on push and deploy hooks answer on the source again, as they did before the switch-over. */
+    private function giveBackPushes(MachineMove $move): void
+    {
+        $handover = $move->handover;
+        if ($handover === null || $handover['state'] === 'returned') {
+            return;
+        }
+        [$from, $to] = [$move->from, $move->to];
+        $source = $from->app_settings ?? [];
+        foreach ($handover['apps'] as $app => $push) {
+            if ($push) {
+                $source[$app] = [...($source[$app] ?? []), 'deploy_on_push' => true];
+            }
+        }
+        $from->forceFill(['app_settings' => $source])->save();
+
+        if ($handover['state'] === 'handed') {
+            $target = $to->app_settings ?? [];
+            foreach (array_keys($handover['apps']) as $app) {
+                if (isset($target[$app])) {
+                    $target[$app]['deploy_on_push'] = false;
+                }
+            }
+            $to->forceFill(['app_settings' => $target])->save();
+            AppDeployHook::query()->whereKey($handover['hooks'])->where('machine_id', $to->id)->update(['machine_id' => $from->id]);
+            DockerHubApp::query()->whereKey($handover['docker_hub'])->where('machine_id', $to->id)->update(['machine_id' => $from->id]);
+        }
+        $move->forceFill(['handover' => ['state' => 'returned'] + $handover])->save();
+    }
+
+    /** A move that failed stopping the source: stops that didn't go through are sent again. */
+    private function stopAgain(MachineMove $move, User $user): void
+    {
+        $stopped = $move->stopped ?? [];
+        foreach ($stopped as $i => $entry) {
+            $job = $entry['job'] === null ? null : DaemonJob::query()->find($entry['job']);
+            if ($job?->state === 'succeeded' || ($job !== null && $job->isActive() && ! $job->isStale())) {
+                continue;
+            }
+            $stopped[$i]['job'] = $this->send($move->from, $user, 'service_action', ['type' => 'service_action', 'service' => $entry['key'], 'action' => 'stop'], $entry['key'])->id;
+        }
+        $move->forceFill(['stopped' => $stopped])->save();
+    }
+
+    private function deploy(MachineMove $move, MachineMoveApp $app, User $user, bool $withDomains): void
     {
         $spec = Deploys::lastDeploy($move->from, $app->name)?->command['job'] ?? null;
         if (! is_array($spec)) {
@@ -568,13 +1057,10 @@ final class MachineMoves
 
         try {
             $job = $this->queue->deploy($move->to, $user, $spec);
-            if (! $rollingBack) {
-                $app->forceFill(['state' => $withDomains ? 'deploying_domains' : 'deploying', 'deploy_job_id' => $job->id, 'error' => null])->save();
-            }
+            $this->queued[] = $job;
+            $app->forceFill(['state' => $withDomains ? 'deploying_domains' : 'deploying', 'deploy_job_id' => $job->id, 'error' => null])->save();
         } catch (RuntimeException $e) {
-            if (! $rollingBack) {
-                $app->forceFill(['state' => 'failed', 'error' => $e->getMessage()])->save();
-            }
+            $app->forceFill(['state' => 'failed', 'error' => $e->getMessage()])->save();
         }
     }
 
@@ -584,7 +1070,7 @@ final class MachineMoves
         $move->forceFill(['private_key' => $pair['private'], 'public_key' => $pair['public'], 'host_key' => null, 'receiver_state' => 'setting_up'])->save();
 
         try {
-            $job = $this->queue->queue($move->to, $user, 'backup_receiver', [
+            $job = $this->send($move->to, $user, 'backup_receiver', [
                 'type' => 'backup_receiver',
                 'public_keys' => [...self::otherKeys($move), $pair['public']],
             ], null, 120);
@@ -601,7 +1087,7 @@ final class MachineMoves
             return;
         }
         try {
-            $this->queue->queue($move->to, $user, 'backup_receiver', [
+            $this->send($move->to, $user, 'backup_receiver', [
                 'type' => 'backup_receiver',
                 'public_keys' => self::otherKeys($move),
             ], null, 120);
@@ -675,23 +1161,27 @@ final class MachineMoves
         return null;
     }
 
-    /** 'done', 'waiting' or 'failed': the source's apps stopping for the final copy. */
+    /**
+     * 'done', 'waiting' or 'failed': the source's apps stopping for the final
+     * copy. A stop the source never answered counts as failed once it's
+     * stale, so a source that drops mid-switch doesn't hold the move forever.
+     */
     private function stops(MachineMove $move): string
     {
-        $states = DaemonJob::query()->whereKey(array_column($move->stopped ?? [], 'job'))->pluck('state')->all();
-        if (count($states) < count($move->stopped ?? [])) {
-            return 'failed';
-        }
-        foreach ($states as $state) {
-            if (in_array($state, ['queued', 'running'], true)) {
-                return 'waiting';
+        $waiting = false;
+        foreach ($move->stopped ?? [] as $entry) {
+            $job = $entry['job'] === null ? null : DaemonJob::query()->find($entry['job']);
+            if ($job === null) {
+                return 'failed';
             }
-            if ($state !== 'succeeded') {
+            if ($job->isActive() && ! $job->isStale()) {
+                $waiting = true;
+            } elseif ($job->state !== 'succeeded') {
                 return 'failed';
             }
         }
 
-        return 'done';
+        return $waiting ? 'waiting' : 'done';
     }
 
     /** @return list<array{0: string, 1: int}> job ids the move waits on, with their timeouts */
@@ -702,7 +1192,7 @@ final class MachineMoves
             $ids[] = [$move->receiver_job_id, 120];
         }
         foreach ($move->apps as $app) {
-            if (in_array($app->state, ['deploying', 'deploying_domains'], true) && $app->deploy_job_id !== null) {
+            if (in_array($app->state, ['deploying', 'deploying_domains', 'removing_domains'], true) && $app->deploy_job_id !== null) {
                 $ids[] = [$app->deploy_job_id, DaemonJobQueue::DEPLOY_TIMEOUT_SECS];
             }
             foreach ($app->copies as $copy) {
@@ -722,6 +1212,9 @@ final class MachineMoves
     {
         MachineMove::query()->where('receiver_job_id', $id)->where('receiver_state', 'setting_up')->update(['receiver_state' => 'failed', 'error' => $error]);
         MachineMoveApp::query()->where('deploy_job_id', $id)->whereIn('state', ['deploying', 'deploying_domains'])->update(['state' => 'failed', 'error' => $error]);
+        foreach (MachineMoveApp::query()->where('deploy_job_id', $id)->where('state', 'removing_domains')->get() as $app) {
+            $this->domainsRemoved($app, $error);
+        }
         MachineMoveCopy::query()->where('backup_job_id', $id)->where('state', 'sending')->update(['state' => 'failed', 'error' => $error]);
         MachineMoveCopy::query()->where('restore_job_id', $id)->where('state', 'restoring')->update(['state' => 'failed', 'error' => $error]);
     }
