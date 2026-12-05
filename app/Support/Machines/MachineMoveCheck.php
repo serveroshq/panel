@@ -76,13 +76,12 @@ final class MachineMoveCheck
 
         $warnings = [...$warnings, ...self::capacity($from, $to)];
 
-        $tunnel = MachineMoves::tunnelToken($from) !== null && CloudflareTunnel::active($from);
+        // The panel keeps no tunnel token, so the switch-over asks for it.
+        $tunnel = CloudflareTunnel::active($from);
         if ($tunnel && CloudflareTunnel::supported($to)) {
-            $warnings[] = self::say('At the switch-over, :from’s Cloudflare Tunnel moves to :to, so the domains need no DNS change.', ['from' => $from->name, 'to' => $to->name]);
+            $warnings[] = self::say('At the switch-over, :from’s Cloudflare Tunnel moves to :to with its token, which you paste then, so the domains need no DNS change.', ['from' => $from->name, 'to' => $to->name]);
         } elseif ($tunnel) {
             $blocking[] = self::say(':to’s daemon can’t run :from’s Cloudflare Tunnel yet. It updates itself, or run “sudo serverosd update” on it.', ['to' => $to->name, 'from' => $from->name]);
-        } elseif (CloudflareTunnel::active($from)) {
-            $warnings[] = self::say(':from’s Cloudflare Tunnel was set up outside ServerOS, so it doesn’t move. Point its routes at :to yourself.', ['from' => $from->name, 'to' => $to->name]);
         }
 
         if (($ports = MachineFile::openedPorts($from)) !== []) {

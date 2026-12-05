@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $source
  * @property string $state
  * @property string|null $deploy_job_id
+ * @property array{jobs: list<string>, tries: int, complete: bool}|null $removals
  * @property string|null $error
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -25,6 +26,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['name', 'source', 'state'])]
 class MachineMoveApp extends Model
 {
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['removals' => 'array'];
+    }
+
     /** @return BelongsTo<MachineMove, $this> */
     public function move(): BelongsTo
     {

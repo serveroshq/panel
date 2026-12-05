@@ -227,7 +227,8 @@ class MachineServerController extends Controller
         if (ServerOperations::busy($machine)) {
             throw ValidationException::withMessages(['confirm' => __('Something else is changing this server. Wait for it to finish.')]);
         }
-        if (! ($data['keep'] ?? false) && ($moving = MachineMoves::blocksRemoval($machine)) !== null) {
+        // Keeping the panel's record still deletes the server itself.
+        if (($moving = MachineMoves::blocksRemoval($machine)) !== null) {
             throw ValidationException::withMessages(['confirm' => $moving]);
         }
 

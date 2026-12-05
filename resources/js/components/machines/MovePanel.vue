@@ -25,6 +25,7 @@ export type Move = {
     stopped: number;
     firewall: { rule: string; state: string; error: string | null }[];
     tunnel: string | null;
+    asksTunnelToken: boolean;
     apps: {
         name: string;
         state: string;
@@ -61,6 +62,8 @@ const current = ref<Move | null>(props.move);
 const busy = ref(false);
 const problem = ref<string | null>(null);
 const confirming = ref<'start' | Step | null>(null);
+// The source's Cloudflare Tunnel token, asked for at the switch-over.
+const tunnelToken = ref('');
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const options = computed<SelectMenuOption<number>[]>(() =>
@@ -205,9 +208,12 @@ function step(name: Step): Promise<void> {
             workspacePath(
                 `/machines/${props.machineId}/moves/${move.id}/${name}`,
             ),
-            {},
+            name === 'switch' && move.asksTunnelToken
+                ? { tunnel_token: tunnelToken.value }
+                : {},
         )) as Move;
         confirming.value = null;
+        tunnelToken.value = '';
     });
 }
 
@@ -506,6 +512,29 @@ onBeforeUnmount(() => clearTimeout(timer));
                     )
                 }}
             </p>
+            <template v-if="confirming === 'switch' && current.asksTunnelToken">
+                <p class="text-(--ds-text-muted)">
+                    {{
+                        $t(
+                            'Paste the token of :from’s Cloudflare Tunnel, so the tunnel moves with the apps.',
+                            { from: current.from.name },
+                        )
+                    }}
+                </p>
+                <label class="dash-field max-w-md">
+                    <span class="sr-only">{{ $t('Tunnel token') }}</span>
+                    <input
+                        v-model="tunnelToken"
+                        type="password"
+                        autocomplete="off"
+                        spellcheck="false"
+                        :placeholder="
+                            $t('eyJhIjoi… or the whole install command')
+                        "
+                        :disabled="busy"
+                    />
+                </label>
+            </template>
             <p v-if="confirming === 'rollback'" class="text-(--ds-text-muted)">
                 {{
                     $t(
@@ -572,7 +601,12 @@ onBeforeUnmount(() => clearTimeout(timer));
                     <AppButton
                         size="sm"
                         variant="primary"
-                        :disabled="busy"
+                        :disabled="
+                            busy ||
+                            (confirming === 'switch' &&
+                                current.asksTunnelToken &&
+                                tunnelToken.trim() === '')
+                        "
                         @click="step(confirming as Step)"
                     >
                         {{

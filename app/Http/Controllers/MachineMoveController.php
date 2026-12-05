@@ -8,6 +8,7 @@ use App\Models\MachineMove;
 use App\Models\Workspace;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
+use App\Support\Machines\CloudflareTunnel;
 use App\Support\Machines\MachineFile;
 use App\Support\Machines\MachineMoveCheck;
 use App\Support\Machines\MachineMoves;
@@ -70,7 +71,11 @@ class MachineMoveController extends Controller
     #[Audited]
     public function switchOver(Request $request, Workspace $workspace, Machine $machine, string $move, MachineMoves $moves): JsonResponse
     {
-        return $this->act($this->move($workspace, $machine, $move), fn (MachineMove $m) => $moves->switchOver($m, $request->user()));
+        $found = $this->move($workspace, $machine, $move);
+        // The source's Cloudflare Tunnel token, when it has one to move.
+        $token = $request->validate(['tunnel_token' => ['nullable', 'string', 'max:4096']])['tunnel_token'] ?? null;
+
+        return $this->act($found, fn (MachineMove $m) => $moves->switchOver($m, $request->user(), is_string($token) ? CloudflareTunnel::tokenFrom($token) : null));
     }
 
     #[Audited]

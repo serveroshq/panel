@@ -31,7 +31,8 @@ return new class extends Migration
             $table->text('private_key')->nullable();
             $table->text('public_key')->nullable();
             $table->string('host_key', 1000)->nullable();
-            // setting_up, ready, failed or revoked
+            // setting_up, ready, failed, revoking or revoked: revoked only
+            // once the destination has confirmed the key is gone
             $table->string('receiver_state', 20)->nullable();
             $table->uuid('receiver_job_id')->nullable()->index();
             // Source containers stopped for the switch-over, recorded before
@@ -44,8 +45,13 @@ return new class extends Migration
             $table->json('handover')->nullable();
             // Ports ServerOS opened on the source, opened on the destination too: [{rule, state, job, error}]
             $table->json('firewall')->nullable();
-            // The source's Cloudflare Tunnel, moved at the switch-over: {state, job}
+            // The source's Cloudflare Tunnel, moved at the switch-over and
+            // back on a rollback: {state, job, tries, error}
             $table->json('tunnel')->nullable();
+            // The tunnel's token, pasted at the switch-over. The panel keeps
+            // no tunnel token once its job is done, so the move keeps this
+            // one, encrypted, only until it's over.
+            $table->text('tunnel_token')->nullable();
             $table->timestamp('switched_at')->nullable();
             $table->timestamp('finished_at')->nullable();
             $table->timestamps();
@@ -62,6 +68,8 @@ return new class extends Migration
             // removing then removed
             $table->string('state', 20);
             $table->uuid('deploy_job_id')->nullable()->index();
+            // On a cancel, the jobs removing it from the destination: {jobs: [id], tries, complete}
+            $table->json('removals')->nullable();
             $table->text('error')->nullable();
             $table->timestamps();
             $table->unique(['machine_move_id', 'name']);

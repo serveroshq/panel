@@ -29,7 +29,8 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property list<array{key: string, job: string|null, start?: string|null, error?: string|null}>|null $stopped
  * @property array{state: string, apps: array<string, bool>, hooks: list<int>, docker_hub: list<int>}|null $handover
  * @property list<array{rule: string, state: string, job: string|null, error: string|null}>|null $firewall
- * @property array{state: string, job: string|null}|null $tunnel
+ * @property array{state: string, job: string|null, tries?: int, error?: string}|null $tunnel
+ * @property string|null $tunnel_token
  * @property CarbonImmutable|null $switched_at
  * @property CarbonImmutable|null $finished_at
  * @property CarbonImmutable|null $created_at
@@ -42,7 +43,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property-read Collection<int, MachineMoveCopy> $copies
  */
 #[Fillable(['workspace_id', 'from_machine_id', 'to_machine_id', 'user_id', 'state'])]
-#[Hidden(['private_key'])]
+#[Hidden(['private_key', 'tunnel_token'])]
 class MachineMove extends Model
 {
     /** States a machine can't start another move from, or be removed in. */
@@ -54,6 +55,10 @@ class MachineMove extends Model
         // from a machine, even when two starts race past every check.
         static::saving(function (MachineMove $move) {
             $move->active_from = $move->isActive() ? $move->from_machine_id : null;
+            // The tunnel's token is kept only while the move may still need it.
+            if (! $move->isActive()) {
+                $move->tunnel_token = null;
+            }
         });
     }
 
@@ -62,6 +67,7 @@ class MachineMove extends Model
     {
         return [
             'private_key' => 'encrypted',
+            'tunnel_token' => 'encrypted',
             'stopped' => 'array',
             'handover' => 'array',
             'firewall' => 'array',

@@ -17,6 +17,7 @@ use App\Support\Activity\ActivityLine;
 use App\Support\Backups\BackupReceivers;
 use App\Support\Backups\ReceiverKey;
 use App\Support\DaemonGatewayClient;
+use App\Support\DaemonJobQueue;
 use App\Support\Integrations\Cloudflare\CloudflareDns;
 use App\Support\Machines\MachineMoves;
 use Carbon\CarbonImmutable;
@@ -398,8 +399,12 @@ test('switching over stops the source’s writers, copies the data again and giv
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
     }
-    expect($move->refresh())->state->toBe('switched')->receiver_state->toBe('revoked')
-        ->and(collect(moveJobs($to, 'backup_receiver'))->last()->command['job']['public_keys'])->toBe([]);
+    // The key is taken off, and counts as gone once the destination says so.
+    $revoke = collect(moveJobs($to, 'backup_receiver'))->last();
+    expect($move->refresh())->state->toBe('switched')->receiver_state->toBe('revoking')
+        ->and($revoke->command['job']['public_keys'])->toBe([]);
+    finishMoveJob($revoke);
+    expect($move->refresh()->receiver_state)->toBe('revoked');
 
     $shown = $this->actingAs($workspace->owner)->getJson($url.'/moves/'.$move->id)->json();
     expect($shown['domains'])->toBe(['shop.example.com'])
@@ -493,7 +498,7 @@ test('cancelling takes the key back and removes what the move deployed on the de
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/cancel')->assertOk()->assertJsonPath('state', 'cancelled');
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertConflict();
 
-    expect($move->refresh()->receiver_state)->toBe('revoked')
+    expect($move->refresh()->receiver_state)->toBe('revoking')
         ->and(collect(moveJobs($to, 'backup_receiver'))->last()->command['job']['public_keys'])->toBe([])
         ->and(MachineMoves::active($from))->toBeNull()
         ->and($move->apps->pluck('state')->all())->toBe(['removing', 'removing']);
@@ -513,7 +518,46 @@ test('cancelling takes the key back and removes what the move deployed on the de
     expect(array_map(fn (DaemonJob $j) => [$j->command['job']['service'], $j->command['job']['delete_data']], $removes))
         ->toBe([['docker:web2', true], ['docker:pg2', true]])
         ->and(moveJobs($from, 'service_remove'))->toBe([])
-        ->and($move->refresh()->apps->pluck('state')->all())->toBe(['removed', 'removed']);
+        ->and($move->refresh()->apps->pluck('state')->all())->toBe(['removing', 'removing']);
+
+    // Removed once the destination says each removal went through.
+    foreach ($removes as $remove) {
+        finishMoveJob($remove);
+    }
+    expect($move->refresh()->apps->pluck('state')->all())->toBe(['removed', 'removed']);
+});
+
+test('a removal the destination fails is tried again after its next scan, then left to the user', function () {
+    fakeMoveKeys();
+    [$workspace, $from, $to, $url] = moveSetup();
+    $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
+    $move = MachineMove::query()->sole();
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/cancel')->assertOk();
+    foreach (moveJobs($to, 'deploy') as $deploy) {
+        finishMoveJob($deploy);
+    }
+    destinationRuns($to);
+    // A minute later the destination reports what it runs.
+    $scan = function () use ($to) {
+        $this->travel(1)->minutes();
+        $to->forceFill(['inventory_scanned_at' => now(), 'last_seen_at' => now()])->save();
+        app(MachineMoves::class)->tick(CarbonImmutable::now());
+    };
+    $shop = fn () => MachineMoveApp::query()->where('name', 'shop')->sole();
+    $removesOf = fn () => array_values(array_filter(moveJobs($to, 'service_remove'), fn (DaemonJob $j) => $j->command['job']['service'] === 'docker:web2'));
+    $scan();
+
+    foreach (range(1, 3) as $try) {
+        expect($removesOf())->toHaveCount($try);
+        $this->travel(1)->minutes();
+        finishMoveJob($removesOf()[$try - 1], 'failed', error: 'device or resource busy');
+        // Not removed: it waits for the destination to say what's left, then tries again.
+        expect($shop()->state)->toBe($try < 3 ? 'removing' : 'failed');
+        $scan();
+    }
+
+    expect($removesOf())->toHaveCount(3)
+        ->and($shop()->error)->toBe('shop couldn’t be removed from new-box: device or resource busy Remove it from new-box’s page.');
 });
 
 test('a move keeps the destination’s other receiver keys, and is only seen from its own workspace', function () {
@@ -560,20 +604,36 @@ test('ports ServerOS opened on the source are opened on the destination before t
         ->and(MachineMoves::present($move)['firewall'])->toBe([['rule' => '8080/tcp', 'state' => 'opened', 'error' => null]]);
 });
 
-test('a Cloudflare Tunnel moves at the switch-over, so DNS needn’t change, and goes back on a rollback', function () {
-    $withTunnel = function (Machine $from) {
-        $from->forceFill(['tunnel' => ['provider' => 'cloudflare', 'tunnel_id' => MOVE_TUNNEL_ID, 'state' => 'connected', 'plain_http' => true, 'since' => now()->toIso8601String()]])->save();
-        pastJob($from, 'tunnel', ['type' => 'tunnel', 'action' => 'up', 'token' => moveTunnelToken()], 60);
-    };
+function withMoveTunnel(Machine $from): void
+{
+    $from->forceFill(['tunnel' => ['provider' => 'cloudflare', 'tunnel_id' => MOVE_TUNNEL_ID, 'state' => 'connected', 'plain_http' => true, 'since' => now()->toIso8601String()]])->save();
+    // As the gateway leaves it: the token isn't kept once the tunnel has started.
+    pastJob($from, 'tunnel', ['type' => 'tunnel', 'action' => 'up'], 60);
+}
+
+test('a Cloudflare Tunnel moves at the switch-over with the token pasted then, and goes back on a rollback', function () {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
-    $withTunnel($from);
+    withMoveTunnel($from);
     $check = $this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->json();
-    expect(implode("\n", $check['warnings']))->toContain('Cloudflare Tunnel moves to new-box')->not->toContain('Point shop.example.com')
-        ->and($this->actingAs($workspace->owner)->get($url.'/machine-file')->getContent())->toContain(MOVE_TUNNEL_ID)->not->toContain('tunnel-secret');
+    expect(implode("\n", $check['warnings']))->toContain('Cloudflare Tunnel moves to new-box with its token')->not->toContain('Point shop.example.com')
+        ->and($this->actingAs($workspace->owner)->get($url.'/machine-file')->getContent())->toContain(MOVE_TUNNEL_ID);
 
-    [$workspace, $from, $to, $url, $move] = moveToReady($withTunnel);
-    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
+    [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => withMoveTunnel($from));
+    expect(MachineMoves::present($move)['asksTunnelToken'])->toBeTrue();
+
+    // No token, or another tunnel's: nothing is stopped.
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertConflict()
+        ->assertJsonPath('error', 'Paste the token of old-box’s Cloudflare Tunnel, so the tunnel moves with the apps.');
+    $other = rtrim(strtr(base64_encode((string) json_encode(['a' => 'account', 't' => '11111111-2222-3333-4444-555555555555', 's' => 'x'])), '+/', '-_'), '=');
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => $other])->assertConflict()
+        ->assertJsonPath('error', 'That token is for another tunnel, not the one on old-box.');
+    expect(moveJobs($from, 'service_action'))->toBe([]);
+
+    // The whole install command works as well as the token.
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => 'sudo cloudflared service install '.moveTunnelToken()])->assertOk();
+    expect($move->refresh()->tunnel_token)->toBe(moveTunnelToken())
+        ->and(DB::table('machine_moves')->value('tunnel_token'))->not->toContain(moveTunnelToken());
     finishMoveJob(moveJobs($from, 'service_action')[0]);
     copyEverything($from, $to, $move);
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
@@ -590,29 +650,98 @@ test('a Cloudflare Tunnel moves at the switch-over, so DNS needn’t change, and
     $down = collect(moveJobs($from, 'tunnel'))->last();
     expect($down->command['job'])->toBe(['type' => 'tunnel', 'action' => 'down']);
     finishMoveJob($down);
-    expect($move->refresh())->state->toBe('switched')->tunnel->toEqual(['state' => 'moved', 'job' => null]);
+    expect($move->refresh())->state->toBe('switched')->tunnel->toEqual(['state' => 'moved', 'job' => null, 'tries' => 0]);
 
-    // Back on the source first, then off the destination.
+    // Back on the source first, then off the destination, which is waited for.
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk();
     $back = collect(moveJobs($from, 'tunnel'))->last();
     expect($back->command['job'])->toBe(['type' => 'tunnel', 'action' => 'up', 'token' => moveTunnelToken()])
         ->and(moveJobs($to, 'tunnel'))->toHaveCount(1);
     finishMoveJob($back);
-    expect(collect(moveJobs($to, 'tunnel'))->last()->command['job'])->toBe(['type' => 'tunnel', 'action' => 'down'])
-        ->and($move->refresh()->tunnel['state'])->toBe('returned');
+    foreach (MachineMoveApp::query()->where('state', 'removing_domains')->get() as $app) {
+        finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    $leave = collect(moveJobs($to, 'tunnel'))->last();
+    expect($leave->command['job'])->toBe(['type' => 'tunnel', 'action' => 'down'])
+        ->and($move->refresh()->tunnel['state'])->toBe('leaving');
+    foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start') as $start) {
+        finishMoveJob($start);
+    }
+    expect($move->refresh()->state)->toBe('rolling_back');
+
+    finishMoveJob($leave);
+    expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull()
+        ->and($move->tunnel['state'])->toBe('returned')
+        ->and($move->tunnel_token)->toBeNull();
 });
 
-/** Takes a ready move through the switch-over until the destination serves the domains. */
-function moveSwitched(?Closure $before = null): array
+test('a tunnel stop the destination fails is tried again, then reported, so the rollback ends', function () {
+    [$workspace, $from, $to, $url, $move] = moveSwitched(fn (Machine $from) => withMoveTunnel($from), ['tunnel_token' => moveTunnelToken()]);
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk();
+    finishMoveJob(DaemonJob::query()->where('machine_id', $from->id)->where('kind', 'tunnel')->where('state', 'queued')->sole());
+    foreach (MachineMoveApp::query()->where('state', 'removing_domains')->get() as $app) {
+        finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start') as $start) {
+        finishMoveJob($start);
+    }
+    $downs = fn () => array_values(array_filter(moveJobs($to, 'tunnel'), fn (DaemonJob $j) => $j->command['job']['action'] === 'down'));
+
+    foreach (range(1, 3) as $try) {
+        expect($downs())->toHaveCount($try)
+            ->and($move->refresh()->state)->toBe('rolling_back');
+        finishMoveJob($downs()[$try - 1], 'failed', error: 'cloudflared is busy');
+    }
+
+    expect($downs())->toHaveCount(3)
+        ->and($move->refresh()->state)->toBe('rolled_back')
+        ->and($move->error)->toBe('The Cloudflare Tunnel couldn’t be stopped on new-box, so it may still answer for the domains there. Stop it from new-box’s page.');
+});
+
+test('a tunnel step that failed is sent again when the move is tried again', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => withMoveTunnel($from));
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => moveTunnelToken()])->assertOk();
+    finishMoveJob(moveJobs($from, 'service_action')[0]);
+    copyEverything($from, $to, $move);
+    foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
+        finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    finishMoveJob(moveJobs($to, 'tunnel')[0], 'failed', error: 'cloudflared failed to start');
+    expect($move->refresh())->state->toBe('failed')->error->toContain('cloudflared failed to start');
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/retry')->assertOk()->assertJsonPath('state', 'switching');
+
+    $ups = moveJobs($to, 'tunnel');
+    expect($ups)->toHaveCount(2)
+        ->and($ups[1]->command['job'])->toBe(['type' => 'tunnel', 'action' => 'up', 'token' => moveTunnelToken()]);
+    finishMoveJob($ups[1]);
+    finishMoveJob(DaemonJob::query()->where('machine_id', $from->id)->where('kind', 'tunnel')->where('state', 'queued')->sole());
+    expect($move->refresh()->state)->toBe('switched');
+});
+
+/**
+ * Takes a ready move through the switch-over until the destination serves the domains.
+ *
+ * @param  array<string, mixed>  $switch  what the switch-over is sent with
+ */
+function moveSwitched(?Closure $before = null, array $switch = []): array
 {
     [$workspace, $from, $to, $url, $move] = moveToReady($before);
-    test()->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
+    test()->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', $switch)->assertOk();
     foreach (moveJobs($from, 'service_action') as $stop) {
         finishMoveJob($stop);
     }
     copyEverything($from, $to, $move);
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    // A tunnel moves: started on the destination, then stopped on the source.
+    foreach ([$to, $from] as $machine) {
+        foreach (moveJobs($machine, 'tunnel') as $job) {
+            if ($job->state === 'queued') {
+                finishMoveJob($job);
+            }
+        }
     }
     expect($move->refresh()->state)->toBe('switched');
 
@@ -777,6 +906,8 @@ test('a machine moves one way at a time, and the database refuses a second move 
     expect(MachineMoves::busy($to, $from))->toBe('old-box is moving its apps to new-box. Finish that move first.')
         ->and(MachineMoves::busy($third, $from))->toBe('old-box is moving its apps to new-box. Finish that move first.')
         ->and(MachineMoves::busy($to, $third))->toBe('new-box is receiving apps from old-box. Finish that move first.')
+        // One move into a machine at a time, so two can't deploy the same app name or port there.
+        ->and(MachineMoves::busy($third, $to))->toBe('new-box is receiving apps from old-box. Finish that move first.')
         ->and($this->actingAs($workspace->owner)->postJson($workspace->url('machines/'.$to->id.'/move-check'), ['to' => $from->id])->json('blocking'))
         ->toContain('old-box is moving its apps to new-box. Finish that move first.');
 
@@ -831,6 +962,77 @@ test('pushes and deploy hooks follow the apps to the destination, and come back 
     expect($from->refresh()->app_settings['shop']['deploy_on_push'])->toBeTrue()
         ->and($to->refresh()->app_settings['shop']['deploy_on_push'])->toBeFalse()
         ->and($hooked->refresh()->machine_id)->toBe($from->id);
+});
+
+test('a key the destination didn’t take off stays on record and is taken off again', function () {
+    [$workspace, $from, $to, $url, $move] = moveSwitched();
+    $revokes = fn () => array_values(array_filter(moveJobs($to, 'backup_receiver'), fn (DaemonJob $j) => $j->command['job']['public_keys'] === []));
+    expect($revokes())->toHaveCount(1);
+
+    finishMoveJob($revokes()[0], 'failed', error: 'authorized_keys is read-only');
+    expect($move->refresh()->receiver_state)->toBe('revoking');
+
+    // The destination is offline: nothing is sent until it's back.
+    $to->forceFill(['last_seen_at' => now()->subMinutes(10)])->save();
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    expect($revokes())->toHaveCount(1)->and($move->refresh()->receiver_state)->toBe('revoking');
+
+    $to->forceFill(['last_seen_at' => now()])->save();
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    expect($revokes())->toHaveCount(2);
+    finishMoveJob($revokes()[1]);
+    expect($move->refresh()->receiver_state)->toBe('revoked');
+
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    expect($revokes())->toHaveCount(2);
+});
+
+test('nothing deploys an app on the source while it switches over, and a deploy on its way holds the switch-over', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady();
+    $queue = app(DaemonJobQueue::class);
+    $spec = moveJobs($from, 'deploy')[0]->command['job'];
+
+    // A deploy still on its way on the source: the switch-over waits for it.
+    $running = $queue->deploy($from, $workspace->owner, $spec);
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertConflict()
+        ->assertJsonPath('error', 'shop is being deployed on old-box. Switch over once that has finished.');
+    $running->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
+    // A push deploy held in the panel, waiting for the deploy before it.
+    $held = DaemonJob::query()->create([
+        'id' => (string) Str::uuid(), 'machine_id' => $from->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy',
+        'service' => 'shop', 'state' => 'queued', 'held' => true, 'command' => ['job' => $spec],
+    ]);
+
+    // A push, a deploy hook or a Docker Hub redeploy all queue a deploy: refused.
+    expect(fn () => $queue->deploy($from, $workspace->owner, $spec))
+        ->toThrow(RuntimeException::class, 'shop is moving to new-box. Finish or roll back the move before deploying it on old-box.');
+    // A deploy held from before is refused once it's let go.
+    $queue->release($held->refresh());
+    expect($held->refresh()->state)->toBe('refused')
+        ->and($held->error['message'])->toBe('shop is moving to new-box. Finish or roll back the move before deploying it on old-box.');
+    // The destination and other apps aren't held.
+    expect($queue->deploy($to, $workspace->owner, ['service' => 'other', ...array_diff_key($spec, ['service' => true])])->state)->not->toBe('refused');
+});
+
+test('the destination gets the version the source runs, not a newer deploy it rolled back from', function () {
+    fakeMoveKeys();
+    [$workspace, $from, $to, $url] = moveSetup();
+    // Deployed b, then rolled back to a.
+    moveDeploy($from, 'shop', [
+        'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('b', 40), 'dockerfile' => 'Dockerfile',
+        'domains' => ['shop.example.com'], 'port' => 3000,
+    ])->forceFill(['created_at' => now()->addMinute()])->save();
+    DaemonJob::query()->create([
+        'id' => (string) Str::uuid(), 'machine_id' => $from->id, 'user_id' => $workspace->owner_id, 'kind' => 'rollback',
+        'service' => 'shop', 'state' => 'succeeded', 'result' => ['commit' => str_repeat('a', 40)], 'command' => ['job' => ['type' => 'rollback', 'service' => 'shop']],
+    ])->forceFill(['created_at' => now()->addMinutes(2)])->save();
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
+
+    $shop = collect(moveJobs($to, 'deploy'))->first(fn (DaemonJob $j) => $j->service === 'shop');
+    expect($shop->command['job']['commit'])->toBe(str_repeat('a', 40));
 });
 
 test('rolling back points Cloudflare records back at the source instead of deleting them', function () {
