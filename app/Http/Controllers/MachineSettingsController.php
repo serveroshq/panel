@@ -59,6 +59,7 @@ class MachineSettingsController extends Controller
                 ->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name])->values(),
             'move' => ($move = MachineMove::query()->where('from_machine_id', $machine->id)->latest('id')->first()) === null
                 || ($move->finished_at !== null && $move->finished_at->lt(now()->subDays(7))) ? null : MachineMoves::present($move),
+            'movesEnabled' => MachineMoves::enabled(),
             'deployEnabled' => (bool) config('daemon.commands_enabled') && filled(config('daemon.gateway_internal_url')),
             'detected' => [
                 'provider' => DaemonFacts::provider($machine->facts ?? []),

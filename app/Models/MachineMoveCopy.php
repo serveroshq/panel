@@ -31,6 +31,9 @@ class MachineMoveCopy extends Model
     /** Dumped while the database runs, so it can keep running for the final copy. */
     public const array DUMPS = ['pg_dumpall', 'mysqldump'];
 
+    /** Backup methods a move can copy; an app with data kept any other way can't move. */
+    public const array METHODS = ['pg_dumpall', 'mysqldump', 'tar'];
+
     /** @return BelongsTo<MachineMoveApp, $this> */
     public function app(): BelongsTo
     {

@@ -35,6 +35,7 @@ function moveSetup(): array
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     config()->set('daemon.move_since', '0.1.1-pre.60');
+    config()->set('serveros.moves', true);
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
 
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -291,6 +292,20 @@ function moveTunnelToken(): string
     return rtrim(strtr(base64_encode((string) json_encode(['a' => 'account', 't' => MOVE_TUNNEL_ID, 's' => 'tunnel-secret'])), '+/', '-_'), '=');
 }
 
+/**
+ * Finishes a job the way a machine does: reported to the gateway, which
+ * runs everything that follows a finished job (and drops a tunnel's token).
+ *
+ * @param  array<string, mixed>  $result
+ */
+function finishThroughGateway(DaemonJob $job, string $state = 'succeeded', array $result = []): void
+{
+    test()->withHeaders(['X-Gateway-Secret' => 'test-gateway-secret'])
+        ->postJson('/api/gateway/machines/'.$job->machine->uid.'/ingest', ['envelopes' => [['v' => 1, 'kind' => 'job_update', 'payload' => [
+            'job_id' => $job->id, 'state' => $state, 'result' => $result,
+        ]]]])->assertOk();
+}
+
 /** Sends and restores every copy waiting, as both machines would. */
 function copyEverything(Machine $from, Machine $to, MachineMove $move): void
 {
@@ -522,7 +537,7 @@ test('cancelling takes the key back and removes what the move deployed on the de
 
     // Removed once the destination says each removal went through.
     foreach ($removes as $remove) {
-        finishMoveJob($remove);
+        finishThroughGateway($remove);
     }
     expect($move->refresh()->apps->pluck('state')->all())->toBe(['removed', 'removed']);
 });
@@ -962,6 +977,106 @@ test('pushes and deploy hooks follow the apps to the destination, and come back 
     expect($from->refresh()->app_settings['shop']['deploy_on_push'])->toBeTrue()
         ->and($to->refresh()->app_settings['shop']['deploy_on_push'])->toBeFalse()
         ->and($hooked->refresh()->machine_id)->toBe($from->id);
+});
+
+test('a move with a tunnel goes over and back as the machines report to the gateway', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => withMoveTunnel($from));
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => moveTunnelToken()])->assertOk();
+    finishThroughGateway(moveJobs($from, 'service_action')[0]);
+    copyEverything($from, $to, $move);
+    foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
+        finishThroughGateway(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    $queuedTunnel = fn (Machine $machine) => DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'tunnel')->where('state', 'queued')->sole();
+
+    // The gateway drops the token from the job it finishes; the move still has it.
+    $up = $queuedTunnel($to);
+    finishThroughGateway($up, result: ['tunnel' => ['state' => 'connected', 'tunnel_id' => MOVE_TUNNEL_ID, 'plain_http' => true]]);
+    expect($up->refresh()->command['job'])->not->toHaveKey('token')
+        ->and($move->refresh()->tunnel_token)->toBe(moveTunnelToken());
+    finishThroughGateway($queuedTunnel($from));
+    expect($move->refresh())->state->toBe('switched')->receiver_state->toBe('revoking');
+
+    $revoke = collect(moveJobs($to, 'backup_receiver'))->last();
+    finishThroughGateway($revoke);
+    expect($move->refresh()->receiver_state)->toBe('revoked');
+
+    // Back again: the token the move kept starts the tunnel on the source.
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk();
+    $back = $queuedTunnel($from);
+    expect($back->command['job']['token'])->toBe(moveTunnelToken());
+    finishThroughGateway($back);
+    foreach (MachineMoveApp::query()->where('state', 'removing_domains')->get() as $app) {
+        finishThroughGateway(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    foreach (DaemonJob::query()->where('machine_id', $from->id)->where('kind', 'service_action')->where('state', 'queued')->get() as $start) {
+        finishThroughGateway($start);
+    }
+    expect($move->refresh()->state)->toBe('rolling_back');
+    finishThroughGateway($queuedTunnel($to));
+
+    expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull()
+        ->and($move->tunnel_token)->toBeNull()
+        ->and(DaemonJob::query()->where('kind', 'tunnel')->get()->contains(fn (DaemonJob $j) => isset($j->command['job']['token'])))->toBeFalse();
+});
+
+test('moves are off unless the panel turns them on, but the check, the file and a move under way still work', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady();
+    config()->set('serveros.moves', false);
+
+    $this->actingAs($workspace->owner)->postJson($workspace->url('machines/'.$to->id.'/moves'), ['to' => $from->id])->assertNotFound();
+    expect(fn () => app(MachineMoves::class)->start($to, $from, $workspace->owner))->toThrow(RuntimeException::class, 'Moving apps isn’t turned on for this panel.');
+    $this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->assertOk();
+    $this->actingAs($workspace->owner)->get($url.'/machine-file')->assertOk();
+    $this->actingAs($workspace->owner)->get($url.'/settings')
+        ->assertInertia(fn (Assert $page) => $page->where('movesEnabled', false)->where('move.id', $move->id));
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/cancel')->assertOk()->assertJsonPath('state', 'cancelled');
+    expect(MachineMove::query()->count())->toBe(1);
+});
+
+test('an app with data the move can’t copy can’t move', function () {
+    [$workspace, $from, $to, $url] = moveSetup();
+    $inventory = $from->inventory;
+    $inventory['services'][] = ['key' => 'docker:mongo', 'name' => 'serveros-shopdb-mongo-1', 'kind' => 'database', 'status' => 'running', 'managed' => true, 'origin' => 'created', 'details' => ['managed' => 'true', 'compose_project' => 'serveros-shopdb', 'backup' => 'mongodump']];
+    $from->forceFill(['inventory' => $inventory])->save();
+
+    $check = $this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->json();
+
+    expect($check['ready'])->toBeFalse()
+        ->and($check['blocking'])->toContain('shopdb keeps data ServerOS can’t copy to another machine yet (mongodump), so it can’t be moved.');
+    $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertConflict();
+    expect(MachineMove::query()->exists())->toBeFalse();
+});
+
+test('a copy whose container never shows up on the destination fails instead of waiting for ever', function () {
+    fakeMoveKeys();
+    [$workspace, $from, $to, $url] = moveSetup();
+    $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
+    $move = MachineMove::query()->sole();
+    finishMoveJob(moveJobs($to, 'backup_receiver')[0], result: ['host_key' => 'k']);
+    // The destination runs something else: a container named differently.
+    $to->forceFill(['inventory' => ['services' => [], 'listeners' => [], 'firewall' => ['backend' => 'ufw', 'active' => true]]])->save();
+    foreach (moveJobs($to, 'deploy') as $deploy) {
+        finishMoveJob($deploy);
+    }
+    foreach (MachineMoveCopy::query()->get() as $copy) {
+        finishMoveJob(DaemonJob::query()->findOrFail($copy->backup_job_id), result: [
+            'snapshot' => '1700-move1', 'location' => "sftp://203.0.113.20/moves/{$move->id}/{$copy->container}/1700-move1",
+        ]);
+    }
+    expect(MachineMoveCopy::query()->pluck('state')->unique()->all())->toBe(['sent']);
+
+    $this->travel(29)->minutes();
+    $to->forceFill(['last_seen_at' => now()])->save();
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    expect($move->refresh()->state)->toBe('copying');
+
+    $this->travel(2)->minutes();
+    $to->forceFill(['last_seen_at' => now()])->save();
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    expect($move->refresh())->state->toBe('failed')
+        ->error->toContain('never showed up on new-box');
 });
 
 test('a key the destination didn’t take off stays on record and is taken off again', function () {

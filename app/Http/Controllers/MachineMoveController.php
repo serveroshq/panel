@@ -50,7 +50,7 @@ class MachineMoveController extends Controller
     #[Audited]
     public function store(Request $request, Workspace $workspace, Machine $machine, MachineMoves $moves): JsonResponse
     {
-        abort_unless($machine->workspace_id === $workspace->id, 404);
+        abort_unless(MachineMoves::enabled() && $machine->workspace_id === $workspace->id, 404);
         Gate::authorize('manageMachines', $workspace);
         $to = $this->target($request, $workspace, $machine);
 

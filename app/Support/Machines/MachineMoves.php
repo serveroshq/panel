@@ -64,6 +64,9 @@ final class MachineMoves
     /** Times a tunnel stop or a removal on the destination is tried before it's left to the user. */
     private const int TRIES = 3;
 
+    /** How long a sent copy waits for the destination to report the container it's restored into. */
+    private const int RESTORE_WAIT_MINUTES = 30;
+
     /** @var list<DaemonJob> jobs queued by the step running now */
     private array $queued = [];
 
@@ -76,6 +79,12 @@ final class MachineMoves
         private readonly ReceiverKey $keys,
         private readonly CloudflareDns $dns,
     ) {}
+
+    /** Whether this panel starts moves (SERVEROS_MOVES). One under way carries on either way. */
+    public static function enabled(): bool
+    {
+        return (bool) config('serveros.moves');
+    }
 
     public static function active(Machine $from): ?MachineMove
     {
@@ -142,6 +151,9 @@ final class MachineMoves
     /** @throws RuntimeException */
     public function start(Machine $from, Machine $to, User $user): MachineMove
     {
+        if (! self::enabled()) {
+            throw new RuntimeException(self::say('Moving apps isn’t turned on for this panel.'));
+        }
         if (($reason = self::busy($from, $to)) !== null) {
             throw new RuntimeException($reason);
         }
@@ -741,7 +753,14 @@ final class MachineMoves
         if ($copy->state === 'sent') {
             $key = self::keyOf($move->to, $copy->container);
             if ($key === null) {
-                // The destination hasn't reported its copy of the container yet.
+                // The destination hasn't reported its copy of the container
+                // yet. One that never shows up fails the copy, so it can be
+                // tried again or the move rolled back, instead of waiting.
+                if ($copy->updated_at !== null && $copy->updated_at->lt(now()->subMinutes(self::RESTORE_WAIT_MINUTES))) {
+                    $copy->forceFill(['state' => 'failed', 'error' => self::say(':container never showed up on :to, so its data couldn’t be restored there.', ['container' => $copy->container, 'to' => $move->to->name])])->save();
+
+                    return;
+                }
                 $this->queue->rescan($move->to, $user);
 
                 return;
@@ -1305,7 +1324,7 @@ final class MachineMoves
         $data = [];
         foreach (self::containers($machine, $app) as $service) {
             $method = $service['details']['backup'] ?? null;
-            if (is_string($method) && in_array($method, ['pg_dumpall', 'mysqldump', 'tar'], true)) {
+            if (is_string($method) && in_array($method, MachineMoveCopy::METHODS, true)) {
                 $data[] = ['service' => (string) $service['key'], 'container' => ltrim((string) ($service['name'] ?? ''), '/'), 'method' => $method];
             }
         }

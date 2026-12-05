@@ -6,6 +6,7 @@ use App\Mcp\Tools\Deploy\Deploys;
 use App\Models\DaemonRelease;
 use App\Models\DeploySource;
 use App\Models\Machine;
+use App\Models\MachineMoveCopy;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\GitRemote;
 use App\Support\Firewall;
@@ -54,6 +55,10 @@ final class MachineMoveCheck
             $blocking = [...$blocking, ...self::appProblems($app, $from, $to, $taken)];
             if (GitRemote::isSsh($app['repo'])) {
                 $warnings[] = self::say(':app is fetched with a deploy key. Add :to’s deploy key to its repository before moving it.', ['app' => $app['name'], 'to' => $to->name]);
+            }
+            // Data kept any other way wouldn't be copied, and the app would start empty there.
+            if (($unknown = array_values(array_diff($app['data'], MachineMoveCopy::METHODS))) !== []) {
+                $blocking[] = self::say(':app keeps data ServerOS can’t copy to another machine yet (:methods), so it can’t be moved.', ['app' => $app['name'], 'methods' => implode(', ', $unknown)]);
             }
             if (in_array('tar', $app['data'], true)) {
                 $warnings[] = self::say(':app keeps files outside its container. They’re copied while it runs, then again once it’s stopped for the switch-over.', ['app' => $app['name']]);

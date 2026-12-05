@@ -54,6 +54,8 @@ const props = defineProps<{
     machineName: string;
     targets: { id: number; name: string }[];
     move: Move | null;
+    // Whether this panel starts moves (SERVEROS_MOVES); one under way carries on either way.
+    enabled: boolean;
 }>();
 
 const target = ref<number | null>(props.targets[0]?.id ?? null);
@@ -333,7 +335,14 @@ onBeforeUnmount(() => clearTimeout(timer));
             >
                 <li v-for="line in check.warnings" :key="line">{{ line }}</li>
             </ul>
-            <template v-if="check.ready">
+            <p v-if="check.ready && !enabled" class="text-(--ds-text-muted)">
+                {{
+                    $t(
+                        'Moving apps isn’t turned on for this panel. Set SERVEROS_MOVES=true in its environment to start one.',
+                    )
+                }}
+            </p>
+            <template v-if="check.ready && enabled">
                 <p v-if="confirming === 'start'" class="text-(--ds-text-muted)">
                     {{
                         $t(

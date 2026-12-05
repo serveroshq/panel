@@ -51,6 +51,7 @@ const props = defineProps<{
     canManage: boolean;
     moveTargets: { id: number; name: string }[];
     move: Move | null;
+    movesEnabled: boolean;
     deployEnabled: boolean;
     detected: {
         provider: string | null;
@@ -297,6 +298,7 @@ onBeforeUnmount(() => {
                         :machine-name="machine.name"
                         :targets="moveTargets"
                         :move="move"
+                        :enabled="movesEnabled"
                     />
                 </div>
                 <SettingsRail
