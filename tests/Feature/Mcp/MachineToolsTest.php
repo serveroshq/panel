@@ -11,9 +11,9 @@ use App\Models\BackupDestination;
 use App\Models\DaemonEnrolment;
 use App\Models\DaemonJob;
 use App\Models\Machine;
-use App\Models\MachineGroup;
 use App\Models\MachinePackageUpdate;
 use App\Models\StatusPage;
+use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceStatusPage;
@@ -112,8 +112,11 @@ test('list_machines filters, sorts and pages like the machines page', function (
     $db = machineToolsMachine($workspace, 'db-1', ['environment' => MachineEnvironment::Staging, 'cpu_percent' => 80, 'provider' => 'DigitalOcean']);
     $old = Machine::factory()->for($workspace)->create(['name' => 'old-box', 'cpu_percent' => 40, 'provider' => 'Vultr']);
     $old->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()->subHour()])->save();
-    $group = MachineGroup::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'EU']);
-    $db->forceFill(['machine_group_id' => $group->id, 'maintenance_until' => now()->addHour(), 'maintenance_reason' => 'Upgrade'])->save();
+    $eu = Tag::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'EU', 'key' => 'eu']);
+    $prod = Tag::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'env:prod', 'key' => 'env:prod']);
+    $db->forceFill(['maintenance_until' => now()->addHour(), 'maintenance_reason' => 'Upgrade'])->save();
+    $db->tags()->attach([$eu->id, $prod->id]);
+    $web->tags()->attach($prod);
     machineToolsMachine(Workspace::factory()->create(), 'theirs');
 
     $all = mcpCall($workspace, $key, 'list_machines');
@@ -121,27 +124,31 @@ test('list_machines filters, sorts and pages like the machines page', function (
         ->and($all['data']['total'])->toBe(3)
         ->and(collect($all['data']['machines'])->pluck('name')->all())->toBe(['db-1', 'old-box', 'web-1']);
     $row = collect($all['data']['machines'])->firstWhere('name', 'db-1');
-    expect($row)->toMatchArray(['environment' => 'staging', 'status' => 'online', 'group' => ['id' => $group->id, 'name' => 'EU'], 'services' => 3])
+    expect($row)->toMatchArray(['environment' => 'staging', 'status' => 'online', 'tags' => ['env:prod', 'EU'], 'services' => 3])
         ->and($row['maintenance']['reason'])->toBe('Upgrade')
-        ->and($row['url'])->toBe('https://'.$workspace->host().'/machines/'.$db->id);
+        ->and($row['url'])->toBe($workspace->url().'/machines/'.$db->id);
 
     expect(collect(mcpCall($workspace, $key, 'list_machines', ['environment' => 'staging'])['data']['machines'])->pluck('name')->all())->toBe(['db-1'])
         ->and(collect(mcpCall($workspace, $key, 'list_machines', ['status' => 'offline'])['data']['machines'])->pluck('name')->all())->toBe(['old-box'])
         ->and(collect(mcpCall($workspace, $key, 'list_machines', ['status' => 'maintenance'])['data']['machines'])->pluck('name')->all())->toBe(['db-1'])
+        ->and(collect(mcpCall($workspace, $key, 'list_machines', ['tags' => ['eu']])['data']['machines'])->pluck('name')->all())->toBe(['db-1'])
+        ->and(collect(mcpCall($workspace, $key, 'list_machines', ['tags' => ['EU', (string) $prod->id]])['data']['machines'])->pluck('name')->all())->toBe(['db-1', 'web-1'])
+        ->and(collect(mcpCall($workspace, $key, 'list_machines', ['tags' => ['EU', 'env:prod'], 'match' => 'all'])['data']['machines'])->pluck('name')->all())->toBe(['db-1'])
+        ->and(collect(mcpCall($workspace, $key, 'list_machines', ['tags' => ['none']])['data']['machines'])->pluck('name')->all())->toBe(['old-box'])
         ->and(collect(mcpCall($workspace, $key, 'list_machines', ['group' => 'eu'])['data']['machines'])->pluck('name')->all())->toBe(['db-1'])
-        ->and(collect(mcpCall($workspace, $key, 'list_machines', ['group' => 'none'])['data']['machines'])->pluck('name')->all())->toBe(['old-box', 'web-1'])
+        ->and(collect(mcpCall($workspace, $key, 'list_machines', ['label' => 'env=prod'])['data']['machines'])->pluck('name')->all())->toBe(['db-1', 'web-1'])
         ->and(collect(mcpCall($workspace, $key, 'list_machines', ['query' => '10.0.0'])['data']['machines'])->pluck('name')->all())->toBe(['web-1'])
         ->and(collect(mcpCall($workspace, $key, 'list_machines', ['query' => 'digital'])['data']['machines'])->pluck('name')->all())->toBe(['db-1'])
         ->and(collect(mcpCall($workspace, $key, 'list_machines', ['provider' => 'hetzner'])['data']['machines'])->pluck('name')->all())->toBe(['web-1'])
         ->and(collect(mcpCall($workspace, $key, 'list_machines', ['provider' => 'Digital'])['data']['machines'])->pluck('name')->all())->toBe([])
-        ->and(collect(mcpCall($workspace, $key, 'list_machines', ['sort' => 'cpu'])['data']['machines'])->pluck('name')->all())->toBe(['db-1', 'old-box', 'web-1']);
+        ->and(collect(mcpCall($workspace, $key, 'list_machines', ['sort' => 'cpu'])['data']['machines'])->pluck('name')->all())->toBe(['db-1', 'web-1', 'old-box']);
 
     $page = mcpCall($workspace, $key, 'list_machines', ['limit' => 2]);
     expect($page['data'])->toMatchArray(['total' => 3, 'count' => 2, 'more' => true]);
     $next = mcpCall($workspace, $key, 'list_machines', ['limit' => 2, 'offset' => 2]);
     expect($next['data'])->toMatchArray(['count' => 1, 'more' => false]);
 
-    expect(mcpCall($workspace, $key, 'list_machines', ['group' => 'Nope'])['text'])->toContain('No machine group “Nope”')
+    expect(mcpCall($workspace, $key, 'list_machines', ['tags' => ['Nope']])['text'])->toContain('No tag “Nope”')
         ->and(mcpCall($workspace, $key, 'list_machines', ['status' => 'sleeping'])['text'])->toContain('Invalid arguments')
         ->and(mcpCall($workspace, $key, 'list_machines', ['limit' => 1000])['error'])->toBeTrue();
 });
@@ -212,6 +219,29 @@ test('get_machine gives the whole picture, without secrets', function () {
         ->and(mcpCall($workspace, $key, 'get_machine', ['machine' => ['x']])['text'])->toContain('Invalid arguments');
 });
 
+test('get_machine and list_machines give an offline machine’s readings only as its last reading, with each disk once', function () {
+    [$workspace, $machine, $key] = machineToolsSetup();
+    $mounts = ['/etc/resolv.conf', '/etc/hostname', '/etc/hosts', '/var/lib/docker'];
+    $machine->forceFill([
+        'last_seen_at' => now()->subDays(30),
+        'cpu_percent' => 66,
+        'memory_used_mb' => 3431,
+        'disk_percent' => 9,
+        'disks' => array_map(fn (string $mount) => ['mount' => $mount, 'used' => 40 << 30, 'total' => 429 << 30], $mounts),
+        'facts' => ['memory_bytes' => 8 << 30, 'disks' => array_map(fn (string $mount) => ['mount' => $mount, 'device' => '/dev/vda1', 'fs_type' => 'ext4', 'total_bytes' => 452 << 30], $mounts)],
+    ])->save();
+
+    $data = mcpCall($workspace, $key, 'get_machine', ['machine' => 'web-1'])['data'];
+    expect($data)->toMatchArray(['status' => 'offline', 'cpuPercent' => null, 'memoryUsedMb' => null, 'diskPercent' => null])
+        ->and($data['lastReading'])->toBe(['at' => $machine->last_seen_at->toIso8601String(), 'cpuPercent' => 66, 'memoryUsedMb' => 3431, 'diskPercent' => 9])
+        ->and($data['usage'])->toMatchArray(['readingAt' => $machine->last_seen_at->toIso8601String(), 'cpuPercent' => null, 'memoryUsedMb' => null, 'memoryPercent' => null, 'diskPercent' => null])
+        ->and($data['usage']['disks'])->toEqual([['mount' => '/var/lib/docker', 'device' => '/dev/vda1', 'fsType' => 'ext4', 'totalGb' => 429, 'usedGb' => 40, 'percent' => 9]]);
+
+    $row = mcpCall($workspace, $key, 'list_machines')['data']['machines'][0];
+    expect($row)->toMatchArray(['name' => 'web-1', 'cpuPercent' => null, 'memoryUsedMb' => null])
+        ->and($row['lastReading']['cpuPercent'])->toBe(66);
+});
+
 test('update_machine renames and moves environments like settings, recorded via MCP', function () {
     [$workspace, $machine, $key] = machineToolsSetup();
 
@@ -275,20 +305,20 @@ test('set_machine_icon fetches a public image and stores it like an upload; remo
         ->and(mcpCall($workspace, $key, 'remove_machine_icon', ['machine' => 'web-1'])['data']['removed'])->toBeFalse();
 });
 
-test('machine groups are created, changed and deleted like the machines page', function () {
+test('the deprecated machine group tools still work, on tags', function () {
     [$workspace, $web, $key] = machineToolsSetup();
     $db = machineToolsMachine($workspace, 'db-1');
     $cache = machineToolsMachine($workspace, 'cache-1');
-    $old = MachineGroup::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'Old']);
-    $cache->forceFill(['machine_group_id' => $old->id])->save();
+    $old = Tag::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'Old', 'key' => 'old']);
+    $cache->tags()->attach($old);
 
     $created = mcpCall($workspace, $key, 'create_machine_group', ['name' => ' EU ', 'machines' => ['web-1', (string) $cache->id, $web->id]]);
     expect($created['error'])->toBeFalse()
         ->and($created['data']['group']['name'])->toBe('EU')
         ->and(collect($created['data']['group']['machines'])->pluck('name')->all())->toBe(['cache-1', 'web-1'])
-        ->and($created['data']['moved'])->toBe([['id' => $cache->id, 'name' => 'cache-1', 'fromGroup' => 'Old']]);
-    $eu = MachineGroup::query()->where('name', 'EU')->sole();
-    expect($cache->fresh()->machine_group_id)->toBe($eu->id);
+        ->and($created['data']['deprecated'])->toContain('tags');
+    $eu = Tag::query()->where('name', 'EU')->sole();
+    expect($cache->fresh()->tags->pluck('name')->all())->toBe(['EU', 'Old']);
 
     $list = mcpCall($workspace, $key, 'list_machine_groups')['data'];
     expect(collect($list['groups'])->pluck('name')->all())->toBe(['EU', 'Old'])
@@ -299,33 +329,33 @@ test('machine groups are created, changed and deleted like the machines page', f
         ->and($changed['data']['group']['name'])->toBe('Europe')
         ->and(collect($changed['data']['group']['machines'])->pluck('name')->all())->toBe(['cache-1', 'db-1'])
         ->and($changed['data']['removed'])->toBe(1)
-        ->and($web->fresh()->machine_group_id)->toBeNull();
+        ->and($web->fresh()->tagIds())->toBe([]);
 
     $replaced = mcpCall($workspace, $key, 'update_machine_group', ['group' => (string) $eu->id, 'machines' => []]);
     expect($replaced['data']['group']['machines'])->toBe([])
-        ->and(Machine::query()->whereNotNull('machine_group_id')->count())->toBe(0);
+        ->and($eu->machines()->count())->toBe(0);
     expect(mcpCall($workspace, $key, 'update_machine_group', ['group' => 'Europe'])['text'])->toContain('nothing to change');
     mcpCall($workspace, $key, 'update_machine_group', ['group' => 'Europe', 'machines' => []]);
-    expect(Activity::query()->whereIn('action', ['machine_group.create', 'machine_group.update'])->orderBy('id')->get()->map(fn (Activity $a) => [$a->action, $a->subject, $a->meta['via'] ?? null])->all())
-        ->toBe([['machine_group.create', 'EU', 'mcp'], ['machine_group.update', 'Europe', 'mcp'], ['machine_group.update', 'Europe', 'mcp']]);
+    expect(Activity::query()->whereIn('action', ['tag.create', 'tag.update', 'tags.assign'])->orderBy('id')->get()->map(fn (Activity $a) => [$a->action, $a->subject, $a->meta['via'] ?? null])->all())
+        ->toBe([['tag.create', 'EU', 'mcp'], ['tag.update', 'Europe', 'mcp'], ['tags.assign', null, 'mcp'], ['tags.assign', null, 'mcp']]);
 
     $theirs = machineToolsMachine(Workspace::factory()->create(), 'theirs');
-    $foreign = MachineGroup::query()->forceCreate(['workspace_id' => $theirs->workspace_id, 'name' => 'Theirs']);
+    $foreign = Tag::query()->forceCreate(['workspace_id' => $theirs->workspace_id, 'name' => 'Theirs', 'key' => 'theirs']);
     expect(mcpCall($workspace, $key, 'create_machine_group', ['name' => 'X', 'machines' => [(string) $theirs->id]])['text'])->toContain('No machine')
         ->and(mcpCall($workspace, $key, 'update_machine_group', ['group' => (string) $foreign->id, 'name' => 'Mine'])['text'])->toContain('No machine group')
         ->and(mcpCall($workspace, $key, 'delete_machine_group', ['group' => (string) $foreign->id, 'confirm' => 'Theirs'])['error'])->toBeTrue()
         ->and($foreign->fresh()->name)->toBe('Theirs')
-        ->and(MachineGroup::query()->where('name', 'X')->exists())->toBeFalse();
+        ->and(Tag::query()->where('name', 'X')->exists())->toBeFalse();
 
-    $db->forceFill(['machine_group_id' => $eu->id])->save();
+    $db->tags()->attach($eu);
     expect(mcpCall($workspace, $key, 'delete_machine_group', ['group' => 'Europe'])['text'])->toContain('confirm')
         ->and(mcpCall($workspace, $key, 'delete_machine_group', ['group' => 'Europe', 'confirm' => 'europe'])['text'])->toContain('doesn’t match')
         ->and($eu->fresh())->not->toBeNull();
     $deleted = mcpCall($workspace, $key, 'delete_machine_group', ['group' => 'Europe', 'confirm' => 'Europe']);
-    expect($deleted['data'])->toBe(['deleted' => ['id' => $eu->id, 'name' => 'Europe'], 'machinesUngrouped' => 1])
-        ->and(MachineGroup::query()->find($eu->id))->toBeNull()
-        ->and($db->fresh()->machine_group_id)->toBeNull()
-        ->and(Activity::query()->where('action', 'machine_group.delete')->sole()->subject)->toBe('Europe');
+    expect($deleted['data'])->toMatchArray(['deleted' => ['id' => $eu->id, 'name' => 'Europe'], 'machinesUngrouped' => 1])
+        ->and(Tag::query()->find($eu->id))->toBeNull()
+        ->and($db->fresh()->tagIds())->toBe([])
+        ->and(Activity::query()->where('action', 'tag.delete')->sole()->subject)->toBe('Europe');
 
     expect(mcpCall($workspace, machineToolsViewer($workspace), 'create_machine_group', ['name' => 'V'])['text'])->toContain('doesn’t allow that');
 });
@@ -430,7 +460,7 @@ test('checking for updates and reading the result', function () {
         expect($result['error'])->toBeFalse()
             ->and($result['data'])->toMatchArray(['jobId' => $jobId, 'state' => 'succeeded', 'finished' => true, 'log' => ['Reading package lists...', 'Done'], 'canPick' => true])
             ->and($result['data']['report'])->toMatchArray(['manager' => 'apt', 'total' => 2, 'securityCount' => 1, 'rebootRequired' => true, 'applied' => false])
-            ->and($result['data']['report']['packages'][0])->toBe(['name' => 'openssl', 'from' => '3.0.13-0ubuntu3.4', 'to' => '3.0.13-0ubuntu3.5', 'security' => true]);
+            ->and($result['data']['report']['packages'][0])->toBe(['name' => 'openssl', 'from' => '3.0.13-0ubuntu3.4', 'to' => '3.0.13-0ubuntu3.5', 'security' => true, 'archs' => ['amd64']]);
     }
 
     $other = machineToolsMachine($workspace, 'db-1');

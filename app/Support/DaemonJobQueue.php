@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Events\DeployQueued;
 use App\Models\Activity;
+use App\Models\AppRemote;
+use App\Models\ContainerRegistry;
 use App\Models\DaemonJob;
 use App\Models\DaemonRelease;
 use App\Models\DeploySource;
@@ -12,7 +14,14 @@ use App\Models\Machine;
 use App\Models\User;
 use App\Support\Audit\AuditContext;
 use App\Support\Deploys\AppDatabase;
+use App\Support\Deploys\AppLimits;
+use App\Support\Deploys\AppNodes;
+use App\Support\Deploys\AppScaling;
+use App\Support\Deploys\DeployOnPush;
 use App\Support\GitHub\GitHubApp;
+use App\Support\Integrations\GitLab\GitLabRepositories;
+use App\Support\Integrations\Sentry\SentryReleases;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -20,19 +29,58 @@ class DaemonJobQueue
 {
     public const DEPLOY_TIMEOUT_SECS = 1800;
 
-    public const array NEEDS_PLAN = ['deploy', 'release', 'rollback', 'service_exec', 'service_clone', 'database_query'];
+    public const array NEEDS_PLAN = ['deploy', 'release', 'rollback', 'scale', 'service_exec', 'service_clone', 'database_query'];
 
-    private const array READS = ['database_query', 'service_logs', 'service_inspect', 'discover', 'file_list', 'file_read', 'package_updates', 'disk_usage'];
+    private const array READS = ['database_query', 'service_logs', 'service_inspect', 'discover', 'file_list', 'file_read', 'package_updates', 'disk_usage', 'docker_resources', 'image_packages', 'repo_inspect'];
+
+    /** @var list<callable(): void>|null jobs recorded in afterCommit(), sent once it commits */
+    private static ?array $deferred = null;
 
     public function __construct(private readonly DaemonGatewayClient $gateway) {}
 
-    public function unavailable(Machine $machine, ?string $kind = null): ?string
+    /**
+     * Runs `$work` inside a transaction with the jobs it queues recorded
+     * now and sent to their machines only once the transaction commits:
+     * none goes out for changes rolled back. One that can't be sent then
+     * is marked refused, as it would have been straight away.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public static function afterCommit(callable $work): mixed
+    {
+        $outer = self::$deferred;
+        self::$deferred = [];
+        try {
+            $result = $work();
+            /** @var list<callable(): void> $sends filled by send() while `$work` ran */
+            $sends = self::$deferred;
+        } finally {
+            self::$deferred = $outer;
+        }
+        DB::afterCommit(function () use ($sends) {
+            foreach ($sends as $send) {
+                try {
+                    $send();
+                } catch (RuntimeException $e) {
+                    report($e);
+                }
+            }
+        });
+
+        return $result;
+    }
+
+    /** @param  array<string, mixed>  $job */
+    public function unavailable(Machine $machine, ?string $kind = null, array $job = []): ?string
     {
         if (! config('daemon.commands_enabled')) {
             return 'Sending work to machines isn’t turned on for this panel.';
         }
 
-        if ($kind !== null && ($reason = self::needsPlan($machine, $kind)) !== null) {
+        if ($kind !== null && ($reason = self::needsPlan($machine, $kind, $job)) !== null) {
             return $reason;
         }
 
@@ -43,9 +91,18 @@ class DaemonJobQueue
         return null;
     }
 
-    public static function needsPlan(Machine $machine, string $kind): ?string
+    /** @param  array<string, mixed>  $job */
+    public static function needsPlan(Machine $machine, string $kind, array $job = []): ?string
     {
-        if (! in_array($kind, self::NEEDS_PLAN, true) || $machine->workspace->isActive()) {
+        // A package's own machine is paid for by the package (agent time on ServerOS's machines).
+        if (! in_array($kind, self::NEEDS_PLAN, true) || $machine->hosted_by !== null || $machine->workspace->isActive()) {
+            return null;
+        }
+        // Fewer of an app's copies for another machine (stopping them, or
+        // draining some) is clean-up, never new work.
+        if ($kind === 'scale' && ($job['elsewhere'] ?? false) === true && is_int($job['replicas'] ?? null)
+            && ($job['replicas'] === 0 || $job['replicas'] < (int) AppRemote::query()->where('node_machine_id', $machine->id)
+                ->where('service', is_string($job['service'] ?? null) ? $job['service'] : '')->max('replicas'))) {
             return null;
         }
 
@@ -58,32 +115,84 @@ class DaemonJobQueue
 
     /**
      * @param  array<string, mixed>  $job
+     * @param  array<string, mixed>  $meta  more for the activity log
      *
      * @throws RuntimeException
      */
-    public function deploy(Machine $machine, User $user, array $job): DaemonJob
+    public function deploy(Machine $machine, User $user, array $job, bool $hold = false, ?string $trigger = null, bool $noCache = false, array $meta = [], ?bool $snapshot = null): DaemonJob
     {
-        $job['snapshot_before'] = $machine->snapshotsBeforeDeploy((string) $job['service']);
+        $job = SentryReleases::withRelease($machine, AppScaling::forJob($machine, AppLimits::forJob($machine, $job)));
+        // Building from scratch is for the one deploy that asks for it: the
+        // next deploy copies this spec, so it's never left in.
+        if (is_array($job['build'] ?? null)) {
+            unset($job['build']['no_cache']);
+        }
+        if ($noCache) {
+            $job['build'] = [...(is_array($job['build'] ?? null) ? $job['build'] : ['method' => 'dockerfile']), 'no_cache' => true];
+        }
+        // A caller whose service holds no data (copies for another machine) says so; others follow the app's setting.
+        $job['snapshot_before'] = $snapshot ?? $machine->snapshotsBeforeDeploy((string) $job['service']);
         $database = $job['snapshot_before'] ? AppDatabase::for($machine, (string) $job['service'], (array) ($job['env'] ?? [])) : null;
         $job['snapshot_also'] = $database === null ? [] : [$database['key']];
 
-        $record = $this->queue($machine, $user, 'deploy', $job, $job['service'], self::DEPLOY_TIMEOUT_SECS);
+        $meta = array_filter([...$meta, 'trigger' => $trigger, 'no_cache' => $noCache ?: null], fn ($value) => $value !== null);
+        $record = $this->queue($machine, $user, 'deploy', $job, $job['service'], self::DEPLOY_TIMEOUT_SECS, meta: $meta, hold: $hold, trigger: $trigger);
         event(new DeployQueued($machine, $record, (array) ($job['domains'] ?? [])));
 
         return $record;
     }
 
     /**
+     * Send a job that was held in the panel (a push deploy waiting for the
+     * deploy before it) to its machine now.
+     */
+    public function release(DaemonJob $record): void
+    {
+        if (! $record->held || $record->state !== 'queued' || $record->command === null) {
+            return;
+        }
+        $record->forceFill(['held' => false, 'phase' => null, 'log' => [...($record->log ?? []), 'The deploy before it finished: starting now.']])->save();
+
+        if (($reason = self::needsPlan($record->machine, $record->kind)) !== null) {
+            $record->forceFill(['state' => 'refused', 'error' => ['phase' => 'queue', 'message' => $reason], 'finished_at' => now()])->save();
+
+            return;
+        }
+
+        // How many copies is decided now, not when it was held.
+        $command = $record->command;
+        if ($record->kind === 'deploy' && is_array($command['job'] ?? null)) {
+            $command['job'] = AppScaling::forJob($record->machine, $command['job']);
+            $record->forceFill(['command' => $command])->save();
+        }
+
+        try {
+            $this->send($record->machine, $record, $command);
+        } catch (RuntimeException) {
+            // send() has marked it refused, with why.
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $job
      * @param  array{kind: string, job: array<string, mixed>, service: string|null}|null  $then
      * @param  array<string, mixed>  $meta  what the activity log keeps instead of the job itself
+     * @param  array<string, string>  $secretEnv  settings added to the job's env as it's sent, never stored (a one-off key)
      *
      * @throws RuntimeException
      */
-    public function queue(Machine $machine, User $user, string $kind, array $job, ?string $service, int $timeoutSecs = 300, ?array $then = null, array $meta = []): DaemonJob
+    public function queue(Machine $machine, User $user, string $kind, array $job, ?string $service, int $timeoutSecs = 300, ?array $then = null, array $meta = [], bool $hold = false, ?string $trigger = null, bool $audit = true, array $secretEnv = []): DaemonJob
     {
-        if (($reason = self::needsPlan($machine, $kind)) !== null) {
+        if (($reason = self::needsPlan($machine, $kind, $job)) !== null) {
             throw new RuntimeException($reason);
+        }
+        // Copies of another machine's app change only with that app.
+        if ($trigger !== AppNodes::TRIGGER && (($reason = AppNodes::copyRefusal($machine, $kind, $job, $service)) !== null
+            || ($then !== null && ($reason = AppNodes::copyRefusal($machine, $then['kind'], $then['job'], $then['service'])) !== null))) {
+            throw new RuntimeException($reason);
+        }
+        if ($hold && $secretEnv !== []) {
+            throw new RuntimeException('A job with secrets is sent straight away, never held.');
         }
 
         $session = AuditContext::viewAsSession($user);
@@ -103,13 +212,21 @@ class DaemonJobQueue
             'command' => $command,
             'service' => $service,
             'state' => 'queued',
-            'log' => [],
+            'phase' => $hold ? 'waiting' : null,
+            'log' => $hold ? ['Waiting for the deploy before it to finish.'] : [],
             'mcp_call_id' => self::callId(),
             'then' => $then,
+            'trigger' => $trigger,
+            'held' => $hold,
         ]);
 
-        $this->send($machine, $record, $command);
-        $this->recordActivity($machine, $user, $kind, $job, $service, $meta);
+        if (! $hold) {
+            $this->send($machine, $record, $command, $secretEnv);
+        }
+        // A scheduled command is recorded once, when it's saved, not every run.
+        if ($audit) {
+            $this->recordActivity($machine, $user, $kind, $job, $service, $meta);
+        }
 
         return $record;
     }
@@ -155,6 +272,7 @@ class DaemonJobQueue
             'service_remove' => 'service.remove',
             'service_repair' => 'service.repair',
             'service_clone' => 'service.clone',
+            'image_update' => 'service.image_update',
             'file_write' => 'file.write',
             'file_delete' => 'file.delete',
             default => null,
@@ -205,6 +323,9 @@ class DaemonJobQueue
         if ($kind === 'release') {
             $meta['commit'] = substr((string) ($job['commit'] ?? ''), 0, 7);
         }
+        if ($kind === 'image_update' && is_string($found['details']['image'] ?? null)) {
+            $meta['image'] = $found['details']['image'];
+        }
         if ($kind === 'service_exec') {
             $meta['command'] = mb_substr((string) ($job['command'] ?? ''), 0, 500);
         }
@@ -248,14 +369,49 @@ class DaemonJobQueue
         return in_array($from['via'] ?? null, ['mcp', 'api'], true) && is_string($from['call'] ?? null) ? $from['call'] : null;
     }
 
+    /**
+     * Stops waiting on a queued or running job: it's marked cancelled here,
+     * and a job the machine has is cancelled there too (every daemon takes
+     * cancel_job). If the machine finishes it anyway, that's still recorded.
+     */
+    public function stopWaiting(DaemonJob $job): void
+    {
+        $held = $job->held;
+        $sent = false;
+        if (! $held && $job->machine->uid !== null) {
+            try {
+                $this->gateway->control($job->machine, ['type' => 'cancel_job', 'job_id' => $job->id]);
+                $sent = true;
+            } catch (RuntimeException) {
+                // Offline, or no gateway: the panel stops waiting all the same.
+            }
+        }
+        $job->forceFill([
+            'state' => 'cancelled',
+            'held' => false,
+            'error' => $held
+                ? ['phase' => 'panel', 'message' => 'Cancelled before it was sent to the machine.']
+                : ['phase' => 'panel', 'message' => $sent ? DaemonJob::STOPPED : DaemonJob::STOPPED_WAITING, 'stopped' => true],
+            'finished_at' => now(),
+        ])->save();
+        if (! $held && in_array($job->kind, DaemonJob::LONG_KINDS, true) && is_string($job->service)) {
+            app(DeployOnPush::class)->release($job->machine, $job->service);
+        }
+    }
+
     public function retry(DaemonJob $job, User $user): DaemonJob
     {
         $command = $job->command ?? throw new RuntimeException('This deploy can’t be retried.');
-        if (($reason = self::needsPlan($job->machine, $job->kind)) !== null) {
+        if (($reason = self::needsPlan($job->machine, $job->kind, (array) ($command['job'] ?? []))) !== null
+            || ($reason = AppNodes::copyRefusal($job->machine, $job->kind, (array) ($command['job'] ?? []), $job->service)) !== null) {
             throw new RuntimeException($reason);
         }
         $session = AuditContext::viewAsSession($user);
         $command['actor'] = self::actor($user, $session);
+        // An old deploy's copies are what the app should run now.
+        if ($job->kind === 'deploy' && is_array($command['job'] ?? null)) {
+            $command['job'] = AppScaling::forJob($job->machine, $command['job']);
+        }
 
         $record = DaemonJob::query()->create([
             'id' => (string) Str::uuid(),
@@ -301,8 +457,16 @@ class DaemonJobQueue
     private function withRepoToken(Machine $machine, array $command): array
     {
         $repo = $command['job']['repo'] ?? null;
-        if (($command['job']['type'] ?? null) !== 'deploy' || ! is_string($repo)
-            || ! preg_match('#^https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$#', $repo, $m)) {
+        if (! in_array($command['job']['type'] ?? null, ['deploy', 'repo_inspect'], true) || ! is_string($repo)) {
+            return $command;
+        }
+        if (! preg_match('#^https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$#', $repo, $m)) {
+            // Only ever for an address on the account's own GitLab, so the token can't be sent anywhere else.
+            $gitlab = app(GitLabRepositories::class)->find($machine->workspace, $repo);
+            if ($gitlab !== null && self::canFetchPrivate($machine)) {
+                $command['job']['repo_token'] = $gitlab[0]->credential('token');
+            }
+
             return $command;
         }
 
@@ -314,6 +478,28 @@ class DaemonJobQueue
             throw new RuntimeException("{$machine->name}’s daemon is too old to deploy private repositories. Update it with “sudo serverosd update”, then deploy again.");
         }
         $command['job']['repo_token'] = $token;
+
+        return $command;
+    }
+
+    // Added as the job is sent, never stored, like the repository token: the
+    // workspace's registry logins, for a deploy that pulls private images.
+    /**
+     * @param  array<string, mixed>  $command
+     * @return array<string, mixed>
+     */
+    private function withRegistryLogins(Machine $machine, array $command): array
+    {
+        if (! in_array($command['job']['type'] ?? null, ['deploy', 'image_update'], true) || ! self::canUseRegistryLogins($machine)) {
+            return $command;
+        }
+        $logins = $machine->workspace->containerRegistries()->orderBy('host')->get()
+            ->map(fn (ContainerRegistry $registry) => ['host' => $registry->host, 'username' => $registry->username, 'password' => $registry->password])
+            ->values()
+            ->all();
+        if ($logins !== []) {
+            $command['job']['registries'] = $logins;
+        }
 
         return $command;
     }
@@ -339,6 +525,53 @@ class DaemonJobQueue
     }
 
     // From this version a stack runs from a folder that outlives the deploy, so a repository's ./paths keep working.
+    public static function canBuildFromFolder(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.base_dir_since'));
+    }
+
+    public static function canResolveRef(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.resolve_ref_since'));
+    }
+
+    /** Whether the daemon runs copies for another machine's proxy, and serves copies elsewhere. */
+    public static function canRunElsewhere(Machine $machine): bool
+    {
+        $since = config('daemon.multi_server_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
+    /** Whether the daemon runs an app as several copies (the scale job). */
+    public static function canScale(Machine $machine): bool
+    {
+        $since = config('daemon.scaling_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
+    public static function canLimitResources(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.resource_limits_since'));
+    }
+
+    /**
+     * Whether the daemon builds with Railpack, runs prebuilt images, and
+     * reads build settings, volumes, release and post-deploy commands, the
+     * shared network and health start periods, installs Docker, and reads
+     * a repository on any git host (repo_inspect).
+     */
+    public static function canDeployBuild(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.deploy_build_since'));
+    }
+
+    public static function canUseRegistryLogins(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.registry_logins_since'));
+    }
+
     public static function canComposeFromRepo(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.compose_repo_since'));
@@ -415,9 +648,41 @@ class DaemonJobQueue
         return self::atLeast($machine, (string) config('daemon.proxy_choice_since'));
     }
 
+    /** Whether a deploy can leave routing to a proxy or tunnel already on the machine. */
+    public static function canUseExternalProxy(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.external_proxy_since'));
+    }
+
     public static function canChooseHttps(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.https_choice_since'));
+    }
+
+    public static function canSetSiteOptions(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.site_options_since'));
+    }
+
+    public static function canCollectTraffic(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.traffic_since'));
+    }
+
+    /** Whether the daemon counts the sites in the machine's own web server configs too. */
+    public static function canCountExistingSites(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.existing_sites_traffic_since'));
+    }
+
+    /**
+     * Whether the daemon counts every site the machine serves (Caddy,
+     * Traefik, servers in containers), lists the ones that write no log,
+     * and starts or stops a log for one on request.
+     */
+    public static function canCountAnySite(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.any_site_traffic_since'));
     }
 
     public static function canWildcard(Machine $machine): bool
@@ -428,6 +693,12 @@ class DaemonJobQueue
     public static function canScanDisk(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.disk_usage_since'));
+    }
+
+    /** Whether the daemon lists, cleans up and updates container images, and reads their packages. */
+    public static function canManageImages(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.images_since'));
     }
 
     public static function inspectReleased(): bool
@@ -450,11 +721,21 @@ class DaemonJobQueue
 
     /**
      * @param  array<string, mixed>  $command
+     * @param  array<string, string>  $secretEnv
      */
-    private function send(Machine $machine, DaemonJob $record, array $command): void
+    private function send(Machine $machine, DaemonJob $record, array $command, array $secretEnv = []): void
     {
+        if (self::$deferred !== null) {
+            self::$deferred[] = fn () => $this->send($machine, $record, $command, $secretEnv);
+
+            return;
+        }
+        if ($secretEnv !== []) {
+            $command['job']['env'] = [...(array) ($command['job']['env'] ?? []), ...$secretEnv];
+        }
+
         try {
-            $this->gateway->dispatch($machine, $record->id, $this->withRepoToken($machine, self::withMaps($command)));
+            $this->gateway->dispatch($machine, $record->id, $this->withRegistryLogins($machine, $this->withRepoToken($machine, self::withMaps($command))));
         } catch (RuntimeException $e) {
             $record->forceFill([
                 'state' => 'refused',

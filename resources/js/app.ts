@@ -19,13 +19,27 @@ import { initErrorTracking } from '@/lib/errorTracking';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { resolvePanelPage } from '@/lib/pages';
 import { toast } from '@/lib/toast';
+import { initializeWorkspaceTheme } from '@/lib/workspaceTheme';
 
 const appName = import.meta.env.VITE_APP_NAME || 'ServerOS';
 
-function pickLayout(name: string): Component | Component[] | null {
+function isSettingsItem(name: string, props: Record<string, unknown>): boolean {
+    const extensions = props.extensions as
+        | { settings?: { component: string }[] }
+        | null
+        | undefined;
+
+    return (extensions?.settings ?? []).some((item) => item.component === name);
+}
+
+function pickLayout(
+    name: string,
+    props: Record<string, unknown>,
+): Component | Component[] | null {
     switch (true) {
         case name.startsWith('errors/'):
         case name.startsWith('status/'):
+        case name.startsWith('themes/'):
         case name.startsWith('survey/'):
         case name.startsWith('welcome/'):
         case name.startsWith('install/'):
@@ -37,6 +51,7 @@ function pickLayout(name: string): Component | Component[] | null {
         case name.startsWith('settings/'):
             return [AppLayout, SettingsLayout];
         case name.startsWith('workspace/settings/'):
+        case name.startsWith('workspace/') && isSettingsItem(name, props):
             return [WorkspaceLayout, WorkspaceSettingsLayout];
         case name.startsWith('workspace/'):
             return WorkspaceLayout;
@@ -55,14 +70,15 @@ void createInertiaApp({
             : page?.props.pageTitle && page.component === 'status/Show'
               ? title
               : `${title} - ${appName}`,
-    layout: (name) => {
-        const layout = pickLayout(name);
+    layout: (name, page) => {
+        const layout = pickLayout(name, page?.props ?? {});
 
         return layout === null
             ? null
             : [ViewingAsFrame, ...(Array.isArray(layout) ? layout : [layout])];
     },
     withApp: (app, { page }) => {
+        initializeWorkspaceTheme(page.props);
         installI18n(
             app,
             typeof page.props.locale === 'string' ? page.props.locale : 'en',
@@ -89,6 +105,12 @@ initializeTheme();
 initializeFlashToast();
 
 initializeCelebrate();
+
+// Sidebar and tab links prefetch on hover and keep the page for 30 seconds.
+// Anything that changes data makes those copies stale, so drop them.
+router.on('start', (event) => {
+    if (event.detail.visit.method !== 'get') router.flushAll();
+});
 
 router.on('networkError', (event) => {
     if (isNetworkError(event.detail.error))

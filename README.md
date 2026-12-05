@@ -21,12 +21,15 @@
 </p>
 
 <p align="center">
-  <a href="https://serveros.com"><img alt="The ServerOS dashboard: machines, services, average CPU and backups, a CPU chart for the last 24 hours, and the machines list" src=".github/assets/dashboard.png" width="900"></a>
+  <a href="https://serveros.com"><img alt="The ServerOS dashboard: machines, services, uptime and average CPU, what needs a look, the busiest machines, security and backups" src=".github/assets/dashboard.png" width="900"></a>
 </p>
 
 ServerOS runs the Linux servers you already own from one place. Connect a VPS from any provider with one command, then deploy apps, sites and databases, watch them, back them up and fix them, without living in a terminal. Your servers stay with your provider, on your account.
 
 This repo is the panel, the web app you and your team work in. Each server runs [serverosd](https://github.com/serveroshq/daemon), a small daemon the panel talks to. [serveros.com](https://serveros.com) runs this same panel as a hosted service.
+
+> [!TIP]
+> **No server yet?** Get your first VPS free for a month on [Synteq](https://serveros.com/synteq/go?from=github), then connect it to ServerOS with one command.
 
 ## What's in it
 
@@ -39,15 +42,15 @@ This repo is the panel, the web app you and your team work in. Each server runs 
 
 ## Self-hosting
 
-You need a Linux server with Docker, ports 80, 443 and 8443 open, and a domain like `panel.example.com` with two A records pointing at the server: one for `panel.example.com` and one for `*.panel.example.com`.
+You need a Linux server with Docker, ports 80, 443 and 8443 open, and a domain like `panel.example.com` with an A record pointing at the server. No domain yet? Press Enter when it asks and the panel answers on a name made from the server's IP address; `serveros-panel domain panel.example.com` moves it to your own later.
 
 Then run this on the server:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/serveroshq/panel/main/docker/self-hosted/install.sh | sudo bash -s -- --domain=panel.example.com --email=you@example.com
+curl -fsSL https://serveros.com/panel.sh | sudo bash
 ```
 
-It installs Docker if it's missing, runs the official image (`ghcr.io/serveroshq/panel`) and prints a setup code. Open `https://panel.example.com`, enter it, and the installer walks you through email and your first account. `serveros-panel setup-code` shows the code again if you lose it.
+It asks for the domain and your email (or pass them: `sudo bash -s -- --domain=panel.example.com --email=you@example.com`), installs Docker if it's missing, runs the official image (`ghcr.io/serveroshq/panel`) and prints a setup code. Open `https://panel.example.com`, enter it, and the installer walks you through email and your first account. `serveros-panel setup-code` shows the code again if you lose it.
 
 Then connect your servers from Machines › Connect machine. Each one runs [serverosd](https://github.com/serveroshq/daemon), the open source daemon, which connects out to your panel on port 8443.
 
@@ -61,7 +64,7 @@ Then connect your servers from Machines › Connect machine. Each one runs [serv
 | Official image (`ghcr.io/serveroshq/panel`) | The panel plus `serveroshq/panel-ee`, off until you add a license key | AGPL-3.0, and panel-ee under its own terms |
 | [serveros.com](https://serveros.com)        | The panel, hosted for you                                             | A paid service                             |
 
-Without a key, the official image works exactly like the community edition. A license turns on single sign-on, SCIM, custom roles, your own domains and the other paid features, with nothing to reinstall. [LICENSING.md](.github/LICENSING.md) explains what that means for you. The daemon is [AGPL-3.0](https://github.com/serveroshq/daemon/blob/main/LICENSE) too.
+Without a key, the official image works exactly like the community edition. Single sign-on, SCIM and custom roles are free in both. A license turns on your own domains, your own log storage and one status page for all your machines, with nothing to reinstall. [LICENSING.md](.github/LICENSING.md) explains what that means for you. The daemon is [AGPL-3.0](https://github.com/serveroshq/daemon/blob/main/LICENSE) too.
 
 ## Development
 

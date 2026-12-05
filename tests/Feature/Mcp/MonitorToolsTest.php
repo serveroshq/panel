@@ -120,8 +120,8 @@ test('list_monitors shows status, uptime, alerts and the machine, and filters an
     expect($row)->toMatchArray([
         'id' => $shop->id, 'type' => 'http', 'target' => 'https://shop.example.com/', 'status' => 'up', 'responseMs' => 120,
         'intervalSeconds' => 60, 'paused' => false,
-        'machine' => ['id' => $machine->id, 'name' => 'web-1', 'url' => 'https://'.$workspace->host().'/machines/'.$machine->id],
-        'url' => 'https://'.$workspace->host().'/monitors/'.$shop->id,
+        'machine' => ['id' => $machine->id, 'name' => 'web-1', 'url' => $workspace->url().'/machines/'.$machine->id],
+        'url' => $workspace->url().'/monitors/'.$shop->id,
     ])->and($row['uptime'])->toBe(['last7Days' => 50, 'last30Days' => 50])
         ->and($row['alerts'])->toMatchArray(['enabled' => true, 'muted' => false, 'mutedUntil' => null]);
 
@@ -185,7 +185,7 @@ test('get_monitor shows history, incidents and alert state like the monitor page
         ->and($data['incidents'][1]['seconds'])->toBe(300)
         ->and($data['openIncident']['id'])->toBe($open->id)
         ->and($data['certificate']['daysLeft'])->toBeIn([19, 20])
-        ->and($data['alertState'])->toMatchArray(['enabled' => true, 'muted' => false, 'channels' => ['email' => false, 'webhook' => true], 'wouldAlert' => true]);
+        ->and($data['alertState'])->toMatchArray(['enabled' => true, 'muted' => false, 'channels' => ['email' => false, 'webhook' => true, 'telegram' => false], 'wouldAlert' => true]);
 
     expect($result['text'])->not->toContain('secret');
 

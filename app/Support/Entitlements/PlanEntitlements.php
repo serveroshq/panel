@@ -48,11 +48,12 @@ class PlanEntitlements implements Entitlements
             },
             Limit::LogRetentionDays => $plan?->logRetentionDays() ?? 1,
             Limit::LogLinesPerDay => $plan?->logLinesPerDay() ?? 50_000,
-            Limit::ActivityRetentionDays => $workspace->plan?->activityRetentionDays() ?? Activity::KEEP_DAYS,
+            Limit::ActivityRetentionDays => $plan?->activityRetentionDays() ?? Activity::KEEP_DAYS,
             Limit::Monitors => $plan?->monitorLimit() ?? 0,
             Limit::MinMonitorInterval => $plan?->minMonitorInterval() ?? 300,
             Limit::StatusSubscribers => $plan?->statusSubscriberLimit() ?? 0,
             Limit::ApiRequestsPerMinute => $plan === null ? 60 : (int) (config('api.rate_limits')[$plan->value] ?? 60),
+            Limit::AppCopies => null,
         };
     }
 

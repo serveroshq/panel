@@ -117,7 +117,7 @@ final class StatusPages
             'subscribers' => $page->exists ? $page->subscribers()->whereNotNull('confirmed_at')->count() : 0,
             'everyMachine' => $page->machines === null,
             'machines' => $page->machines,
-            'machineGroups' => $page->machine_groups ?? [],
+            'tags' => $page->tags === null ? [] : array_values($page->workspace->tags()->whereIn('id', $page->tags)->pluck('name')->all()),
             'newMachines' => $page->new_machines ?? 'machine',
             'layout' => $page->layout,
             'monitors' => $page->monitors ?? [],
@@ -358,7 +358,7 @@ final class StatusPages
         $data = $validator->validated();
 
         if ($data['enabled'] && ! $workspace->hasStatusPages()) {
-            throw new ToolError('Status pages come with Pro. Choose Pro or Business to turn one on.'.($page->enabled ? ' (This page is still switched on from before: set enabled to false to switch it off.)' : ''));
+            throw new ToolError('Status pages come with Pro. Choose Pro or Scale to turn one on.'.($page->enabled ? ' (This page is still switched on from before: set enabled to false to switch it off.)' : ''));
         }
 
         return $data;

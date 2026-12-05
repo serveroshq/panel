@@ -2,6 +2,7 @@
 
 use App\Mcp\ToolError;
 use App\Mcp\Tools\Deploy\RefResolver;
+use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\ServiceTemplates\RepositoryDetector;
@@ -29,7 +30,7 @@ function fakeGitHubRepo(array $files, string $branch = 'main'): void
 
 function detectUrl(Workspace $workspace): string
 {
-    return 'https://'.$workspace->host().'/services/detect';
+    return $workspace->url().'/services/detect';
 }
 
 test('a Laravel repository is detected as a web app on its latest commit', function () {
@@ -126,4 +127,61 @@ test('viewers cannot detect repositories', function () {
     $this->actingAs($viewer)
         ->postJson(detectUrl($workspace), ['repository' => 'acme/app'])
         ->assertForbidden();
+});
+
+test('a /tree/ link to a folder detects the app in that folder', function () {
+    $sha = str_repeat('a', 40);
+    Http::fake([
+        'api.github.com/repos/acme/app' => Http::response(['default_branch' => 'main']),
+        'api.github.com/repos/acme/app/commits/release%2Fv2' => Http::response(['sha' => $sha]),
+        "api.github.com/repos/acme/app/contents/apps/web?ref={$sha}" => Http::response([
+            ['name' => 'package.json', 'type' => 'file'], ['name' => 'src', 'type' => 'dir'],
+        ]),
+        "raw.githubusercontent.com/acme/app/{$sha}/apps/web/package.json" => Http::response('{"dependencies":{"next":"15"}}'),
+        '*' => Http::response(null, 404),
+    ]);
+    $workspace = Workspace::factory()->create();
+
+    $this->actingAs($workspace->owner)
+        ->postJson(detectUrl($workspace), ['repository' => 'https://github.com/acme/app/tree/release/v2/apps/web'])
+        ->assertOk()
+        ->assertJson(['detected' => true, 'template' => 'nextjs', 'branch' => 'release/v2', 'baseDir' => 'apps/web', 'commit' => $sha]);
+
+    $this->actingAs($workspace->owner)
+        ->postJson(detectUrl($workspace), ['repository' => 'https://github.com/acme/app/tree/release/v2/apps/missing'])
+        ->assertStatus(422)->assertJsonValidationErrors(['repository' => 'Couldn’t find the folder apps/missing']);
+});
+
+test('a Compose file in a folder is named by its path from the root', function () {
+    $sha = str_repeat('a', 40);
+    Http::fake([
+        'api.github.com/repos/acme/app' => Http::response(['default_branch' => 'main']),
+        'api.github.com/repos/acme/app/commits/main' => Http::response(['sha' => $sha]),
+        "api.github.com/repos/acme/app/contents/deploy?ref={$sha}" => Http::response([['name' => 'compose.yaml', 'type' => 'file']]),
+        "raw.githubusercontent.com/acme/app/{$sha}/deploy/compose.yaml" => Http::response("services:\n  web:\n    build: .\n    ports:\n      - \"8080:80\"\n"),
+        '*' => Http::response(null, 404),
+    ]);
+
+    $found = app(RepositoryDetector::class)->detect('https://github.com/acme/app/tree/main/deploy');
+    expect($found)->template->toBe('compose-file')->composeFile->toBe('deploy/compose.yaml')->baseDir->toBe('deploy');
+});
+
+test('when GitHub rate limits detection, a machine that can read repositories reads it instead', function () {
+    Http::fake(['api.github.com/*' => Http::response(['message' => 'API rate limit exceeded'], 403, ['X-RateLimit-Remaining' => '0'])]);
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $machine->forceFill(['daemon_version' => '0.1.1-pre.51'])->save();
+    $old = Machine::factory()->for($workspace)->create();
+    $old->forceFill(['daemon_version' => '0.1.1-pre.40'])->save();
+
+    $this->actingAs($workspace->owner)
+        ->postJson(detectUrl($workspace), ['repository' => 'https://github.com/acme/app', 'machine' => $machine->id])
+        ->assertUnprocessable()
+        ->assertJsonPath('inspect', true);
+
+    $this->actingAs($workspace->owner)
+        ->postJson(detectUrl($workspace), ['repository' => 'https://github.com/acme/app', 'machine' => $old->id])
+        ->assertUnprocessable()
+        ->assertJsonMissingPath('inspect')
+        ->assertJsonValidationErrors(['repository' => 'rate limiting']);
 });

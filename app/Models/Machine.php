@@ -4,6 +4,9 @@ namespace App\Models;
 
 use App\Enums\MachineEnvironment;
 use App\Exceptions\MachineLimitReached;
+use App\Models\Concerns\HasTags;
+use App\Support\Deploys\AppNodes;
+use App\Support\Machines\MachineDisks;
 use Carbon\CarbonImmutable;
 use Database\Factories\MachineFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -24,7 +27,6 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $region
  * @property bool $region_manual set by hand: detection leaves it alone
  * @property string|null $tier
- * @property array<string, string>|null $labels the workspace's own key/value labels
  * @property MachineEnvironment $environment
  * @property int $services_count
  * @property int|null $memory_used_mb
@@ -38,8 +40,7 @@ use Illuminate\Support\Facades\Storage;
  * @property CarbonImmutable|null $connected_at when the daemon last said hello (connected)
  * @property CarbonImmutable|null $disconnected_at
  * @property CarbonImmutable|null $inventory_scanned_at
- * @property int|null $machine_group_id
- * @property int|null $machine_policy_id the policy it picked itself; null follows its group's, else the workspace's default
+ * @property int|null $machine_policy_id the policy it picked itself; null follows the first policy whose rules match it, else the workspace's default
  * @property bool $policy_pending its policy couldn't reach the daemon yet: sent when it next says hello
  * @property int|null $backup_destination_id
  * @property string $backup_schedule off, daily or weekly
@@ -54,10 +55,21 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $log_ip_masking off, partial or hash: IPs masked in log lines on the machine
  * @property array{services: list<string>, patterns: list<array{service: string|null, pattern: string}>}|null $log_skip services and line patterns whose logs never leave the machine
  * @property array{provider: string, tunnel_id: string|null, state: string, plain_http: bool, since: string}|null $tunnel the Cloudflare Tunnel the machine's apps are served through, once the daemon has it running
+ * @property array{enabled?: bool, previous?: bool, job?: string, sites?: int|null, existing?: int|null}|null $traffic whether its daemon counts visits from the proxy's access logs (TrafficSwitch)
+ * @property array{at?: int, sites?: list<array<string, mixed>>}|null $traffic_sites the sites its own nginx and Apache configs serve, as the daemon last reported them (ExistingSites)
  * @property list<string>|null $log_muted_services services whose log lines aren't kept, by ServiceLabels::identity()
  * @property array<string, array<string, int|float|null>>|null $service_stats
  * @property list<array{mount: string, used: int, total: int}>|null $disks
  * @property int|null $disk_percent
+ * @property float|null $load_1 load average over 1, 5 and 15 minutes, as last reported
+ * @property float|null $load_5
+ * @property float|null $load_15
+ * @property int|null $processes
+ * @property int|null $net_rx_rate bytes received per second over the last reported minute
+ * @property int|null $net_tx_rate bytes sent per second over the last reported minute
+ * @property int|null $net_rx_bytes the interface counters as last read (they restart at boot)
+ * @property int|null $net_tx_bytes
+ * @property int|null $telemetry_ts when its newest machine reading was taken, unix seconds
  * @property array<string, int>|null $alert_state
  * @property CarbonImmutable|null $maintenance_until
  * @property string|null $maintenance_reason
@@ -65,11 +77,13 @@ use Illuminate\Support\Facades\Storage;
  * @property CarbonImmutable|null $updates_checked_at when its OS updates were last checked (PackageUpdates)
  * @property int $updates_count OS updates waiting at that check
  * @property int $security_updates_count of those, security updates
- * @property bool $reboot_required an installed update waits for a restart
+ * @property bool $reboot_required an installed update waits for a restart, as the machine itself says (yes for a new libc too)
+ * @property array{services: list<array{unit: string, processes: int, files: list<string>, disruptive: bool}>, systemd: bool, reboot: list<array{kind: string, detail: string}>, later: list<string>, kernel: string|null, newestKernel: string|null}|null $restarts what still runs files an update replaced, from daemons that report it
  * @property list<string>|null $held_packages packages held at their version
  * @property array{id: string|null, version_id: string|null, pretty_name: string|null}|null $os_release
  * @property bool $updates_complete false when the list came from an older daemon's capped lines
  * @property CarbonImmutable|null $vulns_scanned_at when its waiting updates were last matched against known vulnerabilities
+ * @property string|null $hosted_by the package that runs it for the workspace (ServerOS's agent machines); it doesn't use the machine allowance
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -77,18 +91,22 @@ use Illuminate\Support\Facades\Storage;
 class Machine extends Model
 {
     /** The reverse proxies a deploy can pick, by name, with how people write them. */
-    public const PROXIES = ['caddy' => 'Caddy', 'nginx' => 'nginx', 'apache' => 'Apache', 'traefik' => 'Traefik'];
+    public const PROXIES = ['caddy' => 'Caddy', 'nginx' => 'nginx', 'apache' => 'Apache', 'traefik' => 'Traefik', 'none' => 'None'];
 
     /** @use HasFactory<MachineFactory> */
     use HasFactory;
 
+    use HasTags;
+
     protected static function booted(): void
     {
         static::creating(function (Machine $machine) {
-            if (! $machine->workspace->canAddMachine()) {
+            if ($machine->hosted_by === null && ! $machine->workspace->canAddMachine()) {
                 throw MachineLimitReached::for($machine->workspace);
             }
         });
+        // App copies on it, or of its apps on other machines, go with it.
+        static::deleting(fn (Machine $machine) => app(AppNodes::class)->machineLeaving($machine, null, deleting: true));
     }
 
     /** @return array<string, string> */
@@ -111,17 +129,28 @@ class Machine extends Model
             'log_muted_services' => 'array',
             'log_skip' => 'array',
             'tunnel' => 'array',
+            'traffic' => 'array',
+            'traffic_sites' => 'array',
             'service_stats' => 'array',
             'disks' => 'array',
+            'load_1' => 'float',
+            'load_5' => 'float',
+            'load_15' => 'float',
+            'processes' => 'integer',
+            'net_rx_rate' => 'integer',
+            'net_tx_rate' => 'integer',
+            'net_rx_bytes' => 'integer',
+            'net_tx_bytes' => 'integer',
+            'telemetry_ts' => 'integer',
             'alert_state' => 'array',
             'maintenance_until' => 'datetime',
             'maintenance_public' => 'boolean',
             'policy_pending' => 'boolean',
             'provider_manual' => 'boolean',
             'region_manual' => 'boolean',
-            'labels' => 'array',
             'updates_checked_at' => 'datetime',
             'reboot_required' => 'boolean',
+            'restarts' => 'array',
             'held_packages' => 'array',
             'os_release' => 'array',
             'updates_complete' => 'boolean',
@@ -159,10 +188,16 @@ class Machine extends Model
         return $this->hasMany(MachineVulnerability::class);
     }
 
-    /** @return BelongsTo<MachineGroup, $this> */
-    public function group(): BelongsTo
+    /** @return HasMany<ContainerImage, $this> */
+    public function containerImages(): HasMany
     {
-        return $this->belongsTo(MachineGroup::class, 'machine_group_id');
+        return $this->hasMany(ContainerImage::class);
+    }
+
+    /** @return HasMany<ImageVulnerability, $this> */
+    public function imageVulnerabilities(): HasMany
+    {
+        return $this->hasMany(ImageVulnerability::class);
     }
 
     /**
@@ -181,9 +216,25 @@ class Machine extends Model
         return $this->hasOne(StatusPage::class);
     }
 
+    /** @return HasOne<MachineReadme, $this> */
+    public function readme(): HasOne
+    {
+        return $this->hasOne(MachineReadme::class);
+    }
+
     public function inMaintenance(): bool
     {
         return $this->maintenance_until !== null && $this->maintenance_until->isFuture();
+    }
+
+    /**
+     * A reboot is what applies the waiting updates: a newer kernel or
+     * microcode. With a daemon that reports which services still run old
+     * files, restarting those covers the rest; an older one only says yes or no.
+     */
+    public function needsReboot(): bool
+    {
+        return $this->restarts !== null ? $this->restarts['reboot'] !== [] : $this->reboot_required;
     }
 
     public function isOnline(): bool
@@ -194,12 +245,50 @@ class Machine extends Model
             && $this->last_seen_at->gte(now()->subSeconds(60));
     }
 
+    public function isReporting(): bool
+    {
+        return $this->uid === null || $this->isOnline();
+    }
+
+    public function readingAt(): ?CarbonImmutable
+    {
+        return $this->telemetry_ts === null ? $this->last_seen_at : CarbonImmutable::createFromTimestamp($this->telemetry_ts);
+    }
+
+    /** @return list<array{mount: string, used: int, total: int}> */
+    public function volumes(): array
+    {
+        return MachineDisks::clean($this->disks ?? [], $this->facts);
+    }
+
+    public function fullestDisk(): ?int
+    {
+        return ($this->disks ?? []) === [] ? $this->disk_percent : MachineDisks::fullest($this->volumes());
+    }
+
+    /** @return array<string, array<string, int|float|null>> */
+    public function serviceStatsNow(): array
+    {
+        $stats = $this->service_stats ?? [];
+
+        return $this->isReporting() ? $stats : array_map(
+            fn (array $stat) => [...$stat, 'cpu' => null, 'memUsed' => null, 'pids' => null, 'netRx' => null, 'netTx' => null],
+            $stats,
+        );
+    }
+
     /**
      * @return BelongsTo<BackupDestination, $this>
      */
     public function backupDestination(): BelongsTo
     {
         return $this->belongsTo(BackupDestination::class);
+    }
+
+    /** @return HasOne<IntegrationServer, $this> */
+    public function cloudServer(): HasOne
+    {
+        return $this->hasOne(IntegrationServer::class);
     }
 
     /**

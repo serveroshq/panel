@@ -32,7 +32,7 @@ function selfHostedForGitHub(): void
 
 function onWorkspaceHost(Workspace $workspace, string $path): string
 {
-    return 'https://'.$workspace->host().'/'.ltrim($path, '/');
+    return $workspace->url().'/'.ltrim($path, '/');
 }
 
 function fakeGitHubApp(string $id = '4242', string $slug = 'serveros-acme'): void
@@ -54,7 +54,19 @@ test('the setup page is only for self-hosted installs', function () {
 
     $this->actingAs($workspace->owner)->get(onWorkspaceHost($workspace, 'settings/github/app'))->assertNotFound();
     $this->actingAs($workspace->owner)->get(onWorkspaceHost($workspace, 'settings/general'))
-        ->assertInertia(fn (Assert $page) => $page->where('githubSetup', null));
+        ->assertInertia(fn (Assert $page) => $page->where('githubSetup', null)->where('githubAppSetup', false));
+});
+
+test('the sidebar links to the setup page only for whoever can open it', function () {
+    selfHostedForGitHub();
+    $workspace = Workspace::factory()->create();
+    $admin = User::factory()->create();
+    $workspace->members()->attach($admin, ['role' => 'admin']);
+
+    $this->actingAs($workspace->owner)->get(onWorkspaceHost($workspace, 'machines'))
+        ->assertInertia(fn (Assert $page) => $page->where('githubAppSetup', true));
+    $this->actingAs($admin)->get(onWorkspaceHost($workspace, 'machines'))
+        ->assertInertia(fn (Assert $page) => $page->where('githubAppSetup', false));
 });
 
 test('a self-hosted owner without an app is offered setup, with a manifest GitHub can make the app from', function () {
@@ -77,7 +89,7 @@ test('a self-hosted owner without an app is offered setup, with a manifest GitHu
             ->where('manifest.redirect_url', "{$base}/github/app/created")
             ->where('manifest.callback_urls', ["{$base}/github/setup"])
             ->where('manifest.request_oauth_on_install', true)
-            ->where('manifest.default_permissions', ['contents' => 'write', 'pull_requests' => 'write', 'metadata' => 'read'])
+            ->where('manifest.default_permissions', ['contents' => 'write', 'pull_requests' => 'write', 'metadata' => 'read', 'members' => 'read'])
             ->where('manifest.default_events', ['push', 'pull_request'])
             ->where('webhooks', true));
 });

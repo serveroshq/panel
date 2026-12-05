@@ -13,6 +13,7 @@ use App\Support\Projects\Connections;
 use App\Support\Projects\Placement;
 use App\Support\Projects\Previews;
 use App\Support\Projects\ProjectData;
+use App\Support\Projects\ProjectFacts;
 use App\Support\Projects\ProjectLinks;
 use App\Support\Projects\ProjectNetwork;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
@@ -46,7 +47,7 @@ function projectSetup(bool $sameMachine = false): array
     $spec = (new TemplateDeployment($template, $db, ['service' => 'shop-db', 'port' => 5432, 'env' => ['POSTGRES_PASSWORD' => 's3cret']]))->job();
     projectDeploy($db, 'shop-db', json_decode(json_encode($spec), true));
 
-    return [$workspace, $web, $db, 'https://'.$workspace->host()];
+    return [$workspace, $web, $db, $workspace->url()];
 }
 
 /** @param  list<array<string, mixed>>  $services */
@@ -292,7 +293,7 @@ test('production is never written into, and a copy that exits badly is marked fa
     expect($original->fresh()->data_state)->toBeNull()
         ->and(DaemonJob::query()->where('kind', 'service_exec')->exists())->toBeFalse();
 
-    $this->actingAs($workspace->owner)->post('https://'.$workspace->host()."/projects/{$project->uid}/environments/{$project->production()->id}/refresh")
+    $this->actingAs($workspace->owner)->post($workspace->url()."/projects/{$project->uid}/environments/{$project->production()->id}/refresh")
         ->assertSessionHasErrors('environment');
 });
 
@@ -496,18 +497,24 @@ test('promoting refuses when nothing would change', function () {
         ->assertSessionHasErrors('to');
 });
 
-test('settings refuse bad names, build-time ones and a name both set and removed, and an unchanged save deploys nothing', function () {
+test('settings refuse bad names and a name both set and removed, an unchanged save deploys nothing, and a build-time one reaches the build', function () {
     [$workspace, $project, , , , $base] = projectWithProduction();
     $app = $project->nodes()->where('name', 'shop')->sole();
     $url = $base."/projects/{$project->uid}/nodes/{$app->id}/settings";
 
-    foreach ([['set' => ['1BAD' => 'x']], ['set' => ['VITE_NAME' => 'x']], ['set' => ['A' => '1'], 'remove' => ['A']]] as $payload) {
+    foreach ([['set' => ['1BAD' => 'x']], ['set' => ['A' => '1'], 'remove' => ['A']]] as $payload) {
         $this->actingAs($workspace->owner)->patch($url, $payload)->assertSessionHasErrors('settings');
     }
 
     $before = DaemonJob::query()->where('kind', 'deploy')->where('service', 'shop')->count();
     $this->actingAs($workspace->owner)->patch($url, ['set' => ['APP_ENV' => 'production']])->assertSessionHasNoErrors();
     expect(DaemonJob::query()->where('kind', 'deploy')->where('service', 'shop')->count())->toBe($before);
+
+    // A frontend build bakes VITE_ settings in, so the new build gets it too.
+    $this->actingAs($workspace->owner)->patch($url, ['set' => ['VITE_NAME' => 'Shop']])->assertSessionHasNoErrors();
+    $deploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    expect($deploy['env']['VITE_NAME'])->toBe('Shop')
+        ->and($deploy['files']['.env.production.local'] ?? '')->toContain('VITE_NAME="Shop"');
 });
 
 test('deleting an environment with its services removes only its containers, data and all', function () {
@@ -661,6 +668,41 @@ test('previews need GitHub connected and a machine with Docker, and stop when tu
     $workspace->members()->updateExistingPivot($admin->id, ['role' => 'viewer']);
     pullRequest('opened', 9, str_repeat('a', 40));
     expect($project->environments()->whereNotNull('pull_request')->count())->toBe(0);
+});
+
+function runsOwnCompose(Machine $machine, string $service): void
+{
+    DaemonJob::query()->where('machine_id', $machine->id)->where('service', $service)->get()->each(
+        fn (DaemonJob $job) => $job->forceFill(['command' => ['job' => [...$job->command['job'], 'compose_file' => 'deploy/compose.preview.yaml', 'dockerfile' => null]]])->save(),
+    );
+}
+
+test('a pull request never runs its own Compose file: a project whose app is built from its repository’s Compose file gets no preview', function () {
+    [$workspace, $project, $web] = projectWithPreviews();
+    runsOwnCompose($web, 'shop');
+    $before = count(projectCommands());
+
+    pullRequest('opened', 91, str_repeat('b', 40))->assertStatus(202)->assertJson(['projects' => 1]);
+
+    expect($project->environments()->whereNotNull('pull_request')->count())->toBe(0)
+        ->and(count(projectCommands()))->toBe($before)
+        ->and(Activity::query()->where('workspace_id', $workspace->id)->where('action', 'project.preview_skipped')->sole()->meta['reason'])
+        ->toContain('shop runs its repository’s own Compose file');
+});
+
+test('a preview of an app built from its repository’s Compose file isn’t deployed again with new commits', function () {
+    [$workspace, $project, , , $stage] = projectWithPreviews();
+    pullRequest('opened', 12, str_repeat('c', 40));
+    $preview = $project->environments()->where('pull_request', 12)->sole();
+    projectDeploy($stage, 'shop-pr-12', collect(projectCommands())->last(fn ($c) => ($c['job']['service'] ?? null) === 'shop-pr-12')['job']);
+    runsOwnCompose($stage, 'shop-pr-12');
+    $before = count(projectCommands());
+
+    pullRequest('synchronize', 12, str_repeat('d', 40))->assertStatus(202);
+
+    expect(count(projectCommands()))->toBe($before)
+        ->and($preview->fresh()->head)->toBe(str_repeat('c', 40))
+        ->and(Activity::query()->where('workspace_id', $workspace->id)->where('action', 'project.preview_skipped')->exists())->toBeTrue();
 });
 
 test('containers are matched by their exact deploy, never by a name that merely starts the same', function () {
@@ -942,4 +984,99 @@ test('deleting an app from a project removes every version of it from the machin
         ->and($after->where('job.type', 'deploy')->where('job.service', 'shop'))->toBeEmpty()
         ->and($after->firstWhere('job.service', 'docker:shop-old')['job'])->toMatchArray(['type' => 'service_remove', 'delete_data' => false])
         ->and($after->firstWhere('job.service', 'docker:shop')['job']['type'])->toBe('adopt');
+});
+
+test('the projects list shows each environment’s app, stack, machine, domain, status and who deployed it', function () {
+    [$workspace, $web, $db, $base] = projectSetup();
+    $owner = $workspace->owner;
+    $job = (new TemplateDeployment(app(ServiceTemplateCatalog::class)->find('nextjs'), $web, [
+        'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('b', 40), 'domain' => 'shop.example.com',
+    ]))->job();
+    projectDeploy($web, 'shop', json_decode(json_encode($job), true));
+    $project = $workspace->projects()->create(['name' => 'Shop']);
+    $production = $project->production();
+    $project->nodes()->create(['environment_id' => $production->id, 'machine_id' => $web->id, 'name' => 'shop', 'kind' => 'app']);
+    $project->nodes()->create(['environment_id' => $production->id, 'machine_id' => $db->id, 'name' => 'shop-db', 'kind' => 'database', 'template' => 'postgres']);
+    $project->environments()->create(['name' => 'Staging', 'position' => 1, 'source_id' => $production->id]);
+
+    $this->actingAs($owner)->get($base.'/projects')->assertInertia(fn (Assert $page) => $page
+        ->component('workspace/Projects')
+        ->where('projects.0.name', 'Shop')
+        ->where('projects.0.environments.0.name', 'Production')
+        ->where('projects.0.environments.0.kind', ['slug' => 'nextjs', 'name' => 'Next.js'])
+        ->where('projects.0.environments.0.machine.name', 'web-1')
+        ->where('projects.0.environments.0.domain', 'shop.example.com')
+        ->where('projects.0.environments.0.state', 'live')
+        ->where('projects.0.environments.0.by.name', $owner->name)
+        ->where('projects.0.environments.0.stack.0', ['name' => 'shop-db', 'kind' => 'database', 'template' => 'postgres', 'label' => 'PostgreSQL'])
+        ->where('projects.0.environments.1.name', 'Staging')
+        ->where('projects.0.environments.1.state', null)
+        ->where('projects.0.environments.1.stack', []));
+});
+
+test('a project shows as deploying while a deploy runs, stopped when its app is stopped, and down when its only deploy failed', function () {
+    [$workspace, $web, , $base] = projectSetup();
+    $project = $workspace->projects()->create(['name' => 'Shop']);
+    $project->nodes()->create(['environment_id' => $project->production()->id, 'machine_id' => $web->id, 'name' => 'shop', 'kind' => 'app']);
+    $state = fn () => $this->actingAs($workspace->owner)->get($base.'/projects')->inertiaProps('projects.0.environments.0.state');
+
+    expect($state())->toBe('live');
+
+    $running = projectDeploy($web, 'shop', ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('d', 40)]);
+    $running->forceFill(['state' => 'running'])->save();
+    expect($state())->toBe('deploying');
+
+    $running->forceFill(['state' => 'succeeded'])->save();
+    $web->forceFill(['inventory' => ['services' => [['key' => 'docker:shop', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'exited', 'details' => []]]]])->save();
+    expect($state())->toBe('stopped');
+
+    $failed = projectDeploy($web, 'vote', ['type' => 'deploy', 'service' => 'vote', 'repo' => 'https://github.com/acme/vote', 'commit' => str_repeat('c', 40)]);
+    $failed->forceFill(['state' => 'failed'])->save();
+    $vote = $workspace->projects()->create(['name' => 'Vote']);
+    $vote->forceFill(['created_at' => now()->addMinute()])->save();
+    $vote->nodes()->create(['environment_id' => $vote->production()->id, 'machine_id' => $web->id, 'name' => 'vote', 'kind' => 'app']);
+
+    $this->actingAs($workspace->owner)->get($base.'/projects')->assertInertia(fn (Assert $page) => $page
+        ->where('projects.0.name', 'Vote')
+        ->where('projects.0.environments.0.state', 'down'));
+});
+
+test('an app’s framework is told from the template it was deployed from, and a repository’s own Dockerfile tells nothing', function () {
+    [, $web] = projectSetup();
+    $catalog = app(ServiceTemplateCatalog::class);
+    $facts = app(ProjectFacts::class);
+    $job = fn (string $slug, array $input = []) => new DaemonJob(['command' => ['job' => json_decode(json_encode(
+        (new TemplateDeployment($catalog->find($slug), $web, ['service' => 'x', 'repo' => 'https://github.com/acme/x', 'commit' => str_repeat('e', 40), ...$input]))->job()
+    ), true)]]);
+
+    expect($facts->kindOf($job('nextjs')))->toBe(['slug' => 'nextjs', 'name' => 'Next.js'])
+        ->and($facts->kindOf($job('node')))->toBe(['slug' => 'node', 'name' => 'Node.js'])
+        ->and($facts->kindOf($job('laravel', ['php' => '8.3'])))->toBe(['slug' => 'laravel', 'name' => 'Laravel'])
+        ->and($facts->kindOf($job('ghost')))->toBe(['slug' => 'ghost', 'name' => 'Ghost'])
+        ->and($facts->kindOf(new DaemonJob(['command' => ['job' => ['type' => 'deploy', 'repo' => 'https://github.com/acme/x', 'commit' => str_repeat('f', 40), 'dockerfile' => 'Dockerfile']]])))->toBeNull()
+        ->and($facts->kindOf(null))->toBeNull();
+});
+
+test('a project page gives each service its state, framework, domain, port and page, and each environment a summary', function () {
+    [$workspace, $project, $web, $db, , $base] = projectWithPreviews();
+    $production = $project->production();
+    $project->environments()->create(['name' => 'PR #7', 'position' => 1, 'source_id' => $production->id])->forceFill(['pull_request' => 7])->save();
+
+    $this->actingAs($workspace->owner)->get($base."/projects/{$project->uid}")->assertInertia(fn (Assert $page) => $page
+        ->component('workspace/ProjectShow')
+        ->where('nodes.0.name', 'shop')
+        ->where('nodes.0.state', 'live')
+        ->where('nodes.0.domain', 'shop.example.com')
+        ->where('nodes.0.port', 3000)
+        ->where('nodes.0.machine.name', 'web-1')
+        ->where('nodes.0.href', $workspace->url("machines/{$web->id}/services/docker:shop"))
+        ->where('nodes.1.name', 'shop-db')
+        ->where('nodes.1.software', ['slug' => 'postgres', 'name' => 'PostgreSQL'])
+        ->where('nodes.1.domain', null)
+        ->where("overview.{$production->id}.state", 'live')
+        ->where("overview.{$production->id}.domain", 'shop.example.com')
+        ->where("overview.{$production->id}.stack.0.name", 'shop-db')
+        ->where('members.0.name', 'web-1')
+        ->where('members.1.name', 'db-1')
+        ->where('previews.open', 1));
 });

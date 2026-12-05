@@ -6,7 +6,7 @@ The panel never refers to a package. Each one registers itself from its service 
 
 ## What a workspace may use
 
-Ask the workspace, never the plan: `$workspace->hasFeature(Feature::Sso)`, `$workspace->limitOf(Limit::Machines)`, `$workspace->isActive()`. `App\Support\Entitlements` answers from the plan on serveros.com (`SERVEROS_EDITION=cloud`) and from the edition on a self-hosted install (`SERVEROS_EDITION=self-hosted`).
+Ask the workspace, never the plan: `$workspace->hasFeature(Feature::CustomDomains)`, `$workspace->limitOf(Limit::Machines)`, `$workspace->isActive()`. `App\Support\Entitlements` answers from the plan on serveros.com (`SERVEROS_EDITION=cloud`) and from the edition on a self-hosted install (`SERVEROS_EDITION=self-hosted`).
 
 On a self-hosted install with panel-ee, a workspace's ServerOS Business license adds to the free edition: panel-ee puts its `LicenseEntitlements` in front of `SelfHostedEntitlements` (with `$app->extend`), adding the key's features and machine allowance. Keys are signed by serveros.com's license server and checked offline.
 
@@ -20,15 +20,17 @@ $this->app->make(Extensions::class)->routes(Extensions::WORKSPACE, function () {
 });
 ```
 
-| Slot                     | Loaded                                                     | You get                                                                                                                                              |
-| ------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Extensions::WORKSPACE`  | Inside the workspace's subdomain group in `routes/web.php` | Its middleware (signed in, verified, can view the workspace, SSO, two-factor and so on) and the `{workspace}` binding. Name routes `workspace.*`.    |
-| `Extensions::SIGN_IN`    | With the panel's own sign-in routes in `routes/web.php`    | Every host, with the `web` middleware group, ahead of the docs, feedback and workspace hosts (panel-ee's `sso/*`).                                   |
-| `Extensions::WEB`        | At the end of `routes/web.php`                             | The main domain, with the `web` middleware group.                                                                                                    |
-| `Extensions::API`        | At the end of `routes/api.php`                             | The `api` prefix and middleware group. Add `AuthenticateApiKey` yourself for the public API.                                                         |
-| `Extensions::ADMIN`      | At the end of the admin group in `routes/web.php`          | Prefix `admin`, names `admin.*`, signed in, verified and `can:viewAdmin`.                                                                            |
-| `Extensions::MCP`        | In `routes/mcp.php`, ahead of the workspace subdomains     | The `api` group and `McpCors`, every host (a package's own OAuth metadata, or an MCP server on its own subdomain, like `docs.`).                     |
-| `Extensions::SUBDOMAINS` | In `routes/web.php`, ahead of the workspace subdomains     | The `web` middleware group. For sites on their own subdomain (`Route::domain('docs.'.config('app.domain'))`), so the name never reaches a workspace. |
+| Slot                     | Loaded                                                                              | You get                                                                                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Extensions::WORKSPACE`  | Inside the workspace group in `routes/web.php` (`<dashboard host>/{workspace}/...`) | Its middleware (signed in, verified, can view the workspace, SSO, two-factor and so on) and the `{workspace}` binding. Name routes `workspace.*`.                          |
+| `Extensions::SIGN_IN`    | With the panel's own sign-in routes in `routes/web.php`                             | Every host, with the `web` middleware group, ahead of the docs, feedback and workspace hosts (the panel's own `sso/*` use it too).                                         |
+| `Extensions::WEB`        | At the end of `routes/web.php`                                                      | The main domain, with the `web` middleware group.                                                                                                                          |
+| `Extensions::API`        | At the end of `routes/api.php`                                                      | The `api` prefix and middleware group. Add `AuthenticateApiKey` yourself for the public API.                                                                               |
+| `Extensions::ADMIN`      | At the end of the admin group in `routes/web.php`                                   | Prefix `admin`, names `admin.*`, signed in, verified and `can:viewAdmin`.                                                                                                  |
+| `Extensions::MCP`        | In `routes/mcp.php`, ahead of the workspace MCP routes                              | The `api` group and `McpCors`, every host (a package's own OAuth metadata, or an MCP server on its own subdomain, like `docs.`).                                           |
+| `Extensions::SUBDOMAINS` | In `routes/web.php`, ahead of everything else                                       | The `web` middleware group. For sites on their own subdomain (`Route::domain('docs.'.config('app.domain'))`), so an old workspace subdomain redirect never takes the name. |
+
+Workspaces live at `https://<dashboard host>/<slug>/...` (`App\Support\Workspaces\Dashboard`): `cloud.<APP_DOMAIN>` on serveros.com, `APP_DOMAIN` when self-hosted, or `DASHBOARD_DOMAIN`. Build their links with `route('workspace.*', $workspace)` or `$workspace->url('/path')`, never from `host()`, so a workspace on its own domain gets links there. A static first path segment of a non-workspace route on the dashboard host has to be in `WorkspaceSlugs::RESERVED` (`ReservedSlugsTest` fails otherwise). In Vue, use Wayfinder with `onWorkspace()`, or `workspacePath('/path')` from `@/lib/workspaceRoute`.
 
 On a workspace's own domain, account pages (profile, security, accepting an invitation) open on our domain instead, so a session there never changes the account. Name a package's account routes the same way:
 
@@ -46,13 +48,13 @@ Import panel code with `@/` as usual, and the package's own files with relative 
 
 ## A website
 
-The panel has no website of its own: without a package, `/` opens on the dashboard (or on signing in, or on making an install's first account, `App\Support\Edition::home`) and every page is the panel's. A package can bring a website, a React app with its own Inertia root, and the panel builds and serves it:
+The panel has no website of its own: `/` opens on the dashboard (or on signing in, or on making an install's first account, `App\Support\Edition::home`), with or without packages. A package can bring site pages on other paths and subdomains, a React app with its own Inertia root, and the panel builds and serves them:
 
-- **Its pages and root view:** `$extensions->setMarketingSite(new MarketingSite(rootView: 'saas::marketing', routes: ['home', 'pricing', 'legal.*', ...]))`. Pages on those routes (`routeIs` patterns) render in that Blade view with their own asset version (so going between the panel and the site is a full page load), and only they go to the SSR server, in English. The error page on the main domain and its `docs.` and `feedback.` subdomains uses the view too. The package registers its own `/` (named `home`), and the panel's leaves it alone.
+- **Its pages and root view:** `$extensions->setMarketingSite(new MarketingSite(rootView: 'saas::marketing', routes: ['docs.*', 'feedback.*', ...]))`. Pages on those routes (`routeIs` patterns) render in that Blade view with their own asset version (so going between the panel and the site is a full page load), and only they go to the SSR server, in English. The error page on the main domain and its `docs.` and `feedback.` subdomains uses the view too.
 - **Its app:** `resources/js/marketing/app.tsx` (the browser) and `resources/js/marketing/ssr.tsx` (the SSR bundle, `npm run build:ssr`). `vite.config.ts` finds them in `vendor/serveroshq/*` and adds them as entries; without them there's no React entry and no SSR bundle. The site looks up its own pages; the Blade view loads `resources/css/app.css`, the app, and `Extensions::pageEntry($component, 'marketing/pages', 'tsx')`.
 - **Its styles:** `resources/css/app.css` has `@package-css 'file.css';` rules, each where the styles belong among the panel's. The build turns each into an import of the package's `resources/css/file.css` when one has it, or drops it (`packageStyles()` in `vite.config.ts`, ahead of Tailwind). It isn't an `@import` so that tools reading `app.css` on their own (the formatter's class sorting) don't stop at a missing file. Add a rule there when a package needs one.
 - **Its public files:** a package's `public/` folder (images, `install.sh`, `robots.txt` and the like) is copied into the panel's `public/` at the same paths when Vite builds or the dev server starts, with a `.gitignore` in each folder they land in, so they stay out of the panel's git status. A file the copy would overwrite must not be one the panel tracks. The panel answers `/install.sh` and `/robots.txt` from routes, and a web server serves a file in `public/` before it asks the panel, so a package's copy of either wins.
-- **Its fonts:** a package's `resources/fonts/web/fonts.json` names the families it brings, `{"PP Mondwest": {"weights": [400], "preload": [400]}}`, with their files beside it (`pp-mondwest-400.woff2`). `vite.config.ts` adds them after the panel's own, so its root view can list them in `@fonts` and a build without the package has only the panel's.
+- **Its fonts:** a package's `resources/fonts/web/fonts.json` names the families it brings, `{"JetBrains Mono": {"weights": [400, 500], "preload": [500]}}`, with their files beside it (`jetbrains-mono-400.woff2`). `vite.config.ts` adds them after the panel's own, so its root view can list them in `@fonts` and a build without the package has only the panel's.
 - **Its icons:** `node scripts/solar-icons.mjs` also writes the site's `lib/solarIcons.tsx` and `lib/docIcons.tsx` into the package that has `resources/js/marketing/lib`, and the build splits the site's icon imports one module per icon, as it does the panel's.
 
 A package's write routes in a workspace, account settings or `/admin` say whether they're audited (`#[Audited]` or `#[NotAudited('why')]`) like the panel's: the audit coverage test checks `ServerOS\` controllers too.
@@ -78,7 +80,9 @@ $extensions->addSettingsItem(new SettingsItem(
 
 `after` names the item it goes after; `before` names one it goes before, which wins when that item shows (Billing uses `after: 'members', before: 'settings'`). In the sidebar, Settings stays last in its group. A page in an item's `components` that isn't one of the top tabs shows the item's label as its breadcrumb.
 
-Only the items whose `visible` check passes are shared with the page, as the `extensions` prop on workspace pages. Labels are in English and translated when shared. Icons are names from `resources/js/lib/extensionIcons.ts`; add one there if you need it. Sidebar groups are `start`, `servers`, `operations`, `workspace` and `menu`. Settings groups are `workspace`, `machines`, `developers` and `account`.
+A settings item goes at the end of its group in the settings sidebar, and its page gets the settings layout (the sidebar, the breadcrumb and a heading with the item's `label` and `description`) wherever its component lives, so `workspace/Ledger` works as well as `workspace/settings/Ledger`. Inside that layout a `Tile` shows as a settings section: its title and description on the left, its card on the right (`wide` puts the title above a full-width card). A plain `<section>` whose first child holds its `h2` lines up the same way; give it the `settings-wide` class to keep it full width. Leave out the page's own `WorkspacePage` there.
+
+Only the items whose `visible` check passes are shared with the page, as the `extensions` prop on workspace pages. Labels are in English and translated when shared. Icons are names from `resources/js/lib/extensionIcons.ts`; add one there if you need it. Sidebar groups are `start`, `servers`, `operations`, `workspace` and `menu`. Settings groups are `workspace`, `machines`, `developers` and `account`. Developers pages (API keys, AI and MCP, GitHub App) live in the main sidebar's Developers group, so a settings item in `developers` shows there in settings search but not in the settings sidebar.
 
 On a self-hosted install, a settings item with the key `license` is Settings › License. Without one (an install built from source), the panel shows its own there, `App\Support\Licensing\CommunityLicense`: it says the install is the community edition and how to switch to the official image. It never shows on serveros.com.
 
@@ -260,6 +264,8 @@ The page shows them through an `<ExtensionSlot name="..." :parts="slotParts">` (
 | `auth/Login`                  | `auth/Login/notices`                               | nothing                                                             |
 | `auth/Login`                  | `auth/Login/sign-in-options`                       | `lastUsed`                                                          |
 
+The Connect a machine dialog (`resources/js/components/workspace/ConnectMachineButton.vue`) has `workspace/ConnectMachine/footer`, at the bottom of the dialog. It gets nothing.
+
 The sign-in layout (`resources/js/layouts/auth/AuthPanelLayout.vue`) has one too, `layouts/AuthPanelLayout/art`: what a package puts there shows beside the form on every sign-in page. With nothing in it, the form sits in the middle of the page.
 
 Add a slot to a page, and a `pagePropsFor` call to its controller, when a package needs one. Give the page `defineOptions({ inheritAttrs: false })`, so props it doesn't declare don't land on its root element.
@@ -275,7 +281,7 @@ Middleware goes into a slot that keeps its place in a list, in the order package
 
 | Slot                            | Runs                                                                                                                              |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `Extensions::WORKSPACE_SIGN_IN` | In the workspace group's sign-in checks, after the Google sign-in check and before two-factor (panel-ee's SSO requirement).       |
+| `Extensions::WORKSPACE_SIGN_IN` | In the workspace group's sign-in checks, after the Google sign-in check and before two-factor (the panel's SSO requirement).      |
 | `Extensions::WORKSPACE`         | In the workspace group's middleware, after two-factor and before the visit is recorded.                                           |
 | `Extensions::WEB`               | On every request with the `web` group, after `AccountGuard` (through `RunPackageWebMiddleware`, since that group is set earlier). |
 | `Extensions::WEB_END`           | On every request with the `web` group, last in it.                                                                                |
@@ -285,7 +291,7 @@ So the workspace group runs: signed in, verified, can view the workspace, Google
 
 ## Signing in and out
 
-Extend `App\Support\Extensions\SignInHooks` and override what you need, then `$extensions->addSignInHooks(new MySignInHooks)`. The panel asks every one: `signInRoutes()` (a package's sign-in routes, for the account's history), `refuseSocialSignIn()` (turn down Google or GitHub), `signedIn()`, `challenged()` (at the code prompt), `signingOut()` (where to send the browser after), `meetsTwoFactor()` (a session that meets a workspace's two-factor requirement your way) and `handoff()` / `receiveHandoff()` (what a session carries to a workspace's own domain). panel-ee's single sign-on uses all of them.
+Extend `App\Support\Extensions\SignInHooks` and override what you need, then `$extensions->addSignInHooks(new MySignInHooks)`. The panel asks every one: `signInRoutes()` (a package's sign-in routes, for the account's history), `refuseSocialSignIn()` (turn down Google or GitHub), `signedIn()`, `challenged()` (at the code prompt), `signingOut()` (where to send the browser after), `meetsTwoFactor()` (a session that meets a workspace's two-factor requirement your way) and `handoff()` / `receiveHandoff()` (what a session carries to a workspace's own domain). The panel's single sign-on (`app/Sso`) uses all of them.
 
 ## Signing up
 

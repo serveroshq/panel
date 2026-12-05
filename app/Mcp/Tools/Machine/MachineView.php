@@ -8,11 +8,11 @@ use App\Mcp\Present;
 use App\Models\Backup;
 use App\Models\DaemonJob;
 use App\Models\Machine;
-use App\Models\MachineGroup;
 use App\Models\MaintenanceWindow;
 use App\Models\ServiceGroup;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\ServiceLabels;
+use App\Support\Machines\MachineDisks;
 use App\Support\Machines\MachinePolicies;
 use App\Support\ScheduledTasks;
 use Illuminate\Support\Carbon;
@@ -24,14 +24,12 @@ final class MachineView
     public const UPDATE_KINDS = ['package_updates', 'package_install', 'package_install_versions', 'package_hold', 'package_add', 'reboot'];
 
     /** @return array<string, mixed> */
-    public static function row(Machine $machine, McpContext $context, ?MachineGroup $group = null): array
+    public static function row(Machine $machine, McpContext $context): array
     {
         return [
             ...Present::machine($machine, $context),
-            'group' => $group === null ? null : ['id' => $group->id, 'name' => $group->name],
             'region' => $machine->region,
             'tier' => $machine->tier,
-            'labels' => (object) ($machine->labels ?? []),
             'osUpdates' => self::updateSummary($machine),
         ];
     }
@@ -43,7 +41,8 @@ final class MachineView
             'checkedAt' => $machine->updates_checked_at?->toIso8601String(),
             'waiting' => $machine->updates_checked_at === null ? null : $machine->updates_count,
             'security' => $machine->updates_checked_at === null ? null : $machine->security_updates_count,
-            'rebootRequired' => $machine->reboot_required,
+            'rebootRequired' => $machine->needsReboot(),
+            'servicesToRestart' => array_column($machine->restarts['services'] ?? [], 'unit'),
             'held' => $machine->held_packages ?? [],
             'complete' => $machine->updates_complete,
         ];
@@ -53,10 +52,9 @@ final class MachineView
     public static function detail(Machine $machine, McpContext $context): array
     {
         $facts = is_array($machine->facts) ? $machine->facts : [];
-        $group = $machine->machine_group_id === null ? null : $context->workspace->machineGroups()->find($machine->machine_group_id);
 
         return [
-            ...self::row($machine, $context, $group),
+            ...self::row($machine, $context),
             'maintenance' => $machine->inMaintenance() ? [
                 'until' => $machine->maintenance_until->toIso8601String(),
                 'reason' => $machine->maintenance_reason,
@@ -106,13 +104,14 @@ final class MachineView
         $result = is_array($job->result) ? $job->result : [];
         $report = null;
         if (in_array($job->kind, ['package_updates', 'package_install', 'package_install_versions'], true) && $result !== []) {
-            $packages = MachineUpdatesController::report($result)['packages'];
+            $normal = MachineUpdatesController::report($result);
+            $packages = $normal['packages'];
             $report = [
                 'manager' => $result['manager'] ?? null,
                 'total' => count($packages),
                 'securityCount' => count(array_filter($packages, fn (array $p) => $p['security'])),
                 'packages' => array_slice($packages, 0, 500),
-                'rebootRequired' => (bool) ($result['reboot_required'] ?? false),
+                'rebootRequired' => $normal['rebootRequired'],
                 'applied' => (bool) ($result['applied'] ?? false),
                 'held' => array_values(array_filter(is_array($result['held'] ?? null) ? $result['held'] : [], 'is_string')),
             ];
@@ -181,44 +180,32 @@ final class MachineView
      */
     private static function usage(Machine $machine, array $facts): array
     {
+        $now = $machine->isReporting();
         $memoryTotal = self::megabytes($facts['memory_bytes'] ?? null);
-        $live = collect($machine->disks ?? [])->keyBy('mount');
-        $known = [];
-        foreach (is_array($facts['disks'] ?? null) ? $facts['disks'] : [] as $disk) {
-            if (is_array($disk) && is_string($disk['mount'] ?? null)) {
-                $known[] = [
-                    'mount' => $disk['mount'],
-                    'device' => $disk['device'] ?? null,
-                    'fsType' => $disk['fs_type'] ?? null,
-                    'total' => (int) ($disk['total_bytes'] ?? $disk['total'] ?? 0),
-                ];
-            }
-        }
-        if ($known === []) {
-            $known = $live->map(fn (array $d) => ['mount' => $d['mount'], 'device' => null, 'fsType' => null, 'total' => $d['total']])->values()->all();
-        }
+        $devices = collect(is_array($facts['disks'] ?? null) ? $facts['disks'] : [])
+            ->filter(fn ($disk) => is_array($disk) && is_string($disk['mount'] ?? null))
+            ->keyBy('mount');
+        $volumes = $machine->volumes();
+        $known = $volumes !== []
+            ? array_map(fn (array $d) => [...$d, 'device' => $devices->get($d['mount'])['device'] ?? null, 'fsType' => $devices->get($d['mount'])['fs_type'] ?? null], $volumes)
+            : array_map(fn (array $d) => ['mount' => $d['mount'], 'used' => null, 'total' => $d['total_bytes'], 'device' => $d['device'] ?: null, 'fsType' => $d['fs_type'] ?: null], MachineDisks::facts($facts));
 
-        $disks = collect($known)->take(16)->map(function (array $disk) use ($live) {
-            $now = $live->get($disk['mount']);
-            $total = $now['total'] ?? $disk['total'];
-            $used = $now === null ? null : $now['used'];
-
-            return [
-                'mount' => $disk['mount'],
-                'device' => $disk['device'],
-                'fsType' => $disk['fsType'],
-                'totalGb' => $total > 0 ? round($total / 1024 ** 3, 1) : null,
-                'usedGb' => $used === null ? null : round($used / 1024 ** 3, 1),
-                'percent' => $used !== null && $total > 0 ? min(100, (int) floor($used / $total * 100)) : null,
-            ];
-        })->values()->all();
+        $disks = collect($known)->take(16)->map(fn (array $disk) => [
+            'mount' => $disk['mount'],
+            'device' => $disk['device'],
+            'fsType' => $disk['fsType'],
+            'totalGb' => $disk['total'] > 0 ? round($disk['total'] / 1024 ** 3, 1) : null,
+            'usedGb' => $disk['used'] === null ? null : round($disk['used'] / 1024 ** 3, 1),
+            'percent' => $disk['used'] !== null && $disk['total'] > 0 ? min(100, (int) floor($disk['used'] / $disk['total'] * 100)) : null,
+        ])->values()->all();
 
         return [
-            'cpuPercent' => $machine->cpu_percent,
-            'memoryUsedMb' => $machine->memory_used_mb,
+            'readingAt' => $machine->readingAt()?->toIso8601String(),
+            'cpuPercent' => $now ? $machine->cpu_percent : null,
+            'memoryUsedMb' => $now ? $machine->memory_used_mb : null,
             'memoryTotalMb' => $memoryTotal,
-            'memoryPercent' => $memoryTotal !== null && $machine->memory_used_mb !== null ? min(100, (int) floor($machine->memory_used_mb / $memoryTotal * 100)) : null,
-            'diskPercent' => $machine->disk_percent,
+            'memoryPercent' => $now && $memoryTotal !== null && $machine->memory_used_mb !== null ? min(100, (int) floor($machine->memory_used_mb / $memoryTotal * 100)) : null,
+            'diskPercent' => $now ? $machine->fullestDisk() : null,
             'disks' => $disks,
         ];
     }

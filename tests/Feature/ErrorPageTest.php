@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Workspace;
+use App\Support\Extensions\Extensions;
+use Illuminate\Http\Request;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('unknown pages get our 404, with the right way back', function () {
@@ -12,7 +14,7 @@ test('unknown pages get our 404, with the right way back', function () {
             ->where('home.label', 'Go to the homepage'));
 
     $workspace = Workspace::factory()->create();
-    $this->actingAs($workspace->owner)->get('https://'.$workspace->host().'/no-such-page')
+    $this->actingAs($workspace->owner)->get($workspace->url().'/no-such-page')
         ->assertNotFound()
         ->assertInertia(fn (Assert $page) => $page->where('home.label', 'Back to dashboard'));
 
@@ -28,4 +30,13 @@ test('the error page and suspended accounts name this install’s support addres
     $workspace->owner->forceFill(['suspended_at' => now()])->save();
     $this->actingAs($workspace->owner)->get('/dashboard')
         ->assertSessionHas('status', 'This account has been suspended. If you think that’s a mistake, email help@example.com.');
+});
+
+test('an error page an extension rendered is left as it is', function () {
+    app(Extensions::class)->addExceptionRenderer(
+        fn (Throwable $e, Request $request) => $request->is('made-by-an-extension') ? response('The extension’s own page.', 404) : null,
+    );
+
+    $this->get('/made-by-an-extension')->assertNotFound()->assertSee('The extension’s own page.');
+    $this->get('/not-the-extensions')->assertNotFound()->assertDontSee('The extension’s own page.');
 });

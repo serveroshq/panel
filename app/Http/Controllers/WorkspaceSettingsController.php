@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateWorkspaceRequest;
 use App\Models\Activity;
 use App\Models\GitHubInstallation;
 use App\Models\SocialAccount;
+use App\Models\ThemeShare;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Audit\AuditContext;
@@ -18,7 +19,10 @@ use App\Support\Audit\NotAudited;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\GitHub\GitHubApp;
+use App\Support\Health\PanelHealth;
+use App\Support\Mail\MailHealth;
 use App\Support\Monitors\AlertKinds;
+use App\Support\Updates\PanelBackups;
 use App\Support\Updates\PanelUpdates;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
@@ -42,12 +46,8 @@ class WorkspaceSettingsController extends Controller
             'canManageSettings' => $request->user()->can('manageSettings', $workspace),
             'canDelete' => $request->user()->can('delete', $workspace),
             'canManageAlerts' => $canAlerts,
-            'alerts' => [
-                'email' => (bool) ($workspace->alert_email ?? true),
-                'webhook' => $canAlerts ? $workspace->alert_webhook_url : null,
-                'webhookSet' => filled($workspace->alert_webhook_url),
-                'muted' => AlertKinds::muted($workspace),
-            ],
+            'alerts' => AlertKinds::props($workspace, $canAlerts),
+            'registries' => $canAlerts ? WorkspaceRegistryController::props($workspace) : null,
             'github' => $canAlerts && (GitHubApp::enabled() || Edition::selfHosted()) ? $workspace->githubInstallations()
                 ->orderBy('account_login')
                 ->get()
@@ -55,6 +55,7 @@ class WorkspaceSettingsController extends Controller
                     'id' => $installation->id,
                     'account' => $installation->account_login,
                     'organisation' => $installation->account_type === 'Organization',
+                    'repositories' => $installation->repository_ids === null ? null : count($installation->repository_ids),
                     'manageUrl' => $installation->account_type === 'Organization'
                         ? 'https://github.com/organizations/'.rawurlencode($installation->account_login).'/settings/installations/'.$installation->installation_id
                         : 'https://github.com/settings/installations/'.$installation->installation_id,
@@ -66,6 +67,9 @@ class WorkspaceSettingsController extends Controller
                 'fromEnvironment' => GitHubApp::fromEnvironment(),
             ] : null,
             'panelUpdate' => fn () => Edition::installAdmin($request->user(), $workspace) ? PanelUpdates::props() : null,
+            'mailHealth' => fn () => Edition::installAdmin($request->user(), $workspace) ? MailHealth::props() : null,
+            'panelBackups' => fn () => PanelBackupController::visible($request, $workspace) ? PanelBackups::props() : null,
+            'panelHealth' => fn () => Edition::installAdmin($request->user(), $workspace) ? PanelHealth::props() : null,
         ]);
     }
 
@@ -74,12 +78,17 @@ class WorkspaceSettingsController extends Controller
     {
         $name = $workspace->name;
         $logo = $workspace->logo_path;
+        $shares = ThemeShare::query()->where('workspace_id', $workspace->id)->pluck('token');
 
         Activity::record($workspace, 'workspace.delete', $name);
         $workspace->delete();
 
         if ($logo !== null) {
             Storage::disk('public')->delete($logo);
+        }
+        Storage::disk('public')->deleteDirectory('workspace-themes/'.$workspace->id);
+        foreach ($shares as $token) {
+            Storage::disk('public')->deleteDirectory('theme-shares/'.$token);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Deleted {$name}."]);
@@ -211,6 +220,7 @@ class WorkspaceSettingsController extends Controller
                 'weeklySummary' => (bool) ($membership->weekly_summary ?? true),
                 'getsAlerts' => in_array($membership->role ?? null, ['owner', 'admin'], true),
             ],
+            'chatAccounts' => ChatAccountController::props($workspace, $request->user()),
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
             'deleteAccount' => [

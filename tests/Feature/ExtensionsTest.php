@@ -98,7 +98,7 @@ function reloadRoutesWithExtensions(): void
 
 function workspaceUrlForExtensions(Workspace $workspace, string $path): string
 {
-    return 'https://'.$workspace->host().$path;
+    return $workspace->url().$path;
 }
 
 test('a package’s workspace routes get the workspace group’s binding and sign-in checks', function () {
@@ -180,7 +180,7 @@ test('workspace pages carry the sections and settings pages packages add, for wh
         component: 'workspace/settings/SsoExtension',
         keywords: 'saml oidc',
         sections: [['label' => 'Connections', 'anchor' => 'connections']],
-        visible: fn (Workspace $workspace) => $workspace->hasFeature(Feature::Sso),
+        visible: fn (Workspace $workspace) => $workspace->hasFeature(Feature::CustomDomains),
     ));
 
     $pro = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -328,7 +328,7 @@ test('what packages add shows on workspace pages whose routes have no name, like
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('upgrade.label', 'Plans')
-            ->where('upgrade.href', '/')
+            ->where('upgrade.href', '/'.$workspace->slug)
             ->where('extensions.nav', fn ($nav) => collect($nav)->contains('key', 'probe')));
 });
 

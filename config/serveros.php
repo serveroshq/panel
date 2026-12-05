@@ -5,16 +5,28 @@ return [
 
     'egress_ip' => env('SERVEROS_EGRESS_IP'),
 
-    'open_source' => (bool) env('SERVEROS_OPEN_SOURCE', false),
+    // The panel and the daemon are both public under the AGPL-3.0.
+    'open_source' => (bool) env('SERVEROS_OPEN_SOURCE', true),
 
     'edition' => env('SERVEROS_EDITION', 'self-hosted'),
 
+    // Where workspaces live: https://<this>/<workspace-slug>/... Empty means
+    // cloud.<APP_DOMAIN> on ServerOS Cloud and APP_DOMAIN itself when self-hosted.
+    'dashboard_domain' => env('DASHBOARD_DOMAIN'),
+
     'sign_ups' => env('SERVEROS_SIGN_UPS', 'closed'),
+
+    // The Agents page (coding agents on your own machines). A preview: off
+    // unless SERVEROS_AGENTS is set.
+    'agents' => (bool) env('SERVEROS_AGENTS', false),
 
     // Self-hosted behind a Cloudflare Tunnel (SERVEROS_TUNNEL=cloudflare):
     // cloudflared hands the panel plain HTTP from inside the server, so the
     // visitor's address comes from Cloudflare's headers.
     'tunnel' => env('SERVEROS_TUNNEL'),
+
+    // cloudflared's ready check, on its metrics port next to the panel.
+    'tunnel_ready_url' => env('SERVEROS_TUNNEL_READY_URL', 'http://cloudflared:20241/ready'),
 
     'brand' => [
         'company' => env('SERVEROS_COMPANY'),
@@ -23,6 +35,7 @@ return [
         'terms_url' => env('SERVEROS_TERMS_URL'),
         'privacy_url' => env('SERVEROS_PRIVACY_URL'),
         'source_url' => env('SERVEROS_SOURCE_URL', 'https://github.com/serveroshq/panel'),
+        'discord_url' => env('SERVEROS_DISCORD_URL', 'https://discord.gg/serveros'),
         'agent_email' => env('SERVEROS_AGENT_EMAIL'),
     ],
 
@@ -34,6 +47,14 @@ return [
     'updates' => [
         'version_file' => base_path('VERSION'),
         'feed_url' => env('SERVEROS_UPDATE_FEED_URL', 'https://api.github.com/repos/serveroshq/panel/releases/latest'),
+    ],
+
+    // The card on a self-hosted install's home page asking its admins to
+    // donate or get a Business license. SERVEROS_SUPPORT_ASK=false hides it.
+    'support_ask' => [
+        'enabled' => (bool) env('SERVEROS_SUPPORT_ASK', true),
+        'donate_url' => env('SERVEROS_DONATE_URL', 'https://serveros.com/donate'),
+        'license_url' => env('SERVEROS_LICENSE_URL', 'https://serveros.com/pricing'),
     ],
 
     'telemetry' => [
@@ -51,6 +72,7 @@ return [
         'min_monitor_interval' => env('SERVEROS_SELF_HOSTED_MIN_MONITOR_INTERVAL', 30),
         'status_subscribers' => env('SERVEROS_SELF_HOSTED_STATUS_SUBSCRIBERS', 100_000),
         'api_requests_per_minute' => env('SERVEROS_SELF_HOSTED_API_REQUESTS_PER_MINUTE', 1_000),
+        'app_copies' => env('SERVEROS_SELF_HOSTED_APP_COPIES'),
     ],
 
     'workflow_outside_emails_per_day' => (int) env('SERVEROS_WORKFLOW_OUTSIDE_EMAILS_PER_DAY', 200),

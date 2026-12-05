@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
-import { Form, Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Form, Head, router, useForm } from '@inertiajs/vue3';
 import {
     SolarMail as Mail,
     SolarShieldCheck as ShieldCheck,
@@ -17,13 +17,11 @@ import { Label } from '@/components/ui/label';
 import { SelectMenu } from '@/components/ui/select';
 import type { SelectMenuGroup, SelectMenuOption } from '@/components/ui/select';
 import { getInitials } from '@/composables/useInitials';
-import {
-    LICENSE_SETTINGS_PATH,
-    useSelfHosted,
-} from '@/composables/useSelfHosted';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import invitationRoutes from '@/routes/workspace/invitations';
+import joinRequestRoutes from '@/routes/workspace/join-requests';
 import memberRoutes from '@/routes/workspace/members';
+import roleRoutes from '@/routes/workspace/roles';
 import type {
     Workspace,
     WorkspaceInvitation,
@@ -36,6 +34,8 @@ import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import type { Component } from 'vue';
 import PickerMenu from '@/components/workspace/PickerMenu.vue';
 import type { PickerOption } from '@/components/workspace/PickerMenu.vue';
+import ScimProvisioning from '@/components/workspace/ScimProvisioning.vue';
+import type { ScimSettings } from '@/components/workspace/ScimProvisioning.vue';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import Tile from '@/components/workspace/Tile.vue';
 
@@ -68,6 +68,7 @@ type Props = {
     requireTwoFactor: boolean;
     joinRequests: JoinRequest[];
     joinRole: string;
+    scim?: ScimSettings | null;
 };
 
 type JoinRequest = {
@@ -82,7 +83,6 @@ type JoinRequest = {
 defineOptions({ inheritAttrs: false });
 
 const props = defineProps<Props>();
-const selfHosted = useSelfHosted();
 
 const slug = computed(() => props.workspace.slug);
 
@@ -124,15 +124,21 @@ function startRole(role: CustomRole | null): void {
 }
 
 function saveRole(): void {
-    const url = `/settings/roles${editing.value ? `/${editing.value.id}` : ''}`;
     const options = {
         preserveScroll: true,
         onSuccess: () => {
             showRoleForm.value = false;
         },
     };
-    if (editing.value) roleForm.put(url, options);
-    else roleForm.post(url, options);
+    if (editing.value) {
+        const route = roleRoutes.update({
+            workspace: slug.value,
+            role: editing.value.id,
+        });
+        roleForm.put(onWorkspace(route).url, options);
+    } else {
+        roleForm.post(onWorkspace(roleRoutes.store(slug.value)).url, options);
+    }
 }
 
 function deleteRole(role: CustomRole): void {
@@ -144,7 +150,8 @@ function deleteRole(role: CustomRole): void {
         )
     )
         return;
-    router.delete(`/settings/roles/${role.id}`, {
+    const route = roleRoutes.destroy({ workspace: slug.value, role: role.id });
+    router.delete(onWorkspace(route).url, {
         preserveScroll: true,
     });
 }
@@ -276,8 +283,13 @@ function requestRole(request: JoinRequest): string {
 const deciding = ref<number | null>(null);
 function decide(request: JoinRequest, approve: boolean): void {
     deciding.value = request.id;
+    const args = { workspace: slug.value, joinRequest: request.id };
     router.post(
-        `/settings/join-requests/${request.id}/${approve ? 'approve' : 'deny'}`,
+        onWorkspace(
+            approve
+                ? joinRequestRoutes.approve(args)
+                : joinRequestRoutes.deny(args),
+        ).url,
         approve ? { role: requestRole(request) } : {},
         {
             preserveScroll: true,
@@ -306,7 +318,7 @@ const selectClass =
 <template>
     <Head :title="$t('Members')" />
 
-    <div class="flex flex-col gap-5">
+    <div class="flex flex-col">
         <Tile
             id="invite"
             v-if="canManageMembers"
@@ -367,18 +379,6 @@ const selectClass =
                 </div>
                 <InputError :message="errors.email" />
                 <InputError :message="errors.role" />
-                <p
-                    v-if="!hasStaffRoles"
-                    class="text-xs/4 text-(--ds-text-faint)"
-                >
-                    {{
-                        ' ' +
-                        $t(
-                            'Member and Viewer roles are on Pro and Business. On your plan, people join as Admins.',
-                        ) +
-                        ' '
-                    }}
-                </p>
             </Form>
         </Tile>
 
@@ -619,6 +619,13 @@ const selectClass =
             </ul>
         </Tile>
 
+        <ScimProvisioning
+            v-if="scim"
+            :workspace-name="workspace.name"
+            :scim="scim"
+            :role-options="joinRoleOptions"
+        />
+
         <ExtensionSlot
             :parts="slotParts"
             name="workspace/settings/Members/after-invitations"
@@ -637,12 +644,6 @@ const selectClass =
                         class="flex items-center gap-2 text-[13px]/5 font-medium"
                     >
                         {{ role.label }}
-                        <span
-                            v-if="role.staff && !hasStaffRoles"
-                            class="rounded-[4px] border border-(--ds-blue-border) bg-(--ds-blue-bg)/70 px-1.5 py-0.5 font-body text-[10px]/3 font-medium tracking-[0.08em] text-(--ds-blue-strong) uppercase"
-                        >
-                            {{ ' ' + $t('Pro') + ' ' }}
-                        </span>
                     </dt>
                     <dd class="text-[13px]/5 text-(--ds-text-muted)">
                         {{ role.description }}
@@ -659,49 +660,9 @@ const selectClass =
                             class="flex items-center gap-2 text-[13px]/5 font-medium"
                         >
                             {{ ' ' + $t('Your roles') }}
-                            <span
-                                v-if="!hasCustomRoles && !selfHosted"
-                                class="rounded-[4px] border border-(--ds-blue-border) bg-(--ds-blue-bg)/70 px-1.5 py-0.5 font-body text-[10px]/3 font-medium tracking-[0.08em] text-(--ds-blue-strong) uppercase"
-                                >{{ $t('Business') }}</span
-                            >
                         </span>
-                        <span
-                            v-if="selfHosted"
-                            class="text-[13px]/5 text-(--ds-text-muted)"
-                        >
-                            {{
-                                $t(
-                                    'Pick exactly what a role can do. If the workspace’s license is removed, people with these roles become Viewers.',
-                                )
-                            }}
-                            <template v-if="!hasCustomRoles">
-                                {{
-                                    ' ' +
-                                    $t(
-                                        'Custom roles need a ServerOS license.',
-                                    ) +
-                                    ' '
-                                }}
-                                <Link
-                                    :href="LICENSE_SETTINGS_PATH"
-                                    class="underline underline-offset-2"
-                                    >{{
-                                        $t('Add one in Settings › License')
-                                    }}</Link
-                                >
-                            </template>
-                        </span>
-                        <span
-                            v-else
-                            class="text-[13px]/5 text-(--ds-text-muted)"
-                        >
-                            {{
-                                ' ' +
-                                $t(
-                                    'Pick exactly what a role can do. If the workspace leaves Business, people with these roles become Viewers.',
-                                ) +
-                                ' '
-                            }}
+                        <span class="text-[13px]/5 text-(--ds-text-muted)">
+                            {{ $t('Pick exactly what a role can do.') }}
                         </span>
                     </div>
                     <AppButton

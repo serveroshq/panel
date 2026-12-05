@@ -9,12 +9,12 @@ use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Mcp\ToolError;
 use App\Mcp\Tools\Monitor\Monitors;
-use App\Models\MachineGroup;
 use App\Models\StatusPage;
 use App\Models\WorkspaceStatusPage;
 use App\Support\Audit\AuditContext;
 use App\Support\Edition;
 use App\Support\StatusPages\FleetStatusReport;
+use App\Support\Tags\Tags;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -34,8 +34,8 @@ final class UpdateFleetStatusPage extends Tool
 
     public function description(): string
     {
-        return 'Changes the workspace’s fleet status page (one page with a section per machine; Business), like Settings → Status page. Every argument is optional and only what you give changes; the page is created if there’s none. '
-            .'`enabled` publishes it (true; needs Business) or takes it down. `public` false makes it members-only. `slug`: the address, /status/{slug} (3–60 lowercase letters, numbers and single dashes, unique across every status page, machine pages included). '
+        return 'Changes the workspace’s fleet status page (one page with a section per machine; Scale), like Settings → Status page. Every argument is optional and only what you give changes; the page is created if there’s none. '
+            .'`enabled` publishes it (true; needs Scale) or takes it down. `public` false makes it members-only. `slug`: the address, /status/{slug} (3–60 lowercase letters, numbers and single dashes, unique across every status page, machine pages included). '
             .'`title` (≤80), `description` (≤280), `notice` (≤500, a banner; `notice_kind` info, maintenance or incident) take an empty string to clear. `show_uptime`: the 90-day uptime bars. '
             .'Which machines: `every_machine` true covers all of them, including ones connected later; `machines` sets exactly which (ids or names); `add_machines` / `remove_machines` change the list (from every machine, removing one makes a list of the rest). '
             .'`monitors` sets exactly which uptime monitors that aren’t on a machine (a site hosted elsewhere) show, first, with their own uptime (ids or names; an empty list shows none); monitors on a machine come with it. '
@@ -47,7 +47,7 @@ final class UpdateFleetStatusPage extends Tool
         $machines = fn (string $what) => Schema::array(Schema::machine('A machine: its id or name.'), $what, 500);
 
         return Schema::object([
-            'enabled' => Schema::boolean('Publish the page (true; needs Business) or take it down (false).'),
+            'enabled' => Schema::boolean('Publish the page (true; needs Scale) or take it down (false).'),
             'public' => Schema::boolean('true: anyone with the link. false: only members of this workspace, signed in.'),
             'slug' => Schema::string('The address: /status/{slug}. 3–60 lowercase letters, numbers and single dashes.', maxLength: 60),
             'title' => Schema::string('The page’s title (≤80). Empty: the workspace’s name.', maxLength: 80),
@@ -61,7 +61,8 @@ final class UpdateFleetStatusPage extends Tool
             'remove_machines' => $machines('Machines to take off the page.'),
             'monitors' => Schema::array(Schema::string('An uptime monitor on no machine: its id or name.', maxLength: 120), 'Exactly the uptime monitors on no machine to show (empty: none).', 200),
             'new_machines' => Schema::string('How a covered machine with no status page of its own shows: machine (one row for the server, the default) or services (its running services).', ['machine', 'services']),
-            'machine_groups' => Schema::array(Schema::string('A machine group: its id or name.', maxLength: 120), 'Machine groups whose machines it also covers, including ones added to them later (empty: none). Only matters when not every_machine.', 100),
+            'tags' => Schema::array(Schema::string('A tag: its id or name.', maxLength: 120), 'Tags whose machines it also covers, including ones tagged later (empty: none). Only matters when not every_machine.', 100),
+            'machine_groups' => Schema::array(Schema::string('Deprecated: a tag’s id or name. Use tags.', maxLength: 120), 'Deprecated, use tags. Machine groups are tags now.', 100),
             'layout' => Schema::object([
                 'sections' => Schema::array(Schema::object([
                     'name' => Schema::string('The section’s heading (≤60).', maxLength: 60),
@@ -104,12 +105,18 @@ final class UpdateFleetStatusPage extends Tool
             'monitors' => ['sometimes', 'array', 'list', 'max:200'],
             'monitors.*' => [StatusPages::reference()],
             'new_machines' => ['sometimes', 'in:machine,services'],
+            'tags' => ['sometimes', 'array', 'list', 'max:100'],
+            'tags.*' => [StatusPages::reference()],
             'machine_groups' => ['sometimes', 'array', 'list', 'max:100'],
             'machine_groups.*' => [StatusPages::reference()],
             'layout' => ['sometimes', 'array'],
         ]);
         $workspace = $context->workspace;
         $page = StatusPages::fleetPage($context);
+        if (array_key_exists('machine_groups', $args) && ! array_key_exists('tags', $args)) {
+            $args['tags'] = $args['machine_groups'];
+        }
+        unset($args['machine_groups']);
 
         $changes = array_intersect_key($args, array_flip(self::FIELDS));
         foreach (['enabled', 'public', 'show_uptime'] as $flag) {
@@ -122,7 +129,7 @@ final class UpdateFleetStatusPage extends Tool
         }
 
         $listed = array_key_exists('machines', $args) || array_key_exists('add_machines', $args) || array_key_exists('remove_machines', $args);
-        $arranged = array_key_exists('new_machines', $args) || array_key_exists('machine_groups', $args) || array_key_exists('layout', $args);
+        $arranged = array_key_exists('new_machines', $args) || array_key_exists('tags', $args) || array_key_exists('layout', $args);
         if ($changes === [] && ! array_key_exists('every_machine', $args) && ! $listed && ! array_key_exists('monitors', $args) && ! $arranged) {
             throw new ToolError('Nothing to change: give at least one setting, machines or monitors. get_fleet_status_page shows the page as it is.');
         }
@@ -181,7 +188,7 @@ final class UpdateFleetStatusPage extends Tool
         $data = $validator->validated();
 
         if ($data['enabled'] && ! $workspace->hasFleetStatusPage()) {
-            throw new ToolError((Edition::selfHosted() ? 'One status page for every machine needs a ServerOS license (Settings › License).' : 'One status page for every machine comes with Business.').($page->enabled ? ' (This page is still switched on from before: set enabled to false to switch it off.)' : ''));
+            throw new ToolError((Edition::selfHosted() ? 'One status page for every machine needs a ServerOS license (Settings › License).' : 'One status page for every machine comes with Scale.').($page->enabled ? ' (This page is still switched on from before: set enabled to false to switch it off.)' : ''));
         }
 
         $before = $this->snapshot($page);
@@ -200,9 +207,9 @@ final class UpdateFleetStatusPage extends Tool
         if (array_key_exists('new_machines', $args)) {
             $page->new_machines = $args['new_machines'];
         }
-        if (array_key_exists('machine_groups', $args)) {
-            $groups = array_map(fn ($ref) => $this->group($context, (string) $ref), $args['machine_groups']);
-            $page->machine_groups = $groups === [] ? null : array_values(array_unique($groups));
+        if (array_key_exists('tags', $args)) {
+            $tags = array_map(fn ($ref) => $this->tag($context, (string) $ref), $args['tags']);
+            $page->tags = $tags === [] ? null : array_values(array_unique($tags));
         }
         if (array_key_exists('layout', $args)) {
             $page->layout = WorkspaceStatusPageController::cleanLayout($args['layout']);
@@ -232,7 +239,7 @@ final class UpdateFleetStatusPage extends Tool
         if (! $page->enabled) {
             $notes[] = 'The page is switched off: visitors get “not found”. Set enabled to true to publish it.';
         } elseif (! $page->live()) {
-            $notes[] = Edition::selfHosted() ? 'The page is switched on but isn’t served: the fleet page needs a ServerOS license.' : 'The page is switched on but isn’t served: the fleet page needs Business.';
+            $notes[] = Edition::selfHosted() ? 'The page is switched on but isn’t served: the fleet page needs a ServerOS license.' : 'The page is switched on but isn’t served: the fleet page needs Scale.';
         }
 
         return [
@@ -259,21 +266,19 @@ final class UpdateFleetStatusPage extends Tool
             'show_uptime' => (bool) $page->show_uptime,
             'machines' => $page->machines,
             'monitors' => $page->monitors,
-            'machine_groups' => $page->machine_groups,
+            'tags' => $page->tags,
             'new_machines' => $page->new_machines ?? 'machine',
             'layout' => $page->layout,
         ];
     }
 
-    private function group(McpContext $context, string $reference): int
+    private function tag(McpContext $context, string $reference): int
     {
-        $group = MachineGroup::query()->where('workspace_id', $context->workspace->id)
-            ->where(fn ($q) => $q->where('name', $reference)->when(ctype_digit($reference), fn ($q) => $q->orWhere('id', (int) $reference)))
-            ->first();
-        if ($group === null) {
-            throw new ToolError("No machine group “{$reference}” here. list_machine_groups shows them.");
+        $tag = Tags::find($context->workspace, $reference);
+        if ($tag === null) {
+            throw new ToolError("No tag “{$reference}” here. list_tags shows them.");
         }
 
-        return $group->id;
+        return $tag->id;
     }
 }

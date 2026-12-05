@@ -13,15 +13,20 @@ use App\Models\Workspace;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\Audit\NotAudited;
+use App\Support\DaemonFacts;
 use App\Support\DaemonGatewayClient;
 use App\Support\DaemonJobQueue;
 use App\Support\DaemonUpdates;
+use App\Support\Integrations\Servers\CloudServers;
+use App\Support\Integrations\Tailscale\TailscaleDevices;
 use App\Support\Logs\LogSkipRules;
 use App\Support\Machines\CloudflareTunnel;
 use App\Support\Machines\MachineDataEraser;
 use App\Support\Machines\MachineMetadata;
 use App\Support\Machines\MachinePolicies;
 use App\Support\StatusPages\StatusReport;
+use App\Support\Tags\Tags;
+use App\Support\Traffic\TrafficSwitch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -48,6 +53,15 @@ class MachineSettingsController extends Controller
             'workspace' => $workspace->toPageProps(),
             'machine' => (new MachineResource($machine))->resolve(),
             'canManage' => Gate::allows('manageMachines', $workspace),
+            'deployEnabled' => (bool) config('daemon.commands_enabled') && filled(config('daemon.gateway_internal_url')),
+            'detected' => [
+                'provider' => DaemonFacts::provider($machine->facts ?? []),
+                'region' => MachineMetadata::detectedRegion($machine),
+                'tier' => is_string($machine->facts['hosting']['instance_type'] ?? null) ? $machine->facts['hosting']['instance_type'] : null,
+            ],
+            'providers' => MachineMetadata::inUse($workspace)['providers'],
+            'tags' => Tags::forPage($workspace),
+            'updatesWaiting' => (int) $machine->updates_count,
             'policy' => $this->policyProps($workspace, $machine),
             'tunnel' => CloudflareTunnel::offered() ? [
                 'supported' => CloudflareTunnel::supported($machine),
@@ -56,6 +70,9 @@ class MachineSettingsController extends Controller
                 'target' => CloudflareTunnel::target($machine),
                 'changing' => CloudflareTunnel::changing($machine)?->id,
             ] : null,
+            'traffic' => TrafficSwitch::props($machine),
+            'cloudServer' => Gate::allows('manageMachines', $workspace) ? CloudServers::machineProps($machine) : null,
+            'tailnet' => Gate::allows('manageMachines', $workspace) ? TailscaleDevices::machineProps($machine) : null,
             'logSkip' => [
                 'available' => DaemonJobQueue::canSkipLogs($machine),
                 'since' => 'v'.config('daemon.log_skip_since'),
@@ -103,6 +120,7 @@ class MachineSettingsController extends Controller
                 'preview' => $report->toArray(),
             ],
             'collectedData' => Inertia::optional(fn () => app(MachineDataEraser::class)->summary($machine)),
+            'skippedLogs' => Inertia::optional(fn () => self::skippedLogs($machine)),
             'planAllows' => $workspace->hasStatusPages(),
             'environments' => array_map(fn (MachineEnvironment $e) => $e->value, MachineEnvironment::cases()),
         ]);
@@ -212,9 +230,8 @@ class MachineSettingsController extends Controller
             'provider' => ['sometimes', 'nullable', 'string', 'max:60'],
             'region' => ['sometimes', 'nullable', 'string', 'max:60'],
             'tier' => ['sometimes', 'nullable', 'string', 'max:60'],
-            'labels' => ['sometimes', 'nullable', 'array', 'max:'.MachineMetadata::MAX_LABELS],
-            'labels.*.key' => ['required', 'string'],
-            'labels.*.value' => ['nullable', 'string'],
+            'tags' => ['sometimes', 'nullable', 'array', 'max:'.Tags::MAX_PER_RESOURCE],
+            'tags.*' => ['required'],
         ]);
 
         $machine->forceFill([
@@ -229,15 +246,13 @@ class MachineSettingsController extends Controller
         }
 
         $metadata = array_intersect_key($data, array_flip(['provider', 'region', 'tier']));
-        if (array_key_exists('labels', $data)) {
-            /** @var list<array{key: string, value: string|null}> $labels */
-            $labels = $data['labels'] ?? [];
-            $metadata['labels'] = collect($labels)->mapWithKeys(fn (array $label) => [trim($label['key']) => $label['value'] ?? ''])->all();
-            $metadata['replaceLabels'] = true;
-        }
-        $changed = MachinePolicies::whileChanging($workspace, [$machine->id], function () use ($machine, $metadata) {
+        $tags = array_key_exists('tags', $data) ? Tags::resolve($workspace, $data['tags'] ?? [], create: true) : null;
+        $changed = MachinePolicies::whileChanging($workspace, [$machine->id], function () use ($workspace, $machine, $metadata, $tags) {
             $changed = MachineMetadata::apply($machine, $metadata);
             $machine->save();
+            if ($tags !== null && Tags::change($workspace, 'machine', [$machine->id], set: $tags) > 0) {
+                $changed[] = 'tags';
+            }
 
             return $changed;
         });
@@ -282,7 +297,7 @@ class MachineSettingsController extends Controller
         ]);
 
         if ($data['enabled'] && ! $workspace->hasStatusPages()) {
-            return back()->withErrors(['enabled' => 'Status pages come with Pro. Choose Pro or Business to turn one on.']);
+            return back()->withErrors(['enabled' => 'Status pages come with Pro. Choose Pro or Scale to turn one on.']);
         }
 
         $services = [];
@@ -356,14 +371,13 @@ class MachineSettingsController extends Controller
     /** @return array<string, mixed> */
     private function policyProps(Workspace $workspace, Machine $machine): array
     {
-        ['policy' => $policy, 'from' => $from, 'group' => $group] = MachinePolicies::resolve($machine);
+        ['policy' => $policy, 'from' => $from] = MachinePolicies::resolve($machine);
         $release = DaemonUpdates::available($machine);
 
         return [
             'current' => $policy->toPageProps(),
             'from' => $from,
-            'group' => $group === null ? null : ['id' => $group->id, 'name' => $group->name],
-            'rule' => $from === 'rule' ? collect($policy->applies_to ?? [])->first(fn (array $rule) => MachineMetadata::matches($machine, $rule['field'], $rule['value'])) : null,
+            'rule' => $from === 'rule' ? MachinePolicies::describeRule($machine->workspace, collect($policy->applies_to ?? [])->first(fn (array $rule) => MachineMetadata::matches($machine, $rule['field'], $rule['value']))) : null,
             'choice' => $machine->machine_policy_id,
             'options' => $workspace->machinePolicies()->orderByDesc('is_default')->orderBy('name')->get()
                 ->map(fn (MachinePolicy $p) => ['id' => $p->id, 'name' => $p->name, 'isDefault' => $p->is_default])->values(),
@@ -381,6 +395,18 @@ class MachineSettingsController extends Controller
                 'online' => $machine->isOnline(),
             ],
         ];
+    }
+
+    /** @return list<array{rule: string, services: list<array{service: string, lines: int}>}> */
+    private static function skippedLogs(Machine $machine): array
+    {
+        $rules = ($machine->log_skip ?? LogSkipRules::none())['services'];
+        $stored = MachineDataEraser::skippedServices($machine, $rules);
+
+        return array_map(fn (string $rule) => [
+            'rule' => $rule,
+            'services' => array_values(array_filter($stored, fn (array $s) => LogSkipRules::matchesService($rule, $s['service']))),
+        ], $rules);
     }
 
     private static function onMainDomain(string $path): string

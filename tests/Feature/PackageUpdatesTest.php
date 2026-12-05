@@ -5,8 +5,10 @@ use App\Models\Activity;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Models\MachinePackageUpdate;
+use App\Models\MachineVulnerability;
 use App\Models\PackageRollout;
 use App\Models\User;
+use App\Models\Vulnerability;
 use App\Models\Workspace;
 use App\Support\Machines\PackageRollouts;
 use App\Support\Machines\PackageUpdates;
@@ -72,7 +74,7 @@ function pkgSent(): array
 
 function pkgUrl(Workspace $workspace, string $path): string
 {
-    return 'https://'.$workspace->host().$path;
+    return $workspace->url().$path;
 }
 
 function pkgJob(Machine $machine, string $kind): DaemonJob
@@ -439,4 +441,134 @@ test('the Updates page shows every machine’s updates, and viewers can only loo
 
     $other = PackageRollout::query()->create(['workspace_id' => Workspace::factory()->create()->id, 'name' => 'x', 'packages' => [], 'mode' => 'latest']);
     $this->getJson(pkgUrl($workspace, "/updates/rollouts/{$other->id}"))->assertNotFound();
+});
+
+test('the Updates page says which CVEs each package fixes, which need a restart, and follows the current rollout', function () {
+    $workspace = pkgWorkspace();
+    $one = pkgMachine($workspace, 'web-1', ['updates_checked_at' => now()->subMinutes(12)]);
+    $two = pkgMachine($workspace, 'web-2', ['updates_checked_at' => now()->subMinutes(12)]);
+    pkgSnapshot($one, [
+        'openssl' => ['3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.5', true],
+        'linux-image-generic' => ['6.8.0-49.49', '6.8.0-51.52', true],
+        'curl' => ['8.5.0-2ubuntu10.4', '8.5.0-2ubuntu10.6', true],
+    ]);
+    pkgSnapshot($two, ['openssl' => ['3.0.13-0ubuntu3.3', '3.0.13-0ubuntu3.5', true]]);
+    $exploited = Vulnerability::query()->create(['cve' => 'CVE-2026-0001', 'severity' => 'critical', 'cvss' => 9.8, 'epss' => 0.6, 'exploited' => true]);
+    $other = Vulnerability::query()->create(['cve' => 'CVE-2026-0002', 'severity' => 'critical', 'cvss' => 9.1]);
+    $kernel = Vulnerability::query()->create(['cve' => 'CVE-2026-0003', 'severity' => 'high', 'cvss' => 7.8]);
+    $fixed = Vulnerability::query()->create(['cve' => 'CVE-2026-0004', 'severity' => 'medium']);
+    foreach ([[$one, $exploited], [$two, $exploited], [$one, $other]] as [$machine, $vulnerability]) {
+        MachineVulnerability::query()->create(['machine_id' => $machine->id, 'vulnerability_id' => $vulnerability->id, 'source' => 'openssl', 'packages' => ['openssl', 'libssl3t64'], 'detected_at' => now()]);
+    }
+    MachineVulnerability::query()->create(['machine_id' => $one->id, 'vulnerability_id' => $kernel->id, 'source' => 'linux', 'packages' => ['linux-image-generic'], 'detected_at' => now()]);
+    MachineVulnerability::query()->create(['machine_id' => $one->id, 'vulnerability_id' => $fixed->id, 'source' => 'curl', 'packages' => ['curl'], 'detected_at' => now(), 'resolved_at' => now()]);
+    $rollout = PackageRollout::query()->create(['workspace_id' => $workspace->id, 'name' => 'Nightly security', 'packages' => [['name' => 'openssl', 'version' => null]], 'mode' => 'latest', 'state' => 'running']);
+    $rollout->targets()->create(['machine_id' => $one->id, 'position' => 0, 'state' => 'done', 'installed' => [['name' => 'openssl', 'version' => null]]]);
+    $rollout->targets()->create(['machine_id' => $two->id, 'position' => 1, 'state' => 'running']);
+    PackageRollout::query()->create(['workspace_id' => $workspace->id, 'name' => 'Later', 'packages' => [], 'mode' => 'latest', 'state' => 'done']);
+
+    $this->actingAs($workspace->owner)->get(pkgUrl($workspace, '/updates'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('workspace/Updates')
+        ->where('packages.0.name', 'openssl')
+        ->where('packages.0.fixes.severity', 'critical')
+        ->where('packages.0.fixes.count', 2)
+        ->where('packages.0.fixes.exploited', 1)
+        ->where('packages.0.fixes.cves.0.cve', 'CVE-2026-0001')
+        ->where('packages.0.fixes.cves.0.url', 'https://nvd.nist.gov/vuln/detail/CVE-2026-0001')
+        ->where('packages.0.on', [
+            ['id' => $one->id, 'installed' => '3.0.13-0ubuntu3.4', 'candidate' => '3.0.13-0ubuntu3.5'],
+            ['id' => $two->id, 'installed' => '3.0.13-0ubuntu3.3', 'candidate' => '3.0.13-0ubuntu3.5'],
+        ])
+        ->where('packages.0.restartAfterInstall', false)
+        ->where('packages.1.name', 'linux-image-generic')
+        ->where('packages.1.restartAfterInstall', true)
+        ->where('packages.1.fixes.severity', 'high')
+        ->where('packages.2.name', 'curl')
+        ->where('packages.2.fixes', null)
+        ->where('security.updates', 4)
+        ->where('security.packages', 3)
+        ->where('security.cves', 3)
+        ->where('security.exploited', 1)
+        ->where('security.levels.critical', ['cves' => 2, 'exploited' => 1, 'packages' => ['openssl']])
+        ->where('security.levels.high', ['cves' => 1, 'exploited' => 0, 'packages' => ['linux-image-generic']])
+        ->where('security.levels.medium.cves', 0)
+        ->where('summary.held', 0)
+        ->where('rollout.name', 'Nightly security')
+        ->where('rollout.machines.0.state', 'done')
+        ->where('rollout.machines.1.state', 'running'));
+});
+
+test('machines without a daemon still show on the Updates page, but nothing is sent to them', function () {
+    $workspace = pkgWorkspace();
+    $demo = Machine::factory()->for($workspace)->create(['name' => 'demo-1']);
+    MachinePackageUpdate::query()->create(['machine_id' => $demo->id, 'name' => 'openssl', 'installed' => '1', 'candidate' => '2', 'security' => true]);
+
+    $this->actingAs($workspace->owner)->get(pkgUrl($workspace, '/updates'))->assertInertia(fn (Assert $page) => $page
+        ->where('machines.0.name', 'demo-1')
+        ->where('machines.0.connection', 'demo')
+        ->where('packages.0.name', 'openssl')
+        ->where('summary.updates', 1));
+
+    $this->postJson(pkgUrl($workspace, '/updates/check'))->assertStatus(409);
+});
+
+test('a package listed once per architecture is one update to review, pick and count', function () {
+    $workspace = pkgWorkspace();
+    $machine = pkgMachine($workspace, 'desk', ['daemon_version' => 'v9.9.9']);
+    $row = fn (string $name, string $arch, bool $security = false) => ['name' => $name, 'installed' => '1.5.34~rc1', 'candidate' => '1.5.34~rc2-1ubuntu0.1', 'security' => $security, 'arch' => $arch];
+    $result = [
+        'manager' => 'apt', 'upgradable' => [], 'security' => [], 'reboot_required' => false, 'applied' => false, 'held' => [],
+        'packages' => [
+            $row('ibus-gtk3', 'amd64'), $row('ibus-gtk3', 'i386'),
+            // The same line twice from the daemon is still one row.
+            $row('ibus-gtk3', 'amd64'),
+            $row('libc6', 'amd64'), $row('libc6', 'i386', security: true),
+            $row('tzdata', 'all'),
+        ],
+    ];
+
+    $jobId = test()->actingAs($workspace->owner)->postJson(pkgUrl($workspace, "/machines/{$machine->id}/updates/check"))->assertAccepted()->json('jobId');
+    pkgFinish($machine, $jobId, result: $result);
+    // Ingesting the same check again replaces the list instead of adding to it.
+    PackageUpdates::ingest(DaemonJob::query()->findOrFail($jobId), followUp: false);
+
+    expect(MachinePackageUpdate::query()->where('machine_id', $machine->id)->orderBy('name')->orderBy('arch')->get()->map(fn ($p) => "{$p->name}:{$p->arch}")->all())
+        ->toBe(['ibus-gtk3:amd64', 'ibus-gtk3:i386', 'libc6:amd64', 'libc6:i386', 'tzdata:all']);
+
+    $machine->refresh();
+    expect($machine->updates_count)->toBe(3)->and($machine->security_updates_count)->toBe(1);
+
+    $expected = [
+        ['name' => 'libc6', 'security' => true, 'archs' => ['amd64', 'i386']],
+        ['name' => 'ibus-gtk3', 'security' => false, 'archs' => ['amd64', 'i386']],
+        ['name' => 'tzdata', 'security' => false, 'archs' => ['all']],
+    ];
+    $shape = fn (array $packages) => array_map(fn (array $p) => ['name' => $p['name'], 'security' => $p['security'], 'archs' => $p['archs']], $packages);
+
+    // What the dialog shows first, from the last check.
+    expect($shape(test()->getJson(pkgUrl($workspace, "/machines/{$machine->id}/updates"))->assertOk()->json('packages')))->toBe($expected);
+
+    // What the dialog shows once its own check finishes, in the daemon's order.
+    $report = test()->getJson(pkgUrl($workspace, "/machines/{$machine->id}/updates/{$jobId}"))->assertOk()->json('report.packages');
+    expect(collect($report)->pluck('name')->all())->toBe(['ibus-gtk3', 'libc6', 'tzdata'])
+        ->and(collect($report)->firstWhere('name', 'libc6')['security'])->toBeTrue();
+
+    // The machine's Updates tab.
+    test()->get(pkgUrl($workspace, "/machines/{$machine->id}/system-updates"))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('overview.updates.count', 3)
+        ->where('overview.updates.packages', fn ($packages) => $shape(collect($packages)->all()) === $expected)
+        ->etc());
+
+    // The fleet page and its summary count each package once per machine.
+    test()->get(pkgUrl($workspace, '/updates'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('summary.updates', 3)
+        ->where('summary.security', 1)
+        ->etc());
+
+    // Picking one installs it by name, and every architecture of it is done.
+    test()->postJson(pkgUrl($workspace, "/machines/{$machine->id}/updates"), ['security_only' => false, 'packages' => ['ibus-gtk3']])->assertAccepted();
+    expect(pkgSent())->toContain(['type' => 'package_install', 'packages' => ['ibus-gtk3']]);
+    pkgFinish($machine, pkgJob($machine, 'package_install')->id, result: ['manager' => 'apt', 'applied' => true, 'reboot_required' => false, 'packages' => [], 'held' => []]);
+    expect(MachinePackageUpdate::query()->where('machine_id', $machine->id)->where('name', 'ibus-gtk3')->exists())->toBeFalse()
+        ->and($machine->fresh()->updates_count)->toBe(2);
 });

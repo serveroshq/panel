@@ -7,6 +7,7 @@ use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Monitors\HostResolver;
+use App\Support\ServiceTemplates\RepositoryDetector;
 use App\Support\ServiceTemplates\ServiceTemplate;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use GuzzleHttp\Exception\ResponseException;
@@ -15,6 +16,7 @@ use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Http\Client\Request as GatewayRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Symfony\Component\Yaml\Yaml;
 
 /** @return array{0: Workspace, 1: Machine, 2: string} */
 function templateMachine(): array
@@ -28,7 +30,7 @@ function templateMachine(): array
     $machine = Machine::factory()->for($workspace)->create(['ip_address' => '203.0.113.7']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()])->save();
 
-    return [$workspace, $machine, 'https://'.$workspace->host().'/machines/'.$machine->id.'/deploy'];
+    return [$workspace, $machine, $workspace->url().'/machines/'.$machine->id.'/deploy'];
 }
 
 /** @return array<string, mixed> */
@@ -43,13 +45,20 @@ function sentJob(): array
     return json_decode($command->body(), true)['command']['job'];
 }
 
-test('the catalog has four hundred and forty-nine valid templates and every compose variable is provided', function () {
+test('the catalog has four hundred and fifty-three valid templates and every compose variable is provided', function () {
     $templates = app(ServiceTemplateCatalog::class)->all();
 
-    expect($templates)->toHaveCount(449);
+    expect($templates)->toHaveCount(453);
 
     foreach ($templates as $template) {
         expect(in_array($template->category, ServiceTemplate::CATEGORIES, true))->toBeTrue();
+
+        // Railpack works the build out, and an image has nothing to build.
+        if ($template->railpack() || $template->isImage()) {
+            expect($template->dockerfile)->toBeNull()->and($template->files)->toBe([]);
+
+            continue;
+        }
 
         if ($template->composeFromRepo()) {
             expect($template->isApp())->toBeTrue()->and($template->dockerfile)->toBeNull();
@@ -66,7 +75,7 @@ test('the catalog has four hundred and forty-nine valid templates and every comp
             continue;
         }
 
-        preg_match_all('/\$\{([A-Z0-9_]+)\}/', $template->files['compose.yaml'], $m);
+        preg_match_all('/\$\{([A-Z0-9_]+)(?::?-[^}]*)?\}/', $template->files['compose.yaml'], $m);
         // Compose fills the project name in, so a template can key its names off it.
         $provided = [...array_column($template->env, 'key'), 'PORT', 'DOCKER_BRIDGE', 'COMPOSE_PROJECT_NAME'];
 
@@ -103,6 +112,86 @@ test('a database template deploys its compose file with a generated password', f
         ->and($response->json('generated.0.value'))->toBe($job['env']['POSTGRES_PASSWORD']);
 });
 
+test('Stalwart 1 keeps its config and publishes the domain as its public URL', function () {
+    [$workspace, $machine, $url] = templateMachine();
+    $machine->forceFill(['daemon_version' => '0.1.1-pre.52'])->save();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'stalwart',
+        'service' => 'mail',
+        'domain' => 'mail.acme.io',
+        'port' => 8080,
+        'https' => false,
+    ])->assertAccepted();
+
+    $job = sentJob();
+    $compose = $job['files']['compose.yaml'];
+
+    expect($job['env']['STALWART_PUBLIC_URL'])->toBe('https://mail.acme.io')
+        ->and($compose)->toContain('image: stalwartlabs/stalwart:v1')
+        ->and($compose)->toContain('init: true')
+        ->and($compose)->toContain('STALWART_PUBLIC_URL: ${STALWART_PUBLIC_URL}')
+        ->and($compose)->toContain('stalwart-etc:/etc/stalwart')
+        ->and($compose)->toContain('stalwart-data:/var/lib/stalwart')
+        ->and($compose)->toContain('127.0.0.1:${PORT}:8080')
+        ->and($compose)->not->toContain('/opt/stalwart')
+        ->and($compose)->not->toContain('"443:443"');
+});
+
+test('Stalwart without a domain does not pass an empty public URL', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'stalwart',
+        'service' => 'mail',
+        'port' => 8080,
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env'])->not->toHaveKey('STALWART_PUBLIC_URL')
+        ->and($job['files']['compose.yaml'])->not->toContain('STALWART_PUBLIC_URL')
+        ->and($job['files']['compose.yaml'])->toContain('stalwart-etc:/etc/stalwart');
+});
+
+test('a typed Stalwart public URL is kept', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'stalwart',
+        'service' => 'mail',
+        'domain' => 'mail.acme.io',
+        'port' => 8080,
+        'env' => ['STALWART_PUBLIC_URL' => 'https://mail.acme.io:8443'],
+    ])->assertAccepted();
+
+    expect(sentJob()['env']['STALWART_PUBLIC_URL'])->toBe('https://mail.acme.io:8443');
+});
+
+test('OpenBao keeps its data in raft on the 2.7 image, since OpenBao 2.7.0 has no file storage', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'openbao',
+        'service' => 'openbao',
+        'port' => 8200,
+    ])->assertAccepted();
+
+    $job = sentJob();
+    $compose = $job['files']['compose.yaml'];
+    $config = $job['files']['openbao.hcl'];
+
+    expect($compose)->toContain('image: openbao/openbao:2.7')
+        ->and($compose)->not->toContain(':latest')
+        // The image makes /openbao/file and lets OpenBao write to it, so the volume stays there.
+        ->and($compose)->toContain('data:/openbao/file')
+        ->and($config)->toContain('storage "raft"')
+        ->and($config)->toContain('path    = "/openbao/file/raft"')
+        ->and($config)->toContain('node_id = "openbao"')
+        ->and($config)->toContain('cluster_addr  = "http://127.0.0.1:8201"')
+        ->and($config)->not->toContain('storage "file"');
+});
+
 test('Supabase gets its anon and service role keys signed with the JWT secret it generates', function () {
     [$workspace, , $url] = templateMachine();
 
@@ -121,6 +210,33 @@ test('Supabase gets its anon and service role keys signed with the JWT secret it
         ->and($claims($env['ANON_KEY']))->toMatchArray(['role' => 'anon', 'iss' => 'supabase'])
         ->and($claims($env['SERVICE_ROLE_KEY']))->toMatchArray(['role' => 'service_role'])
         ->and($claims($env['ANON_KEY'])['exp'])->toBeGreaterThan(now()->addYears(9)->timestamp);
+});
+
+test('Supabase passes Google, GitHub and Discord sign-in settings to the auth service, off when left blank', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'supabase',
+        'service' => 'supabase',
+        'env' => ['GITHUB_ENABLED' => 'true', 'GITHUB_CLIENT_ID' => 'gh-id', 'GITHUB_SECRET' => 'gh-secret'],
+    ])->assertAccepted();
+
+    $job = sentJob();
+    $auth = Yaml::parse($job['files']['compose.yaml'])['services']['auth']['environment'];
+
+    foreach (['GOOGLE', 'GITHUB', 'DISCORD'] as $provider) {
+        // Defaults in the compose file, so an env file from before these settings still starts.
+        expect($auth["GOTRUE_EXTERNAL_{$provider}_ENABLED"])->toBe("\${{$provider}_ENABLED:-false}")
+            ->and($auth["GOTRUE_EXTERNAL_{$provider}_CLIENT_ID"])->toBe("\${{$provider}_CLIENT_ID:-}")
+            ->and($auth["GOTRUE_EXTERNAL_{$provider}_SECRET"])->toBe("\${{$provider}_SECRET:-}")
+            ->and($auth["GOTRUE_EXTERNAL_{$provider}_REDIRECT_URI"])->toBe('${SUPABASE_PUBLIC_URL}/auth/v1/callback');
+    }
+
+    expect($job['env'])->toMatchArray([
+        'GITHUB_ENABLED' => 'true', 'GITHUB_CLIENT_ID' => 'gh-id', 'GITHUB_SECRET' => 'gh-secret',
+        'GOOGLE_ENABLED' => 'false', 'GOOGLE_CLIENT_ID' => '', 'GOOGLE_SECRET' => '',
+        'DISCORD_ENABLED' => 'false', 'DISCORD_CLIENT_ID' => '', 'DISCORD_SECRET' => '',
+    ]);
 });
 
 test('Appwrite gets its console and API on the domain, with its own keys and health check', function () {
@@ -191,10 +307,10 @@ test('stacks publish to apps on the machine at its own Docker bridge, and the no
         ->and(sentJob()['env']['DOCKER_BRIDGE'])->toBe('172.18.0.1')
         ->and($response->json('notes'))->toContain('connect through 172.18.0.1 instead of 127.0.0.1');
 
-    $this->actingAs($workspace->owner)->get('https://'.$workspace->host().'/machines/'.$machine->id)
-        ->assertInertia(fn ($page) => $page->where('templates', fn ($templates) => str_contains(
+    $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$machine->id)
+        ->assertInertia(fn ($page) => $page->missing('templates')->loadDeferredProps(fn ($page) => $page->where('templates', fn ($templates) => str_contains(
             (string) collect($templates)->firstWhere('slug', 'postgres')['notes'], '172.18.0.1'
-        ))->etc());
+        ))));
 
     $machine->forceFill(['facts' => []])->save();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
@@ -478,7 +594,10 @@ test('the deploy dialog learns which names and ports are taken, so a second data
 
     $this->actingAs($workspace->owner)->getJson($url.'/taken')
         ->assertOk()
-        ->assertExactJson(['services' => ['postgres', 'shop'], 'ports' => [80, 5432], 'proxy' => null, 'canChooseProxy' => false, 'canChooseHttps' => false]);
+        ->assertExactJson(['services' => ['postgres', 'shop'], 'ports' => [80, 5432], 'proxy' => null, 'canChooseProxy' => false, 'canUseExternalProxy' => false, 'canChooseHttps' => false, 'freeAddress' => '203-0-113-7.sslip.io',
+            'canDeployBuild' => false, 'canInspect' => false, 'docker' => ['installed' => true, 'canInstall' => false], 'domains' => [], 'machines' => [
+                ['id' => $machine->id, 'name' => $machine->name, 'provider' => $machine->provider, 'online' => true, 'canDeployBuild' => false],
+            ]]);
 
     $this->actingAs(User::factory()->create())->getJson($url.'/taken')->assertForbidden();
 });
@@ -511,4 +630,29 @@ test('a template that doesn\'t run a Compose file from the repository still turn
         'service' => 'excalidraw',
         'compose_file' => 'docker/compose.yaml',
     ])->assertUnprocessable()->assertJsonValidationErrors('compose_file');
+});
+
+test('Laravel Rust and Laravel Go apps are told apart from plain Rust and Go', function () {
+    $detector = app(RepositoryDetector::class);
+
+    $rust = $detector->match(['Cargo.toml', 'package.json'], [
+        'Cargo.toml' => "[package]\nname = \"example-app\"\n\n[dependencies]\nlaravel-rust = { version = \"0.1\", features = [\"database-postgres\"] }\ntokio = \"1\"\n",
+    ]);
+    $go = $detector->match(['go.mod', 'package.json'], [
+        'go.mod' => "module app\n\ngo 1.27\n\nrequire go.laravel.com v0.1.1\n",
+    ]);
+
+    expect($rust)->toMatchArray(['template' => 'laravel-rust', 'framework' => 'Laravel Rust', 'type' => RepositoryDetector::TYPE_WEB])
+        ->and($go)->toMatchArray(['template' => 'laravel-go', 'framework' => 'Laravel Go', 'type' => RepositoryDetector::TYPE_WEB])
+        ->and($detector->match(['Cargo.toml'], ['Cargo.toml' => "[dependencies]\naxum = \"0.8\"\n"])['template'])->toBe('rust')
+        ->and($detector->match(['go.mod'], ['go.mod' => "module shop\n\ngo 1.23\n"])['template'])->toBe('go');
+
+    foreach (['laravel-rust', 'laravel-go'] as $slug) {
+        $template = app(ServiceTemplateCatalog::class)->find($slug);
+
+        expect($template->port)->toBe(8000)
+            ->and($template->health)->toBe('/up')
+            ->and(array_column($template->env, 'key'))->toContain('APP_KEY', 'APP_URL', 'DATABASE_URL')
+            ->and($template->files['.serveros/Dockerfile'])->toContain('SERVER_HOST=0.0.0.0', 'migrate --force');
+    }
 });

@@ -615,12 +615,12 @@ test('update_fleet_status_page checks what it’s given', function () {
     expect(mcpCall($workspace, $key, 'update_status_page', ['machine' => 'web-1', 'slug' => 'acme-fleet'])['text'])->toContain('That address is taken.');
 });
 
-test('the fleet page is Business only', function () {
+test('the fleet page is Scale only', function () {
     [$workspace, , $key] = statusToolsSetup(Plan::Pro);
 
     expect(mcpCall($workspace, $key, 'get_fleet_status_page')['data'])->toMatchArray(['planAllows' => false])
-        ->and(mcpCall($workspace, $key, 'get_fleet_status_page')['data']['note'])->toContain('comes with Business')
-        ->and(mcpCall($workspace, $key, 'update_fleet_status_page', ['enabled' => true])['text'])->toContain('One status page for every machine comes with Business.')
+        ->and(mcpCall($workspace, $key, 'get_fleet_status_page')['data']['note'])->toContain('comes with Scale')
+        ->and(mcpCall($workspace, $key, 'update_fleet_status_page', ['enabled' => true])['text'])->toContain('One status page for every machine comes with Scale.')
         ->and(WorkspaceStatusPage::query()->count())->toBe(0);
 });
 
@@ -651,7 +651,7 @@ test('preview_status_page shows what visitors see and who they are', function ()
 
     $page->update(['enabled' => true]);
     $workspace->forceFill(['plan' => Plan::Essential])->save();
-    expect($preview(['machine' => 'web-1'])['visitors'])->toContain('status pages need Pro or Business');
+    expect($preview(['machine' => 'web-1'])['visitors'])->toContain('status pages need Pro or Scale');
     $workspace->forceFill(['plan' => Plan::Pro])->save();
 
     $days = $preview(['machine' => 'web-1', 'include_days' => true])['report'];
@@ -778,7 +778,8 @@ test('AI apps can show a service only during problems, and arrange the fleet pag
         ->and($page->layout['headings'])->toBe([(string) $web->id => 'Web'])
         ->and(collect($result['data']['preview']['sections'])->pluck('name')->first())->toBe('Data');
 
-    expect(mcpCall($workspace, $key, 'update_fleet_status_page', ['machine_groups' => ['Nope']])['text'])->toContain('No machine group');
+    expect(mcpCall($workspace, $key, 'update_fleet_status_page', ['tags' => ['Nope']])['text'])->toContain('No tag “Nope”')
+        ->and(mcpCall($workspace, $key, 'update_fleet_status_page', ['machine_groups' => ['Nope']])['text'])->toContain('No tag “Nope”');
 });
 
 test('a monitor can have a section of its own, kept when the page is saved from the dashboard', function () {
@@ -800,7 +801,7 @@ test('a monitor can have a section of its own, kept when the page is saved from 
         ->toContain('Only monitors');
 
     $page = $machine->fresh()->statusPage;
-    $this->actingAs($workspace->owner)->put('https://'.$workspace->host().'/machines/'.$machine->id.'/status-page', [
+    $this->actingAs($workspace->owner)->put($workspace->url().'/machines/'.$machine->id.'/status-page', [
         'enabled' => true, 'public' => true, 'slug' => $page->slug, 'include_new' => true, 'show_uptime' => true,
         'services' => [['key' => 'monitor:'.$uk->id, 'shown' => true, 'label' => 'Renamed'], ['key' => 'monitor:'.$shop->id, 'shown' => true, 'label' => null]],
     ])->assertSessionHasNoErrors();

@@ -33,7 +33,7 @@ final class DaemonUpdateNotices
             $lines[] = "What’s in it: {$release->notes_url}";
         }
         $this->alerts->notify($workspace, 'daemon.update_waiting', "Daemon {$release->version} is ready to install", $lines,
-            'https://'.$workspace->host().'/settings/machine-policies', false, 'Review the update',
+            $workspace->url('/settings/machine-policies'), false, 'Review the update',
             ['release' => ['version' => $release->version, 'notes' => $release->notes_url], 'machines' => $count]);
     }
 
@@ -43,13 +43,5 @@ final class DaemonUpdateNotices
             return;
         }
         Activity::system($machine->workspace_id, 'machine.daemon_updated', $machine->name, $machine, ['from' => $from, 'to' => $to]);
-
-        if (MachinePolicies::for($machine)->updates === 'automatic') {
-            return;
-        }
-        $this->alerts->notify($machine->workspace, 'daemon.updated', "{$machine->name} is on daemon {$to}", [
-            "It updated from {$from} and has reconnected.",
-        ], 'https://'.$machine->workspace->host().'/machines/'.$machine->id.'/settings', false, 'Open the machine',
-            ['machine' => ['id' => $machine->id, 'name' => $machine->name], 'from' => $from, 'to' => $to]);
     }
 }

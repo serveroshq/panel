@@ -7,6 +7,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Http\Middleware\EnsureInstalling;
 use App\Models\User;
+use App\Support\Docs\DocsUrl;
 use App\Support\Install\AddressCheck;
 use App\Support\Install\DatabaseSetup;
 use App\Support\Install\EnvFile;
@@ -14,6 +15,7 @@ use App\Support\Install\Installer;
 use App\Support\Install\MailSetup;
 use App\Support\Install\ServerChecks;
 use App\Support\Install\SetupCode;
+use App\Support\Workspaces\Dashboard;
 use App\Support\WorkspaceSlugs;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Database\Events\MigrationEnded;
@@ -70,6 +72,7 @@ class InstallController extends Controller
             'progress' => $progress,
             'docker' => Installer::docker(),
             'codeCommand' => Installer::docker() ? 'serveros-panel setup-code' : 'php artisan install:code',
+            'guideUrl' => DocsUrl::page('guides', 'self-hosting'),
             ...match ($step) {
                 'check' => ['checks' => $checks->run()],
                 'database' => ['database' => $this->databaseProps()],
@@ -575,6 +578,7 @@ class InstallController extends Controller
             'url' => $url,
             'suggested' => in_array($url, ['', 'http://localhost', 'http://localhost:8000'], true) ? $visiting : $url,
             'editable' => $this->addressEditable(),
+            'tunnel' => config('serveros.tunnel') === 'cloudflare',
         ];
     }
 
@@ -614,7 +618,6 @@ class InstallController extends Controller
         $owner = $request->session()->get('install.owner');
         $connection = (array) config('database.connections.'.config('database.default'));
         $driver = (string) ($connection['driver'] ?? '');
-        $domain = (string) config('app.domain');
 
         return [
             'address' => rtrim((string) config('app.url'), '/'),
@@ -623,7 +626,7 @@ class InstallController extends Controller
                 ? 'From '.config('mail.from.address').', through '.config('mail.mailers.smtp.host')
                 : null,
             'owner' => ['name' => $owner['name'], 'email' => $owner['email']],
-            'workspace' => ['name' => $owner['workspace'], 'address' => $owner['slug'].'.'.$domain],
+            'workspace' => ['name' => $owner['workspace'], 'address' => Dashboard::host().'/'.$owner['slug']],
         ];
     }
 }

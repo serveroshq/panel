@@ -10,7 +10,7 @@ beforeEach(function () {
     $this->dir = sys_get_temp_dir().'/serveros-panel-ca-'.bin2hex(random_bytes(5));
     mkdir($this->dir, 0755);
 
-    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp384r1', 'private_key_bits' => 384]);
     $cert = openssl_csr_sign(openssl_csr_new(['commonName' => 'Caddy Local Authority'], $key), null, $key, 3650);
     openssl_x509_export($cert, $this->cert);
     openssl_pkey_export($key, $this->key);
@@ -30,7 +30,7 @@ function panelCaFile(string $contents): string
 test('a panel on a public certificate gives the plain install command', function () {
     $workspace = Workspace::factory()->create();
 
-    $command = $this->actingAs($workspace->owner)->postJson('https://'.$workspace->host().'/machines/connect')->assertOk()->json('command');
+    $command = $this->actingAs($workspace->owner)->postJson($workspace->url().'/machines/connect')->assertOk()->json('command');
 
     expect($command)->toStartWith('curl -fsSL ')
         ->not->toContain('panel-ca');
@@ -41,7 +41,7 @@ test('a panel on its own certificate pins its CA in the install command, and ser
     panelCaFile($this->cert);
     $workspace = Workspace::factory()->create();
 
-    $command = $this->actingAs($workspace->owner)->postJson('https://'.$workspace->host().'/machines/connect')->assertOk()->json('command');
+    $command = $this->actingAs($workspace->owner)->postJson($workspace->url().'/machines/connect')->assertOk()->json('command');
     $served = $this->get('/panel-ca.crt')->assertOk()->assertHeader('Content-Type', 'application/x-x509-ca-cert');
     $hash = hash('sha256', $served->getContent());
     $panel = rtrim((string) config('daemon.panel_url'), '/');
@@ -55,7 +55,7 @@ test('the install command waits while the panel’s CA isn’t written yet', fun
     config()->set('daemon.panel_ca', $this->dir.'/not-yet.crt');
     $workspace = Workspace::factory()->create();
 
-    $this->actingAs($workspace->owner)->postJson('https://'.$workspace->host().'/machines/connect')
+    $this->actingAs($workspace->owner)->postJson($workspace->url().'/machines/connect')
         ->assertStatus(503)
         ->assertJson(['error' => 'The panel’s own certificate isn’t ready yet. Try again in a minute.']);
     expect(DaemonEnrolment::query()->count())->toBe(0);

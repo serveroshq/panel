@@ -16,10 +16,12 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Extensions\Billing;
 use App\Support\Extensions\Extensions;
 use App\Support\Extensions\TrialCards;
+use App\Support\Workspaces\Dashboard;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\WorkspaceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +37,10 @@ use Illuminate\Support\Facades\Storage;
  * @property string $name
  * @property string $slug
  * @property string|null $logo_path
+ * @property string|null $theme_css
+ * @property string|null $theme_draft_css
+ * @property int|null $theme_draft_user_id
+ * @property CarbonImmutable|null $theme_published_at
  * @property Plan|null $plan
  * @property BillingInterval|null $billing_interval
  * @property CarbonImmutable|null $trial_ends_at
@@ -61,6 +67,8 @@ use Illuminate\Support\Facades\Storage;
  * @property string $scim_default_role
  * @property int|null $scim_default_custom_role_id
  * @property string|null $alert_webhook_url
+ * @property string|null $alert_telegram_chat
+ * @property string|null $alert_telegram_token
  * @property list<string>|null $alert_muted
  * @property string|null $company_legal_name
  * @property string|null $company_number
@@ -72,11 +80,13 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $company_contact_email
  * @property array{segment?: string, servers?: string, team?: bool, recommended?: string, plan?: string, interval?: string, control?: bool, skipped_at?: string|null}|null $welcome
  * @property array<string, string|null>|null $dismissed_issues
+ * @property array<string, mixed>|null $code_repository
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Membership $pivot
  */
 #[Fillable(['name', 'slug', 'plan', 'billing_interval', 'trial_ends_at'])]
+#[Hidden(['alert_telegram_token'])]
 class Workspace extends Model
 {
     /** @use HasFactory<WorkspaceFactory> */
@@ -108,8 +118,10 @@ class Workspace extends Model
             'mcp_call_limit_override' => 'integer',
             'alert_email' => 'boolean',
             'alert_webhook_url' => 'encrypted',
+            'alert_telegram_token' => 'encrypted',
             'alert_muted' => 'array',
             'dismissed_issues' => 'array',
+            'code_repository' => 'array',
             'welcome' => 'array',
             'onboarded_at' => 'datetime',
             'trial_plan' => Plan::class,
@@ -118,6 +130,7 @@ class Workspace extends Model
             'trial_ended_emailed_at' => 'datetime',
             'trial_emails_off_at' => 'datetime',
             'trial_last_ends_at' => 'datetime',
+            'theme_published_at' => 'datetime',
         ];
     }
 
@@ -263,11 +276,11 @@ class Workspace extends Model
     }
 
     /**
-     * @return HasMany<MachineGroup, $this>
+     * @return HasMany<Tag, $this>
      */
-    public function machineGroups(): HasMany
+    public function tags(): HasMany
     {
-        return $this->hasMany(MachineGroup::class);
+        return $this->hasMany(Tag::class)->orderBy('key');
     }
 
     /**
@@ -282,6 +295,18 @@ class Workspace extends Model
     public function githubInstallations(): HasMany
     {
         return $this->hasMany(GitHubInstallation::class);
+    }
+
+    /** @return HasMany<ContainerRegistry, $this> */
+    public function containerRegistries(): HasMany
+    {
+        return $this->hasMany(ContainerRegistry::class);
+    }
+
+    /** @return HasMany<Integration, $this> */
+    public function integrations(): HasMany
+    {
+        return $this->hasMany(Integration::class);
     }
 
     /**
@@ -455,7 +480,8 @@ class Workspace extends Model
      */
     public function workflows(): HasMany
     {
-        return $this->hasMany(Workflow::class);
+        // ServerOS's own (an agent task's) aren't the workspace's to list or edit.
+        return $this->hasMany(Workflow::class)->where('internal', false);
     }
 
     public function logRetentionDays(): int
@@ -487,7 +513,18 @@ class Workspace extends Model
     {
         $limit = $this->machineLimit();
 
-        return $limit === null || $this->machines()->count() < $limit;
+        return $limit === null || $this->countedMachines()->count() < $limit;
+    }
+
+    /**
+     * The machines that use the allowance: not the ones a package runs for
+     * the workspace, like ServerOS's agent machines.
+     *
+     * @return HasMany<Machine, $this>
+     */
+    public function countedMachines(): HasMany
+    {
+        return $this->machines()->whereNull('hosted_by');
     }
 
     public function choosePlan(Plan $plan, BillingInterval $interval): void
@@ -507,14 +544,15 @@ class Workspace extends Model
     /** @return array{plan: string|null, planLabel: string|null, interval: string|null, subscriptionStatus: string|null, graceUntil: string|null, hasBillingPortal: bool, onTrial: bool, trialEndsAt: string|null, trialDaysLeft: int|null, machineCount: int, machineLimit: int|null, canAddMachine: bool, contract: array<string, mixed>|null, selfHosted?: true} */
     public function billingSummary(): array
     {
-        $machineCount = $this->machines()->count();
+        $machineCount = $this->countedMachines()->count();
         $limit = $this->machineLimit();
         $onTrial = $this->onTrial();
         $billing = app(Billing::class)->summary($this);
 
         return [
             'plan' => $this->effectivePlan()?->value,
-            'planLabel' => $this->effectivePlan()?->label(),
+            // With no plan, whoever bills the workspace can still name what it's on.
+            'planLabel' => $this->effectivePlan()?->label() ?? ($billing['planLabel'] ?? null),
             'interval' => $this->billing_interval?->value,
             'subscriptionStatus' => $billing['subscriptionStatus'],
             'graceUntil' => $this->plan !== null ? $this->plan_grace_until?->toIso8601String() : null,
@@ -532,15 +570,15 @@ class Workspace extends Model
 
     public function host(): string
     {
-        return CustomDomains::dashboardHostFor($this->slug) ?? $this->subdomain();
+        return CustomDomains::dashboardHostFor($this->slug) ?? Dashboard::host();
     }
 
-    public function subdomain(): string
+    public function address(): string
     {
-        return $this->slug.'.'.config('app.domain');
+        return (string) preg_replace('#^https?://#', '', $this->url());
     }
 
-    /** @return array{id: int, name: string, slug: string, host: string, logoUrl: string|null, billing: array<string, mixed>} */
+    /** @return array{id: int, name: string, slug: string, host: string, url: string, logoUrl: string|null, billing: array<string, mixed>} */
     public function toPageProps(): array
     {
         return [
@@ -548,13 +586,16 @@ class Workspace extends Model
             'name' => $this->name,
             'slug' => $this->slug,
             'host' => $this->host(),
+            'url' => $this->url(),
             'logoUrl' => $this->logoUrl(),
             'billing' => $this->billingSummary(),
         ];
     }
 
-    public function url(): string
+    public function url(string $path = ''): string
     {
-        return route('workspace.home', ['workspace' => $this->slug]);
+        $path = ltrim($path, '/');
+
+        return rtrim(route('workspace.home', ['workspace' => $this->slug]), '/').($path === '' ? '' : '/'.$path);
     }
 }

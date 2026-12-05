@@ -6,8 +6,10 @@ use App\Http\Middleware\AllowWorkspacePasskeys;
 use App\Http\Middleware\BindCustomDomainSession;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RedirectLegacyWorkspaceHost;
 use App\Http\Middleware\RequirePasswordIfSet;
 use App\Http\Middleware\ResolveCustomDomain;
+use App\Http\Middleware\ResolveWorkspacePath;
 use App\Http\Middleware\RestoreCustomDomain;
 use App\Http\Middleware\RunPackageWebMiddleware;
 use App\Http\Middleware\SecurityHeaders;
@@ -19,6 +21,7 @@ use App\Http\Middleware\TrustCloudflare;
 use App\Support\Edition;
 use App\Support\ErrorPage;
 use App\Support\Extensions\Extensions;
+use App\Support\Mail\MailHealth;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -29,6 +32,7 @@ use Illuminate\Support\Facades\Route;
 use Sentry\Laravel\Integration;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -44,7 +48,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(ResolveWorkspacePath::class);
         $middleware->prepend(ResolveCustomDomain::class);
+        $middleware->prepend(RedirectLegacyWorkspaceHost::class);
         $middleware->prepend(SendToInstaller::class);
         // First, so everything after it (the installer's redirect, too) sees
         // the visitor's address and HTTPS behind Cloudflare or its tunnel.
@@ -52,7 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->trimStrings(except: ['db_password', 'mail_password']);
 
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'cookie_consent', 'locale', 'ask_chat']);
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'cookie_consent', 'locale', 'ask_chat', ResolveWorkspacePath::COOKIE]);
 
         $middleware->alias(['password.confirm' => RequirePasswordIfSet::class]);
 
@@ -80,6 +86,10 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
+        // Import credentials stay out of the session when a form is turned down.
+        $exceptions->dontFlash(['api_key', 'passphrase']);
+
+        $exceptions->report(fn (TransportExceptionInterface $e) => MailHealth::record($e));
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*', 'scim/*') || $request->expectsJson(),

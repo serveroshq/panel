@@ -4,6 +4,7 @@ namespace App\Support\Projects;
 
 use App\Models\DaemonJob;
 use App\Models\Machine;
+use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppReleases;
 
 final class Placement
@@ -70,7 +71,7 @@ final class Placement
     /** @return list<array<string, mixed>> */
     public static function containers(Machine $machine, string $name): array
     {
-        $release = '/^serveros-'.preg_quote($name, '/').'-[0-9a-f]{7,12}$/';
+        $release = '/^serveros-'.preg_quote($name, '/').'-[0-9a-f]{7,12}(?:-b)?$/';
         $found = [];
         foreach ($machine->inventory['services'] ?? [] as $service) {
             if (! is_array($service)) {
@@ -85,6 +86,27 @@ final class Placement
         return $found;
     }
 
+    /**
+     * The domains other apps on the machine serve, so the dialog can warn
+     * before a deploy is turned down for taking one.
+     *
+     * @return list<array{domain: string, app: string}>
+     */
+    public static function domains(Machine $machine): array
+    {
+        $taken = [];
+        foreach (self::taken($machine)['services'] as $app) {
+            $deploy = self::latestDeploy($machine, $app);
+            foreach ((array) ($deploy?->command['job']['domains'] ?? []) as $domain) {
+                if (is_string($domain) && ! str_starts_with($domain, '*.')) {
+                    $taken[] = ['domain' => strtolower($domain), 'app' => $app];
+                }
+            }
+        }
+
+        return $taken;
+    }
+
     public static function latestDeploy(Machine $machine, string $name): ?DaemonJob
     {
         $jobs = DaemonJob::query()
@@ -96,6 +118,6 @@ final class Placement
             ->limit(20)
             ->get();
 
-        return $jobs->first(fn (DaemonJob $job) => filled($job->command['job']['repo'] ?? null)) ?? $jobs->first();
+        return $jobs->first(fn (DaemonJob $job) => AppDeploys::isApp($job->command['job'] ?? null)) ?? $jobs->first();
     }
 }

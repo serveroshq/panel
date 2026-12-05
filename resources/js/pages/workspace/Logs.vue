@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useSelfHosted } from '@/composables/useSelfHosted';
 import { trans } from 'laravel-vue-i18n';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { ArrowDown, ArrowLeft, Check, ChevronDown, Search } from '@lucide/vue';
 import {
     SolarScrollText as ScrollText,
@@ -39,6 +39,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { Workspace } from '@/types';
 import { describe, errorMessage } from '@/lib/errors';
+import { onWorkspace } from '@/lib/workspaceRoute';
+import agentsRoutes from '@/routes/workspace/agents';
+import logsRoutes from '@/routes/workspace/logs';
 
 type Level = 'error' | 'warn' | 'info' | 'debug';
 
@@ -62,6 +65,10 @@ type Filters = {
 };
 
 const selfHosted = useSelfHosted();
+
+// With a machine picked, an agent can start from its recent logs.
+const agentsPage = usePage<{ agentsPreview?: boolean }>();
+const agentsPreview = computed(() => agentsPage.props.agentsPreview === true);
 const props = defineProps<{
     workspace: Workspace;
     machines: { id: number; name: string }[];
@@ -86,6 +93,17 @@ const props = defineProps<{
         error: string | null;
     };
 }>();
+
+const fixWithAgentHref = computed(
+    () =>
+        onWorkspace(
+            agentsRoutes.index(props.workspace.slug, {
+                query: {
+                    from: `logs:${props.filters.machine}${props.filters.service ? ':' + props.filters.service : ''}`,
+                },
+            }),
+        ).url,
+);
 
 const quotaParams = computed(() => {
     const time = (iso: string) =>
@@ -208,7 +226,7 @@ function apply(changes: Partial<Filters>): void {
     }
 
     context.value = null;
-    router.get('/logs', query, {
+    router.get(onWorkspace(logsRoutes.index(props.workspace.slug)).url, query, {
         preserveState: true,
         preserveScroll: true,
         replace: true,
@@ -270,7 +288,7 @@ function feedQuery(extra: Record<string, number>): string {
         if (value !== null && value !== '') params.set(key, String(value));
     }
 
-    return `/logs/feed?${params}`;
+    return `${onWorkspace(logsRoutes.feed(props.workspace.slug)).url}?${params}`;
 }
 
 async function getJson<T>(url: string): Promise<T | null> {
@@ -344,7 +362,11 @@ const context = ref<{ anchor: LogLine; lines: LogLine[] } | null>(null);
 
 async function showContext(line: LogLine): Promise<void> {
     const result = await getJson<{ lines: LogLine[] }>(
-        `/logs/feed?around=${line.id}`,
+        onWorkspace(
+            logsRoutes.feed(props.workspace.slug, {
+                query: { around: line.id },
+            }),
+        ).url,
     );
     if (!result) return;
 
@@ -570,7 +592,9 @@ async function askToDelete(mode: 'matching' | 'picked'): Promise<void> {
         count: number;
         upTo: number;
         since: number | null;
-    }>(`/logs/deletion?${deleteParams(ids)}`);
+    }>(
+        `${onWorkspace(logsRoutes.deletion(props.workspace.slug)).url}?${deleteParams(ids)}`,
+    );
     if (!result) {
         deleteNote.value = trans('Couldn’t count the lines. Try again.');
         return;
@@ -596,16 +620,19 @@ async function confirmDelete(): Promise<void> {
     }
 
     try {
-        const response = await fetch('/logs', {
-            method: 'DELETE',
-            credentials: 'same-origin',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrf(),
+        const response = await fetch(
+            onWorkspace(logsRoutes.destroy(props.workspace.slug)).url,
+            {
+                method: 'DELETE',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrf(),
+                },
+                body: JSON.stringify(body),
             },
-            body: JSON.stringify(body),
-        });
+        );
         const data = (await response.json().catch(() => null)) as {
             deleted?: number;
             queued?: boolean;
@@ -718,6 +745,13 @@ watch(live, (on) => {
         </template>
 
         <template v-if="machines.length > 0" #actions>
+            <a
+                v-if="agentsPreview && filters.machine !== null"
+                :href="fixWithAgentHref"
+                class="ds-raised-button cursor-pointer text-[13px]!"
+            >
+                {{ $t('Fix with an agent') }}
+            </a>
             <label
                 class="ds-raised-button w-full cursor-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--ds-ring) sm:w-72"
             >

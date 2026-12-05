@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Models\Concerns\CreditsWhoStartedIt;
+use App\Support\Deploys\DeployFailure;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Arr;
 
 /**
  * @property string $id
@@ -27,6 +29,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array{kind: string, job: array<string, mixed>, service: string|null}|null $then
  * @property string|null $workflow_node
  * @property int|null $agent_fix_id
+ * @property string|null $trigger
+ * @property bool $held
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Machine $machine
@@ -49,6 +53,14 @@ class DaemonJob extends Model
 
     public const STALE_AFTER_MINUTES = 10;
 
+    // Kinds that build or switch an app: quiet for a long while is normal
+    // there, so they're only stale once their own time is up.
+    public const array LONG_KINDS = ['deploy', 'rollback'];
+
+    public const string STOPPED_WAITING = 'Stopped waiting: the daemon never reported back on this job.';
+
+    public const string STOPPED = 'Stopped: ServerOS asked the machine to cancel it.';
+
     protected function casts(): array
     {
         return [
@@ -58,6 +70,7 @@ class DaemonJob extends Model
             'error' => 'array',
             'then' => 'array',
             'finished_at' => 'datetime',
+            'held' => 'boolean',
         ];
     }
 
@@ -66,11 +79,39 @@ class DaemonJob extends Model
         return in_array($this->state, ['queued', 'running'], true);
     }
 
+    // A held job is waiting in the panel on purpose, so it's never stale. A
+    // deploy can go quiet for a long build step, so it's stale only once no
+    // word has come for longer than its whole timeout.
     public function isStale(): bool
     {
-        return $this->isActive()
-            && $this->updated_at !== null
-            && $this->updated_at->lt(now()->subMinutes(self::STALE_AFTER_MINUTES));
+        if (! $this->isActive() || $this->held || $this->updated_at === null) {
+            return false;
+        }
+        $quiet = in_array($this->kind, self::LONG_KINDS, true)
+            ? max(self::STALE_AFTER_MINUTES * 60, $this->timeoutSecs() + 120)
+            : self::STALE_AFTER_MINUTES * 60;
+
+        return $this->updated_at->lt(now()->subSeconds($quiet));
+    }
+
+    public function timeoutSecs(): int
+    {
+        $timeout = $this->command['timeout_secs'] ?? null;
+
+        return is_int($timeout) && $timeout > 0 ? $timeout : 1800;
+    }
+
+    /**
+     * Whether someone stopped waiting on it in the panel while the machine
+     * may still have been working: its last word then is still recorded.
+     */
+    public function stoppedWaiting(): bool
+    {
+        $error = is_array($this->error) ? $this->error : [];
+
+        return $this->state === 'cancelled'
+            && ($error['phase'] ?? null) === 'panel'
+            && (($error['stopped'] ?? false) === true || in_array($error['message'] ?? null, [self::STOPPED_WAITING, self::STOPPED], true));
     }
 
     public function isRetryable(): bool
@@ -88,5 +129,34 @@ class DaemonJob extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * A machine page lists jobs without their logs. A console command keeps
+     * its output, because that is the terminal. Opening a job loads its log.
+     *
+     * @return array<string, mixed>
+     */
+    public function toPageProps(bool $seesConsole, bool $withLog): array
+    {
+        $hidden = $this->kind === 'service_exec' && ! $seesConsole;
+
+        return [
+            'id' => $this->id,
+            'kind' => $this->kind,
+            'service' => $this->service,
+            'command' => $this->kind === 'service_exec' && ! $hidden ? ($this->command['job']['command'] ?? null) : null,
+            'state' => $this->state,
+            'phase' => $this->phase,
+            'progress' => $this->progress,
+            'log' => $hidden ? [] : ($withLog ? ($this->log ?? []) : null),
+            'result' => $hidden ? null : $this->result,
+            'error' => $hidden && is_array($this->error) ? Arr::except($this->error, ['output_tail']) : $this->error,
+            'explanation' => $hidden ? null : DeployFailure::explain($this),
+            'createdAt' => $this->created_at?->toIso8601String(),
+            'updatedAt' => $this->updated_at?->toIso8601String(),
+            'retryable' => $this->isRetryable(),
+            'stale' => $this->isStale(),
+        ];
     }
 }

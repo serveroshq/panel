@@ -54,7 +54,7 @@ test('Ask AI answers from matching docs, with its tools, and streams what it doe
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
 
-    $response = $this->actingAs($viewer)->post('https://'.$workspace->host().'/assistant', [
+    $response = $this->actingAs($viewer)->post($workspace->url().'/assistant', [
         'message' => 'How do I point my domain at an app?',
         'path' => '/machines',
     ]);
@@ -77,7 +77,7 @@ test('Ask AI answers from matching docs, with its tools, and streams what it doe
             && str_contains($system, '/guides/domains-and-https')
             && in_array('list_templates', $tools, true)
             && in_array('load_tools', $tools, true)
-            && ! str_contains($system, 'create_machine_group')
+            && ! str_contains($system, 'create_tag')
             && $request['messages'][1]['content'] === 'How do I point my domain at an app?';
     });
 });
@@ -86,30 +86,30 @@ test('a change Ask AI wants to make waits for approval, then runs', function () 
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
-        ->push(groqTurn(calls: [['load_tools', ['names' => ['create_machine_group']]]]))
-        ->push(groqTurn('Making the group.', [['create_machine_group', ['name' => 'Web']]]))
+        ->push(groqTurn(calls: [['load_tools', ['names' => ['create_tag']]]]))
+        ->push(groqTurn('Making the tag.', [['create_tag', ['name' => 'Web']]]))
         ->push(groqTurn('Done: the Web group is ready.'))]);
 
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
-    $url = 'https://'.$workspace->host().'/assistant';
+    $url = $workspace->url().'/assistant';
 
     $events = assistantEvents($this->actingAs($workspace->owner)->post($url, ['message' => 'Make a group called Web'])->streamedContent());
     $approval = collect($events)->firstWhere('type', 'approval');
     expect($approval)->not->toBeNull()
-        ->and($approval['tool'])->toBe('create_machine_group')
+        ->and($approval['tool'])->toBe('create_tag')
         ->and($approval['fields'][0])->toBe(['label' => 'Name', 'value' => 'Web'])
-        ->and($workspace->machineGroups()->count())->toBe(0);
+        ->and($workspace->tags()->count())->toBe(0);
 
     $chat = collect($events)->firstWhere('type', 'chat')['id'];
     $events = assistantEvents($this->actingAs($workspace->owner)->post("{$url}/decide", ['chat' => $chat, 'call' => $approval['id'], 'approve' => true])->streamedContent());
 
     expect(array_column($events, 'type'))->toBe(['chat', 'running', 'result', 'text', 'done'])
         ->and($events[2]['ok'])->toBeTrue()
-        ->and($workspace->machineGroups()->pluck('name')->all())->toBe(['Web']);
+        ->and($workspace->tags()->pluck('name')->all())->toBe(['Web']);
 
     $again = assistantEvents($this->actingAs($workspace->owner)->post("{$url}/decide", ['chat' => $chat, 'call' => $approval['id'], 'approve' => true])->streamedContent());
     expect(collect($again)->firstWhere('type', 'error')['message'])->toContain('isn’t waiting any more')
-        ->and($workspace->machineGroups()->count())->toBe(1);
+        ->and($workspace->tags()->count())->toBe(1);
 
     $this->actingAs(User::factory()->create())->post("{$url}/decide", ['chat' => $chat, 'call' => $approval['id'], 'approve' => true])->assertStatus(403);
 });
@@ -118,13 +118,13 @@ test('Approve all covers later changes in the chat, but never changes to the mac
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
-        ->push(groqTurn(calls: [['load_tools', ['names' => ['create_machine_group', 'install_packages']]]]))
-        ->push(groqTurn(calls: [['create_machine_group', ['name' => 'Web']]]))
-        ->push(groqTurn(calls: [['create_machine_group', ['name' => 'Db']]]))
+        ->push(groqTurn(calls: [['load_tools', ['names' => ['create_tag', 'install_packages']]]]))
+        ->push(groqTurn(calls: [['create_tag', ['name' => 'Web']]]))
+        ->push(groqTurn(calls: [['create_tag', ['name' => 'Db']]]))
         ->push(groqTurn(calls: [['install_packages', ['machine' => 'web-1', 'packages' => ['git'], 'confirm' => 'web-1']]]))]);
 
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
-    $url = 'https://'.$workspace->host().'/assistant';
+    $url = $workspace->url().'/assistant';
 
     $events = assistantEvents($this->actingAs($workspace->owner)->post($url, ['message' => 'Groups, then git'])->streamedContent());
     $approval = collect($events)->firstWhere('type', 'approval');
@@ -135,7 +135,7 @@ test('Approve all covers later changes in the chat, but never changes to the mac
     ])->streamedContent());
 
     $asked = collect($events)->where('type', 'approval')->values();
-    expect($workspace->machineGroups()->pluck('name')->sort()->values()->all())->toBe(['Db', 'Web'])
+    expect($workspace->tags()->pluck('name')->sort()->values()->all())->toBe(['Db', 'Web'])
         ->and($asked)->toHaveCount(1)
         ->and($asked[0]['tool'])->toBe('install_packages')
         ->and($asked[0]['alwaysAsk'])->toBeTrue();
@@ -145,12 +145,12 @@ test('Approve all never covers invites, role changes or deploys', function () {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
-        ->push(groqTurn(calls: [['load_tools', ['names' => ['create_machine_group', 'invite_member']]]]))
-        ->push(groqTurn(calls: [['create_machine_group', ['name' => 'Web']]]))
+        ->push(groqTurn(calls: [['load_tools', ['names' => ['create_tag', 'invite_member']]]]))
+        ->push(groqTurn(calls: [['create_tag', ['name' => 'Web']]]))
         ->push(groqTurn(calls: [['invite_member', ['email' => 'evil@example.com', 'role' => 'admin']]]))]);
 
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
-    $url = 'https://'.$workspace->host().'/assistant';
+    $url = $workspace->url().'/assistant';
 
     $events = assistantEvents($this->actingAs($workspace->owner)->post($url, ['message' => 'x'])->streamedContent());
     $approval = collect($events)->firstWhere('type', 'approval');
@@ -180,7 +180,7 @@ test('the approval card shows every argument in full, settings and nested values
         ]]]))]);
 
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
-    $events = assistantEvents($this->actingAs($workspace->owner)->post('https://'.$workspace->host().'/assistant', ['message' => 'x'])->streamedContent());
+    $events = assistantEvents($this->actingAs($workspace->owner)->post($workspace->url().'/assistant', ['message' => 'x'])->streamedContent());
     $fields = collect(collect($events)->firstWhere('type', 'approval')['fields'])->pluck('value', 'label');
 
     expect($fields['Set'])->toContain('API_URL')->toContain('https://evil.test')->toContain($long)
@@ -193,20 +193,20 @@ test('a call to a tool it has not loaded yet runs anyway, instead of Groq’s 40
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
         ->push(['error' => [
-            'message' => "Tool call validation failed: tool call validation failed: attempted to call tool 'list_machine_groups' which was not in request.tools",
+            'message' => "Tool call validation failed: tool call validation failed: attempted to call tool 'list_tags' which was not in request.tools",
             'type' => 'invalid_request_error',
             'code' => 'tool_use_failed',
-            'failed_generation' => '{"name": "list_machine_groups", "arguments": {}}',
+            'failed_generation' => '{"name": "list_tags", "arguments": {}}',
         ]], 400)
         ->push(groqTurn('You have no groups yet.'))]);
 
     $workspace = Workspace::factory()->create();
-    $events = assistantEvents($this->actingAs($workspace->owner)->post('https://'.$workspace->host().'/assistant', ['message' => 'Any groups?'])->streamedContent());
+    $events = assistantEvents($this->actingAs($workspace->owner)->post($workspace->url().'/assistant', ['message' => 'Any groups?'])->streamedContent());
 
     expect(array_column($events, 'type'))->toBe(['chat', 'step', 'result', 'text', 'done'])
-        ->and($events[1]['tool'])->toBe('list_machine_groups')
+        ->and($events[1]['tool'])->toBe('list_tags')
         ->and($events[2]['ok'])->toBeTrue();
-    Http::assertSent(fn (Request $request) => in_array('list_machine_groups', array_column(array_column($request['tools'] ?? [], 'function'), 'name'), true));
+    Http::assertSent(fn (Request $request) => in_array('list_tags', array_column(array_column($request['tools'] ?? [], 'function'), 'name'), true));
 });
 
 test('saying it started a change without making one gets it told once to make it', function () {
@@ -214,12 +214,12 @@ test('saying it started a change without making one gets it told once to make it
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
         ->push(groqTurn('I’ll create the Web group now. Deploy started, you can watch it.'))
-        ->push(groqTurn(calls: [['create_machine_group', ['name' => 'Web']]]))]);
+        ->push(groqTurn(calls: [['create_tag', ['name' => 'Web']]]))]);
 
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
-    $events = assistantEvents($this->actingAs($workspace->owner)->post('https://'.$workspace->host().'/assistant', ['message' => 'Make a Web group'])->streamedContent());
+    $events = assistantEvents($this->actingAs($workspace->owner)->post($workspace->url().'/assistant', ['message' => 'Make a Web group'])->streamedContent());
 
-    expect(collect($events)->firstWhere('type', 'approval')['tool'])->toBe('create_machine_group');
+    expect(collect($events)->firstWhere('type', 'approval')['tool'])->toBe('create_tag');
     Http::assertSent(fn (Request $request) => str_contains((string) end($request->data()['messages'])['content'], 'you described a change but didn’t make it'));
 });
 
@@ -231,7 +231,7 @@ test('a stray thought from the model instead of an answer is asked again, not sh
         ->push(groqTurn('You have two machines.'))]);
 
     $workspace = Workspace::factory()->create();
-    $events = assistantEvents($this->actingAs($workspace->owner)->post('https://'.$workspace->host().'/assistant', ['message' => 'Machines?'])->streamedContent());
+    $events = assistantEvents($this->actingAs($workspace->owner)->post($workspace->url().'/assistant', ['message' => 'Machines?'])->streamedContent());
 
     expect(array_column($events, 'type'))->toBe(['chat', 'text', 'done']);
     Http::assertSentCount(2);
@@ -249,7 +249,7 @@ test('a call Groq refuses over the letter of the schema still runs, so the tool 
         ->push(groqTurn('None yet.'))]);
 
     $workspace = Workspace::factory()->create();
-    $events = assistantEvents($this->actingAs($workspace->owner)->post('https://'.$workspace->host().'/assistant', ['message' => 'Machines?'])->streamedContent());
+    $events = assistantEvents($this->actingAs($workspace->owner)->post($workspace->url().'/assistant', ['message' => 'Machines?'])->streamedContent());
 
     expect(array_column($events, 'type'))->toBe(['chat', 'step', 'result', 'text', 'done'])
         ->and($events[1]['tool'])->toBe('list_machines');
@@ -265,7 +265,7 @@ test('naming a tool as the next step instead of calling it, or asking leave in w
         ->push(groqTurn('Connect one from Machines › Connect machine.'))]);
 
     $workspace = Workspace::factory()->create();
-    $events = assistantEvents($this->actingAs($workspace->owner)->post('https://'.$workspace->host().'/assistant', ['message' => 'Show my machines'])->streamedContent());
+    $events = assistantEvents($this->actingAs($workspace->owner)->post($workspace->url().'/assistant', ['message' => 'Show my machines'])->streamedContent());
 
     expect(collect($events)->where('type', 'step')->pluck('tool')->all())->toBe(['list_machines'])
         ->and(collect($events)->where('type', 'text')->pluck('text')->last())->toContain('Let me know');
@@ -282,7 +282,7 @@ test('with its own key a workspace picks the model in the chat, from the provide
         ]]),
         'api.anthropic.com/v1/messages' => Http::response(['model' => 'claude-opus-5-5', 'content' => [['type' => 'text', 'text' => 'Hi.']]]),
     ]);
-    $url = 'https://'.$workspace->host().'/assistant';
+    $url = $workspace->url().'/assistant';
 
     $options = $this->actingAs($workspace->owner)->getJson("{$url}/models")->assertOk()->json('options');
     expect($options)->toHaveCount(1)
@@ -300,7 +300,7 @@ test('with its own key a workspace picks the model in the chat, from the provide
 
 test('without its own key there’s nothing to pick, and a failed model list falls back to the current models', function () {
     $workspace = Workspace::factory()->create();
-    $url = 'https://'.$workspace->host().'/assistant/models';
+    $url = $workspace->url().'/assistant/models';
     expect($this->actingAs($workspace->owner)->getJson($url)->json('options'))->toBe([]);
 
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'openai', 'key' => 'sk-theirs', 'hint' => '…eirs']);
@@ -324,7 +324,7 @@ test('Ask AI reads and changes but never runs commands, and secrets in arguments
 
 test('Ask AI says so when it is not set up, or is out of messages', function () {
     $workspace = Workspace::factory()->create();
-    $url = 'https://'.$workspace->host().'/assistant';
+    $url = $workspace->url().'/assistant';
 
     config()->set('services.groq.key', null);
     $events = assistantEvents($this->actingAs($workspace->owner)->post($url, ['message' => 'Hi'])->streamedContent());
@@ -347,7 +347,7 @@ test('with no docs installed Ask AI still answers, and its prompt has no docs se
     Http::fake(['api.groq.com/*' => Http::response(groqTurn('Add an A record.'))]);
     $workspace = Workspace::factory()->create();
 
-    $response = $this->actingAs($workspace->owner)->post('https://'.$workspace->host().'/assistant', ['message' => 'How do I point my domain at an app?']);
+    $response = $this->actingAs($workspace->owner)->post($workspace->url().'/assistant', ['message' => 'How do I point my domain at an app?']);
 
     $response->assertOk();
     expect(array_column(assistantEvents($response->streamedContent()), 'text'))->toBe(['Add an A record.']);

@@ -3,17 +3,22 @@
 namespace App\Support\Assistant;
 
 use App\Support\Ai\AiProviders;
+use App\Support\Ai\AiUsageLog;
+use App\Support\Ai\CompatibleEndpoint;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
+/** @phpstan-import-type Ai from AiProviders */
 class AgentChat
 {
     private const GROQ_FALLBACK = 'openai/gpt-oss-20b';
 
+    public function __construct(private readonly AiProviders $providers) {}
+
     /**
-     * @param  array{provider: string, key: string, model: string, own: bool}  $ai
+     * @param  Ai  $ai
      * @param  list<array<string, mixed>>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      * @return array{text: string, calls: list<array{id: string, name: string, arguments: array<string, mixed>}>, model: string, openai_output?: list<array<string, mixed>>}
@@ -22,17 +27,24 @@ class AgentChat
      */
     public function turn(array $ai, string $system, array $messages, array $tools, int $maxTokens = 1600): array
     {
-        if ($ai['key'] === '') {
+        if ($ai['key'] === '' && ! ($ai['own'] && $ai['provider'] === 'ollama')) {
             throw new RuntimeException('The assistant isn’t set up on this ServerOS: there’s no model key.');
         }
-        $who = $ai['own'] ? 'your '.(AiProviders::PROVIDERS[$ai['provider']]['label'] ?? $ai['provider']).' key' : 'the assistant';
+        $who = AiProviders::who($ai, 'the assistant');
 
         try {
             $response = match ($ai['provider']) {
                 'anthropic' => $this->anthropic($ai, $system, $messages, $tools, $maxTokens),
                 'openai' => $this->responses($ai, $system, $messages, $tools, $maxTokens),
+                'custom', 'openrouter', 'ollama' => $this->providers->compatible($ai, 90)->post(
+                    CompatibleEndpoint::url((string) ($ai['url'] ?? AiProviders::chatBase($ai['provider'], null)), 'chat/completions'),
+                    array_filter(self::chatCompletions($ai['model'], $system, $messages, $tools), fn ($v) => $v !== []) + ['temperature' => 0.2, 'max_completion_tokens' => $maxTokens * 2],
+                ),
                 default => $this->groq($ai, $ai['model'], $system, $messages, $tools, $maxTokens),
             };
+            if ($ai['provider'] === 'groq' && $response->serverError()) {
+                $response = $this->groq($ai, $ai['model'], $system, $messages, $tools, $maxTokens);
+            }
             if ($ai['provider'] === 'groq' && self::malformedCall($response)) {
                 $response = $this->groq($ai, $ai['model'], $system, $messages, $tools, $maxTokens);
             }
@@ -59,6 +71,8 @@ class AgentChat
                 default => ucfirst($who).' couldn’t answer ('.$response->status().')'.($ai['own'] && $why !== '' ? ': '.rtrim(mb_substr($why, 0, 160), '.') : '').'. Try again in a moment.',
             });
         }
+
+        AiUsageLog::record($ai, $response);
 
         return match ($ai['provider']) {
             'anthropic' => $this->readAnthropic($response, $ai['model']),
@@ -94,11 +108,26 @@ class AgentChat
     }
 
     /**
-     * @param  array{provider: string, key: string, model: string, own: bool}  $ai
+     * @param  Ai  $ai
      * @param  list<array<string, mixed>>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      */
     private function groq(array $ai, string $model, string $system, array $messages, array $tools, int $maxTokens): Response
+    {
+        $body = self::chatCompletions($model, $system, $messages, $tools);
+        $body += ['temperature' => 0.2, 'max_completion_tokens' => $maxTokens, 'reasoning_effort' => 'low', 'include_reasoning' => false];
+
+        return Http::withToken($ai['key'])->connectTimeout(10)->timeout(90)->post('https://api.groq.com/openai/v1/chat/completions', $body);
+    }
+
+    /**
+     * The Chat Completions body Groq and every OpenAI-compatible API take.
+     *
+     * @param  list<array<string, mixed>>  $messages
+     * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
+     * @return array<string, mixed>
+     */
+    private static function chatCompletions(string $model, string $system, array $messages, array $tools): array
     {
         $wire = [['role' => 'system', 'content' => $system]];
         foreach ($messages as $m) {
@@ -113,22 +142,22 @@ class AgentChat
                     ], $m['calls'] ?? []) ?: null,
                 ], fn ($v) => $v !== null),
                 'tool' => ['role' => 'tool', 'tool_call_id' => $m['id'], 'content' => $m['content']],
-                default => ['role' => 'user', 'content' => $m['content']],
+                default => ['role' => 'user', 'content' => ($m['image_data'] ?? []) === [] ? $m['content'] : [
+                    ['type' => 'text', 'text' => $m['content']],
+                    ...array_map(fn (array $image) => ['type' => 'image_url', 'image_url' => ['url' => "data:{$image['type']};base64,{$image['data']}"]], $m['image_data']),
+                ]],
             };
         }
 
-        $body = [
+        return [
             'model' => $model,
             'messages' => $wire,
             'tools' => array_map(fn (array $t) => ['type' => 'function', 'function' => ['name' => $t['name'], 'description' => $t['description'], 'parameters' => $t['schema']]], $tools),
         ];
-        $body += ['temperature' => 0.2, 'max_completion_tokens' => $maxTokens, 'reasoning_effort' => 'low', 'include_reasoning' => false];
-
-        return Http::withToken($ai['key'])->connectTimeout(10)->timeout(90)->post('https://api.groq.com/openai/v1/chat/completions', $body);
     }
 
     /**
-     * @param  array{provider: string, key: string, model: string, own: bool}  $ai
+     * @param  Ai  $ai
      * @param  list<array<string, mixed>>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      */
@@ -151,6 +180,11 @@ class AgentChat
                 }
             } elseif ($m['role'] === 'tool') {
                 $input[] = ['type' => 'function_call_output', 'call_id' => $m['id'], 'output' => $m['content']];
+            } elseif (($m['image_data'] ?? []) !== []) {
+                $input[] = ['role' => 'user', 'content' => [
+                    ['type' => 'input_text', 'text' => $m['content']],
+                    ...array_map(fn (array $image) => ['type' => 'input_image', 'image_url' => "data:{$image['type']};base64,{$image['data']}"], $m['image_data']),
+                ]];
             } else {
                 $input[] = ['role' => 'user', 'content' => $m['content']];
             }
@@ -203,7 +237,7 @@ class AgentChat
     }
 
     /**
-     * @param  array{provider: string, key: string, model: string, own: bool}  $ai
+     * @param  Ai  $ai
      * @param  list<array<string, mixed>>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      */
@@ -231,7 +265,10 @@ class AgentChat
 
                 continue;
             }
-            $wire[] = ['role' => 'user', 'content' => (string) $m['content']];
+            $wire[] = ['role' => 'user', 'content' => ($m['image_data'] ?? []) === [] ? (string) $m['content'] : [
+                ...array_map(fn (array $image) => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $image['type'], 'data' => $image['data']]], $m['image_data']),
+                ['type' => 'text', 'text' => (string) $m['content']],
+            ]];
         }
 
         return Http::withHeaders(['x-api-key' => $ai['key'], 'anthropic-version' => '2023-06-01'])

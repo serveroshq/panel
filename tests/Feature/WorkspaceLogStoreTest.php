@@ -11,7 +11,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 function logStorageUrl(Workspace $workspace, string $path = ''): string
 {
-    return 'https://'.$workspace->subdomain().'/settings/log-storage'.$path;
+    return $workspace->url().'/settings/log-storage'.$path;
 }
 
 function logStorageForm(array $overrides = []): array
@@ -23,7 +23,7 @@ beforeEach(fn () => $this->withoutVite());
 
 afterEach(fn () => LogStore::flush());
 
-test('only Business workspaces can set it up', function () {
+test('only Scale workspaces can set it up', function () {
     $pro = Workspace::factory()->onPlan(Plan::Pro)->create();
 
     $this->actingAs($pro->owner)->get(logStorageUrl($pro))->assertOk()

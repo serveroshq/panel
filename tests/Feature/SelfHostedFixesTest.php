@@ -30,7 +30,7 @@ function fixesSelfHosted(): void
 
 function fixesUrl(Workspace $workspace, string $path): string
 {
-    return 'https://'.$workspace->host().$path;
+    return $workspace->url().$path;
 }
 
 /** @param  array<string, list<string>>  $addresses */
@@ -99,7 +99,7 @@ test('a self-hosted install without billing has no billing permission or billing
             ->where('roles.0.description', 'Full access, including deleting the workspace.'));
 
     $roles = mcpCall($workspace, mcpKey($workspace), 'list_roles')['data'];
-    expect(json_encode($roles))->not->toContain('manage-billing')->not->toContain('leaves Business');
+    expect(json_encode($roles))->not->toContain('manage-billing')->not->toContain('leaves Scale');
 });
 
 test('locked paid features on a self-hosted install say they need a license, not a plan', function () {
@@ -112,10 +112,11 @@ test('locked paid features on a self-hosted install say they need a license, not
     $this->actingAs($workspace->owner)->put(fixesUrl($workspace, '/settings/status-page'), ['enabled' => true, 'public' => true, 'slug' => 'acme-fleet', 'title' => 'Acme', 'description' => null, 'notice' => null, 'notice_kind' => null, 'show_uptime' => true, 'machines' => null])
         ->assertSessionHasErrors(['enabled' => 'One status page for every machine needs a ServerOS license.']);
     $this->actingAs($workspace->owner)->post(fixesUrl($workspace, '/settings/roles'), ['name' => 'Ops', 'permissions' => ['manage-machines']])
-        ->assertForbidden();
+        ->assertSessionHasNoErrors();
+    expect($workspace->customRoles()->count())->toBe(1);
 
     $text = json_encode(mcpCall($workspace, mcpKey($workspace), 'get_fleet_status_page')['data']);
-    expect($text)->toContain('needs a ServerOS license')->not->toContain('Business');
+    expect($text)->toContain('needs a ServerOS license')->not->toContain('Scale');
 });
 
 test('the machine and monitor limits on a self-hosted install say what applies there', function () {

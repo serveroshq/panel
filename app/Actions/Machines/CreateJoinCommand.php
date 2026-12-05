@@ -3,8 +3,9 @@
 namespace App\Actions\Machines;
 
 use App\Models\DaemonEnrolment;
-use App\Models\MachineGroup;
+use App\Models\Machine;
 use App\Models\MachinePolicy;
+use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Audit\AuditContext;
@@ -15,7 +16,12 @@ use RuntimeException;
 final class CreateJoinCommand
 {
     /**
-     * @param  array{provider?: string, region?: string, tier?: string, labels?: array<string, string>}  $metadata
+     * A package's own machine (hostedBy) joins without using the workspace's
+     * allowance, and can join as a machine record that's already there
+     * (machine), keeping its history: a fresh server takes its place.
+     *
+     * @param  list<Tag>  $tags  put on the machine as it joins
+     * @param  array{provider?: string, region?: string, tier?: string}  $metadata
      * @return array{command: string, token: string, enrolment: DaemonEnrolment}|null
      *
      * @throws RuntimeException
@@ -26,8 +32,10 @@ final class CreateJoinCommand
         int $minutes = 15,
         bool $replace = false,
         ?MachinePolicy $policy = null,
-        ?MachineGroup $group = null,
+        array $tags = [],
         array $metadata = [],
+        ?string $hostedBy = null,
+        ?Machine $machine = null,
     ): ?array {
         if (! config('daemon.install_ready')) {
             throw new RuntimeException('The daemon release is not published yet. Connect machine will be available after the release and gateway are deployed.');
@@ -42,13 +50,20 @@ final class CreateJoinCommand
         if (PanelCa::configured() && PanelCa::pem() === null) {
             throw new RuntimeException('The panel’s own certificate isn’t ready yet. Try again in a minute.');
         }
-        foreach ([$policy, $group] as $chosen) {
+        if ($machine !== null && ($machine->workspace_id !== $workspace->id || $machine->hosted_by === null || $machine->hosted_by !== $hostedBy)) {
+            throw new RuntimeException('Only a package’s own machine can be joined as again.');
+        }
+        foreach ([$policy, ...$tags] as $chosen) {
             if ($chosen !== null && $chosen->workspace_id !== $workspace->id) {
                 throw new RuntimeException('That belongs to another workspace.');
             }
         }
 
-        $created = DB::transaction(function () use ($workspace, $user, $minutes, $replace, $policy, $group, $metadata): ?array {
+        if ($tags !== []) {
+            $metadata['tags'] = array_values(array_unique(array_map(fn (Tag $tag) => $tag->id, $tags)));
+        }
+
+        $created = DB::transaction(function () use ($workspace, $user, $minutes, $replace, $policy, $metadata, $hostedBy, $machine): ?array {
             $locked = Workspace::query()->lockForUpdate()->findOrFail($workspace->id);
             if ($replace) {
                 DaemonEnrolment::query()
@@ -62,8 +77,8 @@ final class CreateJoinCommand
                 ->where('workspace_id', $locked->id)
                 ->whereNull('used_at')
                 ->where('expires_at', '>', now());
-            $limit = $locked->machineLimit();
-            $full = fn (): bool => $limit !== null && $locked->machines()->count() + $unused()->count() >= $limit;
+            $limit = $hostedBy === null ? $locked->machineLimit() : null;
+            $full = fn (): bool => $limit !== null && $locked->countedMachines()->count() + $unused()->whereNull('hosted_by')->count() >= $limit;
             if ($full()) {
                 $unused()->where('user_id', $user->id)->update(['expires_at' => now()]);
             }
@@ -79,8 +94,9 @@ final class CreateJoinCommand
                 'token_hash' => hash('sha256', $plain),
                 'expires_at' => now()->addMinutes($minutes),
                 'machine_policy_id' => $policy?->id,
-                'machine_group_id' => $group?->id,
                 'metadata' => $metadata === [] ? null : $metadata,
+                'hosted_by' => $hostedBy,
+                'machine_id' => $machine?->id,
             ]);
 
             return [$plain, $enrolment];

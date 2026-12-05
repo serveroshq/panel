@@ -34,7 +34,10 @@ class ServiceWatcher
         $inventory = [];
         foreach ($machine->inventory['services'] ?? [] as $service) {
             if (is_array($service) && is_string($service['key'] ?? null) && preg_match('/^(docker|systemd):/', $service['key']) === 1
-                && ! AppReleases::retired($machine, $service) && ! ServiceLabels::isHidden($machine, $service)) {
+                && ! AppReleases::retired($machine, $service) && ! ServiceLabels::isHidden($machine, $service)
+                // A copy is the app: scaling stops and starts copies, and
+                // starts again any that stop by themselves.
+                && ! AppReleases::isCopy($service)) {
                 $inventory[$service['key']] = $service;
             }
         }
@@ -224,7 +227,7 @@ class ServiceWatcher
      */
     private function alert(Machine $machine, string $key, string $name, string $event, string $subject, array $lines, bool $bad): void
     {
-        $url = 'https://'.$machine->workspace->host().'/machines/'.$machine->id.'/services/'.$key;
+        $url = $machine->workspace->url('/machines/'.$machine->id.'/services/'.$key);
         $this->alerts->notify($machine->workspace, $event, $subject, $lines, $url, $bad, 'Open the service', [
             'machine' => ['id' => $machine->id, 'name' => $machine->name],
             'service' => ['key' => $key, 'name' => $name],

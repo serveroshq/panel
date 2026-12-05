@@ -2,9 +2,9 @@
 
 use App\Enums\Plan;
 use App\Models\Machine;
-use App\Models\MachineGroup;
 use App\Models\ServiceGroup;
 use App\Models\StatusPage;
+use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceStatusPage;
@@ -38,7 +38,7 @@ function statusMachine(?Plan $plan = Plan::Pro): array
 
 function statusSettings(Workspace $workspace, Machine $machine): string
 {
-    return 'https://'.$workspace->host().'/machines/'.$machine->id;
+    return $workspace->url().'/machines/'.$machine->id;
 }
 
 /** @param  array<string, mixed>  $overrides */
@@ -290,7 +290,7 @@ function fleetPayload(array $overrides = []): array
     ];
 }
 
-test('a Business workspace gets one status page with a section for each machine', function () {
+test('a Scale workspace gets one status page with a section for each machine', function () {
     [$workspace, $web] = statusMachine(Plan::Business);
     $db = Machine::factory()->for($workspace)->create(['name' => 'Database']);
     $db->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'inventory' => ['scanned_at' => now()->getTimestamp(), 'services' => [
@@ -299,7 +299,7 @@ test('a Business workspace gets one status page with a section for each machine'
 
     $this->actingAs($workspace->owner)->put(statusSettings($workspace, $web).'/status-page', statusPayload(['enabled' => false]))->assertSessionHasNoErrors();
 
-    $settings = 'https://'.$workspace->host().'/settings/status-page';
+    $settings = $workspace->url().'/settings/status-page';
     $this->actingAs($workspace->owner)->get($settings)->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('workspace/settings/StatusPage')->where('planAllows', true)->has('machines', 2));
     $this->actingAs($workspace->owner)->put($settings, fleetPayload())->assertSessionHasNoErrors();
@@ -326,9 +326,9 @@ test('a Business workspace gets one status page with a section for each machine'
         ->where('status.overall.label', 'All systems operational'));
 });
 
-test('the fleet page is Business only, and shares addresses with machine pages', function () {
+test('the fleet page is Scale only, and shares addresses with machine pages', function () {
     [$workspace, $machine] = statusMachine(Plan::Pro);
-    $settings = 'https://'.$workspace->host().'/settings/status-page';
+    $settings = $workspace->url().'/settings/status-page';
 
     $this->actingAs($workspace->owner)->put($settings, fleetPayload())->assertSessionHasErrors('enabled');
 
@@ -369,7 +369,7 @@ test('the monitors page points to the fleet status page', function () {
     $fleet->workspace_id = $workspace->id;
     $fleet->save();
 
-    $this->actingAs($workspace->owner)->get('https://'.$workspace->host().'/monitors')
+    $this->actingAs($workspace->owner)->get($workspace->url().'/monitors')
         ->assertInertia(fn (Assert $page) => $page
             ->where('statusPage.live', true)
             ->where('statusPage.url', rtrim((string) config('app.url'), '/').'/status/acme'));
@@ -477,7 +477,7 @@ test('a workspace with no machines can show a site hosted elsewhere on its statu
     $site->save();
     $site->incidents()->create(['started_at' => now()->subDay(), 'resolved_at' => now()->subDay()->addMinutes(4), 'cause' => 'Returned 502.']);
 
-    $settings = 'https://'.$workspace->host().'/settings/status-page';
+    $settings = $workspace->url().'/settings/status-page';
     $this->actingAs($workspace->owner)->get($settings)
         ->assertInertia(fn (Assert $page) => $page->has('machines', 0)->has('monitors', 2)->where('monitors.1.target', 'https://www.example.com/'));
     $this->actingAs($workspace->owner)->put($settings, fleetPayload(['monitors' => [$site->id]]))->assertSessionHasNoErrors();
@@ -502,7 +502,7 @@ test('only the workspace’s own monitors on no machine can go on its status pag
     [$workspace, $machine] = statusMachine(Plan::Business);
     $onMachine = $workspace->monitors()->create(['machine_id' => $machine->id, 'name' => 'API', 'type' => 'http', 'url' => 'https://api.example.com/', 'interval_seconds' => 60, 'timeout_seconds' => 10]);
     $elsewhere = Workspace::factory()->create()->monitors()->create(['name' => 'Theirs', 'type' => 'http', 'url' => 'https://theirs.example.com/', 'interval_seconds' => 60, 'timeout_seconds' => 10]);
-    $settings = 'https://'.$workspace->host().'/settings/status-page';
+    $settings = $workspace->url().'/settings/status-page';
 
     $this->actingAs($workspace->owner)->put($settings, fleetPayload(['monitors' => [$onMachine->id]]))->assertSessionHasErrors('monitors.0');
     $this->actingAs($workspace->owner)->put($settings, fleetPayload(['monitors' => [$elsewhere->id]]))->assertSessionHasErrors('monitors.0');
@@ -584,28 +584,28 @@ test('a service can show on the page only while there’s a problem', function (
         ->assertInertia(fn (Assert $p) => $p->where('statusPage.services.0.quiet', true)->where('statusPage.services.1.quiet', false));
 });
 
-test('the fleet page follows machine groups, shows new machines as chosen, and takes a layout of its own', function () {
+test('the fleet page follows tags, shows new machines as chosen, and takes a layout of its own', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
-    $london = MachineGroup::query()->forceCreate(['name' => 'London', 'workspace_id' => $workspace->id]);
+    $london = Tag::query()->forceCreate(['name' => 'London', 'key' => 'london', 'workspace_id' => $workspace->id]);
     $a = statusFleetMachine($workspace, 'lon-1', ['docker:game' => 'game-1', 'docker:web' => 'web']);
     $b = statusFleetMachine($workspace, 'lon-2', ['docker:game' => 'game-2']);
     $c = statusFleetMachine($workspace, 'nyc-1', ['docker:game' => 'game-3']);
-    $a->forceFill(['machine_group_id' => $london->id])->save();
+    $a->tags()->attach($london);
 
-    $settings = 'https://'.$workspace->host().'/settings/status-page';
-    $this->actingAs($workspace->owner)->put($settings, fleetPayload(['machines' => [$c->id], 'machine_groups' => [$london->id]]))->assertSessionHasNoErrors();
+    $settings = $workspace->url().'/settings/status-page';
+    $this->actingAs($workspace->owner)->put($settings, fleetPayload(['machines' => [$c->id], 'tags' => [$london->id]]))->assertSessionHasNoErrors();
     $page = $workspace->fleetStatusPage()->sole();
 
     expect(fleetSections($page))->toBe([['lon-1', ['Server']], ['nyc-1', ['Server']]]);
 
-    $b->forceFill(['machine_group_id' => $london->id])->save();
+    $b->tags()->attach($london);
     expect(array_column(fleetSections($page), 0))->toBe(['lon-1', 'lon-2', 'nyc-1']);
 
-    $this->actingAs($workspace->owner)->put($settings, fleetPayload(['machines' => [$c->id], 'machine_groups' => [$london->id], 'new_machines' => 'services']))->assertSessionHasNoErrors();
+    $this->actingAs($workspace->owner)->put($settings, fleetPayload(['machines' => [$c->id], 'tags' => [$london->id], 'new_machines' => 'services']))->assertSessionHasNoErrors();
     expect(fleetSections($page))->toBe([['lon-1', ['Game', 'Web']], ['lon-2', ['Game']], ['nyc-1', ['Game']]]);
 
     $this->actingAs($workspace->owner)->put($settings, fleetPayload([
-        'machines' => [$c->id], 'machine_groups' => [$london->id], 'new_machines' => 'services',
+        'machines' => [$c->id], 'tags' => [$london->id], 'new_machines' => 'services',
         'layout' => [
             'sections' => [['name' => 'Game nodes · London', 'components' => ["{$a->id}:docker:game", "{$b->id}:docker:game"]]],
             'headings' => [(string) $c->id => 'New York', (string) $a->id => ''],
@@ -622,9 +622,10 @@ test('the fleet page follows machine groups, shows new machines as chosen, and t
 
     $this->actingAs($workspace->owner)->get($settings)->assertInertia(fn (Assert $p) => $p
         ->where('page.newMachines', 'services')
-        ->where('page.machineGroups', [$london->id])
+        ->where('page.tags', [$london->id])
         ->has('components', 4)
-        ->has('groups', 1));
+        ->where('tags.0.name', 'London')
+        ->has('tags', 1));
 });
 
 test('a machine page takes a page title, an icon and a favicon of its own', function () {
@@ -674,7 +675,7 @@ test('a machine page takes a page title, an icon and a favicon of its own', func
 test('the fleet page takes a page title, an icon and a favicon, for people who can manage machines', function () {
     Storage::fake('public');
     [$workspace] = statusMachine(Plan::Business);
-    $settings = 'https://'.$workspace->host().'/settings/status-page';
+    $settings = $workspace->url().'/settings/status-page';
 
     $this->actingAs($workspace->owner)
         ->post($settings.'/favicon', ['favicon' => UploadedFile::fake()->image('favicon.png', 64, 64)])

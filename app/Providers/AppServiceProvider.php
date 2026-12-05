@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use App\Console\Dev\DevAgents;
 use App\Console\Dev\DevDaemon;
 use App\Console\Dev\DevNode;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLocale;
 use App\Listeners\RecordAccountEvents;
+use App\Models\Machine;
+use App\Models\Project;
 use App\Models\User;
 use App\Support\Admin\AdminPages;
 use App\Support\Admin\Impersonation;
@@ -16,9 +19,11 @@ use App\Support\Edition;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\PlanEntitlements;
 use App\Support\Entitlements\SelfHostedEntitlements;
+use App\Support\Extensions\AgentHosting;
 use App\Support\Extensions\Billing;
 use App\Support\Extensions\DocsSource;
 use App\Support\Extensions\Extensions;
+use App\Support\Extensions\NoAgentHosting;
 use App\Support\Extensions\NoBilling;
 use App\Support\Extensions\NoDocs;
 use App\Support\Extensions\NoPrices;
@@ -28,6 +33,7 @@ use App\Support\Extensions\TrialCards;
 use App\Support\GitHub\StoredGitHubApp;
 use App\Support\Licensing\CommunityLicense;
 use App\Support\Mail\BrandMail;
+use App\Support\Mail\MailHealth;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\CurrentDeviceLogout;
 use Illuminate\Auth\Events\Login;
@@ -35,7 +41,9 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(StoredGitHubApp::class);
         $this->app->singletonIf(TrialCards::class, NoTrialCards::class);
         $this->app->singletonIf(Billing::class, NoBilling::class);
+        $this->app->singletonIf(AgentHosting::class, NoAgentHosting::class);
         $this->app->singletonIf(DocsSource::class, NoDocs::class);
         $this->app->singletonIf(Prices::class, NoPrices::class);
     }
@@ -75,17 +84,21 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Relation::morphMap(['machine' => Machine::class, 'project' => Project::class]);
         $this->configureAccountEmails();
 
         URL::formatHostUsing(fn (string $root, mixed $route = null) => CustomDomains::mapRoot($root, $route));
+        URL::formatPathUsing(fn (string $path, mixed $route = null) => CustomDomains::mapPath($path, $route));
 
         AdminPages::register($this->app->make(Extensions::class));
 
         CommunityLicense::register($this->app->make(Extensions::class));
 
         if ($this->app->isLocal() && $this->app->runningInConsole()) {
-            $this->commands([DevDaemon::class, DevNode::class]);
+            $this->commands([DevAgents::class, DevDaemon::class, DevNode::class]);
         }
+
+        Event::listen(MessageSent::class, fn () => MailHealth::sent());
 
         Event::listen(Login::class, function (Login $event): void {
             if (RecordAccountEvents::signInMethod(request()->route()?->getName()) === null) {
@@ -116,6 +129,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(6)->by('docs-assistant|'.$request->ip()),
             Limit::perDay(60)->by('docs-assistant-day|'.$request->ip()),
         ]);
+
+        // Every gateway call comes from the gateway's one address, so a plain
+        // throttle shares one counter across the whole fleet. Count per machine.
+        RateLimiter::for('gateway-hello', fn (Request $request) => Limit::perMinute(30)->by('gateway-hello|'.$request->input('hello.machine_id', $request->ip())));
+        RateLimiter::for('gateway-ingest', fn (Request $request) => Limit::perMinute(600)->by('gateway-ingest|'.$request->route('uid')));
+        RateLimiter::for('gateway-closed', fn (Request $request) => Limit::perMinute(60)->by('gateway-closed|'.$request->route('uid')));
     }
 
     protected function configureAccountEmails(): void

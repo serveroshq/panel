@@ -5,7 +5,9 @@ namespace App\Http\Resources;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Support\Deploys\AppReleases;
+use App\Support\Machines\MachineDisks;
 use App\Support\SecurityScan;
+use App\Support\Tags\Tags;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,6 +21,8 @@ class MachineResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $now = $this->isReporting();
+
         return [
             'id' => $this->id,
             'name' => $this->name,
@@ -29,15 +33,15 @@ class MachineResource extends JsonResource
             'region' => $this->region,
             'regionManual' => (bool) $this->region_manual,
             'tier' => $this->tier,
-            'labels' => (object) ($this->labels ?? []),
+            'tags' => Tags::of(tap($this->resource, fn ($m) => $m->loadMissing('tags'))),
             'services' => $this->services_count,
-            'memory' => $this->memory_used_mb === null
-                ? '—'
+            'memory' => ! $now || $this->memory_used_mb === null
+                ? '–'
                 : number_format($this->memory_used_mb / 1024, 1).' GiB',
-            'memoryMb' => $this->memory_used_mb,
-            'cpu' => $this->cpu_percent ?? 0,
-            'groupId' => $this->machine_group_id,
+            'memoryMb' => $now ? $this->memory_used_mb : null,
+            'cpu' => $now ? $this->cpu_percent : null,
             'lastBackup' => $this->last_backup_at?->diffForHumans(['short' => true]) ?? __('Never'),
+            'lastBackupAt' => $this->last_backup_at?->toIso8601String(),
             'uid' => $this->uid,
             'iconUrl' => $this->iconUrl(),
             'connection' => self::connection($this->resource),
@@ -47,15 +51,39 @@ class MachineResource extends JsonResource
                 ...$this->inventory,
                 'services' => AppReleases::visible($this->resource),
             ],
-            'facts' => $this->facts,
-            'disks' => $this->disks ?? [],
-            'diskPercent' => $this->disk_percent,
+            'facts' => is_array($this->facts['disks'] ?? null) ? [...$this->facts, 'disks' => MachineDisks::facts($this->facts)] : $this->facts,
+            'disks' => $this->volumes(),
+            'diskPercent' => $this->fullestDisk(),
             'maintenance' => $this->inMaintenance() ? [
                 'until' => $this->maintenance_until->toIso8601String(),
                 'reason' => $this->maintenance_reason,
                 'public' => $this->maintenance_public,
             ] : null,
             ...$this->setup(),
+        ];
+    }
+
+    /**
+     * The machines list shows a scan's services, listening ports and warnings.
+     * The rest of it (scheduled tasks, firewall rules, certificates, each
+     * service's paths and details) is for the machine's own page, and sending
+     * it for every machine made the list, and its refresh, hundreds of KB.
+     *
+     * @param  array<string, mixed>|null  $inventory
+     * @return array<string, mixed>|null
+     */
+    public static function listInventory(?array $inventory): ?array
+    {
+        if ($inventory === null) {
+            return null;
+        }
+
+        $fields = array_flip(['key', 'name', 'app', 'label', 'found', 'icon', 'hidden', 'logsMuted', 'kind', 'manager', 'status', 'ports', 'confidence']);
+        $services = is_array($inventory['services'] ?? null) ? $inventory['services'] : [];
+
+        return [
+            ...array_intersect_key($inventory, array_flip(['scanned_at', 'complete', 'listeners', 'unknown', 'warnings'])),
+            'services' => array_values(array_map(fn ($service) => is_array($service) ? array_intersect_key($service, $fields) : $service, $services)),
         ];
     }
 
@@ -81,7 +109,7 @@ class MachineResource extends JsonResource
             ->where('machine_id', $this->id)
             ->where('kind', 'package_updates')
             ->oldest()
-            ->first();
+            ->first(['id', 'kind', 'state', 'updated_at', 'held', 'finished_at', 'result', 'error', 'command']);
 
         if ($scan?->isActive() && ! $scan->isStale()) {
             return ['setup' => 'securing', 'setupFindings' => null];

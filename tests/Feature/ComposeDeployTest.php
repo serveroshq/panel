@@ -22,7 +22,7 @@ function composeMachine(string $daemon = '0.1.1-pre.38'): array
     $machine = Machine::factory()->for($workspace)->create(['ip_address' => '203.0.113.7']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'daemon_version' => $daemon])->save();
 
-    return [$workspace, $machine, 'https://'.$workspace->host().'/machines/'.$machine->id.'/deploy'];
+    return [$workspace, $machine, $workspace->url().'/machines/'.$machine->id.'/deploy'];
 }
 
 /** @return array<string, mixed>|null */
@@ -166,7 +166,7 @@ test('detection hands the Compose file and its port to the dialog and to MCP', f
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
-        ->postJson('https://'.$workspace->host().'/services/detect', ['repository' => 'https://github.com/acme/app'])
+        ->postJson($workspace->url().'/services/detect', ['repository' => 'https://github.com/acme/app'])
         ->assertOk()
         ->assertJson(['template' => 'compose-file', 'composeFile' => 'compose.yaml', 'composePort' => 8080]);
 
@@ -179,3 +179,52 @@ test('detection hands the Compose file and its port to the dialog and to MCP', f
         ->and(TemplateGuide::for($template)['byHand'])->not->toContain('Dockerfile')
         ->and(app(DetectRepository::class)->description())->toContain('compose-file');
 });
+
+test('an app builds from a folder of its repository on a daemon that can', function () {
+    [$workspace, , $url] = composeMachine('0.1.1-pre.45');
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'nextjs', 'service' => 'web', 'repo' => 'https://github.com/example/mono.git', 'commit' => str_repeat('c', 40),
+        'base_dir' => 'apps/web',
+    ])->assertAccepted();
+
+    $job = sentComposeJob();
+    expect($job['base_dir'])->toBe('apps/web')->and($job['files'])->toHaveKey('.serveros/Dockerfile');
+});
+
+test('without a folder the job is as it was', function () {
+    [$workspace, , $url] = composeMachine('0.1.1-pre.45');
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'nextjs', 'service' => 'web', 'repo' => 'https://github.com/example/mono.git', 'commit' => str_repeat('c', 40),
+    ])->assertAccepted();
+
+    expect(sentComposeJob())->not->toHaveKey('base_dir');
+});
+
+test('an older daemon is told to update before building from a folder', function () {
+    [$workspace, , $url] = composeMachine('0.1.1-pre.44');
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'nextjs', 'service' => 'web', 'repo' => 'https://github.com/example/mono.git', 'commit' => str_repeat('c', 40),
+        'base_dir' => 'apps/web',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['base_dir' => 'too old']);
+
+    expect(sentComposeJob())->toBeNull();
+});
+
+test('the folder stays inside the repository, and a Compose file takes a path instead', function (string $template, string $folder) {
+    [$workspace, , $url] = composeMachine('0.1.1-pre.45');
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => $template, 'service' => 'web', 'repo' => 'https://github.com/example/mono.git', 'commit' => str_repeat('c', 40),
+        'base_dir' => $folder,
+    ])->assertUnprocessable()->assertJsonValidationErrors('base_dir');
+
+    expect(sentComposeJob())->toBeNull();
+})->with([
+    'outside the repository' => ['nextjs', '../etc'],
+    'an absolute path' => ['nextjs', '/srv/app'],
+    'a dot folder' => ['nextjs', 'apps/./web'],
+    'a Compose app' => ['compose-file', 'apps/web'],
+]);

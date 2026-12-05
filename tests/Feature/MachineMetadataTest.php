@@ -5,7 +5,7 @@ use App\Models\Activity;
 use App\Models\DaemonEnrolment;
 use App\Models\DaemonRelease;
 use App\Models\Machine;
-use App\Models\MachineGroup;
+use App\Models\Tag;
 use App\Models\Workspace;
 use App\Notifications\MonitorAlert;
 use App\Support\Activity\ActivityLine;
@@ -53,7 +53,7 @@ function detailsControls(string $type = 'reconfigure'): array
 test('a provider or region set by hand stays; emptied, detection fills it in again', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = detailsMachine($workspace);
-    $url = 'https://'.$workspace->host().'/machines/'.$machine->id;
+    $url = $workspace->url().'/machines/'.$machine->id;
     $hetzner = ['hostname' => 'node-1', 'arch' => 'x86_64', 'hosting' => ['provider' => 'Hetzner', 'region' => 'eu-central', 'source' => 'instance_metadata']];
 
     detailsHello($machine, ['facts' => $hetzner]);
@@ -61,50 +61,50 @@ test('a provider or region set by hand stays; emptied, detection fills it in aga
 
     $this->actingAs($workspace->owner)->patch($url, [
         'name' => 'node-1', 'environment' => 'production', 'provider' => 'OVH', 'region' => 'lon1', 'tier' => 'performance',
-        'labels' => [['key' => 'customer', 'value' => 'acme'], ['key' => 'rack', 'value' => 'b2']],
+        'tags' => ['customer:acme', 'rack:b2'],
     ])->assertSessionHasNoErrors();
     detailsHello($machine, ['facts' => $hetzner]);
     expect($machine->fresh())
         ->provider->toBe('OVH')->provider_manual->toBeTrue()
         ->region->toBe('lon1')->tier->toBe('performance')
-        ->labels->toBe(['customer' => 'acme', 'rack' => 'b2']);
+        ->and($machine->fresh()->tags->pluck('name')->all())->toBe(['customer:acme', 'rack:b2']);
     expect(ActivityLine::sentence(Activity::query()->where('action', 'machine.metadata')->sole()))
         ->toContain('changed the details of node-1');
 
-    $this->actingAs($workspace->owner)->patch($url, ['name' => 'node-1', 'environment' => 'production', 'provider' => '', 'region' => '', 'tier' => '', 'labels' => []])->assertSessionHasNoErrors();
-    expect($machine->fresh())->provider->toBe('Hetzner')->provider_manual->toBeFalse()->region->toBe('eu-central')->tier->toBeNull()->labels->toBeNull();
+    $this->actingAs($workspace->owner)->patch($url, ['name' => 'node-1', 'environment' => 'production', 'provider' => '', 'region' => '', 'tier' => '', 'tags' => []])->assertSessionHasNoErrors();
+    expect($machine->fresh())->provider->toBe('Hetzner')->provider_manual->toBeFalse()->region->toBe('eu-central')->tier->toBeNull()
+        ->and($machine->fresh()->tagIds())->toBe([]);
 
-    $this->actingAs($workspace->owner)->patch($url, ['name' => 'node-1', 'environment' => 'production', 'labels' => [['key' => '!!', 'value' => 'x']]])
-        ->assertSessionHasErrors('labels');
+    $this->actingAs($workspace->owner)->patch($url, ['name' => 'node-1', 'environment' => 'production', 'tags' => ['a,b']])
+        ->assertSessionHasErrors('tags');
 });
 
 test('details can be set on many machines at once', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $a = detailsMachine($workspace, 'a');
     $b = detailsMachine($workspace, 'b');
-    $b->forceFill(['labels' => ['old' => 'yes', 'customer' => 'zed']])->save();
     $other = detailsMachine(Workspace::factory()->create(), 'theirs');
-    $url = 'https://'.$workspace->host().'/machines/metadata';
+    $url = $workspace->url().'/machines/metadata';
 
     $this->actingAs($workspace->owner)->post($url, ['machines' => [$a->id, $other->id], 'tier' => 'budget'])->assertSessionHasErrors('machines.1');
 
     $this->actingAs($workspace->owner)->post($url, [
         'machines' => [$a->id, $b->id], 'region' => 'lon1', 'tier' => 'budget',
-        'labels' => [['key' => 'customer', 'value' => 'acme']], 'remove_labels' => ['old'],
     ])->assertSessionHasNoErrors();
 
-    expect($a->fresh())->region->toBe('lon1')->tier->toBe('budget')->labels->toBe(['customer' => 'acme'])
-        ->and($b->fresh()->labels)->toBe(['customer' => 'acme'])
+    expect($a->fresh())->region->toBe('lon1')->tier->toBe('budget')
+        ->and($b->fresh())->region->toBe('lon1')->tier->toBe('budget')
         ->and($b->fresh()->provider)->toBe('Other');
     expect(Activity::query()->where('action', 'machines.metadata')->sole()->meta)->toMatchArray(['machines' => 2]);
 });
 
-test('a policy can apply by machine details, after a machine’s own pick and its group’s', function () {
+test('a policy can apply by machine details or a tag, and the first in order wins', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $fast = detailsMachine($workspace, 'fast');
     $cheap = detailsMachine($workspace, 'cheap');
-    $url = 'https://'.$workspace->host();
+    $url = $workspace->url();
     $default = MachinePolicies::defaultFor($workspace);
+    $acme = Tag::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'customer:acme', 'key' => 'customer:acme']);
 
     $this->actingAs($workspace->owner)->post($url.'/settings/machine-policies', [
         'name' => 'Performance', ...$default->settings(), 'logs' => false,
@@ -112,10 +112,11 @@ test('a policy can apply by machine details, after a machine’s own pick and it
     ])->assertSessionHasErrors('applies_to.1.field');
     $this->actingAs($workspace->owner)->post($url.'/settings/machine-policies', [
         'name' => 'Performance', ...$default->settings(), 'logs' => false,
-        'applies_to' => [['field' => 'tier', 'value' => 'performance'], ['field' => 'label:customer', 'value' => 'Acme']],
+        'applies_to' => [['field' => 'tier', 'value' => 'performance'], ['field' => 'tag', 'value' => 'Customer:Acme']],
     ])->assertSessionHasNoErrors();
     $performance = $workspace->machinePolicies()->where('name', 'Performance')->sole();
-    expect(detailsControls())->toBe([]);
+    expect($performance->applies_to)->toBe([['field' => 'tier', 'value' => 'performance'], ['field' => 'tag', 'value' => (string) $acme->id]])
+        ->and(detailsControls())->toBe([]);
 
     $this->actingAs($workspace->owner)->post($url.'/machines/metadata', ['machines' => [$fast->id], 'tier' => 'Performance'])->assertSessionHasNoErrors();
     expect(MachinePolicies::resolve($fast->fresh()))->toMatchArray(['from' => 'rule'])
@@ -123,12 +124,14 @@ test('a policy can apply by machine details, after a machine’s own pick and it
         ->and(detailsControls())->toHaveCount(1)
         ->and(detailsControls()[0])->toMatchArray(['uid' => $fast->uid, 'logs' => false]);
 
-    $cheap->forceFill(['labels' => ['customer' => 'acme']])->save();
+    $cheap->tags()->attach($acme);
     expect(MachinePolicies::for($cheap->fresh())->id)->toBe($performance->id);
 
-    $loud = $workspace->machinePolicies()->create(['name' => 'Loud']);
-    MachineGroup::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'Racks', 'machine_policy_id' => $loud->id]);
-    $fast->forceFill(['machine_group_id' => MachineGroup::query()->sole()->id])->save();
+    $racks = Tag::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'Racks', 'key' => 'racks']);
+    $loud = $workspace->machinePolicies()->create(['name' => 'Loud', 'applies_to' => [['field' => 'tag', 'value' => (string) $racks->id]], 'position' => 10]);
+    $fast->tags()->attach($racks);
+    expect(MachinePolicies::for($fast->fresh())->id)->toBe($performance->id);
+    $this->actingAs($workspace->owner)->post($url.'/settings/machine-policies/order', ['policies' => [$loud->id]])->assertSessionHasNoErrors();
     expect(MachinePolicies::for($fast->fresh())->id)->toBe($loud->id);
 
     $this->actingAs($workspace->owner)->get($url.'/settings/machine-policies')->assertOk();
@@ -143,12 +146,13 @@ test('provisioning scripts tag a machine as it connects, and find machines by th
 
     $added = mcpCall($workspace, $key, 'add_machine', ['region' => 'lon1', 'tier' => 'budget', 'labels' => ['customer' => 'acme']]);
     expect($added['error'])->toBeFalse()
-        ->and(DaemonEnrolment::query()->sole()->metadata)->toBe(['region' => 'lon1', 'tier' => 'budget', 'labels' => ['customer' => 'acme']]);
-    expect(mcpCall($workspace, $key, 'add_machine', ['labels' => ['bad key!' => 'x']])['error'])->toBeTrue();
+        ->and(DaemonEnrolment::query()->sole()->metadata)->toBe(['region' => 'lon1', 'tier' => 'budget', 'tags' => [Tag::query()->where('key', 'customer:acme')->sole()->id]]);
+    expect(mcpCall($workspace, $key, 'add_machine', ['labels' => ['bad,key' => 'x']])['error'])->toBeTrue();
 
     $machine = detailsMachine($workspace, 'tagged');
     mcpCall($workspace, $key, 'update_machine', ['machine' => $machine->id, 'tier' => 'performance', 'labels' => ['customer' => 'acme', 'rack' => 'b2']]);
     detailsMachine($workspace, 'plain');
+    expect($machine->fresh()->tags->pluck('name')->all())->toBe(['customer:acme', 'rack:b2']);
 
     expect(collect(mcpCall($workspace, $key, 'list_machines', ['tier' => 'PERFORMANCE'])['data']['machines'])->pluck('name')->all())->toBe(['tagged'])
         ->and(collect(mcpCall($workspace, $key, 'list_machines', ['label' => 'rack'])['data']['machines'])->pluck('name')->all())->toBe(['tagged'])
@@ -162,7 +166,7 @@ test('a pinned policy keeps machines on one release, and a pin set elsewhere is 
         DaemonRelease::query()->create(['version' => $version, 'arch' => 'amd64', 'channel' => 'stable', 'sha256' => str_repeat('a', 64), 'signature' => base64_encode(str_repeat('s', 64))]);
     }
     $policy = MachinePolicies::defaultFor($workspace);
-    $url = 'https://'.$workspace->host().'/settings/machine-policies/'.$policy->id;
+    $url = $workspace->url().'/settings/machine-policies/'.$policy->id;
 
     $this->actingAs($workspace->owner)->put($url, ['name' => 'Default', ...$policy->settings(), 'updates' => 'pinned', 'pinned_version' => null])->assertSessionHasErrors('pinned_version');
     $this->actingAs($workspace->owner)->put($url, ['name' => 'Default', ...$policy->settings(), 'updates' => 'pinned', 'pinned_version' => 'v9.9.9'])->assertSessionHasErrors('pinned_version');
@@ -179,7 +183,7 @@ test('a pinned policy keeps machines on one release, and a pin set elsewhere is 
     expect(detailsControls())->toHaveCount($before);
 });
 
-test('machines that ask first are told a release is waiting, and when they’ve updated', function () {
+test('machines that ask first get one workspace update notice and individual update activity', function () {
     Notification::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     MachinePolicies::defaultFor($workspace)->update(['updates' => 'approve']);
@@ -194,18 +198,20 @@ test('machines that ask first are told a release is waiting, and when they’ve 
     Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Daemon v0.1.1-pre.25 is ready to install');
     expect(ActivityLine::sentence(Activity::query()->where('action', 'daemon.update_waiting')->sole()))->toBe('v0.1.1-pre.25 is waiting for approval on 2 machines');
 
-    $this->actingAs($workspace->owner)->post('https://'.$workspace->host().'/settings/machine-policies/'.MachinePolicies::defaultFor($workspace)->id.'/install-updates')->assertSessionHasNoErrors();
+    $this->actingAs($workspace->owner)->post($workspace->url().'/settings/machine-policies/'.MachinePolicies::defaultFor($workspace)->id.'/install-updates')->assertSessionHasNoErrors();
     expect(collect(detailsControls('self_update'))->pluck('uid')->sort()->values()->all())->toBe(collect([$one->uid, $two->uid])->sort()->values()->all())
         ->and(collect(detailsControls('self_update'))->every(fn (array $c) => $c['approved'] === true))->toBeTrue();
 
-    detailsHello($one, ['daemon_version' => 'v0.1.1-pre.25']);
-    expect(ActivityLine::sentence(Activity::query()->where('action', 'machine.daemon_updated')->sole()))->toBe('one is on a new daemon v0.1.1-pre.24 to v0.1.1-pre.25');
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'one is on daemon v0.1.1-pre.25');
-
-    detailsHello($one, ['daemon_version' => 'v0.1.1-pre.25']);
-    Notification::assertSentTimes(MonitorAlert::class, 2);
-
-    $this->actingAs($workspace->owner)->get('https://'.$workspace->host().'/machines/'.$two->id.'/settings')
+    $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$two->id.'/settings')
         ->assertInertia(fn ($page) => $page->where('policy.daemon.compareUrl', 'https://github.com/serveroshq/daemon/compare/v0.1.1-pre.24...v0.1.1-pre.25'));
+
+    detailsHello($one, ['daemon_version' => 'v0.1.1-pre.25']);
+    detailsHello($two, ['daemon_version' => 'v0.1.1-pre.25']);
+    expect(ActivityLine::sentence(Activity::query()->where('action', 'machine.daemon_updated')->where('machine_id', $one->id)->sole()))->toBe('one is on a new daemon v0.1.1-pre.24 to v0.1.1-pre.25')
+        ->and(Activity::query()->where('action', 'machine.daemon_updated')->count())->toBe(2);
+
+    detailsHello($one, ['daemon_version' => 'v0.1.1-pre.25']);
+    Notification::assertSentTimes(MonitorAlert::class, 1);
+    expect(Activity::query()->where('action', 'machine.daemon_updated')->count())->toBe(2);
     expect($release->version)->toBe('v0.1.1-pre.25');
 });

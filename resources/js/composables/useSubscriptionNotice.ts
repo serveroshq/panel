@@ -2,6 +2,7 @@ import { trans } from 'laravel-vue-i18n';
 import { usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import type { ComputedRef } from 'vue';
+import { workspacePath } from '@/lib/workspaceRoute';
 import type { Workspace } from '@/types';
 
 export type SubscriptionNotice = {
@@ -160,7 +161,7 @@ export function useSubscriptionNotice(): ComputedRef<SubscriptionNotice | null> 
             };
         }
 
-        if (billing.plan === null) {
+        if (billing.plan === null && billing.planLabel === null) {
             return {
                 text: trans("You don't have an active subscription."),
                 action: trans('Subscribe'),
@@ -174,7 +175,7 @@ export function useSubscriptionNotice(): ComputedRef<SubscriptionNotice | null> 
         const credit = page.props.cloudCredit;
         if (
             credit &&
-            page.component !== 'workspace/Cloud' &&
+            !page.component.startsWith('workspace/Cloud') &&
             !isCreditHidden(workspace.id)
         ) {
             return {
@@ -187,7 +188,7 @@ export function useSubscriptionNotice(): ComputedRef<SubscriptionNotice | null> 
                 tone: 'urgent',
                 dismissible: true,
                 promo: null,
-                href: '/cloud?new',
+                href: workspacePath('/cloud?new'),
                 dismiss: () => hideCredit(workspace.id),
             };
         }

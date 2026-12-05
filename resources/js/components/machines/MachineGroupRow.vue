@@ -8,6 +8,7 @@ import {
     SolarTrash2 as Trash2,
 } from '@/lib/solarIcons';
 import { computed } from 'vue';
+import { fixed } from '@/lib/formatting';
 import CpuBar from '@/components/machines/CpuBar.vue';
 import type { Machine, MachineColumns } from '@/components/machines/machines';
 import {
@@ -63,7 +64,7 @@ const services = computed(() =>
 const memory = computed(() => {
     const mb = props.machines.reduce((sum, m) => sum + (m.memoryMb ?? 0), 0);
 
-    return mb ? `${(mb / 1024).toFixed(1)} GiB` : '—';
+    return mb ? `${fixed(mb / 1024)} GiB` : '—';
 });
 
 const backups = computed(() => {
@@ -78,14 +79,17 @@ const backups = computed(() => {
         : trans('All backed up');
 });
 
-const cpu = computed(() =>
-    props.machines.length
+const cpu = computed(() => {
+    const known = props.machines
+        .map((m) => m.cpu)
+        .filter((value): value is number => value !== null);
+
+    return known.length
         ? Math.round(
-              props.machines.reduce((sum, m) => sum + m.cpu, 0) /
-                  props.machines.length,
+              known.reduce((sum, value) => sum + value, 0) / known.length,
           )
-        : 0,
-);
+        : null;
+});
 </script>
 
 <template>
@@ -149,7 +153,7 @@ const cpu = computed(() =>
         <div :class="columns.memory" role="cell">{{ memory }}</div>
 
         <div :class="columns.cpu" class="flex items-center" role="cell">
-            <CpuBar v-if="machines.length" :cpu="cpu" themed />
+            <CpuBar v-if="cpu !== null" :cpu="cpu" themed />
             <span v-else class="text-(--ds-text-faint)">—</span>
         </div>
 

@@ -1,53 +1,80 @@
 <script setup lang="ts">
-import { useUpgradeLink } from '@/composables/useUpgradeLink';
-import { trans } from 'laravel-vue-i18n';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Ellipsis, LoaderCircle, Search, X } from '@lucide/vue';
-import {
-    SolarCopyPlus as CopyPlus,
-    SolarEye as Eye,
-    SolarEyeOff as EyeOff,
-    SolarFileText as FileText,
-    SolarFileX as FileX,
-    SolarGlobe as Globe,
-    SolarHistory as History,
-    SolarLock as Lock,
-    SolarPackage as Package,
-    SolarPencil as Pencil,
-    SolarPlay as Play,
-    SolarRefreshCw as RefreshCw,
-    SolarRotateCcw as RotateCcw,
-    SolarShieldCheck as ShieldCheck,
-    SolarSquareTerminal as SquareTerminal,
-    SolarSparkles as Sparkles,
-    SolarSettings as Settings,
-    SolarSquare as Square,
-    SolarTrash2 as Trash2,
-} from '@/lib/solarIcons';
+import { Ellipsis, Plus, X } from '@lucide/vue';
+import { trans } from 'laravel-vue-i18n';
 import {
     computed,
-    nextTick,
     onBeforeUnmount,
     onMounted,
     ref,
     useTemplateRef,
     watch,
 } from 'vue';
-import { toast } from '@/lib/toast';
+import AppAutoDeploy from '@/components/apps/AppAutoDeploy.vue';
+import AppBuildSettings from '@/components/apps/AppBuildSettings.vue';
+import AppDeployHistory from '@/components/apps/AppDeployHistory.vue';
+import AppDeployMenu from '@/components/apps/AppDeployMenu.vue';
+import AppDeployStatus from '@/components/apps/AppDeployStatus.vue';
+import AppEnvironment from '@/components/apps/AppEnvironment.vue';
+import AppJobLog from '@/components/apps/AppJobLog.vue';
+import AppSchedules from '@/components/apps/AppSchedules.vue';
+import AppScaling from '@/components/apps/AppScaling.vue';
+import type {
+    AppDeploy,
+    DeployJob,
+    DeployRow,
+    SettingsKey,
+} from '@/components/apps/appTypes';
+import { isFailed, shortSha } from '@/components/apps/appTypes';
+import BrandLogo from '@/components/dash/BrandLogo.vue';
+import DashButton from '@/components/dash/DashButton.vue';
+import DashHeader from '@/components/dash/DashHeader.vue';
+import DashTab from '@/components/dash/DashTab.vue';
+import DashTabs from '@/components/dash/DashTabs.vue';
+import StatusBadge from '@/components/dash/StatusBadge.vue';
+import FilledIcon from '@/components/icons/FilledIcon.vue';
+import type { FilledIconName } from '@/components/icons/filledIcons';
 import InputError from '@/components/InputError.vue';
+import type {
+    CloudflareApp,
+    CloudflareCheck,
+} from '@/components/integrations/cloudflare';
+import CloudflareDnsNote from '@/components/integrations/CloudflareDnsNote.vue';
+import type { DockerHubApp } from '@/components/integrations/dockerHub';
+import type { ServiceSentry } from '@/components/integrations/incidents';
+import AppLimitsDialog from '@/components/machines/AppLimitsDialog.vue';
+import AppSiteDialog from '@/components/machines/AppSiteDialog.vue';
 import AppVariablesDialog from '@/components/machines/AppVariablesDialog.vue';
 import CloneServiceDialog from '@/components/machines/CloneServiceDialog.vue';
 import DatabaseBrowser from '@/components/machines/DatabaseBrowser.vue';
+import ExistingSitesTraffic from '@/components/machines/ExistingSitesTraffic.vue';
+import type { ExistingSitesTrafficProps } from '@/components/machines/ExistingSitesTraffic.vue';
 import FileBrowser from '@/components/machines/FileBrowser.vue';
 import type { FilePlace } from '@/components/machines/FileBrowser.vue';
-import JobStatusBadge from '@/components/machines/JobStatusBadge.vue';
 import type { Machine } from '@/components/machines/machines';
-import ServiceLogo from '@/components/machines/ServiceLogo.vue';
+import type { Service, ServiceStat } from '@/components/machines/serviceFormat';
+import SiteTraffic from '@/components/machines/SiteTraffic.vue';
+import DeploySettingsDialog from '@/components/service/DeploySettingsDialog.vue';
+import ServiceCharts from '@/components/service/ServiceCharts.vue';
+import ServiceConsole from '@/components/service/ServiceConsole.vue';
+import ServiceDeploys from '@/components/service/ServiceDeploys.vue';
+import ServiceImage from '@/components/service/ServiceImage.vue';
+import ServiceDetails from '@/components/service/ServiceDetails.vue';
+import ServiceDomain from '@/components/service/ServiceDomain.vue';
+import ServiceLogs from '@/components/service/ServiceLogs.vue';
+import ServiceRail from '@/components/service/ServiceRail.vue';
+import ServiceUsage from '@/components/service/ServiceUsage.vue';
+import ServiceVariables from '@/components/service/ServiceVariables.vue';
 import type {
-    Service,
-    ServiceStat,
-} from '@/components/machines/ServicesTable.vue';
-import TimeSeriesChart from '@/components/machines/TimeSeriesChart.vue';
+    AppVersion,
+    LinkedDatabase,
+    LogSummary,
+    ServiceApp,
+    ServiceStack,
+    ServiceUsage as Usage,
+    UsagePoint,
+} from '@/components/service/serviceTypes';
+import { statusOf } from '@/components/service/serviceTypes';
 import {
     Dialog,
     DialogContent,
@@ -63,35 +90,23 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { SelectMenu } from '@/components/ui/select';
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from '@/components/ui/input-otp';
-import ContainerConfig from '@/components/workspace/ContainerConfig.vue';
 import AppButton from '@/components/workspace/AppButton.vue';
+import ContainerConfig from '@/components/workspace/ContainerConfig.vue';
 import DangerButton from '@/components/workspace/DangerButton.vue';
 import ImageUploadField from '@/components/workspace/ImageUploadField.vue';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import TickBox from '@/components/workspace/TickBox.vue';
-import ToggleSwitch from '@/components/workspace/ToggleSwitch.vue';
-import WorkspacePage from '@/components/workspace/WorkspacePage.vue';
 import { usePathTab } from '@/composables/usePathTab';
 import { useZipUpload } from '@/composables/useZipUpload';
-import { timeAgo } from '@/lib/timeAgo';
-import { edit as securityEdit } from '@/routes/security';
+import { describe, errorMessage, jobReason, reasonIn } from '@/lib/errors';
+import { toast } from '@/lib/toast';
+import { onWorkspace } from '@/lib/workspaceRoute';
+import appsRoutes from '@/routes/workspace/apps';
+import fixesRoutes from '@/routes/workspace/fixes';
+import logsRoutes from '@/routes/workspace/logs';
+import machinesRoutes from '@/routes/workspace/machines';
+import servicesRoutes from '@/routes/workspace/services';
 import type { Workspace, WorkspaceAccess } from '@/types';
-import {
-    describe,
-    errorMessage,
-    jobReason,
-    networkMessage,
-    reasonIn,
-    responseError,
-} from '@/lib/errors';
-
-const upgrade = useUpgradeLink();
 
 type ServiceJob = {
     id: string;
@@ -105,18 +120,20 @@ type ServiceJob = {
     createdAt: string | null;
 };
 
-type Point = {
-    ts: number;
-    cpu: number | null;
-    mem: number | null;
-    rx: number | null;
-    tx: number | null;
-};
-
 const props = defineProps<{
     workspace: Workspace;
     machine: Machine;
-    service: Service & { managed: boolean; container: boolean };
+    service: Service & {
+        managed: boolean;
+        container: boolean;
+        missing?: boolean;
+    };
+    brand: { slug: string; name: string } | null;
+    stack: ServiceStack;
+    linked: LinkedDatabase;
+    usage: Usage;
+    logs: LogSummary;
+    messages?: Record<string, string>;
     stats: ServiceStat | null;
     removable: boolean;
     inspect: { available: boolean } | null;
@@ -124,7 +141,7 @@ const props = defineProps<{
     clone: { unavailable: string | null; name: string; port: number } | null;
     links: string[];
     range: string;
-    history: Point[];
+    history: UsagePoint[];
     jobs: ServiceJob[];
     commandsEnabled: boolean;
     files: { places: FilePlace[]; maxWrite: number; maxRead: number };
@@ -133,34 +150,22 @@ const props = defineProps<{
         unlockedUntil: string | null;
         minutes: number;
     };
-    app: {
-        service: string;
-        commit: string | null;
-        fromUpload: boolean;
-        repo: string | null;
-        domains: string[];
-        mentions: string[];
-        canMove: boolean;
-        deployedAt: string | null;
-        snapshotBefore: boolean;
-        database: {
-            setting: string;
-            current: { name: string; display: string } | null;
-            options: { value: string; label: string }[];
-        };
-        versions: AppVersion[];
-        variables: string[];
-    } | null;
+    app: ServiceApp | null;
+    deploy?: AppDeploy | null;
+    deployHistory?: DeployRow[];
+    siteTraffic: ExistingSitesTrafficProps | null;
+    cloudflare?: CloudflareApp | null;
+    sentry?: ServiceSentry | null;
+    dockerHub?: DockerHubApp | null;
 }>();
 
-type AppVersion = {
-    commit: string;
-    live: boolean;
-    deployedAt: string | null;
-    by: string | null;
-    data: boolean;
-    dataAt: string | null;
-};
+// The app's deploy setup, replaced straight away by what a save answers.
+const deployState = ref<AppDeploy | null>(props.deploy ?? null);
+watch(
+    () => props.deploy,
+    (next) => (deployState.value = next ?? null),
+);
+const missing = computed(() => props.service.missing === true);
 
 const page = usePage<{ workspaceAccess: WorkspaceAccess | null }>();
 const canManage = computed(
@@ -187,10 +192,57 @@ const canControl = computed(
         online.value &&
         managed.value,
 );
-const serviceUrl = computed(
-    () =>
-        `/machines/${props.machine.id}/services/${props.service.app ? `app:${props.service.app}` : props.service.key}`,
+const machineArgs = computed(() => ({
+    workspace: props.workspace.slug,
+    machine: props.machine.id!,
+}));
+const routeKey = computed(() =>
+    props.service.app ? `app:${props.service.app}` : props.service.key,
 );
+const serviceArgs = computed(() => ({
+    ...machineArgs.value,
+    service: routeKey.value,
+}));
+const appArgs = computed(() => ({
+    ...machineArgs.value,
+    service: props.app?.service ?? '',
+}));
+const machineUrl = computed(
+    () => onWorkspace(machinesRoutes.show(machineArgs.value)).url,
+);
+const servicesUrl = computed(
+    () => onWorkspace(servicesRoutes.index(props.workspace.slug)).url,
+);
+const serviceUrl = computed(
+    () => onWorkspace(machinesRoutes.services.show(serviceArgs.value)).url,
+);
+const serviceIconUrl = computed(
+    () =>
+        onWorkspace(machinesRoutes.services.icon.update(serviceArgs.value)).url,
+);
+const actionUrl = computed(
+    () => onWorkspace(machinesRoutes.services.action(serviceArgs.value)).url,
+);
+
+/** The Scaling tab of the app a copy belongs to, on its own machine. */
+function copyOfUrl(copyOf: { app: string; machineId: number }): string {
+    return `${
+        onWorkspace(
+            machinesRoutes.services.show({
+                workspace: props.workspace.slug,
+                machine: copyOf.machineId,
+                service: `app:${copyOf.app}`,
+            }),
+        ).url
+    }/scaling`;
+}
+
+function jobUrl(job: string): string {
+    return onWorkspace(
+        machinesRoutes.show(machineArgs.value, { query: { job } }),
+    ).url;
+}
+
 const displayName = computed(
     () =>
         props.service.label ??
@@ -198,6 +250,56 @@ const displayName = computed(
         props.service.found ??
         props.service.name,
 );
+
+const logo = computed(() =>
+    props.brand?.slug
+        ? props.brand.slug
+        : `${props.service.name} ${props.service.details?.image ?? ''}`,
+);
+
+const chips = computed(() => {
+    const list: {
+        key: string;
+        label: string;
+        logo?: string;
+        icon?: FilledIconName;
+        href?: string;
+    }[] = [];
+    if (props.stack) {
+        list.push(
+            props.stack.kind === 'compose'
+                ? {
+                      key: 'stack',
+                      label: trans(':name stack', { name: props.stack.name }),
+                      logo: 'docker',
+                  }
+                : {
+                      key: 'stack',
+                      label: trans(':name project', {
+                          name: props.stack.name,
+                      }),
+                      icon: 'projects-fill',
+                      href: props.stack.url ?? undefined,
+                  },
+        );
+    }
+    list.push({
+        key: 'machine',
+        label: [
+            props.machine.name,
+            props.machine.provider === 'Other' ? null : props.machine.provider,
+        ]
+            .filter(Boolean)
+            .join(' · '),
+        logo: props.machine.provider,
+        href: machineUrl.value,
+    });
+    if (props.service.details?.image) {
+        list.push({ key: 'image', label: props.service.details.image });
+    }
+
+    return list;
+});
 
 const renaming = ref(false);
 const newLabel = ref('');
@@ -213,7 +315,7 @@ function openRename(): void {
 function saveLabel(label: string | null): void {
     renameBusy.value = true;
     router.put(
-        `${serviceUrl.value}/label`,
+        onWorkspace(machinesRoutes.services.rename(serviceArgs.value)).url,
         { label },
         {
             preserveScroll: true,
@@ -232,34 +334,101 @@ function saveLabel(label: string | null): void {
         },
     );
 }
-const actionUrl = computed(
-    () =>
-        `/machines/${props.machine.id}/services/${props.service.app ? `app:${props.service.app}` : props.service.key}/actions`,
-);
 
-const tab = usePathTab(serviceUrl.value, [
+const TAB_KEYS = [
     'overview',
+    'deploys',
+    'settings',
+    'scaling',
+    'traffic',
     'logs',
     'console',
     'files',
     'database',
     'details',
-] as const);
+] as const;
+type TabKey = (typeof TAB_KEYS)[number];
 
-const tabs = computed(() =>
-    (
-        [
-            'overview',
-            'logs',
-            'files',
-            ...(props.database ? (['database'] as const) : []),
-            'details',
-        ] as const
-    ).map((value) => ({
-        value,
-        label: value[0].toUpperCase() + value.slice(1),
-        current: tab.value === value,
-    })),
+const tab = usePathTab(
+    serviceUrl.value,
+    TAB_KEYS,
+    props.service.missing ? 'deploys' : 'overview',
+);
+
+type TabItem = { key: TabKey; label: string; icon: FilledIconName };
+
+const appTabs = computed<TabItem[]>(() =>
+    deployState.value
+        ? [
+              { key: 'deploys', label: trans('Deploys'), icon: 'history' },
+              {
+                  key: 'settings',
+                  label: trans('Settings'),
+                  icon: 'settings-fill',
+              },
+              ...(deployState.value.canScale && !deployState.value.copyOf
+                  ? [
+                        {
+                            key: 'scaling' as const,
+                            label: trans('Scaling'),
+                            icon: 'layers-fill' as const,
+                        },
+                    ]
+                  : []),
+          ]
+        : [],
+);
+
+const tabs = computed(() => {
+    const list: TabItem[] = missing.value
+        ? appTabs.value
+        : [
+              {
+                  key: 'overview',
+                  label: trans('Overview'),
+                  icon: 'monitors-fill',
+              },
+              ...appTabs.value,
+              ...(props.app || props.siteTraffic
+                  ? [
+                        {
+                            key: 'traffic' as const,
+                            label: trans('Traffic'),
+                            icon: 'globe-fill' as const,
+                        },
+                    ]
+                  : []),
+              { key: 'logs', label: trans('Logs'), icon: 'file-fill' },
+              { key: 'files', label: trans('Files'), icon: 'folder-fill' },
+              ...(props.database
+                  ? [
+                        {
+                            key: 'database' as const,
+                            label: trans('Database'),
+                            icon: 'database-fill' as const,
+                        },
+                    ]
+                  : []),
+              { key: 'details', label: trans('Details'), icon: 'info-fill' },
+          ];
+
+    return list.map((item) => ({ ...item, current: tab.value === item.key }));
+});
+
+// A tab this service doesn't have (an app with no container yet, say)
+// falls back to the first one it does.
+watch(
+    tabs,
+    (list) => {
+        if (
+            list.length &&
+            tab.value !== 'console' &&
+            !list.some((item) => item.key === tab.value)
+        ) {
+            tab.value = list[0].key;
+        }
+    },
+    { immediate: true },
 );
 
 const activeJob = computed(() =>
@@ -295,87 +464,21 @@ function poll(): void {
     timer = setTimeout(
         () =>
             router.reload({
-                only: ['service', 'stats', 'history', 'jobs', 'machine', 'app'],
+                only: [
+                    'service',
+                    'stats',
+                    'history',
+                    'jobs',
+                    'machine',
+                    'app',
+                    'usage',
+                    ...(deployState.value ? ['deploy'] : []),
+                ],
                 onFinish: poll,
             }),
         activeJob.value || awaitingScan.value ? 1500 : 5000,
     );
 }
-
-onMounted(() => {
-    poll();
-});
-
-onBeforeUnmount(() => {
-    clearTimeout(timer);
-});
-
-function bytes(value: number | null | undefined): string {
-    if (value === null || value === undefined) return '—';
-    if (value >= 1024 ** 3) return `${(value / 1024 ** 3).toFixed(2)} GiB`;
-    if (value >= 1024 ** 2) return `${(value / 1024 ** 2).toFixed(1)} MiB`;
-    if (value >= 1024) return `${Math.round(value / 1024)} KiB`;
-
-    return `${Math.round(value)} B`;
-}
-
-function uptime(startedAt: number | null | undefined): string {
-    if (!startedAt) return '—';
-
-    const s = Math.max(0, Math.floor(Date.now() / 1000 - startedAt));
-    const d = Math.floor(s / 86400);
-    const h = Math.floor((s % 86400) / 3600);
-    const m = Math.floor((s % 3600) / 60);
-
-    return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m` : `${s}s`;
-}
-
-const memLimit = computed(() =>
-    props.stats?.memLimit && props.stats.memLimit < 2 ** 50
-        ? props.stats.memLimit
-        : null,
-);
-
-const statusTone: Record<string, { dot: string; label: string }> = {
-    running: { dot: 'bg-(--ds-green)', label: trans('Running') },
-    stopped: { dot: 'bg-(--ds-text-faint)', label: trans('Stopped') },
-    restarting: { dot: 'bg-(--ds-amber)', label: trans('Restarting') },
-    failed: { dot: 'bg-(--ds-red)', label: trans('Failed') },
-};
-const status = computed(() =>
-    pending.value && pending.value.action !== 'adopt'
-        ? {
-              dot: 'bg-(--ds-amber) animate-pulse',
-              label: `${lifecycleLabels[pending.value.action]}…`,
-          }
-        : (statusTone[
-              awaitingScan.value && expected.value
-                  ? expected.value.status
-                  : props.service.status
-          ] ?? {
-              dot: 'bg-(--ds-text-faint)',
-              label: props.service.status,
-          }),
-);
-
-const ranges = ['15m', '1h', '6h', '24h'];
-
-function setRange(range: string): void {
-    router.get(
-        window.location.pathname,
-        { range },
-        {
-            only: ['history', 'range'],
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-        },
-    );
-}
-
-const timestamps = computed(() => props.history.map((p) => p.ts));
-const percent = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`;
-const rate = (v: number) => `${bytes(v)}/s`;
 
 const busy = ref<string | null>(null);
 
@@ -392,10 +495,7 @@ async function act(
             headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN':
-                    document.querySelector<HTMLMetaElement>(
-                        'meta[name="csrf-token"]',
-                    )?.content ?? '',
+                'X-CSRF-TOKEN': csrf(),
             },
             body: JSON.stringify({ action, ...extra }),
         });
@@ -417,6 +517,13 @@ async function act(
     } finally {
         busy.value = null;
     }
+}
+
+function csrf(): string {
+    return (
+        document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
+            ?.content ?? ''
+    );
 }
 
 const lifecycleLabels: Record<string, string> = {
@@ -450,6 +557,30 @@ const pendingJob = computed(() =>
 );
 const working = computed(() => busy.value ?? pending.value?.action ?? null);
 
+const status = computed(() => {
+    if (pending.value && pending.value.action !== 'adopt') {
+        return {
+            status: 'deploying' as const,
+            label: `${lifecycleLabels[pending.value.action] ?? trans('Working')}…`,
+        };
+    }
+    if (missing.value) {
+        if (deployState.value?.deploying) {
+            return { status: 'deploying' as const, label: trans('Deploying') };
+        }
+
+        return deployState.value?.lastFailure
+            ? { status: 'down' as const, label: trans('Deploy failed') }
+            : { status: 'stopped' as const, label: trans('Not deployed yet') };
+    }
+
+    return statusOf(
+        awaitingScan.value && expected.value
+            ? expected.value.status
+            : props.service.status,
+    );
+});
+
 async function track(action: string, verb: string): Promise<void> {
     const { ok, body } = await act(action);
     if (!ok) return;
@@ -465,9 +596,7 @@ async function track(action: string, verb: string): Promise<void> {
                 verb: doneLabels[action],
                 name: displayName.value,
             }),
-            {
-                id: toastId,
-            },
+            { id: toastId },
         );
     }
 }
@@ -494,9 +623,7 @@ watch(
                     verb: doneLabels[current.action],
                     name: displayName.value,
                 }),
-                {
-                    id: current.toast,
-                },
+                { id: current.toast },
             );
             if (current.action === 'adopt') {
                 adoptedNow.value = true;
@@ -508,7 +635,12 @@ watch(
             ) {
                 pending.value = null;
                 router.visit(
-                    `/machines/${props.machine.id}/services/${encodeURIComponent(repairedKey)}`,
+                    onWorkspace(
+                        machinesRoutes.services.show({
+                            ...machineArgs.value,
+                            service: encodeURIComponent(repairedKey),
+                        }),
+                    ).url,
                 );
                 return;
             }
@@ -535,11 +667,37 @@ watch(
     },
 );
 
-const liveCommit = computed(
-    () =>
-        props.app?.versions.find((v) => v.live)?.commit ??
-        props.app?.commit ??
-        null,
+watch(
+    () => pending.value?.id,
+    (id) => {
+        if (!id) return;
+        setTimeout(() => {
+            if (pending.value?.id === id) {
+                toast.error(
+                    trans(
+                        'No answer from the machine yet. It may still finish; check back in a minute.',
+                    ),
+                    { id: pending.value.toast },
+                );
+                pending.value = null;
+            }
+        }, 90_000);
+    },
+);
+
+function lifecycle(action: 'start' | 'stop' | 'restart' | 'reload'): void {
+    void track(action, lifecycleLabels[action]);
+}
+
+function adopt(): void {
+    void track('adopt', trans('Adopting'));
+}
+
+const liveVersion = computed(
+    () => props.app?.versions.find((version) => version.live) ?? null,
+);
+const olderVersion = computed(
+    () => props.app?.versions.find((version) => !version.live) ?? null,
 );
 
 const rollingBack = ref<AppVersion | null>(null);
@@ -557,13 +715,6 @@ function askRollback(version: AppVersion): void {
     rollbackOpen.value = true;
 }
 
-function csrf(): string {
-    return (
-        document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
-            ?.content ?? ''
-    );
-}
-
 async function rollback(): Promise<void> {
     const version = rollingBack.value;
     if (!props.app || !version) return;
@@ -572,7 +723,7 @@ async function rollback(): Promise<void> {
 
     try {
         const response = await fetch(
-            `/machines/${props.machine.id}/apps/${props.app.service}/rollback`,
+            onWorkspace(appsRoutes.rollback(appArgs.value)).url,
             {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -615,112 +766,52 @@ async function rollback(): Promise<void> {
     }
 }
 
-const snapshotBefore = ref(props.app?.snapshotBefore ?? true);
-watch(
-    () => props.app?.snapshotBefore,
-    (on) => {
-        if (on !== undefined) snapshotBefore.value = on;
-    },
-);
+const redeploying = ref(false);
 
-const databaseOptions = computed(() => {
-    const database = props.app?.database;
-    if (!database) return [];
-
-    return [
-        {
-            value: 'auto',
-            label:
-                database.setting === 'auto' && database.current
-                    ? trans('From its settings: :display', {
-                          display: String(database.current.display),
-                      })
-                    : trans('From its settings'),
-        },
-        ...database.options.map((option) => ({
-            value: option.value,
-            label: option.label,
-        })),
-        { value: 'none', label: trans('None') },
-    ];
-});
-
-async function saveDatabase(value: string): Promise<void> {
-    if (!props.app) return;
-    const response = await fetch(
-        `/machines/${props.machine.id}/apps/${props.app.service}/settings`,
-        {
-            method: 'PUT',
-            credentials: 'same-origin',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrf(),
+async function redeploy(): Promise<void> {
+    const version = liveVersion.value;
+    if (!version || redeploying.value) return;
+    redeploying.value = true;
+    try {
+        const response = await fetch(
+            onWorkspace(
+                machinesRoutes.jobs.retry({
+                    ...machineArgs.value,
+                    job: version.id,
+                }),
+            ).url,
+            {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrf(),
+                },
             },
-            body: JSON.stringify({ database: value }),
-        },
-    ).catch(() => null);
-    if (!response?.ok) {
-        toast.error(
-            response ? await responseError(response) : networkMessage(),
         );
-    }
-    router.reload({ only: ['app'] });
-}
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            toast.error(describe(response.status, body));
 
-async function saveSnapshotBefore(on: boolean): Promise<void> {
-    if (!props.app) return;
-    const response = await fetch(
-        `/machines/${props.machine.id}/apps/${props.app.service}/settings`,
-        {
-            method: 'PUT',
-            credentials: 'same-origin',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrf(),
-            },
-            body: JSON.stringify({ snapshot_before: on }),
-        },
-    ).catch(() => null);
-    if (!response?.ok) {
-        snapshotBefore.value = !on;
-        toast.error(
-            response ? await responseError(response) : networkMessage(),
+            return;
+        }
+        toast.success(
+            trans('Deploying :commit again…', {
+                commit: version.commit.slice(0, 7),
+            }),
         );
+        router.visit(jobUrl(body.jobId));
+    } catch (cause) {
+        toast.error(errorMessage(cause));
+    } finally {
+        redeploying.value = false;
     }
-}
-
-watch(
-    () => pending.value?.id,
-    (id) => {
-        if (!id) return;
-        setTimeout(() => {
-            if (pending.value?.id === id) {
-                toast.error(
-                    trans(
-                        'No answer from the machine yet. It may still finish; check back in a minute.',
-                    ),
-                    { id: pending.value.toast },
-                );
-                pending.value = null;
-            }
-        }, 90_000);
-    },
-);
-
-function lifecycle(action: 'start' | 'stop' | 'restart' | 'reload') {
-    void track(action, lifecycleLabels[action]);
-}
-
-function adopt() {
-    void track('adopt', trans('Adopting'));
 }
 
 function toggleHidden(): void {
     const hidden = !props.service.hidden;
     router.put(
-        `/machines/${props.machine.id}/hidden-services`,
+        onWorkspace(machinesRoutes.services.hide(machineArgs.value)).url,
         { services: [props.service.key], hidden },
         {
             preserveScroll: true,
@@ -742,7 +833,12 @@ function toggleHidden(): void {
 function toggleLogs(): void {
     const muted = !props.service.logsMuted;
     router.put(
-        `/machines/${props.machine.id}/services/${encodeURIComponent(props.service.key)}/logs`,
+        onWorkspace(
+            machinesRoutes.services.logs({
+                ...machineArgs.value,
+                service: encodeURIComponent(props.service.key),
+            }),
+        ).url,
         { muted },
         {
             preserveScroll: true,
@@ -766,25 +862,47 @@ const needsRepair = computed(
 );
 const repairing = ref(false);
 
-function repair() {
+function repair(): void {
     repairing.value = false;
     void track('repair', trans('Repairing'));
 }
 
 const variablesOpen = ref(false);
+const siteOpen = ref(false);
+const limitsOpen = ref(false);
+const deploySettingsOpen = ref(false);
+
+const siteApplying = computed(() => {
+    const state = props.app?.site.job?.state;
+
+    return state === 'queued' || state === 'running';
+});
+watch(siteApplying, (now, before) => {
+    if (before && !now) router.reload({ only: ['app'] });
+});
+let sitePoll: ReturnType<typeof setInterval> | null = null;
+watch(
+    siteApplying,
+    (now) => {
+        if (sitePoll) clearInterval(sitePoll);
+        sitePoll = now
+            ? setInterval(() => router.reload({ only: ['app'] }), 3000)
+            : null;
+    },
+    { immediate: true },
+);
 
 function variablesSaved(jobId: string | null): void {
     if (jobId && props.machine.id) {
-        router.visit(`/machines/${props.machine.id}?job=${jobId}`);
+        router.visit(jobUrl(jobId));
     }
 }
 
 const zip = useZipUpload();
 const zipInput = useTemplateRef<HTMLInputElement>('zipInput');
 const shipping = ref(false);
-const dragging = ref(false);
 
-async function shipVersion(file: File | undefined) {
+async function shipVersion(file: File | undefined): Promise<void> {
     if (!props.app || !props.machine.id || shipping.value) return;
     const source = await zip.upload(props.machine.id, file);
     if (!source) return;
@@ -792,7 +910,7 @@ async function shipVersion(file: File | undefined) {
     shipping.value = true;
     try {
         const json = await zip.post(
-            `/machines/${props.machine.id}/apps/${props.app.service}/versions`,
+            onWorkspace(appsRoutes.versions.store(appArgs.value)).url,
             JSON.stringify({
                 source: source.repo
                     .split('/')
@@ -802,7 +920,7 @@ async function shipVersion(file: File | undefined) {
             'application/json',
         );
         toast.success(trans('Building the new version…'));
-        router.visit(`/machines/${props.machine.id}?job=${json.jobId}`);
+        router.visit(jobUrl(json.jobId));
     } catch (cause) {
         zip.error.value = errorMessage(
             cause,
@@ -814,18 +932,26 @@ async function shipVersion(file: File | undefined) {
     }
 }
 
-function pickVersion(event: Event) {
-    void shipVersion((event.target as HTMLInputElement).files?.[0]);
-}
+watch(zip.error, (message) => {
+    if (message) toast.error(message);
+});
 
-function dropVersion(event: DragEvent) {
-    dragging.value = false;
-    void shipVersion(event.dataTransfer?.files[0]);
-}
+const deployLabel = computed(() => {
+    if (zip.uploading.value) {
+        return zip.progress.value >= 1
+            ? trans('Unpacking…')
+            : trans('Uploading :round%', {
+                  round: String(Math.round(zip.progress.value * 100)),
+              });
+    }
+
+    return shipping.value ? trans('Starting…') : trans('Deploy');
+});
 
 type DomainCheck = {
     status: 'ready' | 'missing' | 'proxied' | 'elsewhere';
     record: { type: string; name: string; value: string } | null;
+    cloudflare?: CloudflareCheck | null;
     wildcard?: Omit<DomainCheck, 'wildcard'>;
 };
 
@@ -836,6 +962,9 @@ const moveWildcard = ref(false);
 const moveBusy = ref(false);
 const moveError = ref<string | null>(null);
 const moveDns = ref<DomainCheck | null>(null);
+const moveOthers = ref<string[]>([]);
+const newOther = ref('');
+const otherError = ref<string | null>(null);
 let moveDnsTimer: ReturnType<typeof setTimeout> | undefined;
 
 function bareDomain(value: string): string {
@@ -859,8 +988,47 @@ const movingAway = computed(
         bareDomain(newDomain.value) !== props.app.domains[0],
 );
 
-function openMove() {
+// Every domain the app answers on, beside the main one and its wildcard.
+const otherDomains = computed(() =>
+    (props.app?.domains ?? []).slice(1).filter((d) => !d.startsWith('*.')),
+);
+
+const domainsChanged = computed(() => {
+    const others = moveOthers.value.join(' ');
+
+    return (
+        bareDomain(newDomain.value) !== (props.app?.domains[0] ?? '') ||
+        moveWildcard.value !== servesWildcard.value ||
+        others !== otherDomains.value.join(' ')
+    );
+});
+
+function addOther(): void {
+    const domain = bareDomain(newOther.value);
+    otherError.value = null;
+    if (!domain) return;
+    if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) {
+        otherError.value = trans('Enter a domain like www.example.com.');
+        return;
+    }
+    if (
+        domain !== bareDomain(newDomain.value) &&
+        !moveOthers.value.includes(domain)
+    ) {
+        moveOthers.value = [...moveOthers.value, domain];
+    }
+    newOther.value = '';
+}
+
+function removeOther(domain: string): void {
+    moveOthers.value = moveOthers.value.filter((d) => d !== domain);
+}
+
+function openMove(): void {
     newDomain.value = props.app?.domains[0] ?? '';
+    moveOthers.value = [...otherDomains.value];
+    newOther.value = '';
+    otherError.value = null;
     moveError.value = null;
     moveDns.value = null;
     moveSettings.value = true;
@@ -877,7 +1045,7 @@ watch([newDomain, moveWildcard], ([value]) => {
     moveDnsTimer = setTimeout(async () => {
         try {
             const check = (await zip.post(
-                `/machines/${props.machine.id}/domain-check`,
+                onWorkspace(machinesRoutes.domainCheck(machineArgs.value)).url,
                 JSON.stringify({ domain, wildcard: moveWildcard.value }),
                 'application/json',
             )) as DomainCheck;
@@ -888,28 +1056,36 @@ watch([newDomain, moveWildcard], ([value]) => {
     }, 500);
 });
 
-async function moveDomain() {
+async function moveDomain(): Promise<void> {
     if (!props.app || moveBusy.value) return;
+    // A domain typed but not added yet is meant to be in the list.
+    if (newOther.value.trim()) {
+        addOther();
+        if (otherError.value) return;
+    }
     moveBusy.value = true;
     moveError.value = null;
 
     try {
         const json = await zip.post(
-            `/machines/${props.machine.id}/apps/${props.app.service}/domain`,
+            onWorkspace(appsRoutes.domain(appArgs.value)).url,
             JSON.stringify({
                 domain: newDomain.value,
                 wildcard: moveWildcard.value,
+                others: moveOthers.value,
                 move_settings: moveSettings.value && movingAway.value,
             }),
             'application/json',
         );
         moving.value = false;
         toast.success(
-            trans('Moving to :bareDomain…', {
-                bareDomain: String(bareDomain(newDomain.value)),
-            }),
+            movingAway.value
+                ? trans('Moving to :bareDomain…', {
+                      bareDomain: String(bareDomain(newDomain.value)),
+                  })
+                : trans('Updating domains…'),
         );
-        router.visit(`/machines/${props.machine.id}?job=${json.jobId}`);
+        router.visit(jobUrl(json.jobId));
     } catch (cause) {
         moveError.value = errorMessage(
             cause,
@@ -920,29 +1096,36 @@ async function moveDomain() {
     }
 }
 
-const logLines = ref(300);
-const logFilter = ref('');
 const historyUrl = computed(
     () =>
-        `/logs?${new URLSearchParams({ machine: String(props.machine.id), service: props.service.name })}`,
+        onWorkspace(
+            logsRoutes.index(props.workspace.slug, {
+                query: {
+                    machine: String(props.machine.id),
+                    service: props.service.name,
+                },
+            }),
+        ).url,
+);
+const fixesUrl = computed(
+    () =>
+        onWorkspace(
+            fixesRoutes.index(props.workspace.slug, {
+                query: {
+                    machine: props.machine.id,
+                    service: props.service.key,
+                },
+            }),
+        ).url,
 );
 
 const logsJob = computed(
     () => props.jobs.find((job) => job.kind === 'service_logs') ?? null,
 );
-const logs = computed(() => {
-    const lines = (logsJob.value?.result?.lines as string[] | undefined) ?? [];
-    const needle = logFilter.value.trim().toLowerCase();
 
-    return needle
-        ? lines.filter((line) => line.toLowerCase().includes(needle))
-        : lines;
-});
-const logBox = useTemplateRef<HTMLElement>('logBox');
-
-function fetchLogs(): void {
+function fetchLogs(lines: number): void {
     if (canControl.value) {
-        void act('logs', { lines: logLines.value });
+        void act('logs', { lines });
     }
 }
 
@@ -971,173 +1154,42 @@ watch(
     { immediate: true },
 );
 
-watch(tab, (next) => {
-    if (next === 'logs' && !logsJob.value) {
-        fetchLogs();
-    }
-});
-
 const consoleSheet = ref(false);
-
-function openConsole(): void {
-    consoleSheet.value = true;
-    void nextTick(() => consoleInput.value?.focus());
-}
 
 watch(
     tab,
     (next) => {
         if (next === 'console') {
             tab.value = 'overview';
-            openConsole();
+            consoleSheet.value = true;
         }
     },
     { immediate: true },
 );
 
-watch(
-    () => logs.value.length,
-    () =>
-        nextTick(() => {
-            if (logBox.value) {
-                logBox.value.scrollTop = logBox.value.scrollHeight;
-            }
-        }),
-);
-
-const unlockCode = ref('');
-const unlockError = ref<string | null>(null);
-const unlocking = ref(false);
-const now = ref(Date.now());
-let clock: ReturnType<typeof setInterval> | undefined;
-
-const unlockedMs = computed(() =>
-    props.consoleLock.unlockedUntil
-        ? Date.parse(props.consoleLock.unlockedUntil) - now.value
-        : 0,
-);
-const consoleOpen = computed(() => unlockedMs.value > 0);
-const countdown = computed(() => {
-    const total = Math.max(0, Math.floor(unlockedMs.value / 1000));
-
-    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-});
-
-onMounted(() => (clock = setInterval(() => (now.value = Date.now()), 1000)));
-onBeforeUnmount(() => clearInterval(clock));
-
-async function consoleRequest(path: 'unlock' | 'lock', body = {}) {
-    return fetch(`/console/${path}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN':
-                document.querySelector<HTMLMetaElement>(
-                    'meta[name="csrf-token"]',
-                )?.content ?? '',
+function setRange(range: string): void {
+    router.get(
+        window.location.pathname,
+        { range },
+        {
+            only: ['history', 'range'],
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
         },
-        body: JSON.stringify(body),
-    });
-}
-
-async function unlock(): Promise<void> {
-    if (unlockCode.value.length !== 6 || unlocking.value) {
-        return;
-    }
-
-    unlocking.value = true;
-    unlockError.value = null;
-
-    try {
-        const response = await consoleRequest('unlock', {
-            code: unlockCode.value,
-        });
-        const body = await response.json().catch(() => ({}));
-
-        if (!response.ok) {
-            unlockError.value = describe(response.status, body);
-            unlockCode.value = '';
-
-            return;
-        }
-
-        unlockCode.value = '';
-        router.reload({
-            only: ['consoleLock'],
-            onFinish: () => nextTick(() => consoleInput.value?.focus()),
-        });
-    } catch (cause) {
-        unlockError.value = errorMessage(cause);
-    } finally {
-        unlocking.value = false;
-    }
-}
-
-async function lockConsole(): Promise<void> {
-    await consoleRequest('lock');
-    router.reload({ only: ['consoleLock'] });
-}
-
-const command = ref('');
-const consoleInput = useTemplateRef<HTMLInputElement>('consoleInput');
-const consoleBox = useTemplateRef<HTMLElement>('consoleBox');
-const commandError = ref<string | null>(null);
-let historyIndex = -1;
-
-const transcript = computed(() =>
-    props.jobs
-        .filter((job) => job.kind === 'service_exec')
-        .slice()
-        .reverse(),
-);
-
-async function run(): Promise<void> {
-    const text = command.value.trim();
-
-    if (!text || busy.value) {
-        return;
-    }
-
-    commandError.value = null;
-    const { ok, body } = await act('exec', { command: text });
-
-    if (ok) {
-        command.value = '';
-        historyIndex = -1;
-    } else if (body.code === 'console_locked') {
-        router.reload({ only: ['consoleLock'] });
-    } else if (body.errors) {
-        commandError.value = Object.values(
-            body.errors as Record<string, string[]>,
-        )[0]?.[0];
-    }
-}
-
-function recall(direction: 1 | -1): void {
-    const past = transcript.value.map((job) => job.command ?? '').reverse();
-
-    historyIndex = Math.max(
-        -1,
-        Math.min(past.length - 1, historyIndex + direction),
     );
-    command.value = historyIndex === -1 ? '' : past[historyIndex];
 }
 
-watch(
-    () => transcript.value.map((job) => job.log.length).join(),
-    () =>
-        nextTick(() => {
-            if (consoleBox.value) {
-                consoleBox.value.scrollTop = consoleBox.value.scrollHeight;
-            }
-        }),
-);
+const memLimit = computed(() => {
+    const applied = props.app?.limits?.applied?.memoryMb;
+    if (applied) return applied * 1024 * 1024;
+    const reported = props.stats?.memLimit ?? null;
+    const total = props.machine.facts?.memory_bytes ?? null;
 
-function output(job: ServiceJob): string[] {
-    return job.log[0]?.startsWith('$ ') ? job.log.slice(1) : job.log;
-}
+    return reported && reported < 2 ** 50 && (!total || reported < total)
+        ? reported
+        : null;
+});
 
 const removing = ref(false);
 const removeConfirm = ref('');
@@ -1169,7 +1221,7 @@ async function remove(): Promise<void> {
                 displayName: String(displayName.value),
             }),
         );
-        router.visit(`/machines/${props.machine.id}`);
+        router.visit(machineUrl.value);
     } else {
         removeError.value = reasonIn(body) ?? trans('Couldn’t remove it.');
     }
@@ -1190,195 +1242,119 @@ watch(removeData, (on) => {
     }
 });
 
-const focusRing =
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)';
+/* Deploying the app again, following it, and fixing what failed. */
+const deployMenu =
+    useTemplateRef<InstanceType<typeof AppDeployMenu>>('deployMenu');
+const startedJob = ref<string | null>(null);
+const logJob = ref<{ id: string; title?: string } | null>(null);
+const logOpen = ref(false);
+const settingsFocus = ref<{ key: SettingsKey | null; at: number } | null>(null);
+
+function openLog(id: string, title?: string): void {
+    logJob.value = { id, title };
+    logOpen.value = true;
+}
+
+function openSettings(key: SettingsKey | null): void {
+    tab.value = 'settings';
+    settingsFocus.value = { key, at: Date.now() };
+}
+
+function deployed(jobId: string, next: AppDeploy | null): void {
+    startedJob.value = jobId;
+    if (next) deployState.value = next;
+    router.reload({
+        only: next
+            ? ['deployHistory', 'jobs']
+            : ['deploy', 'deployHistory', 'jobs'],
+    });
+    toast(trans('Deploying :app…', { app: String(displayName.value) }));
+}
+
+function deployFinished(job: DeployJob): void {
+    const sha = shortSha(job.commit);
+    if (job.state === 'succeeded') {
+        toast.success(
+            job.kind === 'rollback'
+                ? trans(':app is rolled back.', {
+                      app: String(displayName.value),
+                  })
+                : sha
+                  ? trans(':app is live with :sha.', {
+                        app: String(displayName.value),
+                        sha,
+                    })
+                  : trans(':app is live.', { app: String(displayName.value) }),
+        );
+    } else if (isFailed(job.state) || job.state === 'stale') {
+        toast.error(
+            trans(
+                'The deploy of :app didn’t work. Why is at the top of the page.',
+                {
+                    app: String(displayName.value),
+                },
+            ),
+        );
+    }
+    router.reload();
+}
+
+watch(
+    () => deployState.value?.deploying?.id,
+    (id, before) => {
+        if (id && id !== before) router.reload({ only: ['deployHistory'] });
+    },
+);
+
+function dropVersion(file: File | undefined): void {
+    if (deployMenu.value) void deployMenu.value.upload(file);
+    else void shipVersion(file);
+}
+
+function editVariables(): void {
+    if (deployState.value) tab.value = 'settings';
+    else variablesOpen.value = true;
+}
+
+onMounted(() => {
+    poll();
+});
+
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+    if (sitePoll) clearInterval(sitePoll);
+});
 </script>
 
 <template>
     <Head :title="displayName" />
 
-    <WorkspacePage :title="displayName">
-        <template #title>
-            <div class="flex min-w-0 items-center gap-3">
-                <ServiceLogo
-                    :name="service.name"
-                    :kind="service.kind"
-                    :service-key="service.key"
-                    :image="service.details?.image"
-                    :icon-url="service.icon"
-                />
-                <h1
-                    class="truncate text-[21px]/7 font-semibold tracking-[-0.01em]"
-                >
-                    {{ displayName }}
-                </h1>
-                <button
-                    v-if="canManage"
-                    type="button"
-                    class="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-(--ds-text-faint) hover:bg-(--ds-hover) hover:text-(--ds-text)"
-                    :class="focusRing"
-                    :title="$t('Edit name and icon')"
-                    :aria-label="$t('Edit service')"
-                    @click="openRename"
-                >
-                    <Pencil class="size-3.5" :stroke-width="1.75" />
-                </button>
-                <span
-                    class="flex shrink-0 items-center gap-1.5 rounded-full border border-(--ds-border-strong) px-2.5 py-0.5 text-xs/4 font-medium"
-                >
-                    <span class="size-1.5 rounded-full" :class="status.dot" />
-                    {{ status.label }}
-                </span>
-            </div>
-        </template>
-        <template #description>
-            {{ service.manager }} · {{ service.kind }}
-            <template v-if="service.ports.length">
-                ·
-                <span class="font-ui-mono text-[13px]">{{
-                    service.ports.map((p) => `:${p}`).join(' ')
-                }}</span>
-            </template>
-            <template v-for="link in links" :key="link">
-                ·
-                <a
-                    :href="link"
-                    target="_blank"
-                    rel="noopener"
-                    class="font-ui-mono text-[13px] text-(--ds-text) hover:underline hover:underline-offset-4"
-                    >{{ link.replace('http://', '') }}</a
-                >
-            </template>
-            {{ $t('· on') }}
-            <a
-                :href="`/machines/${machine.id}`"
-                class="text-(--ds-text) hover:underline hover:underline-offset-4"
-                >{{ machine.name }}</a
-            >
-        </template>
-
-        <template #tabs>
-            <div class="max-w-full overflow-x-auto">
-                <div
-                    class="ds-segments"
-                    role="group"
-                    :aria-label="$t('Service')"
-                >
-                    <button
-                        v-for="option in tabs"
-                        :key="option.value"
-                        type="button"
-                        class="cursor-pointer"
-                        :aria-pressed="option.current"
-                        @click="tab = option.value"
-                    >
-                        {{ option.label }}
-                    </button>
-                </div>
-            </div>
-        </template>
-
-        <template v-if="managed && canManage" #actions>
-            <Link
-                :href="`/fixes?machine=${machine.id}&service=${encodeURIComponent(service.key)}`"
-                class="ds-raised-button cursor-pointer"
-                :class="focusRing"
-                :title="
-                    $t('The agent reads its logs and explains what’s wrong')
-                "
-            >
-                <Sparkles class="size-3.5 opacity-60" :stroke-width="1.75" />
-                {{ $t('Look into it') }}
-            </Link>
-            <button
-                v-if="service.container"
-                type="button"
-                class="ds-raised-button cursor-pointer"
-                :class="focusRing"
-                @click="openConsole"
-            >
-                <SquareTerminal
-                    class="size-3.5 opacity-60"
-                    :stroke-width="1.75"
-                />
-                {{ $t('Console') }}
-            </button>
-            <button
-                type="button"
-                class="ds-raised-button cursor-pointer"
-                :class="focusRing"
-                :disabled="!canControl || working !== null"
-                @click="lifecycle('restart')"
-            >
-                <LoaderCircle
-                    v-if="working === 'restart'"
-                    class="size-3.5 animate-spin opacity-60"
-                    :stroke-width="2"
-                />
-                <RotateCcw
-                    v-else
-                    class="size-3.5 opacity-60"
-                    :stroke-width="1.75"
-                />
-                {{ $t('Restart') + ' ' }}
-            </button>
-            <button
-                v-if="running"
-                type="button"
-                class="ds-raised-button cursor-pointer"
-                :class="focusRing"
-                :disabled="!canControl || working !== null"
-                @click="lifecycle('stop')"
-            >
-                <LoaderCircle
-                    v-if="working === 'stop'"
-                    class="size-3.5 animate-spin opacity-60"
-                    :stroke-width="2"
-                />
-                <Square
-                    v-else
-                    class="size-3.5 opacity-60"
-                    :stroke-width="1.75"
-                />
-                {{ $t('Stop') + ' ' }}
-            </button>
-            <button
-                v-else
-                type="button"
-                class="ds-raised-button cursor-pointer"
-                :class="focusRing"
-                :disabled="!canControl || working !== null"
-                @click="lifecycle('start')"
-            >
-                <LoaderCircle
-                    v-if="working === 'start'"
-                    class="size-3.5 animate-spin opacity-60"
-                    :stroke-width="2"
-                />
-                <Play v-else class="size-3.5 opacity-60" :stroke-width="1.75" />
-                {{ $t('Start') + ' ' }}
-            </button>
+    <DashHeader
+        :crumbs="[
+            { label: $t('Services'), href: servicesUrl },
+            { label: displayName },
+        ]"
+    >
+        <template #actions>
             <DropdownMenu>
                 <DropdownMenuTrigger as-child>
-                    <button
-                        type="button"
-                        class="ds-raised-button cursor-pointer px-2!"
-                        :class="focusRing"
+                    <DashButton
+                        :icon="Ellipsis"
                         :aria-label="$t('More actions')"
-                    >
-                        <Ellipsis class="size-4" />
-                    </button>
+                        :title="$t('More actions')"
+                    />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
-                    class="ds-modal min-w-48 font-ui"
+                    class="ds-modal min-w-52 font-ui"
                     align="end"
                 >
                     <DropdownMenuItem
+                        v-if="needsRepair && managed && canManage"
                         :disabled="!canControl || working !== null"
-                        @select="lifecycle('reload')"
+                        @select="repairing = true"
                     >
-                        <RefreshCw class="size-4" :stroke-width="1.75" />
-                        {{ $t('Reload config') + ' ' }}
+                        <FilledIcon name="settings-fill" />
+                        {{ $t('Repair') }}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         v-if="canManage && clone"
@@ -1388,805 +1364,590 @@ const focusRing =
                         :title="clone.unavailable ?? undefined"
                         @select="cloning = true"
                     >
-                        <CopyPlus class="size-4" :stroke-width="1.75" />
+                        <FilledIcon name="copy" />
                         {{ $t('Clone') }}
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                        v-if="canManage && app && olderVersion"
+                        :disabled="!online || working !== null || !hasPlan"
+                        @select="askRollback(olderVersion)"
+                    >
+                        <FilledIcon name="history" />
+                        {{ $t('Roll back') }}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem v-if="canManage" @select="openRename">
+                        <FilledIcon name="sliders" />
+                        {{ $t('Edit name and icon') }}
+                    </DropdownMenuItem>
                     <DropdownMenuItem v-if="canManage" @select="toggleHidden">
-                        <component
-                            :is="service.hidden ? Eye : EyeOff"
-                            class="size-4"
-                            :stroke-width="1.75"
-                        />
+                        <FilledIcon name="layers-fill" />
                         {{
                             service.hidden
                                 ? $t('Show in lists again')
                                 : $t('Hide from lists')
                         }}
                     </DropdownMenuItem>
-                    <DropdownMenuItem v-if="canManage" @select="toggleLogs">
-                        <component
-                            :is="service.logsMuted ? FileText : FileX"
-                            class="size-4"
-                            :stroke-width="1.75"
-                        />
-                        {{
-                            service.logsMuted
-                                ? $t('Keep its logs again')
-                                : $t('Stop keeping its logs')
-                        }}
-                    </DropdownMenuItem>
-                    <template v-if="removable">
+                    <template v-if="managed && canManage && !missing">
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            class="text-(--ds-red) focus:bg-(--ds-red)/10 focus:text-(--ds-red)"
+                            v-if="running"
+                            :disabled="!canControl || working !== null"
+                            @select="lifecycle('stop')"
+                        >
+                            <FilledIcon name="activity" />
+                            {{ $t('Stop') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            :disabled="!canControl || working !== null"
+                            @select="lifecycle('reload')"
+                        >
+                            <FilledIcon name="update-fill" />
+                            {{ $t('Reload config') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            v-if="service.container"
+                            @select="consoleSheet = true"
+                        >
+                            <FilledIcon name="terminal-fill" />
+                            {{ $t('Console') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem as-child>
+                            <Link :href="fixesUrl">
+                                <FilledIcon name="sparkle-fill" />
+                                {{ $t('Look into it') }}
+                            </Link>
+                        </DropdownMenuItem>
+                    </template>
+                    <template v-if="canManage && app">
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            v-if="app.domains.length"
+                            :disabled="
+                                !online || !app.site.supported || siteApplying
+                            "
+                            @select="siteOpen = true"
+                        >
+                            <FilledIcon name="globe-fill" />
+                            {{ $t('Site settings') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem @select="deploySettingsOpen = true">
+                            <FilledIcon name="branch-fill" />
+                            {{ $t('Deploy settings') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            :disabled="
+                                !online || app.limits.unavailable !== null
+                            "
+                            @select="limitsOpen = true"
+                        >
+                            <FilledIcon name="sliders" />
+                            {{ $t('CPU and memory limits') }}
+                        </DropdownMenuItem>
+                    </template>
+                    <template v-if="canManage">
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem @select="toggleLogs">
+                            <FilledIcon name="file-fill" />
+                            {{
+                                service.logsMuted
+                                    ? $t('Keep its logs again')
+                                    : $t('Stop keeping its logs')
+                            }}
+                        </DropdownMenuItem>
+                    </template>
+                    <template v-if="removable && canManage">
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            class="text-status-down focus:bg-status-down/10 focus:text-status-down"
                             :disabled="!canRemove"
                             @select="removing = true"
                         >
-                            <Trash2
-                                class="size-4 text-current"
-                                :stroke-width="1.75"
-                            />
-                            {{ $t('Remove service') + ' ' }}
+                            <FilledIcon name="archive" />
+                            {{ $t('Remove service') }}
                         </DropdownMenuItem>
                     </template>
                 </DropdownMenuContent>
             </DropdownMenu>
-        </template>
 
-        <div
-            v-if="!managed"
-            class="ds-tile flex flex-wrap items-center gap-4 px-5 py-4"
-        >
-            <div class="flex min-w-0 grow flex-col gap-1">
-                <p class="text-sm font-medium">
-                    {{
-                        ' ' +
-                        $t(
-                            'ServerOS found this service but doesn’t control it yet',
-                        ) +
-                        ' '
-                    }}
-                </p>
-                <p class="text-[13px]/5 text-(--ds-text-muted)">
-                    {{
-                        ' ' +
-                        $t(
-                            'Adopt it to start, stop and restart it, read its logs and run commands. Adopting changes nothing about the service itself.',
-                        ) +
-                        ' '
-                    }}
-                </p>
-            </div>
-            <AppButton
-                v-if="canManage"
-                variant="primary"
-                size="sm"
-                :disabled="!commandsEnabled || !online || working !== null"
-                @click="adopt"
+            <template v-if="canManage">
+                <template v-if="!missing">
+                    <DashButton
+                        v-if="!managed"
+                        variant="primary"
+                        :label="
+                            working === 'adopt'
+                                ? $t('Adopting…')
+                                : $t('Adopt service')
+                        "
+                        :disabled="
+                            !commandsEnabled || !online || working !== null
+                        "
+                        @click="adopt"
+                    />
+                    <DashButton
+                        v-else-if="running"
+                        :label="$t('Restart')"
+                        :loading="working === 'restart'"
+                        :disabled="!canControl || working !== null"
+                        @click="lifecycle('restart')"
+                    />
+                    <DashButton
+                        v-else
+                        :variant="app || deployState ? 'secondary' : 'primary'"
+                        :label="$t('Start')"
+                        :loading="working === 'start'"
+                        :disabled="!canControl || working !== null"
+                        @click="lifecycle('start')"
+                    />
+                </template>
+                <AppDeployMenu
+                    v-if="deployState && managed"
+                    ref="deployMenu"
+                    :deploy="deployState"
+                    :workspace-slug="workspace.slug"
+                    :machine-id="machine.id!"
+                    :online="online"
+                    :has-plan="hasPlan"
+                    :has-settings="!!app"
+                    @deployed="deployed"
+                    @settings="deploySettingsOpen = true"
+                />
+                <template v-else-if="app && managed">
+                    <input
+                        ref="zipInput"
+                        type="file"
+                        accept=".zip,application/zip"
+                        class="hidden"
+                        @change="
+                            shipVersion(
+                                ($event.target as HTMLInputElement).files?.[0],
+                            )
+                        "
+                    />
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <DashButton
+                                variant="primary"
+                                :icon="Plus"
+                                :label="deployLabel"
+                                :loading="
+                                    zip.uploading.value ||
+                                    shipping ||
+                                    redeploying
+                                "
+                                :disabled="!online || !hasPlan"
+                            />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            class="ds-modal min-w-56 font-ui"
+                            align="end"
+                        >
+                            <DropdownMenuItem
+                                v-if="liveVersion"
+                                @select="redeploy"
+                            >
+                                <FilledIcon name="update-fill" />
+                                {{
+                                    $t('Deploy :commit again', {
+                                        commit: liveVersion.commit.slice(0, 7),
+                                    })
+                                }}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem @select="zipInput?.click()">
+                                <FilledIcon name="upload-fill" />
+                                {{ $t('Upload a new version (.zip)') }}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                @select="deploySettingsOpen = true"
+                            >
+                                <FilledIcon name="branch-fill" />
+                                {{ $t('Deploy settings') }}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </template>
+            </template>
+        </template>
+    </DashHeader>
+
+    <div class="flex min-h-full flex-col">
+        <div class="flex flex-wrap items-center gap-3 px-6 pt-5 pb-4">
+            <BrandLogo :name="logo" :src="service.icon" :size="22" />
+            <h1
+                class="min-w-0 truncate text-[20px]/7 font-medium tracking-[-0.02em] text-fg-primary"
             >
-                {{
-                    working === 'adopt' ? $t('Adopting…') : $t('Adopt service')
-                }}
-            </AppButton>
+                {{ displayName }}
+            </h1>
+            <StatusBadge :status="status.status" :label="status.label" />
+            <span class="grow" />
+            <component
+                :is="chip.href ? Link : 'span'"
+                v-for="chip in chips"
+                :key="chip.key"
+                :href="chip.href"
+                class="flex h-[26px] max-w-64 min-w-0 items-center gap-1.5 rounded-full border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] whitespace-nowrap text-fg-secondary dark:border-[#303030] dark:bg-[#202020]"
+                :class="chip.href && 'hover:text-fg-primary'"
+            >
+                <BrandLogo v-if="chip.logo" :name="chip.logo" :size="12" />
+                <FilledIcon
+                    v-else-if="chip.icon"
+                    :name="chip.icon"
+                    :size="12"
+                    class="text-fg-muted"
+                />
+                <span class="truncate">{{ chip.label }}</span>
+            </component>
         </div>
 
+        <DashTabs>
+            <DashTab
+                v-for="item in tabs"
+                :key="item.key"
+                :label="item.label"
+                :icon="item.icon"
+                :active="item.current"
+                @click="tab = item.key"
+            />
+        </DashTabs>
+
         <div
-            v-if="needsRepair"
-            class="ds-tile flex flex-wrap items-center gap-4 px-5 py-4"
+            v-if="
+                deployState &&
+                (deployState.deploying || deployState.lastFailure || startedJob)
+            "
+            class="flex flex-col gap-3 px-6 pt-4 empty:hidden"
         >
-            <div class="flex min-w-0 grow flex-col gap-1">
-                <p class="text-sm font-medium">
+            <AppDeployStatus
+                :deploy="deployState"
+                :started="startedJob"
+                :workspace-slug="workspace.slug"
+                :machine-id="machine.id!"
+                :machine-name="machine.name"
+                :missing="missing"
+                :can-manage="canManage"
+                :online="online"
+                @settings="openSettings"
+                @log="openLog"
+                @deployed="deployed"
+                @finished="deployFinished"
+            />
+        </div>
+
+        <div v-if="deployState?.copyOf" class="flex flex-col gap-3 px-6 pt-4">
+            <div
+                class="dash-card flex flex-wrap items-center gap-4 px-[18px] py-3.5"
+            >
+                <p class="min-w-0 grow text-[13px]/5 text-fg-primary">
                     {{
-                        ' ' +
                         $t(
-                            'This container needs repairing before it can start',
-                        ) +
-                        ' '
-                    }}
-                </p>
-                <p class="text-[13px]/5 text-(--ds-text-muted)">
-                    {{
-                        ' ' +
-                        $t(
-                            'Pterodactyl set it up with files Wings creates each time it starts a server. Wings isn’t running any more, so Docker won’t start it. :value',
+                            'This is a copy of :app on :machine. That app scales it and keeps it in step.',
                             {
-                                value: managed
-                                    ? $t(
-                                          'ServerOS can recreate it without those files and keep its data.',
-                                      )
-                                    : $t(
-                                          'Adopt it first, then ServerOS can repair it.',
-                                      ),
+                                app: deployState.copyOf.app,
+                                machine: deployState.copyOf.machine,
                             },
                         )
                     }}
                 </p>
+                <DashButton
+                    size="sm"
+                    variant="secondary"
+                    :href="copyOfUrl(deployState.copyOf)"
+                >
+                    {{
+                        $t('Open :app on :machine', {
+                            app: deployState.copyOf.app,
+                            machine: deployState.copyOf.machine,
+                        })
+                    }}
+                </DashButton>
             </div>
-            <AppButton
-                v-if="canManage && managed"
-                variant="primary"
-                size="sm"
-                :disabled="!commandsEnabled || !online || working !== null"
-                @click="repairing = true"
-            >
-                {{ working === 'repair' ? $t('Repairing…') : $t('Repair') }}
-            </AppButton>
         </div>
 
-        <div v-if="tab === 'overview'" class="flex flex-col gap-5">
-            <div v-if="app" class="grid gap-4 lg:grid-cols-2">
-                <section
-                    class="ds-tile flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center"
-                    :class="dragging && 'ring-2 ring-[#3B7BFF]/60'"
-                    :aria-label="$t('Code')"
-                    @dragover.prevent="dragging = canManage"
-                    @dragleave="dragging = false"
-                    @drop.prevent="canManage && dropVersion($event)"
-                >
-                    <span class="ds-icon-chip shrink-0">
-                        <Package class="size-4" />
-                    </span>
-                    <div class="flex min-w-0 grow flex-col gap-0.5">
-                        <span class="text-[13px] text-(--ds-text-muted)">{{
-                            $t('Code')
-                        }}</span>
-                        <span class="truncate text-sm font-medium">
-                            {{
-                                app.fromUpload ? $t('Uploaded .zip') : app.repo
-                            }}
-                            <span
-                                v-if="liveCommit"
-                                class="font-mono text-xs font-normal text-(--ds-text-faint)"
-                                >{{ liveCommit.slice(0, 7) }}</span
-                            >
-                        </span>
-                        <span
-                            v-if="zip.uploading.value"
-                            class="text-xs text-(--ds-text-faint) tabular-nums"
-                        >
-                            {{
-                                zip.progress.value >= 1
-                                    ? $t('Unpacking…')
-                                    : $t('Uploading :round%', {
-                                          round: String(
-                                              Math.round(
-                                                  zip.progress.value * 100,
-                                              ),
-                                          ),
-                                      })
-                            }}
-                        </span>
-                        <span
-                            v-else-if="zip.error.value"
-                            class="text-xs text-(--ds-red)"
-                            >{{ zip.error.value }}</span
-                        >
-                        <span v-else class="text-xs text-(--ds-text-faint)">{{
-                            $t(
-                                'Drop a .zip here to ship a new version. Domain and environment stay the same, and the current version keeps running until the new one is healthy.',
-                            )
-                        }}</span>
-                    </div>
-                    <template v-if="canManage">
-                        <input
-                            ref="zipInput"
-                            type="file"
-                            accept=".zip,application/zip"
-                            class="hidden"
-                            @change="pickVersion"
-                        />
-                        <AppButton
-                            class="shrink-0"
-                            :disabled="
-                                zip.uploading.value ||
-                                shipping ||
-                                !online ||
-                                !hasPlan
-                            "
-                            @click="zipInput?.click()"
-                        >
-                            {{
-                                zip.uploading.value || shipping
-                                    ? $t('Uploading…')
-                                    : $t('Upload new version')
-                            }}
-                        </AppButton>
-                    </template>
-                </section>
-
-                <section
-                    class="ds-tile flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center"
-                    :aria-label="$t('Domain')"
-                >
-                    <span class="ds-icon-chip shrink-0">
-                        <Globe class="size-4" />
-                    </span>
-                    <div class="flex min-w-0 grow flex-col gap-0.5">
-                        <span class="text-[13px] text-(--ds-text-muted)">{{
-                            $t('Domain')
-                        }}</span>
-                        <a
-                            v-if="app.domains.length"
-                            :href="`https://${app.domains[0]}`"
-                            target="_blank"
-                            rel="noopener"
-                            class="truncate text-sm font-medium hover:underline"
-                            >{{ app.domains[0] }}</a
-                        >
-                        <span
-                            v-if="servesWildcard"
-                            class="text-xs text-(--ds-text-muted)"
-                            >{{
-                                $t('and every subdomain, *.:domain', {
-                                    domain: app.domains[0],
-                                })
-                            }}</span
-                        >
-                        <span
-                            v-if="!app.domains.length"
-                            class="text-sm font-medium"
-                            >{{ $t('None yet') }}</span
-                        >
-                        <span class="text-xs text-(--ds-text-faint)">{{
-                            app.canMove
-                                ? $t(
-                                      'Moves with the same code and settings. HTTPS is set up for the new one.',
-                                  )
-                                : $t(
-                                      'Upload the code again as a new version to change this.',
-                                  )
-                        }}</span>
-                    </div>
-                    <AppButton
-                        v-if="canManage"
-                        class="shrink-0"
-                        :disabled="!app.canMove || !online"
-                        @click="openMove"
-                    >
+        <div
+            v-if="!managed || needsRepair"
+            class="flex flex-col gap-3 px-6 pt-4"
+        >
+            <div
+                v-if="!managed"
+                class="dash-card flex flex-wrap items-center gap-4 border-edge-strong! px-[18px] py-3.5"
+            >
+                <div class="flex min-w-0 grow flex-col gap-0.5">
+                    <p class="text-[13px]/5 font-medium text-fg-primary">
                         {{
-                            app.domains.length
-                                ? $t('Change domain')
-                                : $t('Add domain')
+                            $t(
+                                'ServerOS found this service but doesn’t control it yet',
+                            )
                         }}
-                    </AppButton>
-                </section>
-
-                <section
-                    class="ds-tile flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center lg:col-span-2"
-                    :aria-label="$t('Environment variables')"
-                >
-                    <span class="ds-icon-chip shrink-0">
-                        <Settings class="size-4" />
-                    </span>
-                    <div class="flex min-w-0 grow flex-col gap-0.5">
-                        <span class="text-[13px] text-(--ds-text-muted)">{{
-                            $t('Environment variables')
-                        }}</span>
-                        <span
-                            v-if="app.variables.length"
-                            class="truncate font-ui-mono text-xs/5"
-                            :title="app.variables.join(', ')"
-                            >{{ app.variables.join(', ') }}</span
-                        >
-                        <span v-else class="text-sm font-medium">{{
-                            $t('None yet')
-                        }}</span>
-                        <span class="text-xs text-(--ds-text-faint)">{{
+                    </p>
+                    <p class="text-[12px]/4 text-fg-muted">
+                        {{
                             $t(
-                                'Saving a change deploys it again. This version keeps serving until the new one is up.',
+                                'Adopt it to start, stop and restart it, read its logs and run commands. Adopting changes nothing about the service itself.',
                             )
-                        }}</span>
-                    </div>
-                    <AppButton
-                        v-if="canManage"
-                        class="shrink-0"
-                        :disabled="!online"
-                        @click="variablesOpen = true"
-                    >
-                        {{ $t('Edit') }}
-                    </AppButton>
-                </section>
-            </div>
-            <AppVariablesDialog
-                v-if="canManage && app"
-                v-model:open="variablesOpen"
-                :machine-id="machine.id!"
-                :app="app.service"
-                @saved="variablesSaved"
-            />
-
-            <section
-                v-if="app && app.versions.length"
-                class="ds-tile overflow-hidden"
-                aria-labelledby="versions-title"
-            >
-                <div
-                    class="ds-tile-head flex flex-wrap items-center justify-between gap-3 border-b border-(--ds-divider) px-5 py-3"
-                >
-                    <div class="flex min-w-0 flex-col">
-                        <h2 id="versions-title" class="text-sm font-medium">
-                            {{ ' ' + $t('Versions') + ' ' }}
-                        </h2>
-                        <p class="text-xs text-(--ds-text-faint)">
-                            {{
-                                ' ' +
-                                $t(
-                                    'The machine keeps the last :value to roll back to.',
-                                    {
-                                        value:
-                                            app.versions.length === 1
-                                                ? $t('one')
-                                                : $t('few'),
-                                    },
-                                ) +
-                                ' '
-                            }}
-                        </p>
-                    </div>
-                    <label
-                        class="flex items-center gap-2.5 text-[13px] text-(--ds-text-secondary)"
-                    >
-                        {{ ' ' + $t('Snapshot data before each deploy') }}
-                        <ToggleSwitch
-                            v-model="snapshotBefore"
-                            :label="$t('Snapshot data before each deploy')"
-                            :disabled="!canManage"
-                            @update:model-value="saveSnapshotBefore"
-                        />
-                    </label>
-                    <label
-                        v-if="snapshotBefore"
-                        class="flex w-full flex-wrap items-center gap-2.5 text-[13px] text-(--ds-text-secondary)"
-                    >
-                        {{ ' ' + $t('Its database') }}
-                        <SelectMenu
-                            class="ds-raised-button h-8 text-[13px]"
-                            :model-value="app.database.setting"
-                            :options="databaseOptions"
-                            :disabled="!canManage"
-                            @update:model-value="saveDatabase"
-                        />
-                        <span class="text-xs text-(--ds-text-faint)">{{
-                            app.database.current
-                                ? $t(
-                                      'Snapshotted with each deploy, and put back by Code and data.',
-                                  )
-                                : app.database.options.length
-                                  ? $t(
-                                        'None found in its settings. Pick one if it keeps its data there.',
-                                    )
-                                  : $t(
-                                        'No database ServerOS manages on this machine.',
-                                    )
-                        }}</span>
-                    </label>
-                </div>
-                <ul class="text-[13px]/5">
-                    <li
-                        v-for="version in app.versions"
-                        :key="version.commit"
-                        class="flex items-center gap-3 border-b border-(--ds-divider) px-5 py-2.5 last:border-b-0"
-                    >
-                        <span class="font-mono text-xs">{{
-                            version.commit.slice(0, 7)
-                        }}</span>
-                        <span
-                            v-if="version.live"
-                            class="rounded-md bg-(--ds-green)/15 px-1.5 text-xs/5 font-medium text-(--ds-green)"
-                            >{{ $t('Live') }}</span
-                        >
-                        <span
-                            class="min-w-0 grow truncate text-(--ds-text-muted)"
-                        >
-                            {{
-                                ' ' +
-                                $t('Deployed :value', {
-                                    value: version.deployedAt
-                                        ? timeAgo(version.deployedAt)
-                                        : '',
-                                })
-                            }}<template v-if="version.by">
-                                {{
-                                    ' ' + $t('by :by', { by: version.by })
-                                }}</template
-                            >
-                        </span>
-                        <AppButton
-                            v-if="!version.live && canManage"
-                            size="sm"
-                            :disabled="!online || working !== null || !hasPlan"
-                            @click="askRollback(version)"
-                        >
-                            <RotateCcw class="size-3.5" :stroke-width="1.75" />
-                            {{ $t('Roll back') + ' ' }}
-                        </AppButton>
-                    </li>
-                </ul>
-            </section>
-
-            <ul
-                class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-                :aria-label="$t('Now')"
-            >
-                <li class="ds-tile flex flex-col gap-1 px-5 py-4">
-                    <span class="text-[13px] text-(--ds-text-muted)">{{
-                        $t('CPU')
-                    }}</span>
-                    <span class="text-[28px]/9 font-medium tabular-nums">{{
-                        stats?.cpu === null || stats?.cpu === undefined
-                            ? '—'
-                            : percent(stats.cpu)
-                    }}</span>
-                    <span class="text-xs text-(--ds-text-faint)">{{
-                        $t('of the whole machine')
-                    }}</span>
-                </li>
-                <li class="ds-tile flex flex-col gap-1 px-5 py-4">
-                    <span class="text-[13px] text-(--ds-text-muted)">{{
-                        $t('Memory')
-                    }}</span>
-                    <span class="text-[28px]/9 font-medium tabular-nums">{{
-                        bytes(stats?.memUsed)
-                    }}</span>
-                    <span class="text-xs text-(--ds-text-faint)">{{
-                        memLimit
-                            ? $t('limit :value', { value: bytes(memLimit) })
-                            : $t('no limit set')
-                    }}</span>
-                </li>
-                <li class="ds-tile flex flex-col gap-1 px-5 py-4">
-                    <span class="text-[13px] text-(--ds-text-muted)">{{
-                        $t('Uptime')
-                    }}</span>
-                    <span class="text-[28px]/9 font-medium tabular-nums">{{
-                        uptime(stats?.startedAt)
-                    }}</span>
-                    <span
-                        class="text-xs"
-                        :class="
-                            (stats?.restarts ?? 0) > 0
-                                ? 'text-(--ds-amber)'
-                                : 'text-(--ds-text-faint)'
-                        "
-                        >{{
-                            stats?.restarts === null ||
-                            stats?.restarts === undefined
-                                ? $t('restarts unknown')
-                                : $t(
-                                      stats.restarts === 1
-                                          ? ':count restart'
-                                          : ':count restarts',
-                                      { count: String(stats.restarts) },
-                                  )
-                        }}</span
-                    >
-                </li>
-                <li class="ds-tile flex flex-col gap-1 px-5 py-4">
-                    <span class="text-[13px] text-(--ds-text-muted)">{{
-                        $t('Processes')
-                    }}</span>
-                    <span class="text-[28px]/9 font-medium tabular-nums">{{
-                        stats?.pids ?? '—'
-                    }}</span>
-                    <span class="text-xs text-(--ds-text-faint)">{{
-                        $t('threads and processes')
-                    }}</span>
-                </li>
-            </ul>
-
-            <div class="flex items-center justify-between gap-3">
-                <h2 class="text-[15px] font-medium">{{ $t('Usage') }}</h2>
-                <div
-                    class="ds-segments ds-segments--sm"
-                    role="group"
-                    :aria-label="$t('Time range')"
-                >
-                    <button
-                        v-for="option in ranges"
-                        :key="option"
-                        type="button"
-                        class="cursor-pointer"
-                        :aria-pressed="range === option"
-                        @click="setRange(option)"
-                    >
-                        {{ option }}
-                    </button>
-                </div>
-            </div>
-
-            <div class="grid gap-4 lg:grid-cols-2">
-                <TimeSeriesChart
-                    :title="$t('CPU')"
-                    :timestamps="timestamps"
-                    :series="[
-                        {
-                            label: 'CPU',
-                            color: '#60A5FA',
-                            values: history.map((p) => p.cpu),
-                        },
-                    ]"
-                    :format="percent"
-                    :min-max="1"
-                    :max="100"
-                />
-                <TimeSeriesChart
-                    :title="$t('Memory')"
-                    :timestamps="timestamps"
-                    :series="[
-                        {
-                            label: $t('Memory'),
-                            color: '#34D399',
-                            values: history.map((p) => p.mem),
-                        },
-                    ]"
-                    :format="bytes"
-                    :min-max="1024 * 1024"
-                />
-                <TimeSeriesChart
-                    v-if="service.container"
-                    class="lg:col-span-2"
-                    :title="$t('Network')"
-                    :timestamps="timestamps"
-                    :series="[
-                        {
-                            label: $t('In'),
-                            color: '#A78BFA',
-                            values: history.map((p) => p.rx),
-                        },
-                        {
-                            label: $t('Out'),
-                            color: '#FBBF24',
-                            values: history.map((p) => p.tx),
-                        },
-                    ]"
-                    :format="rate"
-                    :min-max="1024"
-                />
-            </div>
-        </div>
-
-        <div v-else-if="tab === 'logs'" class="flex flex-col gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-                <label class="ds-raised-button w-full cursor-text sm:w-64">
-                    <Search
-                        class="size-3.5 shrink-0 text-(--ds-text-muted)"
-                        :stroke-width="1.6"
-                    />
-                    <span class="sr-only">{{ $t('Filter log lines') }}</span>
-                    <input
-                        v-model="logFilter"
-                        type="search"
-                        :placeholder="$t('Filter lines')"
-                        class="h-full min-w-0 grow bg-transparent text-[13px]/4 text-(--ds-text) outline-none placeholder:text-(--ds-text-faint)"
-                    />
-                </label>
-                <div class="ml-auto flex items-center gap-2">
-                    <a
-                        :href="historyUrl"
-                        class="ds-raised-button cursor-pointer text-[13px]"
-                        :class="focusRing"
-                        :title="
-                            $t(
-                                'Every line kept for this service, searchable and live',
-                            )
-                        "
-                    >
-                        <History
-                            class="size-3.5 opacity-60"
-                            :stroke-width="1.75"
-                        />
-                        {{ $t('Search history') + ' ' }}
-                    </a>
-                    <label class="relative">
-                        <span class="sr-only">{{ $t('Lines') }}</span>
-                        <SelectMenu
-                            v-model="logLines"
-                            :options="[
-                                { value: 100, label: $t('Last 100 lines') },
-                                { value: 300, label: $t('Last 300 lines') },
-                                { value: 1000, label: $t('Last 1000 lines') },
-                            ]"
-                            class="ds-raised-button h-8 text-[13px]"
-                        />
-                    </label>
-                    <button
-                        type="button"
-                        class="ds-raised-button cursor-pointer"
-                        :disabled="!canControl || busy !== null"
-                        @click="fetchLogs"
-                    >
-                        <RefreshCw
-                            class="size-3.5 opacity-60"
-                            :class="{
-                                'mi-spin':
-                                    logsJob &&
-                                    ['queued', 'running'].includes(
-                                        logsJob.state,
-                                    ),
-                            }"
-                            :stroke-width="1.75"
-                        />
-                        {{ $t('Refresh') + ' ' }}
-                    </button>
+                        }}
+                    </p>
                 </div>
             </div>
             <div
-                ref="logBox"
-                class="ds-tile h-[60vh] overflow-auto bg-(--ds-code)! py-3 font-ui-mono text-xs/5"
-                role="log"
-                :aria-label="$t('Service logs')"
+                v-if="needsRepair"
+                class="dash-card flex flex-wrap items-center gap-4 border-edge-strong! px-[18px] py-3.5"
             >
-                <p v-if="!managed" class="px-4 text-(--ds-text-faint)">
-                    {{ ' ' + $t('Adopt the service to read its logs.') + ' ' }}
-                </p>
-                <p
-                    v-else-if="
-                        !logsJob ||
-                        (['queued', 'running'].includes(logsJob.state) &&
-                            logs.length === 0)
-                    "
-                    class="px-4 text-(--ds-text-faint)"
-                >
-                    {{ ' ' + $t('Fetching logs…') + ' ' }}
-                </p>
-                <p v-else-if="logsJob.error" class="px-4 text-(--ds-red)">
-                    {{ jobReason(logsJob.error, $t('That didn’t finish.')) }}
-                </p>
-                <p
-                    v-else-if="logs.length === 0"
-                    class="px-4 text-(--ds-text-faint)"
-                >
-                    {{
-                        logFilter ? $t('No lines match.') : $t('No log output.')
-                    }}
-                </p>
-                <div
-                    v-for="(line, index) in logs"
-                    :key="index"
-                    class="px-4 break-words whitespace-pre-wrap text-(--ds-text-secondary) hover:bg-white/3"
-                >
-                    {{ line }}
+                <div class="flex min-w-0 grow flex-col gap-0.5">
+                    <p class="text-[13px]/5 font-medium text-fg-primary">
+                        {{
+                            $t(
+                                'This container needs repairing before it can start',
+                            )
+                        }}
+                    </p>
+                    <p class="text-[12px]/4 text-fg-muted">
+                        {{
+                            $t(
+                                'Pterodactyl set it up with files Wings creates each time it starts a server. Wings isn’t running any more, so Docker won’t start it. :value',
+                                {
+                                    value: managed
+                                        ? $t(
+                                              'ServerOS can recreate it without those files and keep its data.',
+                                          )
+                                        : $t(
+                                              'Adopt it first, then ServerOS can repair it.',
+                                          ),
+                                },
+                            )
+                        }}
+                    </p>
                 </div>
+                <DashButton
+                    v-if="canManage && managed"
+                    size="sm"
+                    variant="primary"
+                    :label="
+                        working === 'repair' ? $t('Repairing…') : $t('Repair')
+                    "
+                    :disabled="!commandsEnabled || !online || working !== null"
+                    @click="repairing = true"
+                />
             </div>
         </div>
 
-        <FileBrowser
-            v-else-if="tab === 'files'"
-            :machine-id="machine.id ?? 0"
-            :places="files.places"
-            :max-write="files.maxWrite"
-            :max-read="files.maxRead"
-            :console-lock="consoleLock"
-            :available="canManage && commandsEnabled && online"
-            :empty-hint="
-                managed
-                    ? $t(
-                          'ServerOS didn’t find a folder for this service when it adopted it, so there’s nowhere it may look.',
-                      )
-                    : $t(
-                          'ServerOS can open the files of services it deployed or adopted. Adopt this service to browse its files here.',
-                      )
+        <div v-if="tab === 'overview'" class="flex grow flex-col xl:flex-row">
+            <div class="flex min-w-0 flex-1 flex-col gap-3 px-6 py-4">
+                <ServiceUsage
+                    :stats="stats"
+                    :usage="usage"
+                    :traffic="!!app || !!siteTraffic"
+                    :mem-limit="memLimit"
+                    :cpu-limit="app?.limits?.applied?.cpus ?? null"
+                    :machine-memory="machine.facts?.memory_bytes ?? null"
+                />
+                <ServiceDomain
+                    :app="app"
+                    :sites="siteTraffic?.sites"
+                    :serves="siteTraffic?.role === 'server'"
+                    :ports="service.ports"
+                    :workspace-slug="workspace.slug"
+                    :machine-id="machine.id!"
+                    :can-manage="canManage"
+                    :online="online"
+                    :cloudflare="cloudflare"
+                    @change="openMove"
+                    @site="siteOpen = true"
+                    @cloudflare="router.reload({ only: ['cloudflare'] })"
+                />
+                <ServiceDeploys
+                    :app="app"
+                    :workspace-slug="workspace.slug"
+                    :machine-id="machine.id!"
+                    :can-manage="canManage"
+                    :can-roll-back="online && working === null && hasPlan"
+                    :messages="messages"
+                    :sentry="sentry"
+                    @rollback="askRollback"
+                    @settings="deploySettingsOpen = true"
+                    @drop="dropVersion"
+                />
+                <ServiceImage
+                    v-if="app && dockerHub !== null"
+                    :image="dockerHub"
+                    :workspace-slug="workspace.slug"
+                    :machine-id="machine.id!"
+                    :app="app.service"
+                    :can-manage="canManage"
+                    :online="online"
+                />
+                <ServiceVariables
+                    :variables="app?.variables ?? null"
+                    :linked="linked"
+                    :can-manage="canManage"
+                    :online="online"
+                    :container="!!inspect"
+                    @edit="editVariables"
+                    @config="tab = 'details'"
+                />
+            </div>
+            <ServiceRail
+                :service="{ ...service, managed }"
+                :stats="stats"
+                :stack="stack"
+                :linked="linked"
+                :limits="app?.limits ?? null"
+                :mem-limit="memLimit"
+                :machine-name="machine.name"
+                :links="links"
+                :can-manage="canManage"
+                @limits="limitsOpen = true"
+            />
+        </div>
+
+        <div
+            v-else-if="tab === 'deploys' && deployState"
+            class="flex flex-col gap-3 px-6 py-4"
+        >
+            <AppDeployHistory
+                :rows="deployHistory"
+                :messages="messages"
+                :workspace-slug="workspace.slug"
+                :machine-id="machine.id!"
+                :service="deployState.service"
+                :live-commit="deployState.liveCommit"
+                :source="deployState.source"
+                @log="openLog"
+            />
+            <div class="grid items-start gap-3 lg:grid-cols-2">
+                <AppAutoDeploy
+                    :deploy="deployState"
+                    :workspace-slug="workspace.slug"
+                    :machine-id="machine.id!"
+                    :can-manage="canManage"
+                    @changed="router.reload({ only: ['deploy', 'app'] })"
+                />
+            </div>
+        </div>
+
+        <div
+            v-else-if="tab === 'settings' && deployState"
+            class="flex flex-col gap-3 px-6 py-4"
+        >
+            <AppBuildSettings
+                :deploy="deployState"
+                :workspace-slug="workspace.slug"
+                :machine-id="machine.id!"
+                :machine-name="machine.name"
+                :can-manage="canManage"
+                :online="online"
+                :focus="settingsFocus"
+                @deployed="deployed"
+            />
+            <AppEnvironment
+                :deploy="deployState"
+                :linked="linked"
+                :workspace-slug="workspace.slug"
+                :machine-id="machine.id!"
+                :can-manage="canManage"
+                :online="online"
+                @deployed="deployed"
+            />
+            <AppSchedules
+                :deploy="deployState"
+                :workspace-slug="workspace.slug"
+                :machine-id="machine.id!"
+                :can-manage="canManage"
+                :online="online"
+                :running="!missing && running"
+                :console-lock="consoleLock"
+                @log="openLog"
+                @saved="router.reload({ only: ['deploy'] })"
+                @unlocked="router.reload({ only: ['consoleLock'] })"
+            />
+        </div>
+
+        <div
+            v-else-if="
+                tab === 'scaling' &&
+                deployState?.canScale &&
+                !deployState.copyOf
             "
+            class="flex flex-col gap-3 px-6 py-4"
+        >
+            <AppScaling
+                :key="deployState.service"
+                :service="deployState.service"
+                :workspace-slug="workspace.slug"
+                :machine-id="machine.id!"
+                :machine-name="machine.name"
+                :can-manage="canManage"
+                :online="online"
+                @log="openLog"
+            />
+        </div>
+
+        <div v-else-if="tab === 'traffic'" class="px-6 py-4">
+            <SiteTraffic
+                v-if="app"
+                :machine-id="machine.id ?? 0"
+                :machine-name="machine.name"
+                :app="app.service"
+                :state="app.traffic"
+                :can-manage="canManage"
+            />
+            <ExistingSitesTraffic
+                v-else-if="siteTraffic"
+                :machine-id="machine.id ?? 0"
+                :machine-name="machine.name"
+                :service-url="serviceUrl"
+                :service-name="service.name"
+                :traffic="siteTraffic"
+                :can-manage="canManage"
+            />
+        </div>
+
+        <ServiceLogs
+            v-else-if="tab === 'logs'"
+            :workspace-slug="workspace.slug"
+            :machine-id="machine.id!"
+            :service-key="routeKey"
+            :summary="logs"
+            :managed="managed"
+            :can-fetch="canControl"
+            :machine-job="logsJob"
+            :history-url="historyUrl"
+            :plan-label="workspace.billing.planLabel"
+            @fetch="fetchLogs"
         />
 
-        <DatabaseBrowser
-            v-else-if="tab === 'database' && database"
-            :machine-id="machine.id ?? 0"
-            :service-key="service.app ? `app:${service.app}` : service.key"
-            :engine="database.engine"
-            :console-lock="consoleLock"
-            :available="canManage && commandsEnabled && online"
-        />
+        <div v-else-if="tab === 'files'" class="px-6 py-4">
+            <FileBrowser
+                :machine-id="machine.id ?? 0"
+                :places="files.places"
+                :max-write="files.maxWrite"
+                :max-read="files.maxRead"
+                :console-lock="consoleLock"
+                :available="canManage && commandsEnabled && online"
+                :empty-hint="
+                    managed
+                        ? $t(
+                              'ServerOS didn’t find a folder for this service when it adopted it, so there’s nowhere it may look.',
+                          )
+                        : $t(
+                              'ServerOS can open the files of services it deployed or adopted. Adopt this service to browse its files here.',
+                          )
+                "
+            />
+        </div>
 
-        <div v-else class="flex flex-col gap-5">
-            <dl
-                class="ds-tile grid gap-x-6 gap-y-4 p-5 text-[13px]/5 sm:grid-cols-2 lg:grid-cols-3"
-            >
-                <div>
-                    <dt class="text-(--ds-text-muted)">{{ $t('Key') }}</dt>
-                    <dd class="font-ui-mono break-all">{{ service.key }}</dd>
-                </div>
-                <div>
-                    <dt class="text-(--ds-text-muted)">
-                        {{ $t('Managed by ServerOS') }}
-                    </dt>
-                    <dd>
-                        {{
-                            managed
-                                ? service.origin === 'created'
-                                    ? $t('Yes, ServerOS created it')
-                                    : 'Yes, adopted'
-                                : $t('No, discovered only')
-                        }}
-                    </dd>
-                </div>
-                <div>
-                    <dt class="text-(--ds-text-muted)">{{ $t('Started') }}</dt>
-                    <dd>
-                        {{
-                            stats?.startedAt
-                                ? new Date(
-                                      stats.startedAt * 1000,
-                                  ).toLocaleString()
-                                : $t('Unknown')
-                        }}
-                    </dd>
-                </div>
-                <div v-if="service.details?.image">
-                    <dt class="text-(--ds-text-muted)">{{ $t('Image') }}</dt>
-                    <dd class="font-ui-mono break-all">
-                        {{ service.details.image }}
-                    </dd>
-                </div>
-                <div v-if="service.details?.compose_project">
-                    <dt class="text-(--ds-text-muted)">
-                        {{ $t('Compose project') }}
-                    </dt>
-                    <dd class="font-ui-mono">
-                        {{ service.details.compose_project }}
-                    </dd>
-                </div>
-                <div v-if="service.details?.restart_policy">
-                    <dt class="text-(--ds-text-muted)">
-                        {{ $t('Restart policy') }}
-                    </dt>
-                    <dd>{{ service.details.restart_policy }}</dd>
-                </div>
-                <div>
-                    <dt class="text-(--ds-text-muted)">{{ $t('Version') }}</dt>
-                    <dd>{{ service.version || $t('Unknown') }}</dd>
-                </div>
-                <div>
-                    <dt class="text-(--ds-text-muted)">{{ $t('Run as') }}</dt>
-                    <dd>{{ service.user || $t('Unknown') }}</dd>
-                </div>
-                <div>
-                    <dt class="text-(--ds-text-muted)">
-                        {{ $t('Capabilities') }}
-                    </dt>
-                    <dd>
-                        {{
-                            service.capabilities?.join(', ') ||
-                            $t('Observation only')
-                        }}
-                    </dd>
-                </div>
-                <div class="sm:col-span-2 lg:col-span-3">
-                    <dt class="text-(--ds-text-muted)">
-                        {{ $t('Working directory') }}
-                    </dt>
-                    <dd class="font-ui-mono break-all">
-                        {{ service.working_dir || $t('Unknown') }}
-                    </dd>
-                </div>
-                <div class="sm:col-span-2 lg:col-span-3">
-                    <dt class="text-(--ds-text-muted)">
-                        {{ $t('Executable') }}
-                    </dt>
-                    <dd class="font-ui-mono break-all">
-                        {{ service.exec || $t('Unknown') }}
-                    </dd>
-                </div>
-                <div
-                    v-if="service.config_paths?.length"
-                    class="sm:col-span-2 lg:col-span-3"
-                >
-                    <dt class="text-(--ds-text-muted)">
-                        {{ $t('Config files') }}
-                    </dt>
-                    <dd class="font-ui-mono break-all">
-                        {{ service.config_paths.join(', ') }}
-                    </dd>
-                </div>
-                <div
-                    v-if="service.details?.warning"
-                    class="sm:col-span-2 lg:col-span-3"
-                >
-                    <dt class="text-(--ds-amber)">{{ $t('Heads up') }}</dt>
-                    <dd>{{ service.details.warning }}</dd>
-                </div>
-            </dl>
+        <div v-else-if="tab === 'database' && database" class="px-6 py-4">
+            <DatabaseBrowser
+                :machine-id="machine.id ?? 0"
+                :service-key="routeKey"
+                :engine="database.engine"
+                :console-lock="consoleLock"
+                :available="canManage && commandsEnabled && online"
+            />
+        </div>
 
+        <div v-else class="flex flex-col gap-3 px-6 py-4">
+            <ServiceDetails :service="{ ...service, managed }" :stats="stats" />
             <ContainerConfig
                 v-if="inspect"
                 :job="inspectJob"
@@ -2201,858 +1962,621 @@ const focusRing =
                 :loading="busy === 'inspect'"
                 @load="loadInspect"
             />
+            <ServiceCharts
+                :history="history"
+                :range="range"
+                :network="service.container"
+                @range="setRange"
+            />
         </div>
+    </div>
 
-        <Dialog v-if="app" v-model:open="moving">
-            <DialogContent
-                class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
-            >
-                <DialogHeader>
-                    <DialogTitle>{{
-                        app.domains.length
-                            ? $t('Change domain')
-                            : $t('Add a domain')
-                    }}</DialogTitle>
-                    <DialogDescription>
-                        {{
-                            ' ' +
-                            $t(
-                                'The new version starts beside the current one, and traffic moves once it’s healthy.',
-                            )
-                        }}
-                        <template v-if="movingAway">{{
-                            $t(':domains stops working after that.', {
-                                domains: app.domains[0],
-                            })
-                        }}</template>
-                    </DialogDescription>
-                </DialogHeader>
-                <form class="flex flex-col gap-4" @submit.prevent="moveDomain">
-                    <div class="grid gap-2">
-                        <label for="new-domain" class="text-[13px]/5">{{
-                            $t('Domain')
-                        }}</label>
-                        <Input
-                            id="new-domain"
-                            v-model="newDomain"
-                            :placeholder="$t('app.example.com')"
-                            autocomplete="off"
-                            spellcheck="false"
-                            class="font-ui-mono"
-                        />
-                        <p
-                            v-if="moveDns?.status === 'ready'"
-                            class="text-xs text-(--ds-green)"
-                        >
-                            {{ ' ' + $t('Points at this machine.') + ' ' }}
-                        </p>
-                        <p
-                            v-else-if="moveDns?.record"
-                            class="text-xs text-(--ds-text-muted)"
-                        >
-                            {{
-                                moveDns.status === 'proxied'
-                                    ? $t(
-                                          'It’s behind Cloudflare’s proxy. Set it to DNS only until HTTPS is issued, with',
-                                      )
-                                    : $t('Add a DNS record:')
-                            }}
-                            <span class="font-ui-mono text-(--ds-text)"
-                                >{{ moveDns.record.type }}
-                                {{ moveDns.record.name }} →
-                                {{ moveDns.record.value }}</span
-                            >{{
-                                $t('. HTTPS starts once it points here.') + ' '
-                            }}
-                        </p>
-                    </div>
-                    <label
-                        class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-(--ds-text-secondary) select-none"
-                    >
-                        <TickBox v-model="moveWildcard" class="mt-0.5" />
-                        <span class="flex flex-col gap-0.5">
-                            <span class="text-(--ds-text)">{{
-                                $t('Allow wildcard subdomains')
-                            }}</span>
-                            <span class="text-xs/4 text-(--ds-text-faint)">{{
-                                $t(
-                                    'Every subdomain, like tenant.:domain, is served by this app and gets its own certificate the first time it’s visited. No DNS provider needed.',
-                                    {
-                                        domain:
-                                            bareDomain(newDomain) ||
-                                            'example.com',
-                                    },
-                                )
-                            }}</span>
-                            <span
-                                v-if="
-                                    moveWildcard &&
-                                    moveDns?.wildcard &&
-                                    moveDns.wildcard.status !== 'ready' &&
-                                    moveDns.wildcard.record
-                                "
-                                class="text-xs/4 text-(--ds-text-muted)"
-                                >{{ $t('Subdomains need a record too:') }}
-                                <span class="font-ui-mono text-(--ds-text)"
-                                    >{{ moveDns.wildcard.record.type }}
-                                    {{ moveDns.wildcard.record.name }} →
-                                    {{ moveDns.wildcard.record.value }}</span
-                                ></span
-                            >
-                        </span>
-                    </label>
-                    <label
-                        v-if="app.mentions.length && movingAway"
-                        class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-(--ds-text-secondary) select-none"
-                    >
-                        <TickBox v-model="moveSettings" class="mt-0.5" />
-                        <span
-                            >{{ $t('Also update') }}
-                            <span class="font-ui-mono text-(--ds-text)">{{
-                                app.mentions.join(', ')
-                            }}</span>
-                            {{ $t('to the new domain.') }}</span
-                        >
-                    </label>
-                    <InputError :message="moveError ?? undefined" />
-                    <div class="flex justify-end gap-2">
-                        <AppButton size="sm" @click="moving = false">
-                            {{ ' ' + $t('Cancel') + ' ' }}
-                        </AppButton>
-                        <SubmitButton
-                            :label="
-                                !app.domains.length
-                                    ? $t('Add domain')
-                                    : movingAway
-                                      ? $t('Change domain')
-                                      : $t('Save')
-                            "
-                            busy-label="Starting…"
-                            :processing="moveBusy"
-                            :disabled="!newDomain.trim()"
-                        />
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
+    <AppJobLog
+        v-if="deployState"
+        v-model:open="logOpen"
+        :workspace-slug="workspace.slug"
+        :machine-id="machine.id!"
+        :service="deployState.service"
+        :job-id="logJob?.id ?? null"
+        :title="logJob?.title"
+        :can-manage="canManage"
+        @finished="router.reload({ only: ['deploy', 'deployHistory'] })"
+    />
+    <AppVariablesDialog
+        v-if="canManage && app"
+        v-model:open="variablesOpen"
+        :machine-id="machine.id!"
+        :app="app.service"
+        @saved="variablesSaved"
+    />
+    <AppSiteDialog
+        v-if="canManage && app && app.domains.length"
+        v-model:open="siteOpen"
+        :machine-id="machine.id!"
+        :app="app.service"
+        :site="app.site"
+        @saved="router.reload({ only: ['app'] })"
+    />
+    <AppLimitsDialog
+        v-if="canManage && app"
+        v-model:open="limitsOpen"
+        :machine-id="machine.id!"
+        :app="app.service"
+        :limits="app.limits"
+        @saved="variablesSaved"
+    />
+    <DeploySettingsDialog
+        v-if="canManage && app"
+        v-model:open="deploySettingsOpen"
+        :app="app"
+        :workspace-slug="workspace.slug"
+        :machine-id="machine.id!"
+        :sentry="sentry"
+    />
+    <CloneServiceDialog
+        v-if="clone"
+        v-model:open="cloning"
+        :machine-id="machine.id!"
+        :service-key="service.key"
+        :display-name="String(displayName)"
+        :defaults="{ name: clone.name, port: clone.port }"
+        @started="cloneStarted"
+    />
+    <ServiceConsole
+        v-if="service.container && canManage"
+        v-model:open="consoleSheet"
+        :workspace-slug="workspace.slug"
+        :action-url="actionUrl"
+        :display-name="String(displayName)"
+        :machine-name="machine.name"
+        :container="service.container"
+        :has-plan="hasPlan"
+        :can-run="canControl"
+        :jobs="jobs"
+        :console-lock="consoleLock"
+        @ran="router.reload({ only: ['jobs'], onFinish: poll })"
+    />
 
-        <Dialog v-model:open="renaming">
-            <DialogContent
-                class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
-            >
-                <DialogHeader>
-                    <DialogTitle>{{ $t('Edit service') }}</DialogTitle>
-                    <DialogDescription>
-                        {{
-                            ' ' +
-                            $t(
-                                'A name and icon to show in ServerOS, so it’s clear what this is. Nothing changes on the machine. It was found as',
-                            )
-                        }}
-                        <span class="font-ui-mono text-(--ds-text)">{{
-                            service.app ?? service.name
-                        }}</span
-                        >.
-                    </DialogDescription>
-                </DialogHeader>
-                <form
-                    class="flex min-w-0 flex-col gap-4"
-                    @submit.prevent="saveLabel(newLabel.trim() || null)"
-                >
-                    <div class="grid gap-2">
-                        <label for="service-label" class="text-[13px]/5">{{
-                            $t('Name')
-                        }}</label>
-                        <Input
-                            id="service-label"
-                            v-model="newLabel"
-                            maxlength="60"
-                            autocomplete="off"
-                            :placeholder="service.app ?? service.name"
-                        />
-                        <InputError :message="renameError ?? undefined" />
-                    </div>
-                    <ImageUploadField
-                        field="icon"
-                        max-size="2 MB"
-                        :label="$t('Icon')"
-                        :image-url="service.icon ?? null"
-                        :fallback="displayName.charAt(0).toUpperCase()"
-                        :upload-url="`${serviceUrl}/icon`"
-                        :remove-url="`${serviceUrl}/icon`"
+    <Dialog v-if="app" v-model:open="moving">
+        <DialogContent
+            class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
+        >
+            <DialogHeader>
+                <DialogTitle>{{
+                    app.domains.length ? $t('Domains') : $t('Add a domain')
+                }}</DialogTitle>
+                <DialogDescription>
+                    {{
+                        $t(
+                            'The new version starts beside the current one, and traffic moves once it’s healthy.',
+                        )
+                    }}
+                    {{
+                        $t(
+                            'Its image or code, settings, files and data stay as they are.',
+                        )
+                    }}
+                    <template v-if="movingAway">{{
+                        $t(':domains stops working after that.', {
+                            domains: app.domains[0],
+                        })
+                    }}</template>
+                </DialogDescription>
+            </DialogHeader>
+            <form class="flex flex-col gap-4" @submit.prevent="moveDomain">
+                <div class="grid gap-2">
+                    <label for="new-domain" class="text-[13px]/5">{{
+                        $t('Domain')
+                    }}</label>
+                    <Input
+                        id="new-domain"
+                        v-model="newDomain"
+                        :placeholder="$t('app.example.com')"
+                        autocomplete="off"
+                        spellcheck="false"
+                        class="font-ui-mono"
                     />
-                    <div class="flex items-center justify-between gap-2">
-                        <AppButton
-                            v-if="service.label"
-                            size="sm"
-                            variant="quiet"
-                            :disabled="renameBusy"
-                            @click="saveLabel(null)"
-                        >
-                            {{ ' ' + $t('Use original name') + ' ' }}
-                        </AppButton>
-                        <span v-else />
-                        <div class="flex gap-2">
-                            <AppButton size="sm" @click="renaming = false">
-                                {{ ' ' + $t('Cancel') + ' ' }}
-                            </AppButton>
-                            <SubmitButton
-                                :label="$t('Save')"
-                                busy-label="Saving…"
-                                :processing="renameBusy"
-                            />
-                        </div>
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
-
-        <Dialog v-model:open="rollbackOpen">
-            <DialogContent
-                class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
-            >
-                <DialogHeader>
-                    <DialogTitle>
-                        {{
-                            ' ' +
-                            $t('Roll :service back to :value?', {
-                                service: String(app?.service ?? ''),
-                                value: String(
-                                    rollingBack?.commit.slice(0, 7) ?? '',
-                                ),
-                            }) +
-                            ' '
-                        }}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {{
-                            ' ' +
-                            $t(
-                                'The version from :value starts again and takes over its address. The newer one stops, and you can roll forward to it later.',
-                                {
-                                    value: rollingBack?.deployedAt
-                                        ? new Date(
-                                              rollingBack.deployedAt,
-                                          ).toLocaleString()
-                                        : 'before',
-                                },
-                            ) +
-                            ' '
-                        }}
-                    </DialogDescription>
-                </DialogHeader>
-                <form class="flex flex-col gap-4" @submit.prevent="rollback">
-                    <div
-                        class="ds-segments self-start"
-                        role="group"
-                        :aria-label="$t('What to roll back')"
-                    >
-                        <button
-                            type="button"
-                            class="cursor-pointer"
-                            :aria-pressed="!rollbackData"
-                            @click="rollbackData = false"
-                        >
-                            {{ ' ' + $t('Code only') + ' ' }}
-                        </button>
-                        <button
-                            type="button"
-                            class="cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                            :aria-pressed="rollbackData"
-                            :disabled="!rollingBack?.data"
-                            @click="rollbackData = true"
-                        >
-                            {{ ' ' + $t('Code and data') + ' ' }}
-                        </button>
-                    </div>
-                    <p class="text-[13px]/5 text-(--ds-text-secondary)">
-                        <template v-if="rollbackData && rollingBack?.dataAt">
-                            {{
-                                ' ' +
-                                $t(
-                                    'Its data goes back to the snapshot from :value, just before the next deploy. Anything written since is replaced. A snapshot is taken first, so you can undo it from Backups.',
-                                    {
-                                        value: new Date(
-                                            rollingBack.dataAt,
-                                        ).toLocaleString(),
-                                    },
-                                ) +
-                                ' '
-                            }}
-                        </template>
-                        <template v-else-if="rollingBack?.data">
-                            {{
-                                ' ' +
-                                $t(
-                                    'Its data stays as it is now. Choose Code and data if the newer version changed it, with a migration say.',
-                                ) +
-                                ' '
-                            }}
-                        </template>
-                        <template v-else>
-                            {{
-                                ' ' +
-                                $t(
-                                    'There’s no snapshot of its data from then, so only the code goes back. Restore a backup for the data.',
-                                ) +
-                                ' '
-                            }}
-                        </template>
-                    </p>
-                    <div class="grid gap-2">
-                        <label for="rollback-confirm" class="text-[13px]/5">
-                            {{ ' ' + $t('Type') }}
-                            <span class="font-ui-mono text-(--ds-text)">{{
-                                app?.service
-                            }}</span>
-                            {{ $t('to confirm.') + ' ' }}
-                        </label>
-                        <Input
-                            id="rollback-confirm"
-                            v-model="rollbackConfirm"
-                            autocomplete="off"
-                            spellcheck="false"
-                            class="font-ui-mono"
-                        />
-                    </div>
-                    <InputError :message="rollbackError ?? undefined" />
-                    <div class="flex justify-end gap-2">
-                        <AppButton size="sm" @click="rollbackOpen = false">
-                            {{ ' ' + $t('Cancel') + ' ' }}
-                        </AppButton>
-                        <DangerButton
-                            :label="$t('Roll back')"
-                            busy-label="Starting…"
-                            :processing="rollbackBusy"
-                            :disabled="
-                                !rollbackBusy &&
-                                rollbackConfirm !== app?.service
-                            "
-                        />
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
-
-        <Dialog v-model:open="repairing">
-            <DialogContent
-                class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
-            >
-                <DialogHeader>
-                    <DialogTitle>{{
-                        ' ' + $t('Repair :name?', { name: service.name }) + ' '
-                    }}</DialogTitle>
-                    <DialogDescription>
-                        {{
-                            ' ' +
-                            $t(
-                                'ServerOS recreates the container with the same name, image, settings, ports and data, without the Wings files, and starts it. It will also come back after a reboot. If it won’t start, the old one is put back.',
-                            ) +
-                            ' '
-                        }}
-                    </DialogDescription>
-                </DialogHeader>
-                <div class="flex justify-end gap-2">
-                    <AppButton size="sm" @click="repairing = false">
-                        {{ ' ' + $t('Cancel') + ' ' }}
-                    </AppButton>
-                    <AppButton variant="primary" size="sm" @click="repair">
-                        {{ $t('Repair') }}
-                    </AppButton>
-                </div>
-            </DialogContent>
-        </Dialog>
-
-        <Dialog v-model:open="removing">
-            <DialogContent
-                class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
-            >
-                <DialogHeader>
-                    <DialogTitle>{{
-                        $t('Remove :name?', { name: service.name })
-                    }}</DialogTitle>
-                    <DialogDescription v-if="!service.container">
-                        {{
-                            ' ' +
-                            $t(
-                                'It stops, won’t start again at boot, and its unit file is deleted if it was made on this machine. A service installed by a package keeps its files: uninstall the package to remove it completely. Files and data it uses are never touched.',
-                            ) +
-                            ' '
-                        }}
-                    </DialogDescription>
-                    <DialogDescription v-else-if="removeAdopted">
-                        {{
-                            ' ' +
-                            $t(
-                                'You adopted this one, so only its container stops and is deleted. :value Its volumes are kept unless you choose otherwise, and folders it uses on the machine are never touched.',
-                                {
-                                    value: service.details?.compose_project
-                                        ? $t(
-                                              'Nothing else in the :compose_project project is touched.',
-                                              {
-                                                  compose_project: String(
-                                                      service.details
-                                                          .compose_project,
-                                                  ),
-                                              },
-                                          )
-                                        : '',
-                                },
-                            ) +
-                            ' '
-                        }}
-                    </DialogDescription>
-                    <DialogDescription v-else>
-                        {{
-                            ' ' +
-                            $t(
-                                'Its containers stop and are deleted. :value Data in volumes is kept unless you choose otherwise.',
-                                {
-                                    value: service.details?.compose_project
-                                        ? $t(
-                                              'Everything in the :compose_project project goes with it.',
-                                              {
-                                                  compose_project: String(
-                                                      service.details
-                                                          .compose_project,
-                                                  ),
-                                              },
-                                          )
-                                        : '',
-                                },
-                            ) +
-                            ' '
-                        }}
-                    </DialogDescription>
-                </DialogHeader>
-                <form class="flex flex-col gap-4" @submit.prevent="remove">
-                    <div class="grid gap-2">
-                        <label for="remove-confirm" class="text-[13px]/5">
-                            {{ ' ' + $t('Type') }}
-                            <span class="font-ui-mono text-(--ds-text)">{{
-                                service.name
-                            }}</span>
-                            {{ $t('to confirm.') + ' ' }}
-                        </label>
-                        <Input
-                            id="remove-confirm"
-                            v-model="removeConfirm"
-                            autocomplete="off"
-                            spellcheck="false"
-                            class="font-ui-mono"
-                        />
-                    </div>
+                    <CloudflareDnsNote
+                        v-if="moveDns?.cloudflare"
+                        :cloudflare="moveDns.cloudflare"
+                        :wildcard-cloudflare="moveDns.wildcard?.cloudflare"
+                        :workspace-slug="workspace.slug"
+                        :machine-id="machine.id!"
+                        :service="app.service"
+                        :domain="bareDomain(newDomain)"
+                        :wildcard="moveWildcard"
+                        @pointed="(check) => (moveDns = check as DomainCheck)"
+                    />
                     <p
-                        v-if="!managed"
-                        class="text-[13px]/5 text-(--ds-text-muted)"
+                        v-else-if="moveDns?.status === 'ready'"
+                        class="text-xs text-status-live"
+                    >
+                        {{ $t('Points at this machine.') }}
+                    </p>
+                    <p
+                        v-else-if="moveDns?.record"
+                        class="text-xs text-fg-muted"
                     >
                         {{
-                            $t(
-                                'ServerOS doesn’t control it yet, so it adopts it first, then removes it.',
-                            )
+                            moveDns.status === 'proxied'
+                                ? $t(
+                                      'It’s behind Cloudflare’s proxy. Set it to DNS only until HTTPS is issued, with',
+                                  )
+                                : $t('Add a DNS record:')
                         }}
+                        <span class="font-ui-mono text-fg-primary"
+                            >{{ moveDns.record.type }}
+                            {{ moveDns.record.name }} →
+                            {{ moveDns.record.value }}</span
+                        >{{ $t('. HTTPS starts once it points here.') }}
                     </p>
-                    <label
-                        v-if="service.container"
-                        class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-(--ds-text-secondary) select-none"
-                    >
-                        <TickBox v-model="removeData" class="mt-0.5" />
-                        <span>{{
-                            $t(
-                                'Also delete its data (volumes). This can’t be undone.',
-                            )
-                        }}</span>
-                    </label>
-                    <label
-                        v-if="removeAdopted && removeData"
-                        class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-(--ds-text-secondary) select-none"
-                    >
-                        <TickBox v-model="removeDataSure" class="mt-0.5" />
-                        <span>{{
-                            $t(
-                                'ServerOS didn’t create this service. Delete its Docker volumes anyway.',
-                            )
-                        }}</span>
-                    </label>
-                    <InputError :message="removeError ?? undefined" />
-                    <div class="flex justify-end gap-2">
-                        <AppButton size="sm" @click="removing = false">
-                            {{ ' ' + $t('Cancel') + ' ' }}
-                        </AppButton>
-                        <DangerButton
-                            :label="$t('Remove service')"
-                            busy-label="Removing…"
-                            :processing="removeBusy"
-                            :disabled="
-                                !removeBusy &&
-                                (removeConfirm !== service.name ||
-                                    (removeAdopted &&
-                                        removeData &&
-                                        !removeDataSure))
-                            "
-                            :error="removeError"
-                        />
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
-        <CloneServiceDialog
-            v-if="clone"
-            v-model:open="cloning"
-            :machine-id="machine.id!"
-            :service-key="service.key"
-            :display-name="String(displayName)"
-            :defaults="{ name: clone.name, port: clone.port }"
-            @started="cloneStarted"
-        />
-        <Teleport to="body">
-            <Transition name="console-sheet">
-                <div
-                    v-if="consoleSheet"
-                    class="fixed inset-0 z-50 flex flex-col justify-end"
-                    @keydown.esc="consoleSheet = false"
+                </div>
+                <label
+                    class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-fg-secondary select-none"
                 >
-                    <div
-                        class="console-scrim absolute inset-0 bg-black/40"
-                        aria-hidden="true"
-                        @click="consoleSheet = false"
-                    />
-                    <section
-                        role="dialog"
-                        aria-modal="true"
-                        :aria-label="$t('Console')"
-                        class="console-panel dark workspace-panel relative mx-2 mb-2 flex h-[min(80vh,780px)] flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#151514] font-ui text-(--ds-text) shadow-[0_-24px_80px_-20px_rgb(0_0_0/0.6)]"
-                    >
-                        <header
-                            class="flex h-11 shrink-0 items-center gap-2.5 border-b border-white/[0.06] bg-[#1b1b1a] px-4"
+                    <TickBox v-model="moveWildcard" class="mt-0.5" />
+                    <span class="flex flex-col gap-0.5">
+                        <span class="text-fg-primary">{{
+                            $t('Allow wildcard subdomains')
+                        }}</span>
+                        <span class="text-xs/4 text-fg-faint">{{
+                            $t(
+                                'Every subdomain, like tenant.:domain, is served by this app and gets its own certificate the first time it’s visited. No DNS provider needed.',
+                                {
+                                    domain:
+                                        bareDomain(newDomain) || 'example.com',
+                                },
+                            )
+                        }}</span>
+                        <span
+                            v-if="
+                                moveWildcard &&
+                                moveDns?.wildcard &&
+                                !moveDns.wildcard.cloudflare &&
+                                moveDns.wildcard.status !== 'ready' &&
+                                moveDns.wildcard.record
+                            "
+                            class="text-xs/4 text-fg-muted"
+                            >{{ $t('Subdomains need a record too:') }}
+                            <span class="font-ui-mono text-fg-primary"
+                                >{{ moveDns.wildcard.record.type }}
+                                {{ moveDns.wildcard.record.name }} →
+                                {{ moveDns.wildcard.record.value }}</span
+                            ></span
                         >
-                            <SquareTerminal
-                                class="size-4 text-(--ds-text-muted)"
-                                :stroke-width="1.75"
-                                aria-hidden="true"
-                            />
-                            <span class="font-ui-mono text-[13px]/5">{{
-                                displayName
-                            }}</span>
+                    </span>
+                </label>
+                <div class="grid gap-2">
+                    <label for="new-other-domain" class="text-[13px]/5">{{
+                        $t('Other domains')
+                    }}</label>
+                    <ul
+                        v-if="moveOthers.length"
+                        class="flex flex-col gap-1"
+                        :aria-label="$t('Other domains')"
+                    >
+                        <li
+                            v-for="other in moveOthers"
+                            :key="other"
+                            class="flex items-center gap-2 rounded-md bg-surface-field py-1 pr-1 pl-2.5"
+                        >
                             <span
-                                v-if="machine.name"
-                                class="text-[12.5px] text-(--ds-text-faint)"
-                                >{{
-                                    $t('on :machine', { machine: machine.name })
-                                }}</span
+                                class="min-w-0 flex-1 truncate font-ui-mono text-[13px]/5 text-fg-primary"
+                                >{{ other }}</span
                             >
-                            <span
-                                v-if="hasPlan && consoleOpen"
-                                class="ml-auto flex items-center gap-2 text-[12.5px] text-(--ds-text-faint)"
-                            >
-                                <ShieldCheck
-                                    class="size-3.5 text-(--ds-green)"
-                                    :stroke-width="2"
-                                    aria-hidden="true"
-                                />
-                                {{ $t('Locks in') }}
-                                <span class="font-ui-mono tabular-nums">{{
-                                    countdown
-                                }}</span>
-                                <button
-                                    type="button"
-                                    class="ml-1 flex size-7 cursor-pointer items-center justify-center rounded-md text-(--ds-text-muted) hover:bg-white/[0.06] hover:text-(--ds-text)"
-                                    :title="$t('Lock now')"
-                                    :aria-label="$t('Lock now')"
-                                    @click="lockConsole"
-                                >
-                                    <Lock
-                                        class="size-3.5"
-                                        :stroke-width="1.75"
-                                    />
-                                </button>
-                            </span>
                             <button
                                 type="button"
-                                class="flex size-7 cursor-pointer items-center justify-center rounded-md text-(--ds-text-muted) hover:bg-white/[0.06] hover:text-(--ds-text)"
-                                :class="{
-                                    'ml-auto': !(hasPlan && consoleOpen),
-                                }"
-                                :aria-label="$t('Close console')"
-                                @click="consoleSheet = false"
+                                class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-fg-muted hover:bg-surface-hover hover:text-fg-primary"
+                                :aria-label="
+                                    $t('Remove :domain', { domain: other })
+                                "
+                                @click="removeOther(other)"
                             >
-                                <X
-                                    class="mi-close size-4"
-                                    :stroke-width="1.75"
-                                />
+                                <X class="size-3.5" :stroke-width="2" />
                             </button>
-                        </header>
-
-                        <div
-                            v-if="!hasPlan"
-                            class="flex grow flex-col items-center justify-center gap-5 px-6 py-14 text-center"
+                        </li>
+                    </ul>
+                    <div class="flex gap-2">
+                        <Input
+                            id="new-other-domain"
+                            v-model="newOther"
+                            :placeholder="$t('www.example.com')"
+                            autocomplete="off"
+                            spellcheck="false"
+                            class="font-ui-mono"
+                            @keydown.enter.prevent="addOther"
+                        />
+                        <AppButton
+                            size="sm"
+                            class="shrink-0"
+                            :disabled="!newOther.trim()"
+                            @click="addOther"
                         >
-                            <div class="flex max-w-md flex-col gap-1.5">
-                                <h2 class="text-base font-semibold">
-                                    {{
-                                        ' ' +
-                                        $t('The console needs a plan') +
-                                        ' '
-                                    }}
-                                </h2>
-                                <p class="text-[13px]/5 text-(--ds-text-muted)">
-                                    {{
-                                        $t(
-                                            ':displayName keeps running as it is. Choose a plan to run commands in it again.',
-                                            { displayName },
-                                        ) + ' '
-                                    }}
-                                </p>
-                            </div>
-                            <Link
-                                v-if="upgrade"
-                                :href="upgrade.href"
-                                class="ds-raised-button text-[13px]!"
-                                >{{ $t('Choose a plan') }}</Link
-                            >
-                        </div>
-
-                        <div
-                            v-else-if="
-                                !consoleLock.twoFactorEnabled || !consoleOpen
-                            "
-                            class="flex grow flex-col items-center justify-center gap-5 px-6 py-14 text-center"
-                        >
-                            <span
-                                class="ds-icon-chip size-12! rounded-xl!"
-                                aria-hidden="true"
-                            >
-                                <ShieldCheck class="size-5" :stroke-width="2" />
-                            </span>
-                            <template v-if="!consoleLock.twoFactorEnabled">
-                                <div class="flex max-w-md flex-col gap-1.5">
-                                    <h2 class="text-base font-semibold">
-                                        {{
-                                            ' ' +
-                                            $t(
-                                                'The console needs two-factor authentication',
-                                            ) +
-                                            ' '
-                                        }}
-                                    </h2>
-                                    <p
-                                        class="text-[13px]/5 text-(--ds-text-muted)"
-                                    >
-                                        {{
-                                            ' ' +
-                                            $t(
-                                                'It runs commands on a real machine, so a password alone isn’t enough. Turn on two-factor for your account, then come back to unlock it.',
-                                            ) +
-                                            ' '
-                                        }}
-                                    </p>
-                                </div>
-                                <AppButton
-                                    variant="primary"
-                                    size="sm"
-                                    :href="securityEdit()"
-                                >
-                                    {{ ' ' + $t('Set up two-factor') + ' ' }}
-                                </AppButton>
-                            </template>
-                            <form
-                                v-else
-                                class="flex flex-col items-center gap-4"
-                                @submit.prevent="unlock"
-                            >
-                                <div class="flex max-w-md flex-col gap-1.5">
-                                    <h2 class="text-base font-semibold">
-                                        {{ $t('Unlock the console') }}
-                                    </h2>
-                                    <p
-                                        class="text-[13px]/5 text-(--ds-text-muted)"
-                                    >
-                                        {{
-                                            ' ' +
-                                            $t(
-                                                'Enter the 6-digit code from your authenticator app. The console stays unlocked for :minutes minutes on this device.',
-                                                {
-                                                    minutes: String(
-                                                        consoleLock.minutes ??
-                                                            '',
-                                                    ),
-                                                },
-                                            ) +
-                                            ' '
-                                        }}
-                                    </p>
-                                </div>
-                                <InputOTP
-                                    v-model="unlockCode"
-                                    :maxlength="6"
-                                    :disabled="unlocking"
-                                    autofocus
-                                    @complete="unlock"
-                                >
-                                    <InputOTPGroup>
-                                        <InputOTPSlot
-                                            v-for="index in 6"
-                                            :key="index"
-                                            :index="index - 1"
-                                        />
-                                    </InputOTPGroup>
-                                </InputOTP>
-                                <InputError
-                                    :message="unlockError ?? undefined"
-                                />
-                                <SubmitButton
-                                    :label="$t('Unlock')"
-                                    busy-label="Checking…"
-                                    :processing="unlocking"
-                                    :disabled="unlockCode.length !== 6"
-                                />
-                            </form>
-                        </div>
-
-                        <template v-else>
-                            <div
-                                ref="consoleBox"
-                                class="min-h-0 grow overflow-auto px-5 pt-4 pb-2 font-ui-mono text-[12.5px]/5.5"
-                                role="log"
-                                :aria-label="$t('Command output')"
-                            >
-                                <p class="mb-3 text-(--ds-text-faint)">
-                                    #
-                                    {{
-                                        $t(
-                                            'One-off commands with sh -c, up to a minute each, no interactive input. Each one is recorded with your name.',
-                                        )
-                                    }}
-                                </p>
-                                <p
-                                    v-if="!service.container"
-                                    class="text-(--ds-text-faint)"
-                                >
-                                    {{
-                                        ' ' +
-                                        $t(
-                                            'Commands run inside containers, and this service isn’t one.',
-                                        ) +
-                                        ' '
-                                    }}
-                                </p>
-                                <p
-                                    v-else-if="transcript.length === 0"
-                                    class="text-(--ds-text-faint)"
-                                >
-                                    {{ ' ' + $t('Nothing run yet. Try') }}
-                                    <span class="text-(--ds-text-secondary)">{{
-                                        $t('ls -la')
-                                    }}</span>
-                                    {{ $t('or') }}
-                                    <span class="text-(--ds-text-secondary)">{{
-                                        $t('env')
-                                    }}</span
-                                    >.
-                                </p>
-                                <div
-                                    v-for="job in transcript"
-                                    :key="job.id"
-                                    class="mb-3 flex flex-col gap-0.5"
-                                >
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-(--ds-blue)">$</span>
-                                        <span class="text-(--ds-text)">{{
-                                            job.command
-                                        }}</span>
-                                        <JobStatusBadge
-                                            v-if="job.state !== 'succeeded'"
-                                            :state="job.state"
-                                            class="ml-auto scale-90"
-                                        />
-                                        <span
-                                            v-else-if="
-                                                job.result?.exit_code !==
-                                                undefined
-                                            "
-                                            class="ml-auto text-[11px]"
-                                            :class="
-                                                job.result.exit_code === 0
-                                                    ? 'text-(--ds-text-faint)'
-                                                    : 'text-(--ds-red)'
-                                            "
-                                        >
-                                            {{
-                                                ' ' +
-                                                $t('exit :exit_code', {
-                                                    exit_code: String(
-                                                        job.result.exit_code ??
-                                                            '',
-                                                    ),
-                                                })
-                                            }}
-                                        </span>
-                                    </div>
-                                    <div
-                                        v-for="(line, i) in output(job)"
-                                        :key="i"
-                                        class="break-words whitespace-pre-wrap text-(--ds-text-secondary)"
-                                    >
-                                        {{ line }}
-                                    </div>
-                                    <p v-if="job.error" class="text-(--ds-red)">
-                                        {{
-                                            jobReason(
-                                                job.error,
-                                                $t('That didn’t finish.'),
-                                                false,
-                                            )
-                                        }}
-                                    </p>
-                                </div>
-                            </div>
-                            <form
-                                class="flex shrink-0 items-center gap-2 border-t border-white/[0.06] px-5 py-3 font-ui-mono text-[13px]/5"
-                                @submit.prevent="run"
-                            >
-                                <span
-                                    class="text-(--ds-green)"
-                                    aria-hidden="true"
-                                    >$</span
-                                >
-                                <span class="sr-only">{{ $t('Command') }}</span>
-                                <input
-                                    ref="consoleInput"
-                                    v-model="command"
-                                    type="text"
-                                    autocomplete="off"
-                                    spellcheck="false"
-                                    :disabled="
-                                        !canControl || !service.container
-                                    "
-                                    :placeholder="
-                                        $t('e.g. redis-cli INFO memory')
-                                    "
-                                    class="h-6 min-w-0 grow bg-transparent text-(--ds-text) caret-(--ds-text) outline-none placeholder:text-(--ds-text-faint)"
-                                    @keydown.up.prevent="recall(1)"
-                                    @keydown.down.prevent="recall(-1)"
-                                />
-                                <LoaderCircle
-                                    v-if="busy !== null"
-                                    class="size-3.5 animate-spin text-(--ds-text-faint)"
-                                    :stroke-width="2"
-                                    aria-hidden="true"
-                                />
-                                <span
-                                    v-else
-                                    class="text-[11px] text-(--ds-text-faint)"
-                                    >{{ $t('Enter to run') }}</span
-                                >
-                            </form>
-                            <InputError
-                                v-if="commandError"
-                                class="px-5 pb-3"
-                                :message="commandError"
-                            />
-                        </template>
-                    </section>
+                            {{ $t('Add') }}
+                        </AppButton>
+                    </div>
+                    <InputError :message="otherError ?? undefined" />
+                    <p class="text-xs text-fg-faint">
+                        {{
+                            $t(
+                                'The app answers on these too, each with its own certificate. Point each one’s DNS at this machine.',
+                            )
+                        }}
+                    </p>
                 </div>
-            </Transition>
-        </Teleport>
-    </WorkspacePage>
+                <label
+                    v-if="app.mentions.length && movingAway"
+                    class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-fg-secondary select-none"
+                >
+                    <TickBox v-model="moveSettings" class="mt-0.5" />
+                    <span
+                        >{{ $t('Also update') }}
+                        <span class="font-ui-mono text-fg-primary">{{
+                            app.mentions.join(', ')
+                        }}</span>
+                        {{ $t('to the new domain.') }}</span
+                    >
+                </label>
+                <InputError :message="moveError ?? undefined" />
+                <div class="flex justify-end gap-2">
+                    <AppButton size="sm" @click="moving = false">
+                        {{ $t('Cancel') }}
+                    </AppButton>
+                    <SubmitButton
+                        :label="
+                            !app.domains.length
+                                ? $t('Add domain')
+                                : movingAway
+                                  ? $t('Change domain')
+                                  : $t('Save')
+                        "
+                        busy-label="Starting…"
+                        :processing="moveBusy"
+                        :disabled="
+                            !newDomain.trim() ||
+                            (!domainsChanged && !newOther.trim())
+                        "
+                    />
+                </div>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="renaming">
+        <DialogContent
+            class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
+        >
+            <DialogHeader>
+                <DialogTitle>{{ $t('Edit service') }}</DialogTitle>
+                <DialogDescription>
+                    {{
+                        $t(
+                            'A name and icon to show in ServerOS, so it’s clear what this is. Nothing changes on the machine. It was found as',
+                        )
+                    }}
+                    <span class="font-ui-mono text-fg-primary">{{
+                        service.app ?? service.name
+                    }}</span
+                    >.
+                </DialogDescription>
+            </DialogHeader>
+            <form
+                class="flex min-w-0 flex-col gap-4"
+                @submit.prevent="saveLabel(newLabel.trim() || null)"
+            >
+                <div class="grid gap-2">
+                    <label for="service-label" class="text-[13px]/5">{{
+                        $t('Name')
+                    }}</label>
+                    <Input
+                        id="service-label"
+                        v-model="newLabel"
+                        maxlength="60"
+                        autocomplete="off"
+                        :placeholder="service.app ?? service.name"
+                    />
+                    <InputError :message="renameError ?? undefined" />
+                </div>
+                <ImageUploadField
+                    field="icon"
+                    max-size="2 MB"
+                    :label="$t('Icon')"
+                    :image-url="service.icon ?? null"
+                    :fallback="displayName.charAt(0).toUpperCase()"
+                    :upload-url="serviceIconUrl"
+                    :remove-url="serviceIconUrl"
+                />
+                <div class="flex items-center justify-between gap-2">
+                    <AppButton
+                        v-if="service.label"
+                        size="sm"
+                        variant="quiet"
+                        :disabled="renameBusy"
+                        @click="saveLabel(null)"
+                    >
+                        {{ $t('Use original name') }}
+                    </AppButton>
+                    <span v-else />
+                    <div class="flex gap-2">
+                        <AppButton size="sm" @click="renaming = false">
+                            {{ $t('Cancel') }}
+                        </AppButton>
+                        <SubmitButton
+                            :label="$t('Save')"
+                            busy-label="Saving…"
+                            :processing="renameBusy"
+                        />
+                    </div>
+                </div>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="rollbackOpen">
+        <DialogContent
+            class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
+        >
+            <DialogHeader>
+                <DialogTitle>
+                    {{
+                        $t('Roll :service back to :value?', {
+                            service: String(app?.service ?? ''),
+                            value: String(
+                                rollingBack?.commit.slice(0, 7) ?? '',
+                            ),
+                        })
+                    }}
+                </DialogTitle>
+                <DialogDescription>
+                    {{
+                        $t(
+                            'The version from :value starts again and takes over its address. The newer one stops, and you can roll forward to it later.',
+                            {
+                                value: rollingBack?.deployedAt
+                                    ? new Date(
+                                          rollingBack.deployedAt,
+                                      ).toLocaleString()
+                                    : 'before',
+                            },
+                        )
+                    }}
+                </DialogDescription>
+            </DialogHeader>
+            <form class="flex flex-col gap-4" @submit.prevent="rollback">
+                <div
+                    class="ds-segments self-start"
+                    role="group"
+                    :aria-label="$t('What to roll back')"
+                >
+                    <button
+                        type="button"
+                        class="cursor-pointer"
+                        :aria-pressed="!rollbackData"
+                        @click="rollbackData = false"
+                    >
+                        {{ $t('Code only') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                        :aria-pressed="rollbackData"
+                        :disabled="!rollingBack?.data"
+                        @click="rollbackData = true"
+                    >
+                        {{ $t('Code and data') }}
+                    </button>
+                </div>
+                <p class="text-[13px]/5 text-fg-secondary">
+                    <template v-if="rollbackData && rollingBack?.dataAt">
+                        {{
+                            $t(
+                                'Its data goes back to the snapshot from :value, just before the next deploy. Anything written since is replaced. A snapshot is taken first, so you can undo it from Backups.',
+                                {
+                                    value: new Date(
+                                        rollingBack.dataAt,
+                                    ).toLocaleString(),
+                                },
+                            )
+                        }}
+                    </template>
+                    <template v-else-if="rollingBack?.data">
+                        {{
+                            $t(
+                                'Its data stays as it is now. Choose Code and data if the newer version changed it, with a migration say.',
+                            )
+                        }}
+                    </template>
+                    <template v-else>
+                        {{
+                            $t(
+                                'There’s no snapshot of its data from then, so only the code goes back. Restore a backup for the data.',
+                            )
+                        }}
+                    </template>
+                </p>
+                <div class="grid gap-2">
+                    <label for="rollback-confirm" class="text-[13px]/5">
+                        {{ $t('Type') }}
+                        <span class="font-ui-mono text-fg-primary">{{
+                            app?.service
+                        }}</span>
+                        {{ $t('to confirm.') }}
+                    </label>
+                    <Input
+                        id="rollback-confirm"
+                        v-model="rollbackConfirm"
+                        autocomplete="off"
+                        spellcheck="false"
+                        class="font-ui-mono"
+                    />
+                </div>
+                <InputError :message="rollbackError ?? undefined" />
+                <div class="flex justify-end gap-2">
+                    <AppButton size="sm" @click="rollbackOpen = false">
+                        {{ $t('Cancel') }}
+                    </AppButton>
+                    <DangerButton
+                        :label="$t('Roll back')"
+                        busy-label="Starting…"
+                        :processing="rollbackBusy"
+                        :disabled="
+                            !rollbackBusy && rollbackConfirm !== app?.service
+                        "
+                    />
+                </div>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="repairing">
+        <DialogContent
+            class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
+        >
+            <DialogHeader>
+                <DialogTitle>{{
+                    $t('Repair :name?', { name: service.name })
+                }}</DialogTitle>
+                <DialogDescription>
+                    {{
+                        $t(
+                            'ServerOS recreates the container with the same name, image, settings, ports and data, without the Wings files, and starts it. It will also come back after a reboot. If it won’t start, the old one is put back.',
+                        )
+                    }}
+                </DialogDescription>
+            </DialogHeader>
+            <div class="flex justify-end gap-2">
+                <AppButton size="sm" @click="repairing = false">
+                    {{ $t('Cancel') }}
+                </AppButton>
+                <AppButton variant="primary" size="sm" @click="repair">
+                    {{ $t('Repair') }}
+                </AppButton>
+            </div>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="removing">
+        <DialogContent
+            class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
+        >
+            <DialogHeader>
+                <DialogTitle>{{
+                    $t('Remove :name?', { name: service.name })
+                }}</DialogTitle>
+                <DialogDescription v-if="!service.container">
+                    {{
+                        $t(
+                            'It stops, won’t start again at boot, and its unit file is deleted if it was made on this machine. A service installed by a package keeps its files: uninstall the package to remove it completely. Files and data it uses are never touched.',
+                        )
+                    }}
+                </DialogDescription>
+                <DialogDescription v-else-if="removeAdopted">
+                    {{
+                        $t(
+                            'You adopted this one, so only its container stops and is deleted. :value Its volumes are kept unless you choose otherwise, and folders it uses on the machine are never touched.',
+                            {
+                                value: service.details?.compose_project
+                                    ? $t(
+                                          'Nothing else in the :compose_project project is touched.',
+                                          {
+                                              compose_project: String(
+                                                  service.details
+                                                      .compose_project,
+                                              ),
+                                          },
+                                      )
+                                    : '',
+                            },
+                        )
+                    }}
+                </DialogDescription>
+                <DialogDescription v-else>
+                    {{
+                        $t(
+                            'Its containers stop and are deleted. :value Data in volumes is kept unless you choose otherwise.',
+                            {
+                                value: service.details?.compose_project
+                                    ? $t(
+                                          'Everything in the :compose_project project goes with it.',
+                                          {
+                                              compose_project: String(
+                                                  service.details
+                                                      .compose_project,
+                                              ),
+                                          },
+                                      )
+                                    : '',
+                            },
+                        )
+                    }}
+                </DialogDescription>
+            </DialogHeader>
+            <form class="flex flex-col gap-4" @submit.prevent="remove">
+                <div class="grid gap-2">
+                    <label for="remove-confirm" class="text-[13px]/5">
+                        {{ $t('Type') }}
+                        <span class="font-ui-mono text-fg-primary">{{
+                            service.name
+                        }}</span>
+                        {{ $t('to confirm.') }}
+                    </label>
+                    <Input
+                        id="remove-confirm"
+                        v-model="removeConfirm"
+                        autocomplete="off"
+                        spellcheck="false"
+                        class="font-ui-mono"
+                    />
+                </div>
+                <p v-if="!managed" class="text-[13px]/5 text-fg-muted">
+                    {{
+                        $t(
+                            'ServerOS doesn’t control it yet, so it adopts it first, then removes it.',
+                        )
+                    }}
+                </p>
+                <label
+                    v-if="service.container"
+                    class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-fg-secondary select-none"
+                >
+                    <TickBox v-model="removeData" class="mt-0.5" />
+                    <span>{{
+                        $t(
+                            'Also delete its data (volumes). This can’t be undone.',
+                        )
+                    }}</span>
+                </label>
+                <label
+                    v-if="removeAdopted && removeData"
+                    class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-fg-secondary select-none"
+                >
+                    <TickBox v-model="removeDataSure" class="mt-0.5" />
+                    <span>{{
+                        $t(
+                            'ServerOS didn’t create this service. Delete its Docker volumes anyway.',
+                        )
+                    }}</span>
+                </label>
+                <InputError :message="removeError ?? undefined" />
+                <div class="flex justify-end gap-2">
+                    <AppButton size="sm" @click="removing = false">
+                        {{ $t('Cancel') }}
+                    </AppButton>
+                    <DangerButton
+                        :label="$t('Remove service')"
+                        busy-label="Removing…"
+                        :processing="removeBusy"
+                        :disabled="
+                            !removeBusy &&
+                            (removeConfirm !== service.name ||
+                                (removeAdopted &&
+                                    removeData &&
+                                    !removeDataSure))
+                        "
+                        :error="removeError"
+                    />
+                </div>
+            </form>
+        </DialogContent>
+    </Dialog>
 </template>
