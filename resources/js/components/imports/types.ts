@@ -8,7 +8,27 @@ export type ImportSummary = {
     errorField: string | null;
     version: string | null;
     machine: number | null;
+    cleared: boolean;
+    moving: boolean;
     readAt: string | null;
+    switch: {
+        state:
+            | 'preparing'
+            | 'adopting'
+            | 'checking'
+            | 'switching'
+            | 'settling'
+            | 'switched'
+            | 'failed'
+            | 'reverting'
+            | 'reverted';
+        note: string | null;
+        at: string | null;
+        // Stuck partway: Switch back, or Switch domains again, takes it over.
+        stale: boolean;
+        // Switched back, with apps still on Dokploy's network: Switch back again takes them off.
+        joined: boolean;
+    } | null;
     createdAt: string | null;
 };
 
@@ -39,6 +59,20 @@ export type ImportPreview = {
     domains: number;
     databases: number;
     warnings: string[];
+};
+
+export type ImportData = {
+    state: 'adopting' | 'copying' | 'copied' | 'failed' | 'skipped';
+    note: string | null;
+    at: string | null;
+};
+
+export type ImportMove = {
+    state: 'deploying' | 'done' | 'failed';
+    service: string | null;
+    error: string | null;
+    project: string | null;
+    data: ImportData | null;
 };
 
 export type ImportSetup = {
