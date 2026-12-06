@@ -5,6 +5,7 @@ namespace App\Support\Integrations\OpenBao;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\PinnedAddress;
 use App\Support\Integrations\ProviderClient;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -27,7 +28,22 @@ final class OpenBaoClient extends ProviderClient
         private readonly string $address,
         #[\SensitiveParameter] private readonly string $token = '',
         private readonly ?string $namespace = null,
+        private readonly int $wrapTtl = 0,
+        private readonly bool $quick = false,
     ) {}
+
+    /** How long a deploy waits for OpenBao, in seconds, once, before it's refused: see quick(). */
+    public const int QUICK_TIMEOUT = 5;
+
+    /**
+     * The same client, asking once with a short timeout. For a deploy being
+     * sent: an OpenBao that takes the connection and never answers then
+     * holds the request for seconds, not the minute three tries can take.
+     */
+    public function quick(): self
+    {
+        return new self($this->address, $this->token, $this->namespace, $this->wrapTtl, true);
+    }
 
     /** The address as it's kept, from what was typed (a /v1 on the end is dropped). */
     public static function normalise(?string $url): ?string
@@ -64,7 +80,7 @@ final class OpenBaoClient extends ProviderClient
      */
     public function login(string $roleId, #[\SensitiveParameter] string $secretId, string $path = 'approle'): array
     {
-        $bare = new self($this->address, '', $this->namespace);
+        $bare = new self($this->address, '', $this->namespace, 0, $this->quick);
         try {
             $auth = $bare->post('auth/'.$path.'/login', ['role_id' => $roleId, 'secret_id' => $secretId])['auth'] ?? null;
         } catch (IntegrationFailed $e) {
@@ -142,7 +158,43 @@ final class OpenBaoClient extends ProviderClient
 
     public function withToken(#[\SensitiveParameter] string $token): self
     {
-        return new self($this->address, $token, $this->namespace);
+        return new self($this->address, $token, $this->namespace, 0, $this->quick);
+    }
+
+    /**
+     * Reads a secret wrapped: OpenBao keeps the answer and gives a
+     * single-use token for it that runs out after $ttl seconds, so the
+     * values never come here. Whoever unwraps the token gets them, once.
+     * Also says when it runs out, in Unix seconds (wrap_info's creation_time
+     * plus its ttl), or null when OpenBao didn't say.
+     *
+     * @param  string  $path  the API path, like secret/data/shop
+     * @return array{token: string, expires_at: int|null}
+     *
+     * @throws IntegrationFailed
+     */
+    public function wrapped(string $path, int $ttl): array
+    {
+        $answer = (new self($this->address, $this->token, $this->namespace, max(1, $ttl), $this->quick))->get($path);
+        $info = $answer['wrap_info'] ?? null;
+        $token = is_array($info) ? ($info['token'] ?? null) : null;
+        // A proxy that drops X-Vault-Wrap-TTL gets the plain secret here instead: it's refused, never kept, logged or put in the message.
+        if (! is_string($token) || $token === '') {
+            throw new IntegrationFailed($this->t('OpenBao answered without a one-time token for the secret. Check nothing between ServerOS and OpenBao drops the X-Vault-Wrap-TTL header.'), IntegrationFailed::UNAVAILABLE);
+        }
+        $created = $info['creation_time'] ?? null;
+        $lasts = $info['ttl'] ?? null;
+        $expires = null;
+        if (is_string($created) && is_int($lasts) && $lasts > 0) {
+            try {
+                // RFC 3339, with up to nine digits of a second: only whole seconds are needed.
+                $expires = CarbonImmutable::parse(preg_replace('/(\.\d{6})\d+/', '$1', $created) ?? $created)->getTimestamp() + $lasts;
+            } catch (Throwable) {
+                $expires = null;
+            }
+        }
+
+        return ['token' => $token, 'expires_at' => $expires];
     }
 
     protected function baseUrl(): string
@@ -161,6 +213,7 @@ final class OpenBaoClient extends ProviderClient
             'User-Agent' => 'ServerOS',
             'X-Vault-Token' => $this->token,
             'X-Vault-Namespace' => (string) $this->namespace,
+            'X-Vault-Wrap-TTL' => $this->wrapTtl > 0 ? (string) $this->wrapTtl : '',
         ], fn (string $value) => $value !== '');
     }
 
@@ -187,7 +240,11 @@ final class OpenBaoClient extends ProviderClient
 
     protected function request(): PendingRequest
     {
-        return parent::request()->withOptions(PinnedAddress::options($this->address));
+        $request = parent::request()->withOptions(PinnedAddress::options($this->address));
+
+        return $this->quick
+            ? $request->timeout(self::QUICK_TIMEOUT)->connectTimeout(self::QUICK_TIMEOUT)->retry(1, 0, throw: false)
+            : $request;
     }
 
     // A certificate problem is kept to be said in words, and not tried again: it won't fix itself in a second.
