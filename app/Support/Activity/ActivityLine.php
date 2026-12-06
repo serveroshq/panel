@@ -250,6 +250,9 @@ final class ActivityLine
                 : $set('cleared the machine for the import from'),
             'import.read' => $set(($meta['source'] ?? null) === 'file' ? 'read the import again from the Dokploy export' : 'read the import again from Dokploy at'),
             'import.delete' => $set('discarded the import from', null, 'warn'),
+            'import.move' => $set('started moving the services from'),
+            'import.service' => $set('started moving', isset($meta['as']) ? $t('from Dokploy, as :name in :project', ['name' => $meta['as'], 'project' => $meta['project'] ?? '']) : null),
+            'import.failed' => $set('couldn’t move', $t('from Dokploy'), 'bad'),
             'tag.create' => $set('created the tag'),
             'tag.update' => isset($meta['from'])
                 ? $set('renamed a tag to', $t('(was :name)', ['name' => $meta['from']]))

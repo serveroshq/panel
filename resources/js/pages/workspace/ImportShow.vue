@@ -12,6 +12,7 @@ import FilterPills from '@/components/dash/FilterPills.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import DokployReadAgainDialog from '@/components/imports/DokployReadAgainDialog.vue';
 import type {
+    ImportMove,
     ImportNote,
     ImportPreview,
     ImportRow,
@@ -34,6 +35,7 @@ const props = defineProps<{
     workspace: Workspace;
     summary: ImportSummary;
     preview: ImportPreview | null;
+    moves?: Record<string, ImportMove>;
     machines: { id: number; name: string }[];
 }>();
 
@@ -58,21 +60,41 @@ const importArgs = computed(() => ({
     import: props.summary.id,
 }));
 
-// Reading runs in the background: look again until it's done.
+const moves = computed(() => props.moves ?? {});
+// A move queued or running (before any service is deploying, or between
+// runs), or a service still deploying.
+const moving = computed(
+    () =>
+        props.summary.moving ||
+        Object.values(moves.value).some((move) => move.state === 'deploying'),
+);
+// What Move would start: ready services not moving or moved already.
+const movable = computed(
+    () =>
+        (props.preview?.rows ?? []).filter(
+            (row) =>
+                row.state === 'ready' &&
+                !['deploying', 'done'].includes(
+                    moves.value[row.key]?.state ?? '',
+                ),
+        ).length,
+);
+
+// Reading and moving run in the background: look again until they're done.
 let timer: ReturnType<typeof setTimeout> | null = null;
 function poll(): void {
     if (timer) clearTimeout(timer);
-    if (props.summary.status !== 'reading') return;
+    if (props.summary.status !== 'reading' && !moving.value) return;
     timer = setTimeout(
         () =>
             router.reload({
-                only: ['summary', 'preview'],
+                only: ['summary', 'preview', 'moves'],
                 onFinish: poll,
             }),
-        2000,
+        2500,
     );
 }
-watch(() => props.summary.status, poll, { immediate: true });
+watch(() => [props.summary.status, moving.value], poll, { immediate: true });
 onBeforeUnmount(() => timer && clearTimeout(timer));
 
 type Filter = 'all' | ImportRow['state'];
@@ -150,21 +172,35 @@ const summaryLine = computed(() => {
     });
 });
 
-// Rows that need something start open, so what to do is in view.
+// Rows that need something open as they come to need it (a move that failed
+// or has something to say included), so what to do is in view; rows opened
+// or closed by hand stay so.
 const open = ref<Set<string>>(new Set());
+const attended = new Set<string>();
+const hasNotes = (row: ImportRow): boolean =>
+    row.notes.length > 0 || Boolean(moves.value[row.key]?.error);
 watch(
-    () => props.preview,
-    (preview) =>
-        (open.value = new Set(
-            (preview?.rows ?? [])
-                .filter((row) => row.state !== 'ready' && row.notes.length)
-                .map((row) => row.key),
-        )),
+    () =>
+        (props.preview?.rows ?? [])
+            .filter(
+                (row) =>
+                    (row.state !== 'ready' && row.notes.length) ||
+                    Boolean(moves.value[row.key]?.error),
+            )
+            .map((row) => row.key),
+    (keys) => {
+        const next = new Set(open.value);
+        for (const key of keys) {
+            if (!attended.has(key)) next.add(key);
+            attended.add(key);
+        }
+        open.value = next;
+    },
     { immediate: true },
 );
 
 function toggle(row: ImportRow): void {
-    if (!row.notes.length) return;
+    if (!hasNotes(row)) return;
     const next = new Set(open.value);
     if (next.has(row.key)) next.delete(row.key);
     else next.add(row.key);
@@ -186,6 +222,40 @@ function moveTo(machine: number): void {
                 toast.error(
                     Object.values(errors)[0] ?? trans('Couldn’t change it.'),
                 ),
+        },
+    );
+}
+
+const moveLook: Record<ImportMove['state'], { label: string; dot: string }> = {
+    deploying: { label: 'Moving', dot: 'bg-status-deploying' },
+    done: { label: 'Moved', dot: 'bg-status-live' },
+    failed: { label: 'Couldn’t move', dot: 'bg-status-down' },
+};
+
+const confirmingMove = ref(false);
+const moveBusy = ref(false);
+const machineName = computed(
+    () =>
+        props.machines.find((m) => m.id === props.summary.machine)?.name ?? '',
+);
+
+function move(): void {
+    router.post(
+        onWorkspace(importRoutes.move(importArgs.value)).url,
+        {},
+        {
+            preserveScroll: true,
+            onStart: () => (moveBusy.value = true),
+            // The page comes back saying it's moving, and looks again until it's over.
+            onSuccess: () => {
+                confirmingMove.value = false;
+                toast.success(trans('Moving started.'));
+            },
+            onError: (errors) =>
+                toast.error(
+                    Object.values(errors)[0] ?? trans('Couldn’t start moving.'),
+                ),
+            onFinish: () => (moveBusy.value = false),
         },
     );
 }
@@ -221,6 +291,7 @@ function discard(): void {
                     )
                 "
                 :label="$t('Read again')"
+                class="max-sm:hidden"
                 data-test="import-read-again"
                 @click="readingAgain = true"
             />
@@ -243,6 +314,26 @@ function discard(): void {
                 <template v-if="summary.version">
                     · {{ $t('Dokploy :version', { version: summary.version }) }}
                 </template>
+                <!-- On a phone the header has room for Discard only. -->
+                <template
+                    v-if="
+                        summary.status !== 'reading' &&
+                        !(
+                            summary.status === 'failed' &&
+                            summary.errorField === 'url'
+                        )
+                    "
+                >
+                    <span class="sm:hidden"> · </span>
+                    <button
+                        type="button"
+                        class="font-medium text-fg-primary underline underline-offset-2 sm:hidden"
+                        data-test="import-read-again-phone"
+                        @click="readingAgain = true"
+                    >
+                        {{ $t('Read again') }}
+                    </button>
+                </template>
             </p>
             <p
                 v-if="summary.status === 'ready' && preview"
@@ -252,7 +343,18 @@ function discard(): void {
                 {{ summaryLine }}
             </p>
             <p
-                v-if="summary.status === 'ready' && summary.error"
+                v-if="
+                    summary.status === 'ready' &&
+                    summary.error &&
+                    summary.errorField === 'move'
+                "
+                class="max-w-prose text-[13px]/5 text-status-down"
+                data-test="import-move-error"
+            >
+                {{ $t('Moving stopped. :error', { error: summary.error }) }}
+            </p>
+            <p
+                v-else-if="summary.status === 'ready' && summary.error"
                 class="max-w-prose text-[13px]/5 text-status-down"
                 data-test="import-read-error"
             >
@@ -306,6 +408,26 @@ function discard(): void {
             />
         </div>
 
+        <div
+            v-else-if="summary.cleared"
+            class="flex flex-col items-start gap-3 px-5 py-8"
+            data-test="import-cleared"
+        >
+            <p class="max-w-prose text-[13px]/5 text-fg-secondary">
+                {{
+                    $t(
+                        'What it read was cleared after :days days, since it holds every app’s secrets. Read it again, then move the rest.',
+                        { days: '30' },
+                    )
+                }}
+            </p>
+            <DashButton
+                variant="primary"
+                :label="$t('Read again')"
+                @click="readingAgain = true"
+            />
+        </div>
+
         <template v-else-if="preview">
             <div
                 class="flex flex-col gap-3 border-b-[0.5px] border-edge-tabs px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
@@ -313,22 +435,46 @@ function discard(): void {
                 <p class="max-w-prose text-[13px]/5 text-fg-secondary">
                     {{
                         $t(
-                            'This is what would move. Moving apps, their data and their domains comes next; for now nothing on your machines changes.',
+                            'Move puts each ready service on the machine next to Dokploy, without its domains, so Dokploy keeps serving. Databases start empty: their data moves in a later step.',
                         )
                     }}
                 </p>
-                <label class="flex shrink-0 items-center gap-2">
-                    <span class="text-[13px]/5 text-fg-muted">{{
-                        $t('Move to')
-                    }}</span>
-                    <SelectMenu
-                        :model-value="summary.machine ?? 0"
-                        class="ds-raised-button h-8 w-52 text-[13px]"
-                        :options="machineOptions"
-                        :aria-label="$t('Move to')"
-                        @update:model-value="moveTo"
+                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                    <label class="flex shrink-0 items-center gap-2">
+                        <span class="text-[13px]/5 text-fg-muted">{{
+                            $t('Move to')
+                        }}</span>
+                        <SelectMenu
+                            :model-value="summary.machine ?? 0"
+                            class="ds-raised-button h-8 w-52 text-[13px]"
+                            :options="machineOptions"
+                            :aria-label="$t('Move to')"
+                            :disabled="Object.keys(moves).length > 0"
+                            @update:model-value="moveTo"
+                        />
+                    </label>
+                    <DashButton
+                        v-if="
+                            summary.status === 'ready' &&
+                            preview &&
+                            (movable > 0 || !Object.keys(moves).length)
+                        "
+                        variant="primary"
+                        icon="upload-fill"
+                        :label="
+                            movable === 1
+                                ? $t('Move 1 service')
+                                : $t('Move :count services', {
+                                      count: String(movable),
+                                  })
+                        "
+                        :disabled="
+                            !movable || !summary.machine || summary.moving
+                        "
+                        data-test="move-import"
+                        @click="confirmingMove = true"
                     />
-                </label>
+                </div>
             </div>
 
             <div
@@ -354,16 +500,16 @@ function discard(): void {
                     <DashTh icon="layers-fill" :width="220" first>{{
                         $t('Service')
                     }}</DashTh>
-                    <DashTh icon="projects-fill" :width="180">{{
+                    <DashTh icon="projects-fill" :width="150">{{
                         $t('Project')
                     }}</DashTh>
-                    <DashTh icon="branch-fill" :width="220">{{
+                    <DashTh icon="branch-fill" :width="190">{{
                         $t('From')
                     }}</DashTh>
                     <DashTh icon="package-fill" :width="160">{{
                         $t('Becomes')
                     }}</DashTh>
-                    <DashTh icon="globe-fill" :width="180">{{
+                    <DashTh icon="globe-fill" :width="170">{{
                         $t('Domains')
                     }}</DashTh>
                     <DashTh icon="list-checks" fill class="border-r-0!">{{
@@ -373,10 +519,10 @@ function discard(): void {
 
                 <template v-for="row in rows" :key="row.key">
                     <DashTr
-                        :clickable="row.notes.length > 0"
+                        :clickable="hasNotes(row)"
                         :data-state="row.state"
                         :aria-expanded="
-                            row.notes.length ? open.has(row.key) : undefined
+                            hasNotes(row) ? open.has(row.key) : undefined
                         "
                         @click="toggle(row)"
                     >
@@ -404,7 +550,7 @@ function discard(): void {
                         <DashTd>
                             <span
                                 v-if="row.from"
-                                class="block max-w-[220px] truncate text-[12.5px]/5 text-fg-secondary"
+                                class="block max-w-[170px] truncate text-[12.5px]/5 text-fg-secondary"
                                 :title="row.from"
                                 >{{ row.from }}</span
                             >
@@ -416,7 +562,7 @@ function discard(): void {
                         </DashTd>
                         <DashTd>
                             <span class="font-ui-mono text-[12.5px]/5">{{
-                                row.target
+                                moves[row.key]?.service ?? row.target
                             }}</span>
                         </DashTd>
                         <DashTd>
@@ -440,10 +586,21 @@ function discard(): void {
                             >
                                 <span
                                     class="size-1.5 shrink-0 rounded-full"
-                                    :class="stateLook[row.state].dot"
+                                    :class="
+                                        moves[row.key]
+                                            ? moveLook[moves[row.key].state].dot
+                                            : stateLook[row.state].dot
+                                    "
                                     aria-hidden="true"
                                 />
-                                {{ $t(stateLook[row.state].label) }}
+                                {{
+                                    $t(
+                                        moves[row.key]
+                                            ? moveLook[moves[row.key].state]
+                                                  .label
+                                            : stateLook[row.state].label,
+                                    )
+                                }}
                                 <span
                                     v-if="row.notes.length"
                                     class="font-normal text-fg-muted"
@@ -467,6 +624,18 @@ function discard(): void {
                             <ul
                                 class="sticky left-5 flex w-[min(65ch,calc(100vw-2.5rem))] flex-col gap-1"
                             >
+                                <li
+                                    v-if="moves[row.key]?.error"
+                                    class="text-[12.5px]/5 text-pretty"
+                                    :class="
+                                        moves[row.key].state === 'failed'
+                                            ? 'text-status-down'
+                                            : 'text-status-pending'
+                                    "
+                                    data-test="move-error"
+                                >
+                                    {{ moves[row.key].error }}
+                                </li>
                                 <li
                                     v-for="(note, i) in row.notes"
                                     :key="i"
@@ -510,6 +679,41 @@ function discard(): void {
         </template>
     </div>
 
+    <Dialog v-model:open="confirmingMove">
+        <DialogContent
+            class="workspace-panel ds-modal gap-0 p-0 font-ui text-foreground sm:max-w-md"
+        >
+            <div class="flex flex-col gap-4 p-5">
+                <div class="flex flex-col gap-1">
+                    <DialogTitle class="text-base/6 font-semibold">{{
+                        $t('Move to :machine?', { machine: machineName })
+                    }}</DialogTitle>
+                    <DialogDescription
+                        class="text-[13px]/5 text-pretty text-(--ds-text-muted)"
+                    >
+                        {{
+                            $t(
+                                'ServerOS makes the projects and deploys each ready service next to Dokploy, with its env but not its domains. Dokploy keeps serving, and nothing in Dokploy changes. Databases start empty: their data moves in a later step.',
+                            )
+                        }}
+                    </DialogDescription>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <DashButton
+                        :label="$t('Cancel')"
+                        @click="confirmingMove = false"
+                    />
+                    <DashButton
+                        variant="primary"
+                        :label="$t('Move')"
+                        :disabled="moveBusy"
+                        data-test="confirm-move"
+                        @click="move"
+                    />
+                </div>
+            </div>
+        </DialogContent>
+    </Dialog>
     <DokployReadAgainDialog
         v-model:open="readingAgain"
         :workspace-slug="workspace.slug"

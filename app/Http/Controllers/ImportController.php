@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\MoveImport;
 use App\Models\Activity;
 use App\Models\Import;
 use App\Models\Machine;
@@ -9,6 +10,7 @@ use App\Models\Workspace;
 use App\Support\Audit\Audited;
 use App\Support\Imports\Dokploy\DokployApi;
 use App\Support\Imports\Dokploy\DokployBundle;
+use App\Support\Imports\Dokploy\DokployMove;
 use App\Support\Imports\Imports;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,6 +86,7 @@ class ImportController extends Controller
             'workspace' => $workspace->toPageProps(),
             'summary' => Imports::present($import),
             'preview' => fn () => Imports::preview($import),
+            'moves' => fn () => Imports::moves($import),
             'machines' => $workspace->machines()->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Machine $machine) => ['id' => $machine->id, 'name' => $machine->name])->values(),
         ]);
@@ -99,6 +102,10 @@ class ImportController extends Controller
         ]);
         if ($import->status === Import::READING) {
             throw ValidationException::withMessages(['machine' => __('Wait until it’s read, then change it.')]);
+        }
+        // What's moved is on that machine: the rest has to go there too.
+        if ($import->items()->whereNotNull('service')->exists() && ($data['machine'] ?? null) !== $import->machine_id) {
+            throw ValidationException::withMessages(['machine' => __('Services have moved to this machine already, so the rest move there too.')]);
         }
 
         $import->forceFill(['machine_id' => $data['machine'] ?? null])->save();
@@ -144,6 +151,37 @@ class ImportController extends Controller
         }
         Imports::readAgain($import, $credentials);
         Activity::record($workspace, 'import.read', $import->label, meta: ['source' => $import->source]);
+
+        return back();
+    }
+
+    #[Audited]
+    public function move(Request $request, Workspace $workspace, Import $import): RedirectResponse
+    {
+        $this->owned($workspace, $import);
+        Gate::authorize('manageSettings', $workspace);
+        // It deploys onto a machine, which takes what deploying does.
+        Gate::authorize('manageMachines', $workspace);
+        if ($import->status !== Import::READY) {
+            throw ValidationException::withMessages(['import' => __('Wait until it’s read, then move it.')]);
+        }
+        if (Imports::cleared($import)) {
+            throw ValidationException::withMessages(['import' => Imports::clearedMessage()]);
+        }
+        if ($import->machine === null) {
+            throw ValidationException::withMessages(['machine' => __('Choose the machine to move it to first.')]);
+        }
+        try {
+            DokployMove::assertOwnMachine($import, $import->machine);
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages(['machine' => $e->getMessage()]);
+        }
+
+        // On the page it's the person's own Compose file going onto their own machine.
+        if (! MoveImport::start($import, $request->user(), compose: true)) {
+            throw ValidationException::withMessages(['import' => __('It’s already moving. Move it again once that’s done.')]);
+        }
+        Activity::record($workspace, 'import.move', $import->label, $import->machine);
 
         return back();
     }
