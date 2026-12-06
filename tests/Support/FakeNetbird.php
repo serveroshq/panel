@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * A small stand-in for NetBird's API (/api, Authorization: Token), so tests
- * never call a real management server. It keeps peers and setup keys,
- * records every call and can fail the next call to a path.
+ * never call a real management server. It keeps peers, records every call
+ * and can fail the next call to a path.
  */
 final class FakeNetbird
 {
@@ -17,9 +17,6 @@ final class FakeNetbird
 
     /** @var array<string, array<string, mixed>> by id */
     public array $peers = [];
-
-    /** @var array<string, array{id: string, key: string, revoked: bool, expires_in: int}> */
-    public array $keys = [];
 
     /** @var list<array{method: string, host: string, path: string, body: array<string, mixed>, query: array<string, string>, auth: string}> */
     public array $calls = [];

@@ -3,6 +3,7 @@
 namespace App\Support\Integrations\Netbird;
 
 use App\Models\Integration;
+use App\Support\Edition;
 use App\Support\Integrations\Capability;
 use App\Support\Integrations\ConnectedAccount;
 use App\Support\Integrations\ConnectField;
@@ -11,8 +12,7 @@ use App\Support\Integrations\PinnedAddress;
 use App\Support\Integrations\Provider;
 
 /**
- * NetBird, on NetBird Cloud or a self-hosted management server. PR 1 lists
- * the account's peers; joining and leaving come with the setup keys.
+ * NetBird, on NetBird Cloud or a self-hosted management server.
  */
 final class NetbirdProvider extends Provider
 {
@@ -42,7 +42,9 @@ final class NetbirdProvider extends Provider
                 key: 'url',
                 label: self::t('Management URL'),
                 secret: false,
-                help: self::t('NetBird Cloud uses https://api.netbird.io. A self-hosted server uses the address you open it at. A private address needs MONITORS_ALLOW_PRIVATE=true on this ServerOS.'),
+                help: Edition::selfHosted()
+                    ? self::t('NetBird Cloud uses https://api.netbird.io. A self-hosted server uses the address you open it at. A private address needs MONITORS_ALLOW_PRIVATE=true on this ServerOS.')
+                    : self::t('NetBird Cloud uses https://api.netbird.io. A self-hosted server uses the address you open it at.'),
                 placeholder: NetbirdClient::URL,
                 rules: ['nullable', 'string', 'max:200'],
                 value: NetbirdClient::URL,

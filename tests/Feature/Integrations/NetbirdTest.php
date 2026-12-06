@@ -141,7 +141,6 @@ test('account page lists peers and matches machines by peer address, connection 
         ->and($peers['db-host']['linkedBy'])->toBe(NetbirdPeer::CONNECTION)
         ->and($peers['cache-1']['machine']['id'])->toBe($byHostname->id)
         ->and($peers['cache-1']['linkedBy'])->toBe(NetbirdPeer::HOSTNAME)
-        ->and($props['machines'])->toBe([])
         ->and($props['error'])->toBeNull()
         ->and($account->fresh()->meta['peers'])->toBe(3);
 });
@@ -221,19 +220,28 @@ test('a connection IP shared with an address-linked peer never links another mac
         ->and(NetbirdPeer::query()->where('machine_id', $other->id)->exists())->toBeFalse();
 });
 
-test('a link made by a change survives a refresh', function () {
+test('a refresh that finds the same links does not write them again', function () {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
-    $machine = netbirdMachine($workspace, 'web-1', ['facts' => ['hostname' => 'web-1', 'interfaces' => []]]);
-    $peer = $this->netbird->device('web-1', '100.64.0.11');
-
-    app(NetbirdDevices::class)->sync($account);
-    NetbirdPeer::query()->where('peer_id', $peer)->update(['machine_id' => $machine->id, 'linked_by' => NetbirdPeer::JOINED]);
+    $machine = netbirdMachine($workspace, 'web-1', ['facts' => ['hostname' => 'web-1', 'interfaces' => [['name' => 'eth0', 'addresses' => ['100.64.0.11/32']]]]]);
+    $this->netbird->device('web-1', '100.64.0.11');
 
     app(NetbirdDevices::class)->sync($account);
 
-    expect(NetbirdPeer::query()->where('peer_id', $peer)->value('machine_id'))->toBe($machine->id)
-        ->and(NetbirdPeer::query()->where('peer_id', $peer)->value('linked_by'))->toBe(NetbirdPeer::JOINED);
+    $dirty = [];
+    NetbirdPeer::updating(function (NetbirdPeer $peer) use (&$dirty): void {
+        $dirty = [...$dirty, ...array_keys($peer->getDirty())];
+    });
+
+    try {
+        app(NetbirdDevices::class)->sync($account);
+    } finally {
+        NetbirdPeer::flushEventListeners();
+    }
+
+    expect(NetbirdPeer::query()->sole()->machine_id)->toBe($machine->id)
+        ->and($dirty)->not->toContain('machine_id')
+        ->and($dirty)->not->toContain('linked_by');
 });
 
 test('a reply that is not a JSON peer list is an error and keeps the peers already synced', function () {

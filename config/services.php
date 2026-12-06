@@ -123,11 +123,6 @@ return [
         'key_minutes' => (int) env('TAILSCALE_KEY_MINUTES', 15),
     ],
 
-    // The image "Add to network" runs on a machine.
-    'netbird' => [
-        'image' => env('NETBIRD_IMAGE', 'netbirdio/netbird:latest'),
-    ],
-
     // Published storage prices in US dollars, for the cost estimate on a backup bucket.
     'backblaze' => [
         'price_per_tb_month' => (float) env('BACKBLAZE_PRICE_PER_TB_MONTH', 6.95),

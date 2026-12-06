@@ -4,7 +4,6 @@ namespace App\Support\Integrations\Netbird;
 
 use App\Models\Integration;
 use App\Models\Machine;
-use App\Models\NetbirdChange;
 use App\Models\NetbirdPeer;
 use App\Support\Integrations\IntegrationFailed;
 use Carbon\CarbonImmutable;
@@ -14,10 +13,9 @@ use Throwable;
 
 /**
  * A NetBird account's peers as last seen, and which of them are the
- * workspace's machines: a peer a change put there, then every peer whose
- * NetBird address is on a machine's interface, then every peer whose
- * connection IP is the machine's public IP, then every peer with the
- * machine's hostname. A match has to be the only one.
+ * workspace's machines: every peer whose NetBird address is on a machine's
+ * interface, then every peer whose connection IP is the machine's public IP,
+ * then every peer with the machine's hostname. A match has to be the only one.
  */
 final class NetbirdDevices
 {
@@ -92,20 +90,8 @@ final class NetbirdDevices
         $rows = NetbirdPeer::query()->where('integration_id', $integration->id)->get();
         $machines = $integration->workspace->machines()->get(['id', 'workspace_id', 'name', 'ip_address', 'facts']);
 
-        // Work out every match this code made again on each refresh, so a
-        // peer that only matched by a shared connection IP on an earlier sync
-        // hands the machine back. A link a change made stays.
-        $auto = [NetbirdPeer::ADDRESS, NetbirdPeer::CONNECTION, NetbirdPeer::HOSTNAME];
-        foreach ($rows as $row) {
-            if ($row->machine_id === null) {
-                continue;
-            }
-            if (in_array($row->linked_by, $auto, true) || ! $machines->contains('id', $row->machine_id)) {
-                $row->forceFill(['machine_id' => null, 'linked_by' => null])->save();
-            }
-        }
-
-        $free = $machines->reject(fn (Machine $machine) => $rows->contains(fn (NetbirdPeer $row) => $row->machine_id === $machine->id))->values();
+        $free = $machines->values();
+        $matched = [];
 
         // A public IP that more than one peer connects from says nothing about
         // which of them is a machine behind it, so no peer that shares one is
@@ -125,7 +111,7 @@ final class NetbirdDevices
         foreach ([NetbirdPeer::ADDRESS => self::byAddress(...), NetbirdPeer::CONNECTION => $byOwnConnection, NetbirdPeer::HOSTNAME => self::byHostname(...)] as $how => $test) {
             $pairs = [];
             $claims = [];
-            foreach ($rows->whereNull('machine_id') as $row) {
+            foreach ($rows->reject(fn (NetbirdPeer $row) => isset($matched[$row->id])) as $row) {
                 foreach ($free as $machine) {
                     if ($test($row, $machine)) {
                         $pairs[$row->id][] = $machine->id;
@@ -138,18 +124,19 @@ final class NetbirdDevices
                 if (count($machineIds) !== 1 || $claims[$machineIds[0]] !== 1) {
                     continue;
                 }
-                $rows->firstWhere('id', $rowId)?->forceFill(['machine_id' => $machineIds[0], 'linked_by' => $how])->save();
+                $matched[$rowId] = ['machine_id' => $machineIds[0], 'linked_by' => $how];
                 $free = $free->reject(fn (Machine $machine) => $machine->id === $machineIds[0])->values();
             }
         }
-    }
 
-    /** The machine's peer on any of the workspace's NetBird accounts. */
-    public static function of(Machine $machine): ?NetbirdPeer
-    {
-        return NetbirdPeer::query()->where('machine_id', $machine->id)
-            ->whereHas('integration', fn ($query) => $query->where('workspace_id', $machine->workspace_id)->where('provider', 'netbird'))
-            ->with('integration')->latest('id')->first();
+        // Only save the rows whose link changed, so a refresh that finds the
+        // same links never clears one on its way to setting it again.
+        foreach ($rows as $row) {
+            $link = $matched[$row->id] ?? ['machine_id' => null, 'linked_by' => null];
+            if ($row->machine_id !== $link['machine_id'] || $row->linked_by !== $link['linked_by']) {
+                $row->forceFill($link)->save();
+            }
+        }
     }
 
     /** @return array<string, mixed> */
@@ -171,8 +158,7 @@ final class NetbirdDevices
     }
 
     /**
-     * The account page's peer list: every peer, which are machines, and the
-     * machines that could still join.
+     * The account page's peer list: every peer and which are machines.
      *
      * @return array<string, mixed>
      */
@@ -189,11 +175,6 @@ final class NetbirdDevices
             $error = __('The peer list couldn’t be loaded. Try again in a minute.');
             $rows = $this->rows($integration);
         }
-        $changes = NetbirdChange::query()->where('integration_id', $integration->id)
-            ->where('state', NetbirdChange::RUNNING)
-            ->with('machine:id,name')->latest('id')->get()->unique('machine_id');
-        $on = [...$rows->pluck('machine_id')->filter()->all(), ...$changes->pluck('machine_id')->all()];
-        $machines = $integration->workspace->machines()->orderBy('name')->get();
 
         return [
             'peers' => array_values($rows->map(fn (NetbirdPeer $row) => [
@@ -203,20 +184,6 @@ final class NetbirdDevices
                     'name' => $row->machine->name,
                     'href' => '/machines/'.$row->machine->id,
                 ],
-            ])->all()),
-            'machines' => array_values($machines->reject(fn (Machine $machine) => in_array($machine->id, $on, true))->map(fn (Machine $machine) => [
-                'id' => $machine->id,
-                'name' => $machine->name,
-                'provider' => $machine->provider,
-            ])->all()),
-            'changes' => array_values($changes->map(fn (NetbirdChange $change) => [
-                'id' => $change->id,
-                'kind' => $change->kind,
-                'state' => $change->state,
-                'step' => $change->step,
-                'manual' => $change->manual,
-                'error' => $change->error,
-                'machine' => ['id' => $change->machine->id, 'name' => $change->machine->name],
             ])->all()),
             'error' => $error,
         ];

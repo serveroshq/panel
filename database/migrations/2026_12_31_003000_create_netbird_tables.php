@@ -32,36 +32,10 @@ return new class extends Migration
             $table->unique(['integration_id', 'peer_id']);
             $table->index('machine_id');
         });
-
-        Schema::create('netbird_changes', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('integration_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
-            $table->string('kind', 20);
-            $table->string('state', 20)->default('running');
-            $table->string('step', 20);
-            $table->boolean('manual')->default(false);
-            $table->string('hostname', 63);
-            $table->string('peer_id', 64)->nullable();
-            $table->string('key_id', 64)->nullable();
-            $table->timestamp('key_expires_at')->nullable();
-            $table->uuid('job_id')->nullable();
-            $table->json('result')->nullable();
-            $table->text('error')->nullable();
-            $table->unsignedInteger('checks')->default(0);
-            $table->timestamp('step_started_at')->nullable();
-            $table->timestamp('finished_at')->nullable();
-            $table->timestamps();
-
-            $table->index('machine_id');
-            $table->index(['integration_id', 'state']);
-        });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('netbird_changes');
         Schema::dropIfExists('netbird_peers');
     }
 };

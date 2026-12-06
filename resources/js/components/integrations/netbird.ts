@@ -9,24 +9,12 @@ export type NetbirdPeer = {
     version: string | null;
     online: boolean;
     lastSeen: string | null;
-    linkedBy: 'joined' | 'address' | 'connection' | 'hostname' | null;
-};
-
-export type NetbirdChange = {
-    id: number;
-    kind: 'join' | 'leave';
-    state: 'running' | 'done' | 'failed';
-    step: string;
-    manual: boolean;
-    error: string | null;
-    machine: { id: number; name: string };
+    linkedBy: 'address' | 'connection' | 'hostname' | null;
 };
 
 export type NetbirdAccount = {
     peers: (NetbirdPeer & {
         machine: { id: number; name: string; href: string } | null;
     })[];
-    machines: { id: number; name: string; provider: string | null }[];
-    changes: NetbirdChange[];
     error: string | null;
 };

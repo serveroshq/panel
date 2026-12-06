@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property list<string>|null $groups
  * @property string|null $connection_ip
  * @property bool|null $connected whether NetBird says it's connected
- * @property string|null $linked_by joined, address, connection or hostname
+ * @property string|null $linked_by address, connection or hostname
  * @property CarbonImmutable|null $created_at_peer
  * @property CarbonImmutable|null $last_seen_at
  * @property CarbonImmutable|null $synced_at
@@ -34,8 +34,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class NetbirdPeer extends Model
 {
-    public const string JOINED = 'joined';
-
     public const string ADDRESS = 'address';
 
     public const string CONNECTION = 'connection';
