@@ -8,7 +8,48 @@ export type ImportSummary = {
     errorField: string | null;
     version: string | null;
     machine: number | null;
+    cleared: boolean;
+    moving: boolean;
     readAt: string | null;
+    switch: {
+        state:
+            | 'preparing'
+            | 'adopting'
+            | 'checking'
+            | 'switching'
+            | 'settling'
+            | 'switched'
+            | 'failed'
+            | 'reverting'
+            | 'reverted';
+        note: string | null;
+        at: string | null;
+        // Stuck partway: Switch back, or Switch domains again, takes it over.
+        stale: boolean;
+        // Switched back, with apps still on Dokploy's network: Switch back again takes them off.
+        joined: boolean;
+    } | null;
+    // Ports 80 and 443, from Dokploy's Traefik to ServerOS's proxy.
+    handoff: {
+        state:
+            | 'checking'
+            | 'freeing'
+            | 'routing'
+            | 'verifying'
+            | 'handed'
+            | 'failed'
+            | 'restoring'
+            | 'awaiting'
+            | 'restored';
+        note: string | null;
+        at: string | null;
+        // Stuck partway: Hand over ports, or Hand back, takes it over.
+        stale: boolean;
+        // Handed back, with apps that didn't get back on Dokploy's network: Hand back again puts them back.
+        rejoin: boolean;
+        // Handed back, with apps on their way back onto Dokploy's network.
+        rejoining: boolean;
+    } | null;
     createdAt: string | null;
 };
 
@@ -39,6 +80,20 @@ export type ImportPreview = {
     domains: number;
     databases: number;
     warnings: string[];
+};
+
+export type ImportData = {
+    state: 'adopting' | 'copying' | 'copied' | 'failed' | 'skipped';
+    note: string | null;
+    at: string | null;
+};
+
+export type ImportMove = {
+    state: 'deploying' | 'done' | 'failed';
+    service: string | null;
+    error: string | null;
+    project: string | null;
+    data: ImportData | null;
 };
 
 export type ImportSetup = {
