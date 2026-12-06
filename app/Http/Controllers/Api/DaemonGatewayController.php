@@ -24,6 +24,8 @@ use App\Support\Files\FileJobs;
 use App\Support\Fixes\FixRunner;
 use App\Support\Health\JobAlerts;
 use App\Support\Images\ImageUpdates;
+use App\Support\Imports\Dokploy\DokployData;
+use App\Support\Imports\Imports;
 use App\Support\Integrations\GitLab\GitLabHooks;
 use App\Support\Integrations\Sentry\SentryReleases;
 use App\Support\Integrations\Slack\SlackChat;
@@ -62,7 +64,7 @@ class DaemonGatewayController extends Controller
 
     private const FINISHED_JOB_STATES = ['succeeded', 'failed', 'cancelled', 'timed_out', 'refused'];
 
-    private const RESCAN_AFTER = ['deploy', 'rollback', 'service_remove', 'service_repair', 'service_action', 'service_clone', 'adopt', 'image_update', 'docker_prune', 'docker_install'];
+    private const RESCAN_AFTER = ['deploy', 'rollback', 'service_remove', 'service_repair', 'service_action', 'service_clone', 'adopt', 'unadopt', 'image_update', 'docker_prune', 'docker_install'];
 
     private function authorised(Request $request): bool
     {
@@ -651,9 +653,13 @@ class DaemonGatewayController extends Controller
             if ($job->kind === 'deploy') {
                 app(ProjectLinks::class)->deployFinished($job);
                 app(ProjectData::class)->deployFinished($job);
+                Imports::jobFinished($job);
             }
             if ($job->kind === 'service_exec') {
                 app(ProjectData::class)->jobFinished($job);
+            }
+            if (in_array($job->kind, ['service_exec', 'adopt', 'unadopt'], true)) {
+                app(DokployData::class)->jobFinished($job);
             }
             PointCloudflareDomains::afterJob($job);
             app(SentryReleases::class)->jobFinished($job);
