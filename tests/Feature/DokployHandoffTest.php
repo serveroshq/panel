@@ -739,6 +739,22 @@ test('Traefik’s answer, coming through the daemon’s gateway, moves the hando
     expect($import->fresh()->handoff_state)->toBe('freeing');
 });
 
+test('a job’s word moves the handoff on even when something later in the same report is refused', function () {
+    [$workspace, $machine, $import] = dokployHandoffImport();
+    $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/handoff");
+
+    // The machine doesn't send a report again that the panel refused, and the job is saved as done already: the step that
+    // follows it has to go now, or it never does and the handoff stalls until the watchdog hands back.
+    $this->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', [
+        'envelopes' => [
+            ['v' => 1, 'kind' => 'job_update', 'payload' => ['job_id' => $import->fresh()->handoff_job_id, 'state' => 'succeeded', 'log' => ['http:', dokployRouters(), 'tcp:', '[]', 'udp:', '[]', 'services:', dokployServices(), 'resolvers:', 'resolver letsencrypt', 'resolver letsencrypt http'], 'result' => ['exit_code' => 0]]],
+            ['v' => 1, 'kind' => 'inventory', 'payload' => ['services' => 'not a list']],
+        ],
+    ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertUnprocessable();
+
+    expect($import->fresh()->handoff_state)->toBe('freeing');
+});
+
 test('a request to Traefik that fails fails the check, so Traefik isn’t stopped', function () {
     $dir = sys_get_temp_dir().'/routers-'.Str::random(8);
     mkdir("{$dir}/bin", 0777, true);
