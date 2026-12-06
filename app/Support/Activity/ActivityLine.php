@@ -112,6 +112,7 @@ final class ActivityLine
             'machine.ssh_access.failed' => $set('didn’t get SSH access', null, 'bad'),
             'machine.ssh_access.end' => $set('lost SSH access'),
             'machine.remove' => $set('removed the machine', null, 'bad'),
+            'machine.file' => $set('downloaded the machine file of'),
             'machine.readme_write' => $set('asked ServerOS to write the readme again for'),
             'machine.server_create' => $set('made the server', trim(implode(' ', array_filter([
                 isset($meta['provider']) ? $t('at :provider', ['provider' => (string) $meta['provider']]) : null,
