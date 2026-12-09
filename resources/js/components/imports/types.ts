@@ -11,6 +11,47 @@ export type ImportSummary = {
     cleared: boolean;
     moving: boolean;
     readAt: string | null;
+    switch: {
+        state:
+            | 'preparing'
+            | 'adopting'
+            | 'checking'
+            | 'switching'
+            | 'settling'
+            | 'switched'
+            | 'failed'
+            | 'reverting'
+            | 'reverted';
+        note: string | null;
+        at: string | null;
+        // Stuck partway: Switch back, or Switch domains again, takes it over.
+        stale: boolean;
+        // Switched back, with apps still on Dokploy's network: Switch back again takes them off.
+        joined: boolean;
+        // Apps leaving Dokploy's network after a switch back: the page looks again until they have, or one fails.
+        leaving: boolean;
+    } | null;
+    // Ports 80 and 443, from Dokploy's Traefik to ServerOS's proxy.
+    handoff: {
+        state:
+            | 'checking'
+            | 'freeing'
+            | 'routing'
+            | 'verifying'
+            | 'handed'
+            | 'failed'
+            | 'restoring'
+            | 'awaiting'
+            | 'restored';
+        note: string | null;
+        at: string | null;
+        // Stuck partway: Hand over ports, or Hand back, takes it over.
+        stale: boolean;
+        // Handed back, with apps that didn't get back on Dokploy's network: Hand back again puts them back.
+        rejoin: boolean;
+        // Handed back, with apps on their way back onto Dokploy's network.
+        rejoining: boolean;
+    } | null;
     createdAt: string | null;
 };
 

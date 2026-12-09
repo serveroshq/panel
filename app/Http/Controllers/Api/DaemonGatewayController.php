@@ -25,6 +25,8 @@ use App\Support\Fixes\FixRunner;
 use App\Support\Health\JobAlerts;
 use App\Support\Images\ImageUpdates;
 use App\Support\Imports\Dokploy\DokployData;
+use App\Support\Imports\Dokploy\DokployHandoff;
+use App\Support\Imports\Dokploy\DokploySwitch;
 use App\Support\Imports\Imports;
 use App\Support\Integrations\GitLab\GitLabHooks;
 use App\Support\Integrations\OpenBao\SecretReferences;
@@ -136,6 +138,8 @@ class DaemonGatewayController extends Controller
             $reported['pinned_version'] = $data['hello']['pinned_version'] ?? null;
         }
         ApplyMachinePolicy::dispatch($machine->id, $reported)->delay(now()->addSeconds(5));
+        // A Dokploy handoff's restore that waited for the machine goes out now it's back.
+        rescue(fn () => app(DokployHandoff::class)->machineBack($machine));
 
         return response()->json([
             'machine_id' => $machine->uid,
@@ -403,10 +407,10 @@ class DaemonGatewayController extends Controller
                         }
                     }
 
-                    if ($state === 'succeeded' && $job->kind === 'adopt' && is_string($job->service)) {
+                    if ($state === 'succeeded' && in_array($job->kind, ['adopt', 'unadopt'], true) && is_string($job->service)) {
                         $inventory = $changes['inventory'] ?? $machine->inventory;
                         if (is_array($inventory)) {
-                            $changes['inventory'] = $this->withAdopted($inventory, $job->service);
+                            $changes['inventory'] = $this->withAdopted($inventory, $job->service, $job->kind === 'adopt');
                         }
                     }
                     break;
@@ -428,6 +432,10 @@ class DaemonGatewayController extends Controller
             MachineReadmes::queue($machine);
         } elseif (isset($changes['inventory']) || isset($changes['facts'])) {
             MachineReadmes::changed($machine);
+        }
+        // A Dokploy handoff's step that's done leaves its container, which shows up here: it's removed.
+        if (isset($changes['inventory'])) {
+            rescue(fn () => app(DokployHandoff::class)->tidy($machine));
         }
 
         return response()->json(['ok' => true]);
@@ -496,11 +504,11 @@ class DaemonGatewayController extends Controller
      * @param  array<string, mixed>  $inventory
      * @return array<string, mixed>
      */
-    private function withAdopted(array $inventory, string $key): array
+    private function withAdopted(array $inventory, string $key, bool $managed = true): array
     {
-        $inventory['services'] = array_map(function ($service) use ($key) {
+        $inventory['services'] = array_map(function ($service) use ($key, $managed) {
             if (is_array($service) && ($service['key'] ?? null) === $key) {
-                $service['details'] = [...(is_array($service['details'] ?? null) ? $service['details'] : []), 'managed' => 'true'];
+                $service['details'] = [...(is_array($service['details'] ?? null) ? $service['details'] : []), 'managed' => $managed ? 'true' : 'false'];
             }
 
             return $service;
@@ -663,12 +671,20 @@ class DaemonGatewayController extends Controller
                 app(ProjectLinks::class)->deployFinished($job);
                 app(ProjectData::class)->deployFinished($job);
                 Imports::jobFinished($job);
+                app(DokploySwitch::class)->jobFinished($job);
             }
             if ($job->kind === 'service_exec') {
                 app(ProjectData::class)->jobFinished($job);
             }
             if (in_array($job->kind, ['service_exec', 'adopt', 'unadopt'], true)) {
                 app(DokployData::class)->jobFinished($job);
+            }
+            // A switch back may wait on a scan for Dokploy's Traefik.
+            if (in_array($job->kind, ['service_exec', 'adopt', 'unadopt', 'discover'], true)) {
+                app(DokploySwitch::class)->jobFinished($job);
+            }
+            if (in_array($job->kind, ['deploy', 'service_exec', 'site_options', 'adopt'], true)) {
+                app(DokployHandoff::class)->jobFinished($job);
             }
             PointCloudflareDomains::afterJob($job);
             app(SentryReleases::class)->jobFinished($job);
