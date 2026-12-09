@@ -684,16 +684,22 @@ class WorkflowEngine
         }
 
         $minutes = AgentSpec::minutes($rules['minutes'] ?? null);
+        // A daemon that can gives each run a fresh container that reaches only the hosts it's allowed.
+        $isolated = DaemonJobQueue::canRunIsolatedAgents($machine);
         try {
-            $job = AgentSpec::job($run->workflow->workspace, $run, $node['id'], $key, $rules);
+            $job = AgentSpec::job($run->workflow->workspace, $run, $node['id'], $key, $rules, $isolated);
         } catch (RuntimeException $e) {
             return ['state' => 'failed', 'message' => $e->getMessage()];
         }
         $agent = AgentSpec::AGENTS[(string) (($rules['agent'] ?? '') ?: 'claude')];
 
-        $result = $this->sent($run, $node, fn () => $this->queue->queue($machine, $user, 'service_exec', $job, $key, $minutes * 60 + 60),
-            "{$agent} is working in {$service['name']} on {$machine->name}, for up to {$minutes} min");
-        $result['timeout'] = $minutes + 5;
+        // A fresh run clones the repository first, so it gets a few minutes more.
+        $result = $this->sent($run, $node, fn () => $this->queue->queue($machine, $user, $job['type'], $job, $key, $minutes * 60 + ($isolated ? 660 : 60)),
+            $isolated
+                ? "{$agent} is working in a fresh container on {$machine->name}, for up to {$minutes} min"
+                : "{$agent} is working in {$service['name']} on {$machine->name}, for up to {$minutes} min");
+        $result['timeout'] = $minutes + ($isolated ? 15 : 5);
+        $result['isolation'] = $isolated ? 'container' : 'shared';
 
         return $result;
     }
@@ -713,7 +719,7 @@ class WorkflowEngine
                 $this->log($run, $node['id'], 'info', mb_substr($line, 0, 300));
             }
         }
-        $kept = ['summary' => $outcome['summary'], 'pr' => $outcome['pr'], 'model' => $outcome['model']];
+        $kept = ['summary' => $outcome['summary'], 'pr' => $outcome['pr'], 'model' => $outcome['model'], 'blocked' => $outcome['blocked']];
         try {
             $shots = AgentShots::keep($run, $job);
             if ($shots !== []) {

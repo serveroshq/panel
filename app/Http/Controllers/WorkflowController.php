@@ -426,7 +426,7 @@ class WorkflowController extends Controller
                 }
             }
 
-            return [...$m, 'services' => array_map(function (array $s) use ($machine, $inventory) {
+            return [...$m, 'isolates' => $machine !== null && DaemonJobQueue::canRunIsolatedAgents($machine), 'services' => array_map(function (array $s) use ($machine, $inventory) {
                 $found = $inventory[$s['key']] ?? null;
                 $image = $found['image'] ?? $found['details']['image'] ?? null;
 

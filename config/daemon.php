@@ -16,6 +16,10 @@ return [
 
     'project_data_since' => env('DAEMON_PROJECT_DATA_SINCE', '0.1.1-pre.35'),
     'exec_env_since' => env('DAEMON_EXEC_ENV_SINCE', '0.1.1-pre.34'),
+    // Coding agent runs each in a fresh container of their own, reaching
+    // only the hosts they're allowed (the agent_run job). Older daemons run
+    // agents in the Coding agent's shared container, with service_exec.
+    'agent_run_since' => env('DAEMON_AGENT_RUN_SINCE', '0.1.1-pre.60'),
 
     'log_skip_since' => env('DAEMON_LOG_SKIP_SINCE', '0.1.1-pre.22'),
     'disk_usage_since' => env('DAEMON_DISK_USAGE_SINCE', '0.1.1-pre.19'),

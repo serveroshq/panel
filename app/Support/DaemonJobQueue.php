@@ -35,7 +35,7 @@ class DaemonJobQueue
 {
     public const DEPLOY_TIMEOUT_SECS = 1800;
 
-    public const array NEEDS_PLAN = ['deploy', 'release', 'rollback', 'scale', 'service_exec', 'service_clone', 'database_query'];
+    public const array NEEDS_PLAN = ['deploy', 'release', 'rollback', 'scale', 'service_exec', 'agent_run', 'service_clone', 'database_query'];
 
     private const array READS = ['database_query', 'service_logs', 'service_inspect', 'discover', 'file_list', 'file_read', 'package_updates', 'disk_usage', 'docker_resources', 'image_packages', 'repo_inspect'];
 
@@ -113,7 +113,7 @@ class DaemonJobQueue
         }
 
         return match ($kind) {
-            'service_exec' => 'The console needs a plan. Choose one in Billing to run commands again.',
+            'service_exec', 'agent_run' => 'The console needs a plan. Choose one in Billing to run commands again.',
             'database_query' => 'The Database tab needs a plan. Choose one in Billing to run queries again.',
             default => 'Deploys need a plan. Choose one in Billing to deploy again. Everything that’s already running keeps running.',
         };
@@ -279,7 +279,7 @@ class DaemonJobQueue
             'deploy', 'release' => 'service.deploy',
             'rollback' => 'service.rollback',
             'service_action' => in_array($job['action'] ?? null, ['start', 'stop', 'restart', 'reload'], true) ? 'service.'.$job['action'] : null,
-            'service_exec' => 'console.command',
+            'service_exec', 'agent_run' => 'console.command',
             // A query is audited by what it asked; a listing of tables isn't.
             'database_query' => $meta === [] ? null : 'console.command',
             'adopt' => 'service.adopt',
@@ -340,8 +340,12 @@ class DaemonJobQueue
         if ($kind === 'image_update' && is_string($found['details']['image'] ?? null)) {
             $meta['image'] = $found['details']['image'];
         }
-        if ($kind === 'service_exec') {
+        if ($kind === 'service_exec' || $kind === 'agent_run') {
             $meta['command'] = mb_substr((string) ($job['command'] ?? ''), 0, 500);
+        }
+        if ($kind === 'agent_run') {
+            $meta['isolated'] = true;
+            $meta['allowed'] = array_values(array_filter((array) ($job['allow_hosts'] ?? []), 'is_string'));
         }
         if ($kind === 'service_remove' && ($job['delete_data'] ?? false)) {
             $meta['deleted_data'] = true;
@@ -741,6 +745,12 @@ class DaemonJobQueue
     public static function canProjectData(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.project_data_since'));
+    }
+
+    /** Whether the daemon runs each coding agent run in a fresh container of its own (agent_run). */
+    public static function canRunIsolatedAgents(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.agent_run_since'));
     }
 
     public static function canExecEnv(Machine $machine): bool
