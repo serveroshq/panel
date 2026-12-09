@@ -11,6 +11,26 @@ export type ImportSummary = {
     cleared: boolean;
     moving: boolean;
     readAt: string | null;
+    switch: {
+        state:
+            | 'preparing'
+            | 'adopting'
+            | 'checking'
+            | 'switching'
+            | 'settling'
+            | 'switched'
+            | 'failed'
+            | 'reverting'
+            | 'reverted';
+        note: string | null;
+        at: string | null;
+        // Stuck partway: Switch back, or Switch domains again, takes it over.
+        stale: boolean;
+        // Switched back, with apps still on Dokploy's network: Switch back again takes them off.
+        joined: boolean;
+        // Apps leaving Dokploy's network after a switch back: the page looks again until they have, or one fails.
+        leaving: boolean;
+    } | null;
     createdAt: string | null;
 };
 

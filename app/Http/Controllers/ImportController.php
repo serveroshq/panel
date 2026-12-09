@@ -12,10 +12,12 @@ use App\Support\Imports\Dokploy\DokployApi;
 use App\Support\Imports\Dokploy\DokployBundle;
 use App\Support\Imports\Dokploy\DokployData;
 use App\Support\Imports\Dokploy\DokployMove;
+use App\Support\Imports\Dokploy\DokploySwitch;
 use App\Support\Imports\Imports;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -89,6 +91,19 @@ class ImportController extends Controller
             'preview' => fn () => Imports::preview($import),
             'moves' => fn () => Imports::moves($import),
             'canCopyData' => DokployData::enabled(),
+            // Whether Switch domains is on here: off, the page has no buttons for it.
+            'switches' => DokploySwitch::on(),
+            // Moved apps whose domains Switch domains would send to ServerOS, with the ones waiting for a copy of their data, which it says to copy first.
+            'switchable' => function () use ($import) {
+                if (! DokploySwitch::on() || $import->machine === null || $import->status !== Import::READY) {
+                    return 0;
+                }
+                $plan = app(DokploySwitch::class)->plan($import, $import->machine);
+
+                return count($plan['targets']) + count($plan['waiting']);
+            },
+            // Each moved app that stays on Dokploy when the domains switch, and why, or whose domains are on ServerOS.
+            'routes' => fn () => ! DokploySwitch::on() || $import->status !== Import::READY ? (object) [] : (object) app(DokploySwitch::class)->rows($import),
             'machines' => $workspace->machines()->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Machine $machine) => ['id' => $machine->id, 'name' => $machine->name])->values(),
         ]);
@@ -138,6 +153,10 @@ class ImportController extends Controller
         if ($import->status === Import::READING || Imports::reading($workspace)) {
             throw ValidationException::withMessages(['import' => __('An import is still being read. Wait for it to finish, then start another.')]);
         }
+        // What it read says which apps the routes in Traefik are for: not swapped while they're being written or taken out.
+        if (in_array($import->switch_state, DokploySwitch::BUSY, true)) {
+            throw ValidationException::withMessages(['import' => __('The domains are switching. Wait for it to finish, then read it again.')]);
+        }
 
         if ($import->source === 'api') {
             $url = DokployApi::normalise($import->label) ?? throw ValidationException::withMessages(['import' => __('ServerOS can’t read that address again. Import it again from the Projects page.')]);
@@ -151,7 +170,9 @@ class ImportController extends Controller
             }
             $credentials = ['bundle' => $contents, 'passphrase' => (string) $data['passphrase']];
         }
-        Imports::readAgain($import, $credentials);
+        if (Imports::readAgain($import, $credentials) === null) {
+            throw ValidationException::withMessages(['import' => __('The domains are switching. Wait for it to finish, then read it again.')]);
+        }
         Activity::record($workspace, 'import.read', $import->label, meta: ['source' => $import->source]);
 
         return back();
@@ -215,18 +236,53 @@ class ImportController extends Controller
     }
 
     #[Audited]
+    public function switchDomains(Request $request, Workspace $workspace, Import $import, DokploySwitch $switch): RedirectResponse
+    {
+        abort_unless(DokploySwitch::on(), 404);
+        $this->owned($workspace, $import);
+        Gate::authorize('manageSettings', $workspace);
+        // It runs on the machine, which takes what managing machines does.
+        Gate::authorize('manageMachines', $workspace);
+        $back = $request->boolean('back');
+
+        try {
+            $back ? $switch->back($import, $request->user()) : $switch->start($import, $request->user());
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages(['import' => $e->getMessage()]);
+        }
+        Activity::record($workspace, $back ? 'import.switch_back' : 'import.switch', $import->label, $import->machine);
+
+        return back();
+    }
+
+    #[Audited]
     public function destroy(Workspace $workspace, Import $import): RedirectResponse
     {
         $this->owned($workspace, $import);
         Gate::authorize('manageSettings', $workspace);
-        // Its items are what lets go of a Dokploy container a copy adopted: deleted, it would stay ServerOS's.
+        // Checked under the row's lock, so a switch or a copy can't start in between. Its routes in Traefik can only be taken
+        // out from here, and its items are what lets go of a Dokploy container a copy adopted: deleted, it would stay
+        // ServerOS's. So is it what lets go of Traefik after a switch back, and takes the apps off Dokploy's network.
         // Without its machine, there's nothing left to let go of.
-        if ($import->items()->where(fn ($q) => $q->whereIn('data_state', DokployData::BUSY)
-            ->when($import->machine_id !== null, fn ($q) => $q->orWhereNotNull('data_adopted')))->exists()) {
-            throw ValidationException::withMessages(['import' => __('Wait until its data has copied and ServerOS has let go of Dokploy’s database containers, then discard it.')]);
-        }
+        $discarded = DB::transaction(function () use ($import) {
+            $locked = Import::query()->whereKey($import->id)->lockForUpdate()->first();
+            if ($locked !== null && DokploySwitch::live($locked)) {
+                return false;
+            }
+            if ($locked !== null && $locked->items()->where(fn ($q) => $q->whereIn('data_state', DokployData::BUSY)
+                ->when($locked->machine_id !== null, fn ($q) => $q->orWhereNotNull('data_adopted')))->exists()) {
+                throw ValidationException::withMessages(['import' => __('Wait until its data has copied and ServerOS has let go of Dokploy’s database containers, then discard it.')]);
+            }
+            if ($locked !== null && ($why = DokploySwitch::unfinished($locked)) !== null) {
+                throw ValidationException::withMessages(['import' => $why]);
+            }
+            $locked?->delete();
 
-        $import->delete();
+            return true;
+        });
+        if (! $discarded) {
+            throw ValidationException::withMessages(['import' => __('Its domains are switched to ServerOS. Switch them back before discarding it.')]);
+        }
         Activity::record($workspace, 'import.delete', $import->label);
 
         return to_route('workspace.projects.index', $workspace);

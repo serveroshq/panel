@@ -37,6 +37,11 @@ const props = defineProps<{
     summary: ImportSummary;
     preview: ImportPreview | null;
     moves?: Record<string, ImportMove>;
+    // Whether Switch domains is on here: off, there are no buttons for it.
+    switches?: boolean;
+    switchable?: number;
+    // Moved apps that stay on Dokploy when the domains switch (and why), or whose domains are on ServerOS.
+    routes?: Record<string, { held: string | null; live: boolean }>;
     machines: { id: number; name: string }[];
     // Copy data is switched on here.
     canCopyData?: boolean;
@@ -64,17 +69,71 @@ const importArgs = computed(() => ({
 }));
 
 const moves = computed(() => props.moves ?? {});
+const SWITCHING = [
+    'preparing',
+    'adopting',
+    'checking',
+    'switching',
+    'settling',
+    'reverting',
+];
+// A switch stuck partway (its job ended without word) can be switched back or started again.
+const switchStuck = computed(() => !!props.summary.switch?.stale);
+// Switched back, with apps still on Dokploy's network: Switch back again takes them off.
+const switchJoined = computed(() => !!props.summary.switch?.joined);
+// Switched back, with apps leaving Dokploy's network now: one that fails shows, with Switch back, once it's over.
+const switchLeaving = computed(() => !!props.summary.switch?.leaving);
+const switching = computed(
+    () =>
+        SWITCHING.includes(props.summary.switch?.state ?? '') &&
+        !switchStuck.value,
+);
 // A move queued or running (before any service is deploying, or between
-// runs), a service still deploying, or a database's data being copied.
+// runs), a switch, apps leaving Dokploy's network after a switch back, a
+// service still deploying, or a database's data being copied.
 const moving = computed(
     () =>
         props.summary.moving ||
+        switching.value ||
+        switchLeaving.value ||
         Object.values(moves.value).some(
             (move) =>
                 move.state === 'deploying' ||
                 ['adopting', 'copying'].includes(move.data?.state ?? ''),
         ),
 );
+// With the domains on ServerOS (or maybe, after a switch back that didn't run), its databases take the writes.
+const switchedOver = computed(
+    () =>
+        props.summary.switch?.state === 'switched' ||
+        !!props.summary.switch?.at,
+);
+// Moved apps with a domain, which Switch domains sends to ServerOS.
+const switchable = computed(() => props.switchable ?? 0);
+const routes = computed(() => props.routes ?? {});
+const switchLook: Record<string, { label: string; tone: string }> = {
+    preparing: {
+        label: 'Getting the apps ready to switch',
+        tone: 'text-fg-muted',
+    },
+    adopting: { label: 'Switching the domains', tone: 'text-fg-muted' },
+    checking: {
+        label: 'Checking the apps and Traefik’s routes',
+        tone: 'text-fg-muted',
+    },
+    switching: { label: 'Switching the domains', tone: 'text-fg-muted' },
+    settling: { label: 'Checking what’s in Traefik', tone: 'text-fg-muted' },
+    switched: {
+        label: 'Domains switched to ServerOS',
+        tone: 'text-status-live',
+    },
+    failed: { label: 'The domains didn’t switch', tone: 'text-status-down' },
+    reverting: { label: 'Switching the domains back', tone: 'text-fg-muted' },
+    reverted: {
+        label: 'Dokploy serves the domains again',
+        tone: 'text-fg-muted',
+    },
+};
 // Databases that have moved, whose data Copy data copies.
 const DATABASE_KINDS = ['postgres', 'mysql', 'mariadb', 'mongo', 'redis'];
 const movedDatabases = computed(
@@ -105,7 +164,7 @@ function poll(): void {
     timer = setTimeout(
         () =>
             router.reload({
-                only: ['summary', 'preview', 'moves'],
+                only: ['summary', 'preview', 'moves', 'switchable', 'routes'],
                 onFinish: poll,
             }),
         2500,
@@ -197,7 +256,8 @@ const attended = new Set<string>();
 const hasNotes = (row: ImportRow): boolean =>
     row.notes.length > 0 ||
     Boolean(moves.value[row.key]?.error) ||
-    !!moves.value[row.key]?.data?.note;
+    !!moves.value[row.key]?.data?.note ||
+    !!routes.value[row.key]?.held;
 watch(
     () =>
         (props.preview?.rows ?? [])
@@ -260,6 +320,37 @@ const dataLook: Record<ImportData['state'], { label: string; tone: string }> = {
     skipped: { label: 'Not copied', tone: 'text-fg-muted' },
 };
 
+const confirmingSwitch = ref<'switch' | 'back' | null>(null);
+const switchBusy = ref(false);
+
+function switchDomains(): void {
+    const back = confirmingSwitch.value === 'back';
+    router.post(
+        onWorkspace(importRoutes.switch(importArgs.value)).url,
+        { back },
+        {
+            preserveScroll: true,
+            onStart: () => (switchBusy.value = true),
+            onSuccess: () => {
+                confirmingSwitch.value = null;
+                setTimeout(
+                    () =>
+                        router.reload({
+                            only: ['summary', 'moves', 'switchable', 'routes'],
+                            onFinish: poll,
+                        }),
+                    1500,
+                );
+            },
+            onError: (errors) =>
+                toast.error(
+                    Object.values(errors)[0] ?? trans('Couldn’t switch them.'),
+                ),
+            onFinish: () => (switchBusy.value = false),
+        },
+    );
+}
+
 const confirmingCopy = ref(false);
 const copyBusy = ref(false);
 
@@ -274,7 +365,11 @@ function copyData(): void {
                 confirmingCopy.value = false;
                 toast.success(trans('Copying started.'));
                 setTimeout(
-                    () => router.reload({ only: ['moves'], onFinish: poll }),
+                    () =>
+                        router.reload({
+                            only: ['moves', 'switchable', 'routes'],
+                            onFinish: poll,
+                        }),
                     1500,
                 );
             },
@@ -428,6 +523,35 @@ function discard(): void {
                     )
                 }}
             </p>
+            <div
+                v-if="summary.switch"
+                class="flex flex-col gap-0.5 pt-1"
+                data-test="switch-state"
+            >
+                <p
+                    class="text-[13px]/5 font-medium"
+                    :class="switchLook[summary.switch.state].tone"
+                >
+                    {{ $t(switchLook[summary.switch.state].label) }}
+                </p>
+                <p
+                    v-if="switchStuck"
+                    class="text-[12.5px]/5 text-status-down"
+                    data-test="switch-stuck"
+                >
+                    {{
+                        $t(
+                            'It stopped partway. Switch back, or switch the domains again.',
+                        )
+                    }}
+                </p>
+                <p
+                    v-if="summary.switch.note"
+                    class="max-w-prose text-[12.5px]/5 whitespace-pre-line text-fg-secondary"
+                >
+                    {{ summary.switch.note }}
+                </p>
+            </div>
         </div>
 
         <div
@@ -545,9 +669,36 @@ function discard(): void {
                         v-if="canCopyData && movedDatabases > 0"
                         icon="database-fill"
                         :label="$t('Copy data')"
-                        :disabled="moving"
+                        :disabled="moving || switchedOver || switchStuck"
                         data-test="copy-data"
                         @click="confirmingCopy = true"
+                    />
+                    <DashButton
+                        v-if="
+                            switches &&
+                            switchable > 0 &&
+                            summary.switch?.state !== 'switched'
+                        "
+                        icon="globe-fill"
+                        :label="$t('Switch domains')"
+                        :disabled="moving"
+                        data-test="switch-domains"
+                        @click="confirmingSwitch = 'switch'"
+                    />
+                    <DashButton
+                        v-if="
+                            switches &&
+                            summary.switch &&
+                            (switchStuck ||
+                                switchJoined ||
+                                ['switched', 'failed'].includes(
+                                    summary.switch.state,
+                                ))
+                        "
+                        :label="$t('Switch back')"
+                        :disabled="moving"
+                        data-test="switch-back"
+                        @click="confirmingSwitch = 'back'"
                     />
                 </div>
             </div>
@@ -704,6 +855,18 @@ function discard(): void {
                                         )
                                     }}</span
                                 >
+                                <span
+                                    v-if="routes[row.key]?.live"
+                                    class="font-normal text-status-live"
+                                    data-test="route-state"
+                                    >· {{ $t('Domains on ServerOS') }}</span
+                                >
+                                <span
+                                    v-else-if="routes[row.key]?.held"
+                                    class="font-normal text-fg-muted"
+                                    data-test="route-state"
+                                    >· {{ $t('Stays on Dokploy') }}</span
+                                >
                             </span>
                         </DashTd>
                     </DashTr>
@@ -736,6 +899,13 @@ function discard(): void {
                                     "
                                 >
                                     {{ moves[row.key].data!.note }}
+                                </li>
+                                <li
+                                    v-if="routes[row.key]?.held"
+                                    class="text-[12.5px]/5 text-pretty text-fg-secondary"
+                                    data-test="route-held"
+                                >
+                                    {{ routes[row.key].held }}
                                 </li>
                                 <li
                                     v-for="(note, i) in row.notes"
@@ -779,6 +949,55 @@ function discard(): void {
             </div>
         </template>
     </div>
+
+    <Dialog
+        :open="confirmingSwitch !== null"
+        @update:open="(open: boolean) => !open && (confirmingSwitch = null)"
+    >
+        <DialogContent
+            class="workspace-panel ds-modal gap-0 p-0 font-ui text-foreground sm:max-w-md"
+        >
+            <div class="flex flex-col gap-4 p-5">
+                <div class="flex flex-col gap-1">
+                    <DialogTitle class="text-base/6 font-semibold">{{
+                        confirmingSwitch === 'back'
+                            ? $t('Switch the domains back to Dokploy?')
+                            : $t('Switch the domains to ServerOS?')
+                    }}</DialogTitle>
+                    <DialogDescription
+                        class="text-[13px]/5 text-pretty text-(--ds-text-muted)"
+                    >
+                        {{
+                            confirmingSwitch === 'back'
+                                ? $t(
+                                      'ServerOS takes its routes out of Dokploy’s Traefik, so Dokploy’s apps serve every domain again, straight away. Then the moved apps go back to the network they had. Anything written to ServerOS’s databases while the domains were switched is lost: Dokploy’s databases never got it.',
+                                  )
+                                : $t(
+                                      'Each moved app’s domains go to ServerOS’s copy, through Dokploy’s Traefik, which keeps the certificates. ServerOS checks each copy answers before and after, and if one doesn’t, the domains stay where they were. Copy the data again first: Dokploy’s apps took writes until now. Apps Traefik does more for, like basic auth or redirects, stay on Dokploy, and their rows say why.',
+                                  )
+                        }}
+                    </DialogDescription>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <DashButton
+                        :label="$t('Cancel')"
+                        @click="confirmingSwitch = null"
+                    />
+                    <DashButton
+                        variant="primary"
+                        :label="
+                            confirmingSwitch === 'back'
+                                ? $t('Switch back')
+                                : $t('Switch domains')
+                        "
+                        :disabled="switchBusy"
+                        data-test="confirm-switch"
+                        @click="switchDomains"
+                    />
+                </div>
+            </div>
+        </DialogContent>
+    </Dialog>
 
     <Dialog v-if="canCopyData" v-model:open="confirmingCopy">
         <DialogContent
