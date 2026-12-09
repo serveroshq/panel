@@ -4,6 +4,8 @@ use App\Enums\Plan;
 use App\Mcp\Tools\WorkflowTools;
 use App\Models\Activity;
 use App\Models\AgentFix;
+use App\Models\Backup;
+use App\Models\BackupDestination;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Models\User;
@@ -354,4 +356,71 @@ test('a fix whose workflow was closed to agents meanwhile stops there', function
     expect($fix->refresh()->state)->toBe('failed')
         ->and($fix->results[0]['message'])->toBe('Agents may no longer run that workflow, or it has problems to fix first.')
         ->and($restart->runs()->count())->toBe(0);
+});
+
+function apBackups(Workspace $workspace, Machine $machine): void
+{
+    $destination = new BackupDestination(['name' => 'R2', 'type' => 's3', 'settings' => [
+        'endpoint' => 'acc.r2.cloudflarestorage.com', 'region' => 'auto', 'bucket' => 'b', 'access_key' => 'AKIA1', 'secret_key' => 'shh', 'path_style' => true, 'prefix' => 'p',
+    ]]);
+    $destination->workspace_id = $workspace->id;
+    $destination->status = 'ready';
+    $destination->save();
+    $machine->forceFill(['backup_destination_id' => $destination->id])->save();
+}
+
+function apApprove(Workspace $workspace, Workflow $workflow, WorkflowRun $run): void
+{
+    test()->actingAs($workspace->owner)->post($workspace->url()."/workflows/{$workflow->id}/runs/{$run->id}/approve")->assertSessionHasNoErrors();
+}
+
+test('an agent’s run snapshots the service before a step that stops it, then runs the step', function () {
+    [$workspace, $machine] = apWorkspace();
+    apBackups($workspace, $machine);
+    $stop = apStop($workspace, $machine);
+    $run = apAsk($workspace, $stop);
+    apApprove($workspace, $stop, $run);
+
+    $backupJob = DaemonJob::query()->sole();
+    $backup = Backup::query()->sole();
+    expect($backupJob->only(['kind', 'service', 'workflow_run_id', 'workflow_node']))->toBe(['kind' => 'backup_to', 'service' => 'docker:aaa', 'workflow_run_id' => $run->id, 'workflow_node' => 's'])
+        ->and($run->refresh()->steps['s'])->toMatchArray(['state' => 'running', 'phase' => 'snapshot', 'backup' => $backup->id]);
+
+    apFinish($machine, $backupJob, 'succeeded', ['result' => ['snapshot' => 'snap-1', 'bytes' => 10]]);
+    $stopJob = DaemonJob::query()->where('kind', 'service_action')->sole();
+    expect($stopJob->command['job']['action'])->toBe('stop')
+        ->and($run->refresh()->steps['s'])->toMatchArray(['state' => 'running', 'snapshot' => $backup->id]);
+
+    apFinish($machine, $stopJob);
+    expect($run->refresh()->state)->toBe('succeeded')
+        ->and($run->steps['s']['snapshot'])->toBe($backup->id);
+});
+
+test('when the snapshot fails the destructive step never runs', function () {
+    [$workspace, $machine] = apWorkspace();
+    apBackups($workspace, $machine);
+    $stop = apStop($workspace, $machine);
+    $run = apAsk($workspace, $stop);
+    apApprove($workspace, $stop, $run);
+
+    apFinish($machine, DaemonJob::query()->sole(), 'failed', ['error' => ['message' => 'disk full', 'phase' => 'disk']]);
+    $run->refresh();
+    expect($run->state)->toBe('failed')
+        ->and($run->steps['s']['message'])->toStartWith('The snapshot before this step failed, so it didn’t run')
+        ->and(DaemonJob::query()->where('kind', 'service_action')->count())->toBe(0);
+});
+
+test('without backups set up, or for a person’s run, no snapshot is taken', function () {
+    [$workspace, $machine] = apWorkspace();
+    $stop = apStop($workspace, $machine);
+    $run = apAsk($workspace, $stop);
+    apApprove($workspace, $stop, $run);
+    expect(DaemonJob::query()->sole()->kind)->toBe('service_action')
+        ->and($run->refresh()->steps['s'])->toHaveKey('snapshot', null);
+
+    [$other, $otherMachine] = apWorkspace();
+    apBackups($other, $otherMachine);
+    $flow = apStop($other, $otherMachine);
+    $this->actingAs($other->owner)->post($other->url()."/workflows/{$flow->id}/run")->assertRedirect();
+    expect(DaemonJob::query()->where('machine_id', $otherMachine->id)->sole()->kind)->toBe('service_action');
 });

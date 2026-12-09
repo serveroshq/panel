@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 use Throwable;
 
-/** @phpstan-type StepResult array{state: string, message?: string, port?: string, jobs?: list<string>, until?: int, deadline?: int, releaseBy?: int, timeout?: int, summary?: string, pr?: string|null, model?: string|null, phase?: string|null, expired?: string, response?: mixed, status?: int} */
+/** @phpstan-type StepResult array{state: string, backup?: int, snapshot?: int|null, before?: string|null, message?: string, port?: string, jobs?: list<string>, until?: int, deadline?: int, releaseBy?: int, timeout?: int, summary?: string, pr?: string|null, model?: string|null, phase?: string|null, expired?: string, response?: mixed, status?: int} */
 class WorkflowEngine
 {
     public const MAX_STEPS = 50;
@@ -49,6 +49,11 @@ class WorkflowEngine
     public const JOB_TIMEOUT_MINUTES = 45;
 
     public const LOG_LIMIT = 400;
+
+    /** Steps an agent's run snapshots the service's data before. */
+    public const SNAPSHOT_BEFORE = ['stop', 'command', 'release'];
+
+    public const SNAPSHOT_TIMEOUT_MINUTES = 120;
 
     public function __construct(
         private readonly DaemonJobQueue $queue,
@@ -139,7 +144,7 @@ class WorkflowEngine
                 $run->steps = $steps;
 
                 try {
-                    $result = $this->execute($run, $node);
+                    $result = $this->snapshotFirst($run, $node) ?? $this->execute($run, $node);
                 } catch (Throwable $e) {
                     report($e);
                     $result = ['state' => 'failed', 'message' => self::failure($e)];
@@ -185,6 +190,18 @@ class WorkflowEngine
 
             $jobs = DaemonJob::query()->whereIn('id', $step['jobs'] ?? [])->get();
             if ($jobs->contains(fn (DaemonJob $j) => ! in_array($j->state, ['succeeded', 'failed', 'cancelled', 'timed_out', 'refused'], true))) {
+                return;
+            }
+
+            if (($step['phase'] ?? null) === 'snapshot') {
+                $backup = Backup::query()->find((int) ($step['backup'] ?? 0));
+                if ($backup !== null && in_array($backup->state, ['queued', 'running'], true) && ($finished = $jobs->firstWhere('id', $backup->daemon_job_id)) !== null) {
+                    BackupRunner::record($finished);
+                    $backup->refresh();
+                }
+                $this->snapshotTaken($run, $node, $backup);
+                $run->save();
+
                 return;
             }
 
@@ -312,6 +329,77 @@ class WorkflowEngine
             'branch' => $this->branch($run, $rules),
             default => ['state' => 'failed', 'message' => "{$workflow->name} has a step this version doesn’t know."],
         }));
+    }
+
+    /**
+     * An agent's run snapshots a service's data before a step that stops or
+     * changes it, when the machine has somewhere to keep backups. The step
+     * runs once the snapshot is done, and never if it fails.
+     *
+     * @param  array<string, mixed>  $node
+     * @return StepResult|null null to run the step now
+     */
+    private function snapshotFirst(WorkflowRun $run, array $node): ?array
+    {
+        if (! is_array($run->agent) || ! in_array($node['kind'], self::SNAPSHOT_BEFORE, true) || array_key_exists('snapshot', $run->steps[$node['id']] ?? [])) {
+            return null;
+        }
+        $rules = (array) ($node['rules'] ?? []);
+        [$machine, $user, $error] = $this->machineAndUser($run, $rules);
+        if ($error !== null || $machine === null || $user === null) {
+            return null;
+        }
+        [$key, $service, $error] = $this->service($run, $machine, $rules);
+        if ($error !== null || $service === null) {
+            return null;
+        }
+
+        $steps = $run->steps;
+        $steps[$node['id']]['snapshot'] = null;
+        $run->steps = $steps;
+        $label = $node['title'] !== '' ? $node['title'] : WorkflowText::kindLabel($node['kind']);
+        if (! collect($machine->backupableServices())->contains(fn (array $s) => $s['key'] === $key)) {
+            return null;
+        }
+        if (($why = $this->backups->unavailable($machine)) !== null) {
+            $this->log($run, $node['id'], 'warning', "{$label}: no snapshot first, as {$machine->name} can’t back up now: {$why}");
+
+            return null;
+        }
+
+        $since = now()->subSecond();
+        try {
+            $this->backups->run($machine, $user, 'workflow', $key);
+        } catch (RuntimeException $e) {
+            return ['state' => 'failed', 'message' => "Couldn’t take a snapshot of {$service['name']} first, so this step didn’t run: {$e->getMessage()}"];
+        }
+        $backup = Backup::query()->where('machine_id', $machine->id)->where('service', $key)->where('created_at', '>=', $since)->latest('id')->first();
+        if ($backup === null || $backup->daemon_job_id === null) {
+            return ['state' => 'failed', 'message' => "Couldn’t take a snapshot of {$service['name']} first, so this step didn’t run".($backup?->error !== null ? ": {$backup->error}" : '.')];
+        }
+        DaemonJob::query()->whereKey($backup->daemon_job_id)->update(['workflow_run_id' => $run->id, 'workflow_node' => $node['id']]);
+
+        return ['state' => 'running', 'phase' => 'snapshot', 'jobs' => [$backup->daemon_job_id], 'backup' => $backup->id, 'timeout' => self::SNAPSHOT_TIMEOUT_MINUTES,
+            'message' => "Taking a snapshot of {$service['name']} on {$machine->name} first"];
+    }
+
+    /** @param  array<string, mixed>  $node */
+    private function snapshotTaken(WorkflowRun $run, array $node, ?Backup $backup): void
+    {
+        if ($backup === null || ! in_array($backup->state, ['succeeded', 'skipped'], true)) {
+            $this->settle($run, $node, ['state' => 'failed', 'message' => 'The snapshot before this step failed, so it didn’t run'.($backup?->error !== null ? ": {$backup->error}" : '.')]);
+
+            return;
+        }
+
+        $label = $node['title'] !== '' ? $node['title'] : WorkflowText::kindLabel($node['kind']);
+        $steps = $run->steps;
+        $steps[$node['id']] = ['state' => 'pending', 'snapshot' => $backup->state === 'succeeded' ? $backup->id : null];
+        $run->steps = $steps;
+        $run->frontier = [...$run->frontier, $node['id']];
+        $this->log($run, $node['id'], 'info', $label.': '.($backup->state === 'succeeded'
+            ? "snapshot of {$backup->service_name} taken."
+            : "nothing to snapshot, {$backup->service_name} keeps no data outside its container."));
     }
 
     /** @param  array<string, mixed>  $node */
