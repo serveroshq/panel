@@ -138,3 +138,63 @@ test('changing a workflow’s steps over MCP turns agent access off', function (
         ->and($restart->fresh()->agent_access)->toBe('off')
         ->and($saved['data']['note'])->toContain('agents may no longer run it');
 });
+
+test('run_workflow over MCP refuses a workflow agents may not run', function () {
+    config()->set('mcp.groups', [WorkflowTools::class]);
+    [$workspace, $machine] = apWorkspace();
+    $restart = apRestart($workspace, $machine);
+
+    $result = mcpCall($workspace, mcpKey($workspace), 'run_workflow', ['workflow' => $restart->id]);
+    expect($result['error'])->toBeTrue()
+        ->and($result['data']['error'])->toContain('its agent access is off')
+        ->and($restart->runs()->count())->toBe(0)
+        ->and(DaemonJob::query()->count())->toBe(0);
+});
+
+test('an auto workflow runs at once, and the run and activity say which agent started it', function () {
+    config()->set('mcp.groups', [WorkflowTools::class]);
+    [$workspace, $machine] = apWorkspace();
+    $restart = apRestart($workspace, $machine, 'auto');
+
+    $result = mcpCall($workspace, mcpKey($workspace), 'run_workflow', ['workflow' => $restart->id, 'reason' => 'shop keeps timing out']);
+    $run = $restart->runs()->sole();
+    expect($result['error'])->toBeFalse()
+        ->and($run->state)->toBe('running')
+        ->and($run->agent)->toMatchArray(['kind' => 'mcp', 'name' => 'Test key', 'reason' => 'shop keeps timing out'])
+        ->and(DaemonJob::query()->sole()->kind)->toBe('service_action')
+        ->and($result['data']['run']['agent'])->toMatchArray(['kind' => 'mcp', 'name' => 'Test key', 'approval' => null]);
+
+    expect(Activity::query()->where('action', 'workflow.run')->sole()->meta)
+        ->toMatchArray(['run' => $run->id, 'agent' => 'mcp', 'agent_name' => 'Test key', 'via' => 'mcp']);
+});
+
+test('an ask workflow waits for a person instead of running', function () {
+    config()->set('mcp.groups', [WorkflowTools::class]);
+    [$workspace, $machine] = apWorkspace();
+    $stop = apStop($workspace, $machine);
+
+    $result = mcpCall($workspace, mcpKey($workspace), 'run_workflow', ['workflow' => 'Stop shop', 'reason' => 'It is using all the memory', 'wait' => 2]);
+    $run = $stop->runs()->sole();
+    expect($result['error'])->toBeFalse()
+        ->and($result['data']['waitingForApproval'])->toBeTrue()
+        ->and($result['data']['note'])->toContain('waiting for a person to approve it')
+        ->and($result['data']['run']['state'])->toBe('approval')
+        ->and($result['data']['run']['agent']['steps'])->toBe([['id' => 's', 'kind' => 'stop', 'title' => 'Stop service', 'destructive' => true]])
+        ->and($run->state)->toBe('approval')
+        ->and($run->agent['approval'])->toBe(['state' => 'pending'])
+        ->and(DaemonJob::query()->count())->toBe(0);
+
+    expect(Activity::query()->where('action', 'workflow.ask')->sole()->meta)
+        ->toMatchArray(['run' => $run->id, 'agent' => 'mcp', 'agent_name' => 'Test key']);
+});
+
+test('people, schedules and events are not agents', function () {
+    [$workspace, $machine] = apWorkspace();
+    $restart = apRestart($workspace, $machine);
+
+    $this->actingAs($workspace->owner)->post($workspace->url()."/workflows/{$restart->id}/run")->assertRedirect();
+    $run = $restart->runs()->sole();
+    expect($run->state)->toBe('running')
+        ->and($run->agent)->toBeNull()
+        ->and(Activity::query()->where('action', 'workflow.run')->sole()->meta)->not->toHaveKey('agent');
+});

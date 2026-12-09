@@ -7,6 +7,7 @@ use App\Mcp\McpContext;
 use App\Models\Workflow;
 use App\Models\WorkflowRun;
 use App\Support\Workflows\AgentAccess;
+use App\Support\Workflows\AgentRuns;
 use App\Support\Workflows\WorkflowSteps;
 use App\Support\Workflows\WorkflowText;
 use Carbon\CarbonImmutable;
@@ -225,6 +226,7 @@ final class WorkflowView
             'finishedAt' => $run->finished_at?->toIso8601String(),
             'seconds' => (int) $run->started_at->diffInSeconds($run->finished_at ?? now()),
             'failedBecause' => $failed['message'] ?? null,
+            'agent' => AgentRuns::props($run),
             'url' => $context->url("/workflows/{$run->workflow_id}?run={$run->id}"),
         ];
         if (! $full) {
