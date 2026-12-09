@@ -73,15 +73,20 @@ final class AppDeploys
     }
 
     /**
-     * Removes an app that never ran: push deploys held for it are cancelled,
+     * Removes an app that never ran, unless it's deploying now (false then):
+     * push deploys held for it are cancelled,
      * its settings and scaling log go, and its deploys up to now stop
      * counting (by their own stored time, so one made the same second still
      * goes), so its page and spec go with them. Deploying the same name
      * again starts it fresh.
      */
-    public static function forget(Machine $machine, string $app): void
+    public static function forget(Machine $machine, string $app): bool
     {
-        DeployOnPush::lock($machine, $app, function () use ($machine, $app) {
+        return DeployOnPush::lock($machine, $app, function () use ($machine, $app): bool {
+            // Checked under the lock, so a held deploy can't be released and start in between.
+            if (self::busy($machine, $app) !== null) {
+                return false;
+            }
             DaemonJob::query()
                 ->where('machine_id', $machine->id)
                 ->where('service', $app)
@@ -100,6 +105,8 @@ final class AppDeploys
             $last = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $app)->latest()->first();
             AppScalingEvent::query()->where('machine_id', $machine->id)->where('service', $app)->delete();
             AppScaling::changeSettings($machine, $app, fn () => array_filter(['removed_after' => $last?->getRawOriginal('created_at')]));
+
+            return true;
         });
     }
 

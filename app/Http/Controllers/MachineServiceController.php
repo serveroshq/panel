@@ -285,13 +285,13 @@ class MachineServiceController extends Controller
         // An app that never ran has nothing on the machine to remove: the panel forgets it.
         if ($data['action'] === 'remove' && $found['missing']) {
             $app = (string) $found['name'];
-            if (AppDeploys::busy($machine, $app) !== null) {
-                return response()->json(['error' => 'It’s deploying now. Cancel the deploy, or wait for it to finish, then remove it.'], 409);
-            }
             try {
-                AppDeploys::forget($machine, $app);
+                $forgotten = AppDeploys::forget($machine, $app);
             } catch (LockTimeoutException) {
                 return response()->json(['error' => 'A push deploy of it is being started. Try again in a moment.'], 409);
+            }
+            if (! $forgotten) {
+                return response()->json(['error' => 'It’s deploying now. Cancel the deploy, or wait for it to finish, then remove it.'], 409);
             }
             Activity::record($workspace, 'service.remove', $app, $machine, meta: ['never_ran' => true]);
 

@@ -71,13 +71,13 @@ final class RemoveService extends Tool
         $app = preg_replace('/^app:/', '', trim((string) $data['service'])) ?? '';
         if ($app !== '' && AppDeploys::neverRan($machine, $app)) {
             ServiceWork::confirm($data, [$app], 'app');
-            if (AppDeploys::busy($machine, $app) !== null) {
-                throw new ToolError("{$app} is deploying now. Cancel the deploy with cancel_job, or wait for it to finish, then remove it.");
-            }
             try {
-                AppDeploys::forget($machine, $app);
+                $forgotten = AppDeploys::forget($machine, $app);
             } catch (LockTimeoutException) {
                 throw new ToolError("A push deploy of {$app} is being started. Try again in a moment.");
+            }
+            if (! $forgotten) {
+                throw new ToolError("{$app} is deploying now. Cancel the deploy with cancel_job, or wait for it to finish, then remove it.");
             }
             $context->record('service.remove', $app, $machine, ['never_ran' => true]);
 
