@@ -7,6 +7,7 @@ use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Models\WorkflowRun;
 use App\Models\Workspace;
 use App\Support\Workflows\AgentAccess;
 use App\Support\Workflows\WorkflowSteps;
@@ -197,4 +198,101 @@ test('people, schedules and events are not agents', function () {
     expect($run->state)->toBe('running')
         ->and($run->agent)->toBeNull()
         ->and(Activity::query()->where('action', 'workflow.run')->sole()->meta)->not->toHaveKey('agent');
+});
+
+function apAsk(Workspace $workspace, Workflow $workflow, string $reason = 'It is using all the memory'): WorkflowRun
+{
+    config()->set('mcp.groups', [WorkflowTools::class]);
+    $result = mcpCall($workspace, mcpKey($workspace), 'run_workflow', ['workflow' => $workflow->id, 'reason' => $reason]);
+    expect($result['error'])->toBeFalse($result['text']);
+
+    return $workflow->runs()->latest('id')->firstOrFail();
+}
+
+test('a waiting run shows on the workflow, the workflows list and home, with what the agent asked', function () {
+    [$workspace, $machine] = apWorkspace();
+    $stop = apStop($workspace, $machine);
+    $run = apAsk($workspace, $stop);
+
+    $this->actingAs($workspace->owner)->get($workspace->url().'/workflows')->assertInertia(fn (Assert $page) => $page
+        ->has('approvals', 1)
+        ->where('approvals.0.id', $run->id)
+        ->where('approvals.0.workflow', 'Stop shop')
+        ->where('approvals.0.agent.name', 'Test key')
+        ->where('approvals.0.agent.reason', 'It is using all the memory')
+        ->where('approvals.0.agent.steps.0.title', 'Stop service'));
+
+    $this->actingAs($workspace->owner)->get($workspace->url()."/workflows/{$stop->id}?run={$run->id}")->assertInertia(fn (Assert $page) => $page
+        ->where('waiting', [$run->id])
+        ->where('run.state', 'approval')
+        ->where('run.agent.approval.state', 'pending')
+        ->where('runs.0.agent', 'Test key'));
+
+    $this->actingAs($workspace->owner)->get($workspace->url())->assertInertia(fn (Assert $page) => $page
+        ->where('issues', fn ($issues) => collect($issues)->contains(fn ($i) => $i['id'] === 'agent-runs-waiting' && $i['detail'] === 'Test key wants to run Stop shop.')));
+});
+
+test('approving needs two-factor, then runs it as the workflow and records who approved it', function () {
+    [$workspace, $machine] = apWorkspace();
+    $stop = apStop($workspace, $machine);
+    $run = apAsk($workspace, $stop);
+    $url = $workspace->url()."/workflows/{$stop->id}/runs/{$run->id}";
+
+    $admin = User::factory()->create();
+    $workspace->members()->attach($admin, ['role' => 'admin']);
+    $this->actingAs($admin)->post("{$url}/approve")->assertSessionHasErrors('approve');
+    expect($run->fresh()->state)->toBe('approval')->and(DaemonJob::query()->count())->toBe(0);
+
+    $this->actingAs($workspace->owner)->post("{$url}/approve")->assertRedirect();
+    $run->refresh();
+    $job = DaemonJob::query()->sole();
+    expect($run->state)->toBe('running')
+        ->and($run->agent['approval'])->toMatchArray(['state' => 'approved', 'by' => $workspace->owner_id, 'byName' => $workspace->owner->name])
+        ->and($job->only(['kind', 'workflow_run_id']))->toBe(['kind' => 'service_action', 'workflow_run_id' => $run->id])
+        ->and($job->command['job']['action'])->toBe('stop');
+
+    expect(Activity::query()->where('action', 'workflow.approve')->sole())
+        ->user_id->toBe($workspace->owner_id)
+        ->meta->toMatchArray(['run' => $run->id, 'agent' => 'mcp', 'agent_name' => 'Test key', 'approved_by' => $workspace->owner->name]);
+
+    $this->actingAs($workspace->owner)->post("{$url}/approve")->assertSessionHasErrors(['approve' => 'This run isn’t waiting for approval any more.']);
+    expect(DaemonJob::query()->count())->toBe(1);
+});
+
+test('declining runs nothing and records why; turning agent access off blocks approving', function () {
+    [$workspace, $machine] = apWorkspace();
+    $stop = apStop($workspace, $machine);
+    $run = apAsk($workspace, $stop);
+    $url = $workspace->url()."/workflows/{$stop->id}/runs/{$run->id}";
+
+    $stop->forceFill(['agent_access' => 'off'])->save();
+    $this->actingAs($workspace->owner)->post("{$url}/approve")->assertSessionHasErrors('approve');
+
+    $this->actingAs($workspace->owner)->post("{$url}/decline", ['why' => 'Not during the sale'])->assertRedirect();
+    $run->refresh();
+    expect($run->state)->toBe('cancelled')
+        ->and($run->agent['approval'])->toMatchArray(['state' => 'declined', 'why' => 'Not during the sale'])
+        ->and(DaemonJob::query()->count())->toBe(0)
+        ->and(Activity::query()->where('action', 'workflow.decline')->sole()->meta)->toMatchArray(['why' => 'Not during the sale', 'agent_name' => 'Test key']);
+
+    $viewer = User::factory()->create();
+    $workspace->members()->attach($viewer, ['role' => 'viewer']);
+    $this->actingAs($viewer)->post("{$url}/decline")->assertForbidden();
+});
+
+test('a request nobody answers expires after a day', function () {
+    [$workspace, $machine] = apWorkspace();
+    $stop = apStop($workspace, $machine);
+    $run = apAsk($workspace, $stop);
+
+    $this->travel(25)->hours();
+    $this->actingAs($workspace->owner)->post($workspace->url()."/workflows/{$stop->id}/runs/{$run->id}/approve")
+        ->assertSessionHasErrors(['approve' => 'This request expired: nobody approved it within 24 hours.']);
+
+    $this->artisan('workflows:tick')->assertSuccessful();
+    $run->refresh();
+    expect($run->state)->toBe('cancelled')
+        ->and($run->agent['approval']['state'])->toBe('expired')
+        ->and(DaemonJob::query()->count())->toBe(0)
+        ->and(Activity::query()->where('action', 'workflow.expire')->sole()->meta)->toMatchArray(['run' => $run->id, 'agent' => 'mcp']);
 });

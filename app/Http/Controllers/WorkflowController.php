@@ -12,6 +12,7 @@ use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\ServiceLabels;
 use App\Support\Workflows\AgentAccess;
+use App\Support\Workflows\AgentRuns;
 use App\Support\Workflows\ReleaseSpec;
 use App\Support\Workflows\WorkflowEngine;
 use App\Support\Workflows\WorkflowInputs;
@@ -61,6 +62,7 @@ class WorkflowController extends Controller
                     'nextRunAt' => $w->enabled ? $w->next_run_at?->toIso8601String() : null,
                 ];
             })->values(),
+            'approvals' => self::approvals($workspace),
             'templates' => WorkflowTemplates::list(),
             'planAllows' => $workspace->hasAutomations(),
             'preview' => $workspace->hasAutomations() ? null : [
@@ -131,6 +133,7 @@ class WorkflowController extends Controller
                 ->map(fn (WorkflowRun $r) => [
                     'id' => $r->id,
                     'state' => $r->state,
+                    'agent' => AgentRuns::of($r)['name'] ?? null,
                     'trigger' => $r->trigger['summary'] ?? '',
                     'kind' => $r->trigger['kind'] ?? 'manual',
                     'user' => $r->startedByName(),
@@ -139,6 +142,7 @@ class WorkflowController extends Controller
                 ])->values(),
             'run' => fn () => $run ? $runProps($run) : null,
             'lastRun' => fn () => ($last = $workflow->runs()->latest('id')->first()) ? $runProps($last) : null,
+            'waiting' => fn () => $workflow->runs()->where('state', AgentRuns::STATE)->latest('id')->pluck('id')->all(),
             'canManage' => $canManage,
             'planAllows' => $workspace->hasAutomations(),
             'twoFactor' => $request->user()->hasEnabledTwoFactorAuthentication(),
@@ -271,6 +275,43 @@ class WorkflowController extends Controller
     }
 
     #[Audited]
+    public function approve(Request $request, Workspace $workspace, Workflow $workflow, WorkflowRun $run, AgentRuns $runs): RedirectResponse
+    {
+        $this->own($workspace, $workflow);
+        abort_unless($run->workflow_id === $workflow->id, 404);
+        Gate::authorize('manageMachines', $workspace);
+        if (! $request->user()->hasEnabledTwoFactorAuthentication()) {
+            throw ValidationException::withMessages(['approve' => 'Turn on two-factor authentication to approve an agent’s run: it acts on your machines.']);
+        }
+        if (AgentAccess::of($workflow) === AgentAccess::OFF) {
+            throw ValidationException::withMessages(['approve' => 'Agents can’t run this workflow any more: its agent access is off. Decline it, or turn agent access back on first.']);
+        }
+        try {
+            $runs->approve($run, $request->user());
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['approve' => $e->getMessage()]);
+        }
+
+        return to_route('workspace.workflows.show', ['workspace' => $workspace->slug, 'workflow' => $workflow->id, 'run' => $run->id]);
+    }
+
+    #[Audited]
+    public function decline(Request $request, Workspace $workspace, Workflow $workflow, WorkflowRun $run, AgentRuns $runs): RedirectResponse
+    {
+        $this->own($workspace, $workflow);
+        abort_unless($run->workflow_id === $workflow->id, 404);
+        Gate::authorize('manageMachines', $workspace);
+        $why = $request->validate(['why' => ['nullable', 'string', 'max:500']])['why'] ?? null;
+        try {
+            $runs->decline($run, $request->user(), $why);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['approve' => $e->getMessage()]);
+        }
+
+        return to_route('workspace.workflows.show', ['workspace' => $workspace->slug, 'workflow' => $workflow->id, 'run' => $run->id]);
+    }
+
+    #[Audited]
     public function rollback(Request $request, Workspace $workspace, Workflow $workflow, WorkflowRun $run, string $node, DaemonJobQueue $queue): RedirectResponse
     {
         $this->own($workspace, $workflow);
@@ -377,6 +418,30 @@ class WorkflowController extends Controller
         }, $options['machines']);
 
         return $options;
+    }
+
+    /**
+     * Agents' runs waiting for a person, newest first.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function approvals(Workspace $workspace): array
+    {
+        return array_values(WorkflowRun::query()
+            ->whereIn('workflow_id', $workspace->workflows()->select('id'))
+            ->where('state', AgentRuns::STATE)
+            ->with(['workflow:id,name', 'user:id,name'])
+            ->latest('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (WorkflowRun $r) => [
+                'id' => $r->id,
+                'workflowId' => $r->workflow_id,
+                'workflow' => $r->workflow->name,
+                'agent' => AgentRuns::props($r),
+                'by' => $r->startedByName(),
+                'at' => $r->started_at->toIso8601String(),
+            ])->all());
     }
 
     private function own(Workspace $workspace, Workflow $workflow): void
