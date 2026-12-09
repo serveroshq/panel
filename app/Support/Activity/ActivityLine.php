@@ -71,7 +71,8 @@ final class ActivityLine
                 isset($meta['packages']) => $t($meta['packages'] === 1 ? 'installed :count update on' : 'installed :count updates on', ['count' => $meta['packages']]),
                 (bool) ($meta['security_only'] ?? false) => 'installed security updates on',
                 default => 'installed updates on',
-            }),
+            }, isset($meta['protected']) ? $t('including updates that may restart :services', ['services' => implode(', ', array_slice(array_map('strval', (array) $meta['protected']), 0, 6))]) : null, isset($meta['protected']) ? 'warn' : 'neutral'),
+            'machine.protect_services' => $set('changed the protected services on', ($meta['services'] ?? []) === [] ? $t('none now') : implode(', ', array_slice(array_map('strval', (array) $meta['services']), 0, 6))),
             'machine.packages_add' => $set($t('installed :packages on', ['packages' => implode(', ', array_slice(array_map('strval', (array) ($meta['packages'] ?? [])), 0, 6))]), null, 'warn'),
             'machine.reboot' => $set('restarted', null, 'warn'),
             'machine.docker_install' => $set('installed Docker on'),
@@ -522,9 +523,13 @@ final class ActivityLine
                 isset($meta['scheduled_for']) ? $t('for :when', ['when' => Carbon::parse($meta['scheduled_for'])->format('j M, H:i').' UTC']) : null,
             ]))) ?: null, 'warn'),
             'updates.rollout_cancel' => $set('cancelled the rollout', null, 'warn'),
-            'updates.rollout_done' => $set('finished the rollout', $t(':done done, :failed failed, :skipped skipped', [
-                'done' => (int) ($meta['done'] ?? 0), 'failed' => (int) ($meta['failed'] ?? 0), 'skipped' => (int) ($meta['skipped'] ?? 0),
-            ]), ($meta['state'] ?? null) === 'failed' ? 'bad' : 'good'),
+            'updates.rollout_done' => $set('finished the rollout', implode('. ', array_filter([
+                $t(':done done, :failed failed, :skipped skipped', [
+                    'done' => (int) ($meta['done'] ?? 0), 'failed' => (int) ($meta['failed'] ?? 0), 'skipped' => (int) ($meta['skipped'] ?? 0),
+                ]),
+                is_array($meta['restarted'] ?? null) && $meta['restarted'] !== [] ? $t('May have restarted :units', ['units' => implode(', ', $meta['restarted'])]) : null,
+                is_array($meta['held'] ?? null) && $meta['held'] !== [] ? $t('Held back :packages', ['packages' => implode(', ', $meta['held'])]) : null,
+            ])), ($meta['state'] ?? null) === 'failed' ? 'bad' : 'good'),
             'updates.hold' => $set('held', $t((int) ($meta['machines'] ?? 0) === 1 ? 'at their version on :count machine' : 'at their version on :count machines', ['count' => (int) ($meta['machines'] ?? 0)]), 'warn'),
             'updates.unhold' => $set('let go of', $t((int) ($meta['machines'] ?? 0) === 1 ? 'on :count machine' : 'on :count machines', ['count' => (int) ($meta['machines'] ?? 0)])),
             'monitor.mute' => $set('muted the monitor', isset($meta['minutes']) ? $t('for :duration', ['duration' => MonitorAlerts::duration((int) $meta['minutes'] * 60)]) : null, 'warn'),

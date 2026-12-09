@@ -87,6 +87,7 @@ use Illuminate\Support\Facades\Storage;
  * @property bool $reboot_required an installed update waits for a restart, as the machine itself says (yes for a new libc too)
  * @property array{services: list<array{unit: string, processes: int, files: list<string>, disruptive: bool}>, systemd: bool, reboot: list<array{kind: string, detail: string}>, later: list<string>, kernel: string|null, newestKernel: string|null}|null $restarts what still runs files an update replaced, from daemons that report it
  * @property list<string>|null $held_packages packages held at their version
+ * @property list<string>|null $protected_services services an automatic install mustn't restart
  * @property array{id: string|null, version_id: string|null, pretty_name: string|null}|null $os_release
  * @property bool $updates_complete false when the list came from an older daemon's capped lines
  * @property CarbonImmutable|null $vulns_scanned_at when its waiting updates were last matched against known vulnerabilities
@@ -178,6 +179,7 @@ class Machine extends Model
             'reboot_required' => 'boolean',
             'restarts' => 'array',
             'held_packages' => 'array',
+            'protected_services' => 'array',
             'os_release' => 'array',
             'updates_complete' => 'boolean',
             'vulns_scanned_at' => 'datetime',
