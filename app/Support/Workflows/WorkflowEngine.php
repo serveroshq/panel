@@ -62,8 +62,9 @@ class WorkflowEngine
     /**
      * @param  array<string, mixed>  $data
      * @param  bool  $paid  the run is paid for some other way (an agent on a package's machine), so it needs no plan
+     * @param  array<string, mixed>|null  $agent  the AI agent that asked for it (AgentRuns); a pending approval holds the run until a person decides
      */
-    public function start(Workflow $workflow, string $kind, string $summary, array $data = [], ?User $user = null, bool $limited = true, bool $paid = false): ?WorkflowRun
+    public function start(Workflow $workflow, string $kind, string $summary, array $data = [], ?User $user = null, bool $limited = true, bool $paid = false, ?array $agent = null): ?WorkflowRun
     {
         $workspace = $workflow->workspace;
         if (! $paid && ! $workspace->hasAutomations()) {
@@ -76,10 +77,12 @@ class WorkflowEngine
         }
 
         $trigger = $workflow->triggerNode();
+        $waiting = ($agent['approval']['state'] ?? null) === 'pending';
         $run = $workflow->runs()->create([
             'user_id' => $user?->id,
             'impersonation_session_id' => AuditContext::viewAsSession($user),
-            'state' => 'running',
+            'state' => $waiting ? AgentRuns::STATE : 'running',
+            'agent' => $agent,
             // Started through a connection that can't run commands, it deploys nothing that controls a machine.
             'host_control' => $workflow->host_control && HostControl::allowed(),
             'trigger' => ['kind' => $kind, 'summary' => mb_substr($summary, 0, 200), 'data' => $data],
@@ -91,8 +94,17 @@ class WorkflowEngine
         ]);
         $workflow->forceFill(['last_run_at' => now()])->saveQuietly();
 
+        $who = AgentRuns::meta(AgentRuns::of($run));
+        if ($waiting) {
+            $this->log($run, null, 'info', ($agent['name'] ?? 'An agent').' asked to run it. It waits for someone to approve it.');
+            $run->save();
+            Activity::record($workspace, 'workflow.ask', $workflow->name, null, $user, ['run' => $run->id, ...$who]);
+
+            return $run->refresh();
+        }
+
         $this->log($run, null, 'info', "Run #{$run->id} started: {$summary}");
-        Activity::record($workspace, 'workflow.run', $workflow->name, null, $user, ['run' => $run->id, 'trigger' => $kind]);
+        Activity::record($workspace, 'workflow.run', $workflow->name, null, $user, ['run' => $run->id, 'trigger' => $kind, ...$who]);
 
         $this->advance($run);
 
@@ -1260,7 +1272,7 @@ class WorkflowEngine
         return $id;
     }
 
-    private function log(WorkflowRun $run, ?string $node, string $level, string $message): void
+    public function log(WorkflowRun $run, ?string $node, string $level, string $message): void
     {
         $logs = $run->logs ?? [];
         $logs[] = ['t' => (int) floor(microtime(true) * 1000), 'node' => $node, 'level' => $level, 'message' => $message];
