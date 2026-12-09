@@ -7,13 +7,17 @@ use App\Models\Activity;
 use App\Models\AgentFix;
 use App\Models\DaemonJob;
 use App\Models\User;
+use App\Models\Workflow;
+use App\Models\WorkflowRun;
 use App\Support\DaemonJobQueue;
+use App\Support\Workflows\AgentRuns;
+use App\Support\Workflows\WorkflowEngine;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class FixRunner
 {
-    public function __construct(private readonly DaemonJobQueue $queue) {}
+    public function __construct(private readonly DaemonJobQueue $queue, private readonly WorkflowEngine $engine) {}
 
     /** @throws RuntimeException */
     public function approve(AgentFix $fix, User $user): void
@@ -80,6 +84,83 @@ class FixRunner
         });
     }
 
+    /** Moves a fix on once the workflow one of its steps ran has finished. */
+    public function workflowFinished(WorkflowRun $run): void
+    {
+        $fixId = (int) ($run->agent['fix'] ?? 0);
+        if ($fixId === 0 || ! $run->finished()) {
+            return;
+        }
+
+        DB::transaction(function () use ($run, $fixId) {
+            $fix = AgentFix::query()->lockForUpdate()->find($fixId);
+            if ($fix === null || $fix->state !== 'running') {
+                return;
+            }
+            $results = $fix->results ?? [];
+            $i = collect($results)->search(fn ($r) => ($r['run'] ?? null) === $run->id);
+            if ($i === false || ($results[$i]['state'] ?? null) !== 'running') {
+                return;
+            }
+
+            $ok = $run->state === 'succeeded';
+            $failed = collect($run->steps)->first(fn ($s) => ($s['unhandled'] ?? false) === true);
+            $results[$i]['state'] = $ok ? 'succeeded' : 'failed';
+            $results[$i]['message'] = match (true) {
+                $ok => 'Done',
+                $run->state === 'cancelled' => 'Its run was cancelled.',
+                default => 'The workflow failed: '.mb_substr((string) ($failed['message'] ?? 'its run says why.'), 0, 300),
+            };
+            $fix->results = $results;
+
+            if (! $ok) {
+                $fix->forceFill(['state' => 'failed', 'finished_at' => now()])->save();
+                Activity::system($fix->workspace_id, 'fix.failed', $fix->title ?? 'A fix', $fix->machine, ['fix' => $fix->id]);
+
+                return;
+            }
+            $fix->save();
+            $this->next($fix, $fix->decider);
+        });
+    }
+
+    /**
+     * Starts the workflow a step names. The person who approved the fix
+     * approved this step too, so an "ask" workflow doesn't ask again.
+     *
+     * @param  array<string, mixed>  $step
+     * @param  list<array<string, mixed>>  $results
+     */
+    private function runWorkflow(AgentFix $fix, User $user, array $step, array $results): void
+    {
+        $workflow = Workflow::query()->where('workspace_id', $fix->workspace_id)->find((int) $step['workflow']);
+        $run = $workflow === null ? null : $this->engine->start($workflow, 'manual', 'Asked by the Fixes agent', array_filter([
+            'machine_id' => $fix->machine_id,
+            'machine' => $fix->machine->name,
+            'service_key' => $fix->service_key,
+            'service' => $fix->service_name,
+            'fix' => $fix->id,
+        ], fn ($v) => $v !== null), $user, agent: [
+            'kind' => 'fixes',
+            'name' => 'Fixes agent',
+            'fix' => $fix->id,
+            'reason' => AgentRuns::reason(($step['why'] ?? '') !== '' ? $step['why'] : $fix->title),
+            'approval' => ['state' => 'approved', 'by' => $user->id, 'byName' => $user->name, 'at' => ($fix->decided_at ?? now())->toIso8601String()],
+        ]);
+        if ($run === null) {
+            $results[] = ['state' => 'failed', 'message' => $workflow === null ? 'That workflow is gone.' : 'It has run '.Workflow::RUNS_PER_HOUR.' times in the last hour, or the plan doesn’t include workflows.'];
+            $fix->forceFill(['results' => $results, 'state' => 'failed', 'finished_at' => now()])->save();
+
+            return;
+        }
+
+        $results[] = ['state' => 'running', 'run' => $run->id, 'workflow' => $run->workflow_id];
+        $fix->forceFill(['results' => $results])->save();
+        if ($run->finished()) {
+            $this->workflowFinished($run);
+        }
+    }
+
     private function next(AgentFix $fix, ?User $user): void
     {
         $results = $fix->results ?? [];
@@ -99,10 +180,17 @@ class FixRunner
         if (! $allowed || $step === null || $fix->machine->workspace_id !== $fix->workspace_id) {
             $results[] = ['state' => 'failed', 'message' => match (true) {
                 ! $allowed => 'Whoever approved it can’t act on the machine any more.',
+                $step === null && ($steps[$i]['type'] ?? null) === 'workflow' => 'Agents may no longer run that workflow, or it has problems to fix first.',
                 $step === null => 'That service isn’t on the machine, or isn’t managed by ServerOS, any more.',
                 default => 'The machine moved to another workspace.',
             }];
             $fix->forceFill(['results' => $results, 'state' => 'failed', 'finished_at' => now()])->save();
+
+            return;
+        }
+
+        if ($step['type'] === 'workflow') {
+            $this->runWorkflow($fix, $user, $step, $results);
 
             return;
         }

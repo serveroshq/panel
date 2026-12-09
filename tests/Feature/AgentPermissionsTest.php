@@ -3,12 +3,15 @@
 use App\Enums\Plan;
 use App\Mcp\Tools\WorkflowTools;
 use App\Models\Activity;
+use App\Models\AgentFix;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowRun;
 use App\Models\Workspace;
+use App\Support\Fixes\FixActions;
+use App\Support\Fixes\FixEvidence;
 use App\Support\Workflows\AgentAccess;
 use App\Support\Workflows\WorkflowSteps;
 use Illuminate\Support\Facades\Http;
@@ -295,4 +298,60 @@ test('a request nobody answers expires after a day', function () {
         ->and($run->agent['approval']['state'])->toBe('expired')
         ->and(DaemonJob::query()->count())->toBe(0)
         ->and(Activity::query()->where('action', 'workflow.expire')->sole()->meta)->toMatchArray(['run' => $run->id, 'agent' => 'mcp']);
+});
+
+test('the Fixes agent sees and may propose only workflows open to agents', function () {
+    [$workspace, $machine] = apWorkspace();
+    $open = apRestart($workspace, $machine, 'auto');
+    $closed = apFlow($workspace, [['t', 'trigger', ['event' => 'manual']], ['r', 'restart', ['machine_id' => $machine->id, 'service' => 'docker:aaa'], 't']], 'off', 'Closed');
+
+    $evidence = FixEvidence::gather($machine, 'docker:aaa');
+    expect($evidence['workflows'])->toBe([['id' => $open->id, 'name' => 'Restart shop', 'steps' => ['Restart service']]]);
+
+    $steps = FixActions::clean([
+        ['type' => 'workflow', 'workflow' => $open->id, 'why' => 'Restarting fixes it'],
+        ['type' => 'workflow', 'workflow' => $closed->id, 'why' => 'no'],
+        ['type' => 'workflow', 'workflow' => 999999, 'why' => 'no'],
+    ], $machine);
+    expect($steps)->toBe([['type' => 'workflow', 'service' => '', 'service_name' => 'Restart shop', 'workflow' => $open->id, 'why' => 'Restarting fixes it']]);
+});
+
+test('approving a fix that runs a workflow starts it as the Fixes agent, and the fix waits for the run', function () {
+    [$workspace, $machine] = apWorkspace();
+    $stop = apStop($workspace, $machine, 'ask');
+    $fix = AgentFix::query()->create([
+        'workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'service_key' => 'docker:aaa', 'service_name' => 'shop',
+        'state' => 'needs_approval', 'title' => 'shop leaks memory',
+        'actions' => FixActions::clean([['type' => 'workflow', 'workflow' => $stop->id, 'why' => 'Stop it until the leak is fixed']], $machine),
+    ]);
+
+    $this->actingAs($workspace->owner)->post($workspace->url()."/fixes/{$fix->id}/approve")->assertRedirect();
+    $run = $stop->runs()->sole();
+    expect($run->state)->toBe('running')
+        ->and($run->agent)->toMatchArray(['kind' => 'fixes', 'name' => 'Fixes agent', 'fix' => $fix->id, 'reason' => 'Stop it until the leak is fixed'])
+        ->and($run->agent['approval'])->toMatchArray(['state' => 'approved', 'by' => $workspace->owner_id])
+        ->and($run->trigger['data'])->toMatchArray(['machine_id' => $machine->id, 'service_key' => 'docker:aaa'])
+        ->and($fix->refresh()->state)->toBe('running')
+        ->and($fix->results[0])->toMatchArray(['state' => 'running', 'run' => $run->id]);
+    expect(Activity::query()->where('action', 'workflow.run')->sole()->meta)->toMatchArray(['agent' => 'fixes', 'fix' => $fix->id, 'approved_by' => $workspace->owner->name]);
+
+    apFinish($machine, DaemonJob::query()->sole());
+    expect($run->refresh()->state)->toBe('succeeded')
+        ->and($fix->refresh()->state)->toBe('fixed')
+        ->and($fix->results[0]['state'])->toBe('succeeded');
+});
+
+test('a fix whose workflow was closed to agents meanwhile stops there', function () {
+    [$workspace, $machine] = apWorkspace();
+    $restart = apRestart($workspace, $machine, 'auto');
+    $fix = AgentFix::query()->create([
+        'workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'needs_approval', 'title' => 'shop is slow',
+        'actions' => FixActions::clean([['type' => 'workflow', 'workflow' => $restart->id, 'why' => 'x']], $machine),
+    ]);
+    $restart->forceFill(['agent_access' => 'off'])->save();
+
+    $this->actingAs($workspace->owner)->post($workspace->url()."/fixes/{$fix->id}/approve")->assertRedirect();
+    expect($fix->refresh()->state)->toBe('failed')
+        ->and($fix->results[0]['message'])->toBe('Agents may no longer run that workflow, or it has problems to fix first.')
+        ->and($restart->runs()->count())->toBe(0);
 });

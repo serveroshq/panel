@@ -129,8 +129,17 @@ class AgentRuns
      */
     public static function plannedSteps(WorkflowRun $run): array
     {
-        $nodes = collect($run->graph['nodes'] ?? [])->keyBy('id');
-        $edges = collect($run->graph['edges'] ?? []);
+        return self::stepsOf($run->graph);
+    }
+
+    /**
+     * @param  array{nodes?: list<array<string, mixed>>, edges?: list<array<string, mixed>>}  $graph
+     * @return list<array{id: string, kind: string, title: string, destructive: bool}>
+     */
+    public static function stepsOf(array $graph): array
+    {
+        $nodes = collect($graph['nodes'] ?? [])->keyBy('id');
+        $edges = collect($graph['edges'] ?? []);
         $trigger = $nodes->firstWhere('kind', 'trigger');
         $seen = [];
         $queue = $trigger === null ? [] : [(string) $trigger['id']];

@@ -22,6 +22,7 @@ use App\Support\DaemonJobQueue;
 use App\Support\Deploys\HostControl;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
+use App\Support\Fixes\FixRunner;
 use App\Support\GitHub\GitHubApp;
 use App\Support\Integrations\N8n\N8nStep;
 use App\Support\Monitors\HostResolver;
@@ -154,6 +155,16 @@ class WorkflowEngine
             $this->finishIfDone($run);
             $run->save();
         });
+
+        $this->afterFinish($run);
+    }
+
+    /** What waits on a run: a fix whose step started it. */
+    private function afterFinish(WorkflowRun $run): void
+    {
+        if ($run->finished() && isset($run->agent['fix'])) {
+            app(FixRunner::class)->workflowFinished($run);
+        }
     }
 
     public function jobFinished(DaemonJob $job): void
@@ -269,7 +280,8 @@ class WorkflowEngine
         $by = AuditContext::viewAsSession($user) === null ? $user->name : AuditContext::SUPPORT;
         $this->log($run, null, 'warning', "Cancelled by {$by}.");
         $run->forceFill(['state' => 'cancelled', 'finished_at' => now(), 'wake_at' => null])->save();
-        Activity::record($run->workflow->workspace_id, 'workflow.cancel', $run->workflow->name, null, $user, ['run' => $run->id]);
+        Activity::record($run->workflow->workspace_id, 'workflow.cancel', $run->workflow->name, null, $user, ['run' => $run->id, ...AgentRuns::meta(AgentRuns::of($run))]);
+        $this->afterFinish($run);
     }
 
     /**
