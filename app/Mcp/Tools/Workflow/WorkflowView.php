@@ -6,6 +6,7 @@ use App\Enums\WorkspacePermission;
 use App\Mcp\McpContext;
 use App\Models\Workflow;
 use App\Models\WorkflowRun;
+use App\Support\Workflows\AgentAccess;
 use App\Support\Workflows\WorkflowSteps;
 use App\Support\Workflows\WorkflowText;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,7 @@ final class WorkflowView
             'name' => $workflow->name,
             'description' => $workflow->description,
             'enabled' => $workflow->enabled,
+            'agentAccess' => AgentAccess::of($workflow),
             'trigger' => $workflow->trigger,
             'triggerWords' => $words->trigger($workflow->triggerRules()),
             'steps' => max(0, count($workflow->graph['nodes'] ?? []) - 1),
@@ -54,6 +56,7 @@ final class WorkflowView
             'name' => $workflow->name,
             'description' => $workflow->description,
             'enabled' => $workflow->enabled,
+            'agentAccess' => AgentAccess::of($workflow),
             'trigger' => [
                 'event' => $workflow->trigger,
                 'label' => WorkflowReference::label($workflow->trigger),

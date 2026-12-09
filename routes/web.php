@@ -416,6 +416,7 @@ Route::domain(Dashboard::host())
         Route::get('workflows/{workflow}', [WorkflowController::class, 'show'])->withoutScopedBindings()->name('workspace.workflows.show');
         Route::put('workflows/{workflow}', [WorkflowController::class, 'update'])->withoutScopedBindings()->middleware('throttle:60,1')->name('workspace.workflows.update');
         Route::delete('workflows/{workflow}', [WorkflowController::class, 'destroy'])->withoutScopedBindings()->name('workspace.workflows.destroy');
+        Route::put('workflows/{workflow}/agent-access', [WorkflowController::class, 'agentAccess'])->withoutScopedBindings()->middleware('throttle:30,1')->name('workspace.workflows.agent-access');
         Route::post('workflows/{workflow}/run', [WorkflowController::class, 'run'])->withoutScopedBindings()->middleware('throttle:20,1')->name('workspace.workflows.run');
         Route::post('workflows/{workflow}/runs/{run}/rollback/{node}', [WorkflowController::class, 'rollback'])->withoutScopedBindings()->middleware('throttle:10,1')->where('node', '[A-Za-z0-9_-]{1,64}')->name('workspace.workflows.rollback');
         Route::post('workflows/{workflow}/runs/{run}/cancel', [WorkflowController::class, 'cancel'])->withoutScopedBindings()->name('workspace.workflows.cancel');

@@ -46,6 +46,8 @@ type RunSummary = {
 
 type FullRun = Run & { graph: Graph };
 
+type AgentAccessLevel = 'off' | 'ask' | 'auto';
+
 const props = defineProps<{
     workspace: Workspace;
     workflow: {
@@ -53,6 +55,9 @@ const props = defineProps<{
         name: string;
         description: string | null;
         enabled: boolean;
+        agentAccess: AgentAccessLevel;
+        agentCeiling: AgentAccessLevel;
+        destructive: string[];
         trigger: string;
         graph: Graph;
         webhookUrl: string | null;
@@ -109,6 +114,9 @@ const saving = ref(false);
 const renaming = ref(false);
 const renameTo = ref('');
 const confirmingDelete = ref(false);
+const editingAccess = ref(false);
+const accessChoice = ref<AgentAccessLevel>(props.workflow.agentAccess);
+const savingAccess = ref(false);
 const now = ref(Date.now());
 
 let draft: Graph | null = null;
@@ -255,6 +263,61 @@ function rotateWebhook(): void {
                 toast.success(
                     trans('New webhook URL; the old one no longer works.'),
                 ),
+        },
+    );
+}
+
+const accessOptions = computed(() => [
+    {
+        value: 'off' as const,
+        label: trans('Off'),
+        detail: trans('Agents can’t run it.'),
+        disabled: false,
+    },
+    {
+        value: 'ask' as const,
+        label: trans('Ask first'),
+        detail: trans(
+            'Agents can ask to run it. It waits until someone here approves it.',
+        ),
+        disabled: false,
+    },
+    {
+        value: 'auto' as const,
+        label: trans('Run on their own'),
+        detail: trans('Agents can run it without asking.'),
+        disabled: props.workflow.agentCeiling !== 'auto',
+    },
+]);
+
+const accessPill = computed(() =>
+    props.workflow.agentAccess === 'auto'
+        ? trans('Agents can run it')
+        : props.workflow.agentAccess === 'ask'
+          ? trans('Agents ask first')
+          : null,
+);
+
+function openAccess(): void {
+    accessChoice.value = props.workflow.agentAccess;
+    editingAccess.value = true;
+}
+
+function saveAccess(): void {
+    savingAccess.value = true;
+    router.put(
+        workspacePath(`/workflows/${props.workflow.id}/agent-access`),
+        { access: accessChoice.value },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            only: ['workflow', 'errors', 'flash'],
+            onSuccess: () => (editingAccess.value = false),
+            onError: (errors) =>
+                toast.error(
+                    Object.values(errors)[0] ?? trans('Couldn’t save it.'),
+                ),
+            onFinish: () => (savingAccess.value = false),
         },
     );
 }
@@ -487,6 +550,15 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
                 "
                 >{{ savedLabel }}</span
             >
+            <button
+                v-if="accessPill"
+                type="button"
+                class="ml-2 cursor-pointer rounded-full bg-dash-blue/10 px-2 py-0.5 text-[12px]/4 font-medium whitespace-nowrap text-dash-blue disabled:cursor-default"
+                :disabled="!canManage"
+                @click="openAccess"
+            >
+                {{ accessPill }}
+            </button>
             <span
                 v-if="problemCount && mode === 'edit' && canManage"
                 class="ml-2 rounded-full bg-status-pending/10 px-2 py-0.5 text-[12px]/4 font-medium whitespace-nowrap text-status-pending"
@@ -524,6 +596,9 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
                                 ? $t('Show as a canvas')
                                 : $t('Show as a list')
                         }}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem v-if="canManage" @select="openAccess">
+                        {{ $t('Agent access') }}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         v-if="canManage && workflow.trigger === 'webhook'"
@@ -862,6 +937,89 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
                         type="submit"
                         variant="primary"
                         :label="$t('Rename')"
+                    />
+                </div>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="editingAccess">
+        <DialogContent class="gap-0 p-0 font-ui sm:max-w-md">
+            <form @submit.prevent="saveAccess">
+                <div class="flex flex-col gap-3 p-5">
+                    <div class="flex flex-col gap-1">
+                        <DialogTitle
+                            class="text-[15px]/6 font-medium text-fg-primary"
+                            >{{ $t('Agent access') }}</DialogTitle
+                        >
+                        <DialogDescription
+                            class="text-[13px]/5 text-fg-tertiary"
+                            >{{
+                                $t(
+                                    'Whether AI agents (the Fixes agent, Ask AI, MCP and API clients) may run this workflow. Agents never get SSH or tokens: they only run workflows you allow here.',
+                                )
+                            }}</DialogDescription
+                        >
+                    </div>
+                    <fieldset class="flex flex-col gap-1.5">
+                        <legend class="sr-only">
+                            {{ $t('Agent access') }}
+                        </legend>
+                        <label
+                            v-for="option in accessOptions"
+                            :key="option.value"
+                            class="flex cursor-pointer items-start gap-2.5 rounded-[10px] border-[0.5px] border-edge-field px-3 py-2.5"
+                            :class="{
+                                'cursor-default opacity-50': option.disabled,
+                                'bg-surface-tile':
+                                    accessChoice === option.value,
+                            }"
+                        >
+                            <input
+                                v-model="accessChoice"
+                                type="radio"
+                                name="agent-access"
+                                class="mt-1"
+                                :value="option.value"
+                                :disabled="option.disabled"
+                            />
+                            <span class="flex flex-col">
+                                <span
+                                    class="text-[13px]/5 font-medium text-fg-primary"
+                                    >{{ option.label }}</span
+                                >
+                                <span class="text-[12px]/4 text-fg-tertiary">{{
+                                    option.detail
+                                }}</span>
+                            </span>
+                        </label>
+                    </fieldset>
+                    <p
+                        v-if="workflow.agentCeiling !== 'auto'"
+                        class="text-[12px]/4 text-fg-tertiary"
+                    >
+                        {{
+                            $t(
+                                'Agents always need approval here, because it has steps that stop or replace things: :steps.',
+                                {
+                                    steps: workflow.destructive
+                                        .map((k) => $t(k))
+                                        .join(', '),
+                                },
+                            )
+                        }}
+                    </p>
+                </div>
+                <div class="dash-card-footer gap-2">
+                    <DashButton
+                        :label="$t('Cancel')"
+                        @click="editingAccess = false"
+                    />
+                    <DashButton
+                        type="submit"
+                        variant="primary"
+                        :loading="savingAccess"
+                        :label="$t('Save')"
                     />
                 </div>
             </form>

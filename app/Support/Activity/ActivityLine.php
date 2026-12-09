@@ -541,6 +541,11 @@ final class ActivityLine
             'workflow.remove' => $set('deleted the workflow', null, 'bad'),
             'workflow.webhook' => $set('made a new webhook URL for'),
             'workflow.cancel' => $set('stopped a run of', null, 'warn'),
+            'workflow.agent_access' => match ($meta['access'] ?? null) {
+                'auto' => $set('let agents run the workflow', null, 'warn'),
+                'ask' => $set('let agents ask to run the workflow'),
+                default => $set('stopped agents running the workflow'),
+            },
             'workflow.run' => ! $a->byPerson()
                 ? $set('ran', match ($meta['trigger'] ?? null) {
                     'schedule' => 'on schedule', 'webhook' => 'from its webhook', null, 'manual' => null, default => $t('after :trigger', ['trigger' => str_replace(['.', '_'], ' ', $meta['trigger'])])

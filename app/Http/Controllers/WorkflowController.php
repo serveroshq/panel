@@ -11,12 +11,14 @@ use App\Support\Audit\Audited;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\ServiceLabels;
+use App\Support\Workflows\AgentAccess;
 use App\Support\Workflows\ReleaseSpec;
 use App\Support\Workflows\WorkflowEngine;
 use App\Support\Workflows\WorkflowInputs;
 use App\Support\Workflows\WorkflowSchedule;
 use App\Support\Workflows\WorkflowSteps;
 use App\Support\Workflows\WorkflowTemplates;
+use App\Support\Workflows\WorkflowText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -113,6 +115,9 @@ class WorkflowController extends Controller
                 'name' => $workflow->name,
                 'description' => $workflow->description,
                 'enabled' => $workflow->enabled,
+                'agentAccess' => AgentAccess::of($workflow),
+                'agentCeiling' => AgentAccess::ceiling($workflow->graph),
+                'destructive' => array_map(fn (string $kind) => WorkflowText::kindLabel($kind), AgentAccess::destructiveKinds($workflow->graph)),
                 'trigger' => $workflow->trigger,
                 'graph' => $canManage ? $workflow->graph : WorkflowSteps::withoutSecrets($workflow->graph),
                 'webhookUrl' => $canManage ? $workflow->webhookUrl() : null,
@@ -190,6 +195,30 @@ class WorkflowController extends Controller
             ! $data['enabled'] && $wasEnabled => 'workflow.disable',
             default => 'workflow.update',
         }, $workflow->name);
+
+        return back();
+    }
+
+    #[Audited]
+    public function agentAccess(Request $request, Workspace $workspace, Workflow $workflow): RedirectResponse
+    {
+        $this->own($workspace, $workflow);
+        Gate::authorize('manageMachines', $workspace);
+        abort_if($workflow->internal, 404);
+
+        $access = $request->validate(['access' => ['required', Rule::in(AgentAccess::LEVELS)]])['access'];
+        if ($access === AgentAccess::AUTO && AgentAccess::ceiling($workflow->graph) === AgentAccess::ASK) {
+            throw ValidationException::withMessages(['access' => 'It has a step that stops or replaces things, so agents always need a person to approve it.']);
+        }
+        if ($workflow->agent_access === $access) {
+            AuditContext::nothingChanged();
+
+            return back();
+        }
+
+        $workflow->agent_access = $access;
+        $workflow->save();
+        Activity::record($workspace, 'workflow.agent_access', $workflow->name, meta: ['access' => $access]);
 
         return back();
     }
