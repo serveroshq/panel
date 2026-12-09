@@ -2530,7 +2530,14 @@ onBeforeUnmount(() => {
                         class="font-ui-mono"
                     />
                 </div>
-                <p v-if="!managed" class="text-[13px]/5 text-fg-muted">
+                <p v-if="missing" class="text-[13px]/5 text-fg-muted">
+                    {{
+                        $t(
+                            'It never ran on the machine, so this removes it from ServerOS: its settings and this page go.',
+                        )
+                    }}
+                </p>
+                <p v-else-if="!managed" class="text-[13px]/5 text-fg-muted">
                     {{
                         $t(
                             'ServerOS doesn’t control it yet, so it adopts it first, then removes it.',

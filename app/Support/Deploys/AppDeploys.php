@@ -2,9 +2,12 @@
 
 namespace App\Support\Deploys;
 
+use App\Models\AppScalingEvent;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Support\DaemonJobQueue;
+use App\Support\Projects\Placement;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -46,14 +49,46 @@ final class AppDeploys
      */
     public static function current(Machine $machine, string $app): ?DaemonJob
     {
+        $removed = self::removedAt($machine, $app);
+
         return DaemonJob::query()
             ->where('machine_id', $machine->id)
             ->where('kind', 'deploy')
             ->where('service', $app)
+            ->when($removed !== null, fn ($query) => $query->where('created_at', '>', $removed))
             ->latest()
             ->limit(20)
             ->get()
             ->first(fn (DaemonJob $job) => $job->command !== null && self::isApp($job->command['job'] ?? null));
+    }
+
+    /**
+     * An app ServerOS deployed that never ran: its deploys all failed, so
+     * there's no live release and no container on the machine, only its page.
+     */
+    public static function neverRan(Machine $machine, string $app): bool
+    {
+        return self::current($machine, $app) !== null
+            && ! isset(AppReleases::live($machine)[$app])
+            && Placement::containers($machine, $app) === [];
+    }
+
+    /**
+     * Removes an app that never ran: its settings and scaling log go, and the
+     * deploys before now stop counting, so its page and spec go with them.
+     * Deploying the same name again starts it fresh.
+     */
+    public static function forget(Machine $machine, string $app): void
+    {
+        AppScalingEvent::query()->where('machine_id', $machine->id)->where('service', $app)->delete();
+        AppScaling::changeSettings($machine, $app, fn () => ['removed_at' => now()->toIso8601String()]);
+    }
+
+    private static function removedAt(Machine $machine, string $app): ?CarbonImmutable
+    {
+        $at = $machine->app_settings[$app]['removed_at'] ?? null;
+
+        return is_string($at) ? CarbonImmutable::parse($at) : null;
     }
 
     /** @return array<string, mixed>|null the app's spec, without what's only for one deploy */
