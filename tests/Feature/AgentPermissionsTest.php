@@ -466,3 +466,36 @@ test('a step with a snapshot can put it back, only when confirmed; a person’s 
     $this->actingAs($workspace->owner)->post($workspace->url()."/workflows/{$stop->id}/run")->assertRedirect();
     expect(AgentUndo::options($stop->runs()->latest('id')->first()))->toBe([]);
 });
+
+test('the activity log can be narrowed to what agents did, by kind of agent', function () {
+    [$workspace, $machine] = apWorkspace();
+    $restart = apRestart($workspace, $machine, 'auto');
+    config()->set('mcp.groups', [WorkflowTools::class]);
+    mcpCall($workspace, mcpKey($workspace), 'run_workflow', ['workflow' => $restart->id]);
+    $this->actingAs($workspace->owner)->post($workspace->url()."/workflows/{$restart->id}/run")->assertRedirect();
+    $fix = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'needs_approval', 'title' => 'x', 'actions' => []]);
+    $this->actingAs($workspace->owner)->post($workspace->url()."/fixes/{$fix->id}/decline")->assertRedirect();
+
+    $actions = fn (string $agent) => $this->actingAs($workspace->owner)->get($workspace->url()."/activity?agent={$agent}")
+        ->assertOk()->inertiaProps('entries');
+
+    expect(collect($actions('mcp'))->pluck('action')->all())->toBe(['workflow.run'])
+        ->and(collect($actions('fixes'))->pluck('action')->all())->toBe(['fix.decline'])
+        ->and(collect($actions('any'))->pluck('action')->all())->toBe(['fix.decline', 'workflow.run'])
+        ->and(collect($actions('assistant'))->all())->toBe([]);
+    $this->actingAs($workspace->owner)->get($workspace->url().'/activity?agent=robots')->assertSessionHasErrors('agent');
+});
+
+test('workflows made before agent access existed ask first, and new ones start off', function () {
+    [$workspace, $machine] = apWorkspace();
+    $existing = apRestart($workspace, $machine);
+
+    $migration = require database_path('migrations/2026_12_31_020000_add_agent_access_to_workflows.php');
+    $migration->down();
+    $migration->up();
+
+    $new = $workspace->workflows()->create(['name' => 'New', 'graph' => $existing->graph, 'enabled' => false, 'run_as' => $workspace->owner_id, 'trigger' => 'manual']);
+
+    expect($existing->refresh()->agent_access)->toBe('ask')
+        ->and($new->refresh()->agent_access)->toBe('off');
+});

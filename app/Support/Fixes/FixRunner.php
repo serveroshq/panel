@@ -38,7 +38,7 @@ class FixRunner
             throw new RuntimeException('This fix isn’t waiting for approval any more.');
         }
         $fix->refresh();
-        Activity::record($fix->workspace_id, 'fix.approve', $fix->title ?? 'A fix', $fix->machine, $user, ['fix' => $fix->id, 'steps' => count($fix->actions ?? [])]);
+        Activity::record($fix->workspace_id, 'fix.approve', $fix->title ?? 'A fix', $fix->machine, $user, ['fix' => $fix->id, 'steps' => count($fix->actions ?? []), 'agent' => 'fixes', 'agent_name' => 'Fixes agent']);
         $this->next($fix, $user);
     }
 
@@ -48,7 +48,7 @@ class FixRunner
             throw new RuntimeException('This fix isn’t waiting for approval any more.');
         }
         $fix->forceFill(['state' => 'declined', 'decided_by' => $user->id, 'decided_at' => now(), 'finished_at' => now()])->save();
-        Activity::record($fix->workspace_id, 'fix.decline', $fix->title ?? 'A fix', $fix->machine, $user, ['fix' => $fix->id]);
+        Activity::record($fix->workspace_id, 'fix.decline', $fix->title ?? 'A fix', $fix->machine, $user, ['fix' => $fix->id, 'agent' => 'fixes', 'agent_name' => 'Fixes agent']);
     }
 
     public function jobFinished(DaemonJob $job): void
@@ -75,7 +75,7 @@ class FixRunner
 
             if (! $ok) {
                 $fix->forceFill(['state' => 'failed', 'finished_at' => now()])->save();
-                Activity::system($fix->workspace_id, 'fix.failed', $fix->title ?? 'A fix', $fix->machine, ['fix' => $fix->id]);
+                Activity::system($fix->workspace_id, 'fix.failed', $fix->title ?? 'A fix', $fix->machine, ['fix' => $fix->id, 'agent' => 'fixes', 'agent_name' => 'Fixes agent']);
 
                 return;
             }
@@ -115,7 +115,7 @@ class FixRunner
 
             if (! $ok) {
                 $fix->forceFill(['state' => 'failed', 'finished_at' => now()])->save();
-                Activity::system($fix->workspace_id, 'fix.failed', $fix->title ?? 'A fix', $fix->machine, ['fix' => $fix->id]);
+                Activity::system($fix->workspace_id, 'fix.failed', $fix->title ?? 'A fix', $fix->machine, ['fix' => $fix->id, 'agent' => 'fixes', 'agent_name' => 'Fixes agent']);
 
                 return;
             }
@@ -168,7 +168,7 @@ class FixRunner
         $steps = $fix->actions ?? [];
         if ($i >= count($steps)) {
             $fix->forceFill(['state' => 'fixed', 'finished_at' => now()])->save();
-            Activity::system($fix->workspace_id, 'fix.done', $fix->title ?? 'A fix', $fix->machine, ['fix' => $fix->id]);
+            Activity::system($fix->workspace_id, 'fix.done', $fix->title ?? 'A fix', $fix->machine, ['fix' => $fix->id, 'agent' => 'fixes', 'agent_name' => 'Fixes agent']);
 
             return;
         }
