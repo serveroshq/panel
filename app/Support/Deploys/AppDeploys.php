@@ -7,7 +7,6 @@ use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Support\DaemonJobQueue;
 use App\Support\Projects\Placement;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -49,13 +48,13 @@ final class AppDeploys
      */
     public static function current(Machine $machine, string $app): ?DaemonJob
     {
-        $removed = self::removedAt($machine, $app);
+        $removed = $machine->app_settings[$app]['removed_after'] ?? null;
 
         return DaemonJob::query()
             ->where('machine_id', $machine->id)
             ->where('kind', 'deploy')
             ->where('service', $app)
-            ->when($removed !== null, fn ($query) => $query->where('created_at', '>', $removed))
+            ->when(is_string($removed), fn ($query) => $query->where('created_at', '>', $removed))
             ->latest()
             ->limit(20)
             ->get()
@@ -74,21 +73,34 @@ final class AppDeploys
     }
 
     /**
-     * Removes an app that never ran: its settings and scaling log go, and the
-     * deploys before now stop counting, so its page and spec go with them.
-     * Deploying the same name again starts it fresh.
+     * Removes an app that never ran: push deploys held for it are cancelled,
+     * its settings and scaling log go, and its deploys up to now stop
+     * counting (by their own stored time, so one made the same second still
+     * goes), so its page and spec go with them. Deploying the same name
+     * again starts it fresh.
      */
     public static function forget(Machine $machine, string $app): void
     {
-        AppScalingEvent::query()->where('machine_id', $machine->id)->where('service', $app)->delete();
-        AppScaling::changeSettings($machine, $app, fn () => ['removed_at' => now()->toIso8601String()]);
-    }
+        DeployOnPush::lock($machine, $app, function () use ($machine, $app) {
+            DaemonJob::query()
+                ->where('machine_id', $machine->id)
+                ->where('service', $app)
+                ->where('kind', 'deploy')
+                ->where('state', 'queued')
+                ->where('held', true)
+                ->get()
+                ->each(fn (DaemonJob $job) => $job->forceFill([
+                    'state' => 'cancelled',
+                    'held' => false,
+                    'phase' => null,
+                    'error' => ['phase' => 'panel', 'message' => 'The app was removed before this deploy started.'],
+                    'finished_at' => now(),
+                ])->save());
 
-    private static function removedAt(Machine $machine, string $app): ?CarbonImmutable
-    {
-        $at = $machine->app_settings[$app]['removed_at'] ?? null;
-
-        return is_string($at) ? CarbonImmutable::parse($at) : null;
+            $last = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $app)->latest()->first();
+            AppScalingEvent::query()->where('machine_id', $machine->id)->where('service', $app)->delete();
+            AppScaling::changeSettings($machine, $app, fn () => array_filter(['removed_after' => $last?->getRawOriginal('created_at')]));
+        });
     }
 
     /** @return array<string, mixed>|null the app's spec, without what's only for one deploy */

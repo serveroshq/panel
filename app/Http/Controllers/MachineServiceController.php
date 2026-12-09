@@ -45,6 +45,7 @@ use App\Support\Traffic\ExistingSites;
 use App\Support\Traffic\SiteTraffic;
 use App\Support\Traffic\TrafficSwitch;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -287,7 +288,11 @@ class MachineServiceController extends Controller
             if (AppDeploys::busy($machine, $app) !== null) {
                 return response()->json(['error' => 'It’s deploying now. Cancel the deploy, or wait for it to finish, then remove it.'], 409);
             }
-            AppDeploys::forget($machine, $app);
+            try {
+                AppDeploys::forget($machine, $app);
+            } catch (LockTimeoutException) {
+                return response()->json(['error' => 'A push deploy of it is being started. Try again in a moment.'], 409);
+            }
             Activity::record($workspace, 'service.remove', $app, $machine, meta: ['never_ran' => true]);
 
             return response()->json(['removed' => true]);

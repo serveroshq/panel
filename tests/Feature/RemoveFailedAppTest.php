@@ -63,7 +63,7 @@ test('an app that never ran can be removed from its page, and its page and setti
     $machine->refresh();
     expect(AppDeploys::current($machine, 'shop'))->toBeNull()
         ->and(AppDeploys::spec($machine, 'shop'))->toBeNull()
-        ->and(array_keys($machine->app_settings['shop']))->toBe(['removed_at'])
+        ->and(array_keys($machine->app_settings['shop']))->toBe(['removed_after'])
         ->and(AppScalingEvent::query()->where('service', 'shop')->exists())->toBeFalse();
     $this->actingAs($workspace->owner)->get($page)->assertNotFound();
 });
@@ -103,4 +103,44 @@ test('remove_service removes an app that never ran by its name, after a confirm'
     expect($removed['error'])->toBeFalse()
         ->and($removed['data']['removed'])->toBeTrue()
         ->and(AppDeploys::current($machine->refresh(), 'shop'))->toBeNull();
+});
+
+test('an app refused and removed within the same second stays removed', function () {
+    [$workspace, $machine, $actions] = neverRanApp();
+    $this->freezeTime();
+    DaemonJob::query()->create([
+        'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'shop',
+        'state' => 'refused', 'created_at' => now()->setMicrosecond(900000), 'finished_at' => now(),
+        'command' => ['timeout_secs' => 1800, 'job' => ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('c', 40)]],
+    ]);
+    $this->travelTo(now()->setMicrosecond(100000));
+
+    $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'remove', 'confirm' => 'shop'])->assertOk();
+
+    expect(AppDeploys::current($machine->refresh(), 'shop'))->toBeNull();
+});
+
+test('removing an app that never ran cancels push deploys held for it, so none starts later', function () {
+    [$workspace, $machine, $actions] = neverRanApp();
+    $held = DaemonJob::query()->create([
+        'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'shop',
+        'state' => 'queued', 'held' => true, 'trigger' => 'push',
+        'command' => ['timeout_secs' => 1800, 'job' => ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('d', 40)]],
+    ]);
+
+    $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'remove', 'confirm' => 'shop'])->assertOk();
+
+    expect($held->refresh()->state)->toBe('cancelled')
+        ->and($held->held)->toBeFalse()
+        ->and(AppDeploys::current($machine->refresh(), 'shop'))->toBeNull();
+    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/commands'));
+});
+
+test('an app that never ran can be removed while its machine is offline', function () {
+    [$workspace, $machine, $actions] = neverRanApp();
+    $machine->forceFill(['last_seen_at' => now()->subDay()])->save();
+
+    $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'remove', 'confirm' => 'shop'])->assertOk();
+
+    expect(AppDeploys::current($machine->refresh(), 'shop'))->toBeNull();
 });

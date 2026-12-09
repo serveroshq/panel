@@ -10,6 +10,7 @@ use App\Mcp\ToolError;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppNodes;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 
 final class RemoveService extends Tool
 {
@@ -73,7 +74,11 @@ final class RemoveService extends Tool
             if (AppDeploys::busy($machine, $app) !== null) {
                 throw new ToolError("{$app} is deploying now. Cancel the deploy with cancel_job, or wait for it to finish, then remove it.");
             }
-            AppDeploys::forget($machine, $app);
+            try {
+                AppDeploys::forget($machine, $app);
+            } catch (LockTimeoutException) {
+                throw new ToolError("A push deploy of {$app} is being started. Try again in a moment.");
+            }
             $context->record('service.remove', $app, $machine, ['never_ran' => true]);
 
             return [
