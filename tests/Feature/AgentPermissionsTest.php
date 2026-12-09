@@ -15,6 +15,7 @@ use App\Models\Workspace;
 use App\Support\Fixes\FixActions;
 use App\Support\Fixes\FixEvidence;
 use App\Support\Workflows\AgentAccess;
+use App\Support\Workflows\AgentUndo;
 use App\Support\Workflows\WorkflowSteps;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -423,4 +424,45 @@ test('without backups set up, or for a person’s run, no snapshot is taken', fu
     $flow = apStop($other, $otherMachine);
     $this->actingAs($other->owner)->post($other->url()."/workflows/{$flow->id}/run")->assertRedirect();
     expect(DaemonJob::query()->where('machine_id', $otherMachine->id)->sole()->kind)->toBe('service_action');
+});
+
+test('an agent’s stop can be undone by starting it again, once, and it is in the activity log', function () {
+    [$workspace, $machine] = apWorkspace();
+    $stop = apStop($workspace, $machine);
+    $run = apAsk($workspace, $stop);
+    apApprove($workspace, $stop, $run);
+    apFinish($machine, DaemonJob::query()->sole());
+
+    $page = fn () => $this->actingAs($workspace->owner)->get($workspace->url()."/workflows/{$stop->id}?run={$run->id}");
+    $page()->assertInertia(fn (Assert $p) => $p->where('run.undo', [['node' => 's', 'title' => 'Stop service', 'kind' => 'start']]));
+
+    $url = $workspace->url()."/workflows/{$stop->id}/runs/{$run->id}/undo/s";
+    $this->actingAs($workspace->owner)->post($url, ['kind' => 'stop'])->assertSessionHasErrors(['undo' => 'That can’t be undone, or it was undone already.']);
+    $this->actingAs($workspace->owner)->post($url, ['kind' => 'start'])->assertRedirect();
+
+    $job = DaemonJob::query()->latest('created_at')->where('kind', 'service_action')->get()->first(fn (DaemonJob $j) => $j->command['job']['action'] === 'start');
+    expect($job)->not->toBeNull()
+        ->and(Activity::query()->where('action', 'workflow.undo')->sole()->meta)->toMatchArray(['run' => $run->id, 'undo' => 'start', 'agent' => 'mcp', 'agent_name' => 'Test key']);
+    $page()->assertInertia(fn (Assert $p) => $p->where('run.undo', []));
+    $this->actingAs($workspace->owner)->post($url, ['kind' => 'start'])->assertSessionHasErrors('undo');
+});
+
+test('a step with a snapshot can put it back, only when confirmed; a person’s own run offers no undo', function () {
+    [$workspace, $machine] = apWorkspace();
+    apBackups($workspace, $machine);
+    $stop = apStop($workspace, $machine);
+    $run = apAsk($workspace, $stop);
+    apApprove($workspace, $stop, $run);
+    apFinish($machine, DaemonJob::query()->sole(), 'succeeded', ['result' => ['snapshot' => 'snap-1', 'bytes' => 10]]);
+    apFinish($machine, DaemonJob::query()->where('kind', 'service_action')->sole());
+
+    expect(collect(AgentUndo::options($run->refresh()))->pluck('kind')->all())->toBe(['start', 'restore']);
+    $url = $workspace->url()."/workflows/{$stop->id}/runs/{$run->id}/undo/s";
+    $this->actingAs($workspace->owner)->post($url, ['kind' => 'restore'])->assertSessionHasErrors('confirm');
+    $this->actingAs($workspace->owner)->post($url, ['kind' => 'restore', 'confirm' => true])->assertRedirect();
+    $restore = DaemonJob::query()->where('kind', 'restore')->sole();
+    expect($restore->command['job'])->toMatchArray(['service' => 'docker:aaa', 'snapshot' => 'snap-1']);
+
+    $this->actingAs($workspace->owner)->post($workspace->url()."/workflows/{$stop->id}/run")->assertRedirect();
+    expect(AgentUndo::options($stop->runs()->latest('id')->first()))->toBe([]);
 });

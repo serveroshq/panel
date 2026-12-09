@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\WorkflowGraph;
 use App\Models\Concerns\CreditsWhoStartedIt;
 use App\Support\Workflows\AgentRuns;
+use App\Support\Workflows\AgentUndo;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -87,6 +88,7 @@ class WorkflowRun extends Model
             'state' => $this->state,
             'trigger' => $this->trigger,
             'agent' => AgentRuns::props($this),
+            'undo' => AgentUndo::options($this),
             'user' => $this->startedByName(),
             'steps' => (object) $shown['steps'],
             'logs' => $shown['logs'],

@@ -19,6 +19,7 @@ use App\Notifications\WorkflowMessage;
 use App\Support\Audit\AuditContext;
 use App\Support\Backups\BackupRunner;
 use App\Support\DaemonJobQueue;
+use App\Support\Deploys\AppVersions;
 use App\Support\Deploys\HostControl;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
@@ -41,7 +42,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 use Throwable;
 
-/** @phpstan-type StepResult array{state: string, backup?: int, snapshot?: int|null, before?: string|null, message?: string, port?: string, jobs?: list<string>, until?: int, deadline?: int, releaseBy?: int, timeout?: int, summary?: string, pr?: string|null, model?: string|null, phase?: string|null, expired?: string, response?: mixed, status?: int} */
+/** @phpstan-type StepResult array{state: string, app?: string, backup?: int, snapshot?: int|null, before?: string|null, message?: string, port?: string, jobs?: list<string>, until?: int, deadline?: int, releaseBy?: int, timeout?: int, summary?: string, pr?: string|null, model?: string|null, phase?: string|null, expired?: string, response?: mixed, status?: int} */
 class WorkflowEngine
 {
     public const MAX_STEPS = 50;
@@ -534,10 +535,25 @@ class WorkflowEngine
                 return ['state' => 'failed', 'message' => "{$service} can control Docker on {$machine->name} (root access), so a workflow deploys a new commit of it only when it starts from a push to its repository."];
             }
 
-            return $this->sent($run, $node, fn () => $this->queue->deploy($machine, $user, $job), 'Deploying '.substr($pushed, 0, 7)." of {$service} on {$machine->name}");
+            return [...$this->sent($run, $node, fn () => $this->queue->deploy($machine, $user, $job), 'Deploying '.substr($pushed, 0, 7)." of {$service} on {$machine->name}"), ...$this->liveBefore($run, $machine, (string) $service)];
         }
 
-        return $this->sent($run, $node, fn () => $this->queue->retry($last, $user), "Redeploying {$service} on {$machine->name}");
+        return [...$this->sent($run, $node, fn () => $this->queue->retry($last, $user), "Redeploying {$service} on {$machine->name}"), ...$this->liveBefore($run, $machine, (string) $service)];
+    }
+
+    /**
+     * The version an agent's redeploy replaced, so it can be undone.
+     *
+     * @return array{app?: string, before?: string}
+     */
+    private function liveBefore(WorkflowRun $run, Machine $machine, string $app): array
+    {
+        if (! is_array($run->agent)) {
+            return [];
+        }
+        $live = collect(AppVersions::for($machine, $app))->firstWhere('live', true);
+
+        return is_array($live) ? ['app' => $app, 'before' => (string) $live['commit']] : [];
     }
 
     /**

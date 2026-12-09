@@ -554,6 +554,12 @@ final class ActivityLine
             'workflow.ask' => $set('asked to run the workflow', isset($meta['agent_name']) ? $t('through :agent, waiting for approval', ['agent' => (string) $meta['agent_name']]) : null, 'warn'),
             'workflow.approve' => $set('approved an agent’s run of', isset($meta['agent_name']) ? $t('asked through :agent', ['agent' => (string) $meta['agent_name']]) : null, 'warn'),
             'workflow.decline' => $set('turned down an agent’s run of', isset($meta['why']) ? (string) $meta['why'] : null),
+            'workflow.undo' => $set(match ($meta['undo'] ?? null) {
+                'start' => 'started again what an agent’s run stopped in',
+                'stop' => 'stopped again what an agent’s run started in',
+                'restore' => 'restored the snapshot taken before an agent’s step in',
+                default => 'rolled back what an agent’s run deployed in',
+            }, isset($meta['agent_name']) ? $t('asked through :agent', ['agent' => (string) $meta['agent_name']]) : null, 'warn'),
             'workflow.expire' => $set('wasn’t approved in time, so the agent’s run didn’t start', null, 'warn'),
             'workflow.failed' => $set('failed', null, 'bad'),
             'workflow.skipped' => ($meta['reason'] ?? null) === 'late'

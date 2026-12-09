@@ -13,6 +13,7 @@ use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\ServiceLabels;
 use App\Support\Workflows\AgentAccess;
 use App\Support\Workflows\AgentRuns;
+use App\Support\Workflows\AgentUndo;
 use App\Support\Workflows\ReleaseSpec;
 use App\Support\Workflows\WorkflowEngine;
 use App\Support\Workflows\WorkflowInputs;
@@ -309,6 +310,29 @@ class WorkflowController extends Controller
         }
 
         return to_route('workspace.workflows.show', ['workspace' => $workspace->slug, 'workflow' => $workflow->id, 'run' => $run->id]);
+    }
+
+    #[Audited]
+    public function undo(Request $request, Workspace $workspace, Workflow $workflow, WorkflowRun $run, string $node, AgentUndo $undo): RedirectResponse
+    {
+        $this->own($workspace, $workflow);
+        abort_unless($run->workflow_id === $workflow->id, 404);
+        Gate::authorize('manageMachines', $workspace);
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(AgentUndo::KINDS)],
+            'confirm' => [Rule::requiredIf($request->input('kind') === 'restore'), 'accepted_if:kind,restore'],
+        ]);
+        if (! $request->user()->hasEnabledTwoFactorAuthentication()) {
+            throw ValidationException::withMessages(['undo' => 'Turn on two-factor authentication to undo an agent’s steps: it acts on your machines.']);
+        }
+
+        try {
+            $job = $undo->undo($run, $node, $data['kind'], $request->user());
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['undo' => $e->getMessage()]);
+        }
+
+        return to_route('workspace.machines.show', ['workspace' => $workspace->slug, 'machine' => $job->machine_id, 'job' => $job->id]);
     }
 
     #[Audited]
