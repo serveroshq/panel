@@ -84,12 +84,10 @@ async function run(): Promise<void> {
                 </h2>
                 <p class="text-[13px]/5 text-(--ds-text-muted)">
                     {{
-                        ' ' +
                         $t(
                             'The machine file lists the apps ServerOS deployed on :name and their settings, without their values. Check what a move to another machine would take. Nothing is changed on either machine.',
                             { name: machineName },
-                        ) +
-                        ' '
+                        )
                     }}
                 </p>
             </div>

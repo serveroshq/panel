@@ -54,8 +54,10 @@ class MachineSettingsController extends Controller
             'workspace' => $workspace->toPageProps(),
             'machine' => (new MachineResource($machine))->resolve(),
             'canManage' => Gate::allows('manageMachines', $workspace),
-            'moveTargets' => $workspace->machines()->whereKeyNot($machine->id)->orderBy('name')->get(['id', 'name'])
-                ->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name])->values(),
+            'moveTargets' => Gate::allows('manageMachines', $workspace)
+                ? $workspace->machines()->whereKeyNot($machine->id)->orderBy('name')->get(['id', 'name'])
+                    ->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name])->values()
+                : [],
             'deployEnabled' => (bool) config('daemon.commands_enabled') && filled(config('daemon.gateway_internal_url')),
             'detected' => [
                 'provider' => DaemonFacts::provider($machine->facts ?? []),
