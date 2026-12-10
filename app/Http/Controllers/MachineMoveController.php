@@ -17,6 +17,7 @@ use Illuminate\Validation\Rule;
 
 class MachineMoveController extends Controller
 {
+    #[Audited]
     public function file(Workspace $workspace, Machine $machine): JsonResponse
     {
         abort_unless($machine->workspace_id === $workspace->id, 404);
