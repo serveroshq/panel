@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 
 // The ACS takes a cross-site POST, so it runs without the web group: no session to overwrite, no CSRF token.
 Route::get('sso/callback', [SsoController::class, 'callback'])->middleware('throttle:sso')->name('sso.callback');
+Route::get('sso/callback/{connection}', [SsoController::class, 'callback'])->where('connection', '[a-z0-9]{24}')->middleware('throttle:sso')->name('sso.callback.connection');
 Route::post('sso/discover', [SsoController::class, 'discover'])->middleware('throttle:sso-discover')->name('sso.discover');
 Route::get('sso/saml/{connection}/metadata', [SsoController::class, 'metadata'])->where('connection', '[a-z0-9]{24}')->middleware('throttle:sso')->name('sso.saml.metadata');
 Route::post('sso/saml/{connection}/acs', [SsoController::class, 'acs'])->where('connection', '[a-z0-9]{24}')->withoutMiddleware('web')->middleware('throttle:sso')->name('sso.saml.acs');

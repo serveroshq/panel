@@ -147,7 +147,7 @@ function ssoOidcSignIn(object $test, Workspace $workspace, array $claims = [], s
 
     $GLOBALS['ssoTokenAnswer'] = fn () => ['access_token' => 'at', 'token_type' => 'Bearer', 'id_token' => $token ?? ssoIdToken($claims + ['nonce' => $params['nonce']], $kid)];
 
-    return $test->get(ssoRoot('/sso/callback?'.http_build_query(['state' => $params['state'], 'code' => 'the-code'])));
+    return $test->get($params['redirect_uri'].'?'.http_build_query(['state' => $params['state'], 'code' => 'the-code']));
 }
 
 function ssoSpEncryptionKeys(string $name = 'sp'): array

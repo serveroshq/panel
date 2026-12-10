@@ -34,6 +34,7 @@ class SamlMetadataRefresher
         }
 
         $before = $connection->idp_certificates ?? [];
+        $proved = SsoTrust::proved($connection);
         $after = $parsed['certificates'];
         $fromMetadata = blank($connection->idp_slo_url) || $connection->idp_slo_url === $connection->idp_metadata_slo_url;
         $useSlo = $fromMetadata && $parsed['sloUrl'] !== null;
@@ -46,6 +47,8 @@ class SamlMetadataRefresher
             'idp_metadata_refreshed_at' => now(),
             'idp_metadata_error' => null,
         ])->save();
+        // A certificate nobody here has seen is new trust wherever it came from.
+        SsoTrust::settle($connection, $proved, bySystem: true);
 
         $added = array_values(array_diff($after, $before));
         $removed = array_values(array_diff($before, $after));

@@ -9,6 +9,7 @@ use App\Scim\Models\ScimGroup;
 use App\Scim\Models\ScimUser;
 use App\Scim\Models\WorkspaceScimToken;
 use App\Scim\Scim;
+use App\Scim\ScimMembership;
 use App\Support\Activity\ActivityLine;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
@@ -71,6 +72,11 @@ class WorkspaceScimController extends Controller
         }
         if (WorkspaceScimToken::forWorkspace($workspace)->active()->count() >= WorkspaceScimToken::MAX) {
             return response()->json(['errors' => ['name' => ['There are '.WorkspaceScimToken::MAX.' SCIM tokens here. Revoke one you no longer use first.']]], 422);
+        }
+
+        $joinAs = ScimMembership::defaultRole($workspace);
+        if (! $workspace->canGrant($request->user(), $joinAs->permissions())) {
+            return response()->json(['errors' => ['name' => ["People provisioned with SCIM join as {$joinAs->label()}, which has more access than your role. Pick a lower provisioning role first, or ask someone with that access to make the token."]]], 422);
         }
 
         [$token, $secret] = WorkspaceScimToken::issue($workspace, $request->user(), trim($data['name']));

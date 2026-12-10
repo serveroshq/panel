@@ -291,7 +291,7 @@ So the workspace group runs: signed in, verified, can view the workspace, Google
 
 ## Signing in and out
 
-Extend `App\Support\Extensions\SignInHooks` and override what you need, then `$extensions->addSignInHooks(new MySignInHooks)`. The panel asks every one: `signInRoutes()` (a package's sign-in routes, for the account's history), `refuseSocialSignIn()` (turn down Google or GitHub), `signedIn()`, `challenged()` (at the code prompt), `signingOut()` (where to send the browser after), `meetsTwoFactor()` (a session that meets a workspace's two-factor requirement your way) and `handoff()` / `receiveHandoff()` (what a session carries to a workspace's own domain). The panel's single sign-on (`app/Sso`) uses all of them.
+Extend `App\Support\Extensions\SignInHooks` and override what you need, then `$extensions->addSignInHooks(new MySignInHooks)`. The panel asks every one: `signInRoutes()` (a package's sign-in routes, for the account's history), `refuseSocialSignIn()` (turn down Google or GitHub), `signedIn()`, `challenged()` (at the code prompt), `signingOut()` (where to send the browser after), `meetsTwoFactor()` (a session that meets a workspace's two-factor requirement your way), `refuseWorkspace()` (why a sign-in isn't enough for a workspace: asked with the request when an app is connected, and with none when a key or token is used, so say whether its owner could get in at all) and `handoff()` / `receiveHandoff()` (what a session carries to a workspace's own domain). The panel's single sign-on (`app/Sso`) uses all of them.
 
 ## Signing up
 
@@ -324,6 +324,16 @@ $extensions->addModelCasts(Workspace::class, ['ledger_synced_at' => 'datetime'])
 ```
 
 The model's `casts()` puts them before its own, so the panel's always win. `Workspace` asks for them; add the call to another model's `casts()` when a package needs it there.
+
+## Load balancer drivers
+
+A package can register its own load balancer driver for scaled apps (such as a managed partner load balancer) without the panel knowing about it:
+
+```php
+$extensions->addLoadBalancerDriver(new MyLoadBalancerDriver);
+```
+
+Extend `App\Support\Deploys\LoadBalancing\LoadBalancerDriver` and return its key, name, description, `available()`, `sync()` and `remove()`. It appears alongside the built-in drivers on every app's Scaling tab.
 
 ## Everything else
 

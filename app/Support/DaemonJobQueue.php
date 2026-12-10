@@ -11,15 +11,21 @@ use App\Models\DaemonRelease;
 use App\Models\DeploySource;
 use App\Models\ImpersonationView;
 use App\Models\Machine;
+use App\Models\ProjectNode;
 use App\Models\User;
 use App\Support\Audit\AuditContext;
 use App\Support\Deploys\AppDatabase;
+use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppLimits;
 use App\Support\Deploys\AppNodes;
 use App\Support\Deploys\AppScaling;
 use App\Support\Deploys\DeployOnPush;
+use App\Support\Deploys\HostControl;
+use App\Support\Deploys\SettingNames;
 use App\Support\GitHub\GitHubApp;
+use App\Support\Imports\Dokploy\DokployData;
 use App\Support\Integrations\GitLab\GitLabRepositories;
+use App\Support\Integrations\OpenBao\SecretReferences;
 use App\Support\Integrations\Sentry\SentryReleases;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,7 +35,7 @@ class DaemonJobQueue
 {
     public const DEPLOY_TIMEOUT_SECS = 1800;
 
-    public const array NEEDS_PLAN = ['deploy', 'release', 'rollback', 'scale', 'service_exec', 'service_clone', 'database_query'];
+    public const array NEEDS_PLAN = ['deploy', 'release', 'rollback', 'scale', 'service_exec', 'agent_run', 'service_clone', 'database_query'];
 
     private const array READS = ['database_query', 'service_logs', 'service_inspect', 'discover', 'file_list', 'file_read', 'package_updates', 'disk_usage', 'docker_resources', 'image_packages', 'repo_inspect'];
 
@@ -107,7 +113,7 @@ class DaemonJobQueue
         }
 
         return match ($kind) {
-            'service_exec' => 'The console needs a plan. Choose one in Billing to run commands again.',
+            'service_exec', 'agent_run' => 'The console needs a plan. Choose one in Billing to run commands again.',
             'database_query' => 'The Database tab needs a plan. Choose one in Billing to run queries again.',
             default => 'Deploys need a plan. Choose one in Billing to deploy again. Everything that’s already running keeps running.',
         };
@@ -167,7 +173,7 @@ class DaemonJobQueue
         }
 
         try {
-            $this->send($record->machine, $record, $command);
+            $this->send($record->machine, $record, $command, how: ['held' => true]);
         } catch (RuntimeException) {
             // send() has marked it refused, with why.
         }
@@ -193,6 +199,18 @@ class DaemonJobQueue
         }
         if ($hold && $secretEnv !== []) {
             throw new RuntimeException('A job with secrets is sent straight away, never held.');
+        }
+        if (($reason = self::fieldRefusal($machine, $kind, $job)) !== null
+            || ($then !== null && ($reason = self::fieldRefusal($machine, $then['kind'], $then['job'])) !== null)) {
+            throw new RuntimeException($reason);
+        }
+        // Every deploy is checked here, whatever queued it: a tool, a workflow step, a retry.
+        if ($kind === 'deploy') {
+            self::keepResourceName($machine, $job, $service);
+            HostControl::guard($job, $service);
+        }
+        if ($then !== null && $then['kind'] === 'deploy') {
+            HostControl::guard($then['job'], $then['service']);
         }
 
         $session = AuditContext::viewAsSession($user);
@@ -265,7 +283,7 @@ class DaemonJobQueue
             'deploy', 'release' => 'service.deploy',
             'rollback' => 'service.rollback',
             'service_action' => in_array($job['action'] ?? null, ['start', 'stop', 'restart', 'reload'], true) ? 'service.'.$job['action'] : null,
-            'service_exec' => 'console.command',
+            'service_exec', 'agent_run' => 'console.command',
             // A query is audited by what it asked; a listing of tables isn't.
             'database_query' => $meta === [] ? null : 'console.command',
             'adopt' => 'service.adopt',
@@ -326,8 +344,12 @@ class DaemonJobQueue
         if ($kind === 'image_update' && is_string($found['details']['image'] ?? null)) {
             $meta['image'] = $found['details']['image'];
         }
-        if ($kind === 'service_exec') {
+        if ($kind === 'service_exec' || $kind === 'agent_run') {
             $meta['command'] = mb_substr((string) ($job['command'] ?? ''), 0, 500);
+        }
+        if ($kind === 'agent_run') {
+            $meta['isolated'] = true;
+            $meta['allowed'] = array_values(array_filter((array) ($job['allow_hosts'] ?? []), 'is_string'));
         }
         if ($kind === 'service_remove' && ($job['delete_data'] ?? false)) {
             $meta['deleted_data'] = true;
@@ -406,6 +428,11 @@ class DaemonJobQueue
             || ($reason = AppNodes::copyRefusal($job->machine, $job->kind, (array) ($command['job'] ?? []), $job->service)) !== null) {
             throw new RuntimeException($reason);
         }
+        // Sending a stack that controls its machine again can bring back one that was removed, with empty data.
+        if ($job->kind === 'deploy') {
+            self::keepResourceName($job->machine, (array) ($command['job'] ?? []), $job->service);
+            HostControl::guard((array) ($command['job'] ?? []), $job->service);
+        }
         $session = AuditContext::viewAsSession($user);
         $command['actor'] = self::actor($user, $session);
         // An old deploy's copies are what the app should run now.
@@ -426,10 +453,29 @@ class DaemonJobQueue
             'mcp_call_id' => self::callId(),
         ]);
 
-        $this->send($job->machine, $record, $command);
+        $this->send($job->machine, $record, $command, how: ['retry' => true]);
         $this->recordActivity($job->machine, $user, $job->kind, $command['job'] ?? [], $job->service, ['retry' => true]);
 
         return $record;
+    }
+
+    /**
+     * A project's database or cache keeps its name: its port is offered to
+     * the project's network, so an app can't be deployed in its place.
+     *
+     * @param  array<array-key, mixed>  $job
+     *
+     * @throws RuntimeException
+     */
+    private static function keepResourceName(Machine $machine, array $job, ?string $service): void
+    {
+        $name = filled($service) ? (string) $service : (is_string($job['service'] ?? null) ? $job['service'] : '');
+        if ($name === '' || ! AppDeploys::isApp($job)) {
+            return;
+        }
+        if (ProjectNode::query()->where('machine_id', $machine->id)->where('name', $name)->where('kind', '!=', 'app')->exists()) {
+            throw new RuntimeException("{$name} is the name of a project’s database or service on {$machine->name}. Choose another name for this app.");
+        }
     }
 
     private const array MAPS = ['files', 'env'];
@@ -504,6 +550,100 @@ class DaemonJobQueue
         return $command;
     }
 
+    /**
+     * A deploy's settings that point at a secret in OpenBao (bao://…) leave
+     * its env and go as `secrets`: one single-use token per secret, asked
+     * for as the job is sent and never stored. The machine unwraps them, so
+     * the values never pass through here.
+     *
+     * Also says what was asked for, for the activity log once the job is
+     * on its way (null when nothing was).
+     *
+     * @param  array<string, mixed>  $command
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>|null}
+     *
+     * @throws RuntimeException
+     */
+    private function withSecrets(Machine $machine, array $command): array
+    {
+        // With no OpenBao connected, bao:// is only text: nothing to fetch, so a plain value that starts with it isn't refused.
+        if (($command['job']['type'] ?? null) !== 'deploy' || ! SecretReferences::usedBy($machine->workspace)) {
+            return [$command, null];
+        }
+        $command['job'] = SecretReferences::outOfBuild((array) $command['job']);
+        $env = (array) ($command['job']['env'] ?? []);
+        if (SecretReferences::in($env) === []) {
+            return [$command, null];
+        }
+        if (! self::canFetchSecrets($machine)) {
+            throw new RuntimeException(self::whyNoSecrets($machine));
+        }
+        $fetched = (new SecretReferences)->forDeploy($machine->workspace, $env, self::checksSecretPaths($machine));
+        $command['job']['env'] = $fetched['env'];
+        $command['job']['secrets'] = $fetched['secrets'];
+
+        return [$command, $fetched['read'] ?? null];
+    }
+
+    /**
+     * Who was handed which secret, and when, once the gateway took the job:
+     * OpenBao's own audit log has the other half, the machine unwrapping it.
+     *
+     * What started the deploy goes with it, since a push or a deploy hook
+     * runs as the person who turned it on (or the workspace's owner).
+     *
+     * @param  array<string, mixed>  $read
+     * @param  array{retry?: true, held?: true}  $how
+     */
+    private static function recordSecretRead(Machine $machine, DaemonJob $record, array $read, array $how): void
+    {
+        $meta = array_filter([...$read, ...$how, 'trigger' => $record->trigger, 'job' => $record->id], fn (mixed $value) => $value !== null && $value !== '');
+        if ($record->user === null) {
+            Activity::system($machine->workspace_id, 'secret.read', $record->service, $machine, $meta);
+        } else {
+            Activity::record($machine->workspace_id, 'secret.read', $record->service, $machine, $record->user, $meta);
+        }
+    }
+
+    /**
+     * Whether the daemon fetches a deploy's secret settings from OpenBao
+     * itself: it says so in its hello. One that doesn't would ignore
+     * `secrets` and deploy without those settings.
+     */
+    public static function canFetchSecrets(Machine $machine): bool
+    {
+        return $machine->deploy_secrets;
+    }
+
+    /**
+     * Whether the daemon asks OpenBao where each token was made before it
+     * unwraps it, so it can be sent the path: it says so in its hello. One
+     * that doesn't would ignore `path` and unwrap without asking.
+     */
+    public static function checksSecretPaths(Machine $machine): bool
+    {
+        return $machine->deploy_secrets_path === true;
+    }
+
+    /**
+     * Why a machine isn't sent secrets. The gateway passes the daemon's
+     * hello on, and one older than deploy_secrets drops it, so a missing
+     * deploy_secrets can be either side. With the first daemon release that
+     * says it set (DAEMON_DEPLOY_SECRETS_SINCE), a daemon at or past it
+     * points at the gateway. Otherwise the panel can't tell, and says both.
+     */
+    private static function whyNoSecrets(Machine $machine): string
+    {
+        $since = config('daemon.deploy_secrets_since');
+        if (! is_string($since) || $since === '' || ! self::versionKnown($machine)) {
+            return __('This machine’s daemon, or the gateway between it and ServerOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.');
+        }
+
+        return self::atLeast($machine, $since)
+            ? __('This machine’s daemon can fetch secrets from OpenBao, but the gateway between it and ServerOS is older and leaves that out. Update the gateway, then deploy again.')
+            : __('This machine’s daemon can’t fetch secrets from OpenBao yet. Update it, then deploy again.');
+    }
+
     public static function canFetchPrivate(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.repo_token_since'));
@@ -543,12 +683,123 @@ class DaemonJobQueue
         return is_string($since) && $since !== '' && self::atLeast($machine, $since);
     }
 
+    /** Whether the daemon can serve a scaled app's domains on secondary or edge machines. */
+    public static function canRunMultiEntry(Machine $machine): bool
+    {
+        $since = config('daemon.multi_entry_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
+    /** Whether the daemon can scale a named service inside a Compose app. */
+    public static function canScaleCompose(Machine $machine): bool
+    {
+        $since = config('daemon.compose_scaling_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
+    /** Whether the daemon mounts a volume read-only (`read_only` on a deploy's volumes). */
+    public static function canMountReadOnly(Machine $machine): bool
+    {
+        $since = config('daemon.read_only_volumes_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
+    /** Whether the daemon runs copies of an app whose read-write volumes are on shared storage (`shared_storage`). */
+    public static function canShareStorage(Machine $machine): bool
+    {
+        $since = config('daemon.shared_storage_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
+    /** Whether the daemon takes part in a coordinated rollout, `retire` with `rollback` included. */
+    public static function canCoordinateRollout(Machine $machine): bool
+    {
+        $since = config('daemon.coordinated_rollout_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
+    /**
+     * The gate, and both refusals, for each feature a job field carries: one
+     * for while no daemon release has it (updating can't help), one for a
+     * machine whose daemon is older than the release that does.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string}>
+     */
+    private const array FIELD_FEATURES = [
+        'read_only_volumes' => ['daemon.read_only_volumes_since', 'Read-only volumes aren’t available yet: no ServerOS daemon release has them.', ':machine’s daemon can’t mount a volume read-only yet. It updates itself, or run “sudo serverosd update” on the server.'],
+        'shared_storage' => ['daemon.shared_storage_since', 'Copies on shared storage aren’t available yet: no ServerOS daemon release has them.', ':machine’s daemon can’t run copies on shared storage yet. It updates itself, or run “sudo serverosd update” on the server.'],
+        'coordinated_rollout' => ['daemon.coordinated_rollout_since', 'Staging a release on every machine first isn’t available yet: no ServerOS daemon release has it.', ':machine’s daemon can’t take a staged release back yet. It updates itself, or run “sudo serverosd update” on the server.'],
+        'multi_entry' => ['daemon.multi_entry_since', 'Serving an app from other machines isn’t available yet: no ServerOS daemon release has it.', ':machine’s daemon can’t serve another machine’s app yet. It updates itself, or run “sudo serverosd update” on the server.'],
+    ];
+
+    /**
+     * Why this machine can't use a feature a job field carries
+     * (FIELD_FEATURES), in the reader's language, or null when it can.
+     */
+    public static function featureRefusal(Machine $machine, string $feature): ?string
+    {
+        [$key, $unreleased, $outdated] = self::FIELD_FEATURES[$feature];
+        $since = config($key);
+        if (! is_string($since) || $since === '') {
+            return (string) __($unreleased);
+        }
+
+        return self::atLeast($machine, $since) ? null : (string) __($outdated, ['machine' => $machine->name]);
+    }
+
+    /**
+     * Why a job can't go to this machine because it carries a field its
+     * daemon doesn't have yet, or null. A daemon ignores a field it doesn't
+     * know, so the job would do something else than asked: a read-only
+     * volume mounted writable, a retire that stops the live release.
+     *
+     * @param  array<string, mixed>  $job
+     */
+    public static function fieldRefusal(Machine $machine, string $kind, array $job): ?string
+    {
+        $volumes = is_array($job['volumes'] ?? null) ? $job['volumes'] : [];
+        $feature = match (true) {
+            $kind === 'deploy' && self::hasReadOnlyVolume($volumes) => 'read_only_volumes',
+            in_array($kind, ['deploy', 'scale'], true) && ($job['shared_storage'] ?? false) === true => 'shared_storage',
+            $kind === 'retire' && ($job['rollback'] ?? false) === true => 'coordinated_rollout',
+            $kind === 'upstreams' && ($job['edge'] ?? false) === true => 'multi_entry',
+            default => null,
+        };
+
+        return $feature === null ? null : self::featureRefusal($machine, $feature);
+    }
+
+    /** @param  array<mixed>  $volumes  a deploy's volumes */
+    public static function hasReadOnlyVolume(array $volumes): bool
+    {
+        return collect($volumes)->contains(fn (mixed $v) => is_array($v) && ($v['read_only'] ?? false) === true);
+    }
+
     /** Whether the daemon runs an app as several copies (the scale job). */
     public static function canScale(Machine $machine): bool
     {
         $since = config('daemon.scaling_since');
 
         return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
+    /** Whether any daemon release can keep a number of backups other than 7 (DAEMON_BACKUP_KEEP_SINCE is set). */
+    public static function backupKeepReleased(): bool
+    {
+        $since = config('daemon.backup_keep_since');
+
+        return is_string($since) && $since !== '';
+    }
+
+    /** Whether the daemon keeps as many backups of each service as the machine's backup_keep says, not always 7. */
+    public static function canChooseBackupKeep(Machine $machine): bool
+    {
+        return self::backupKeepReleased() && self::atLeast($machine, (string) config('daemon.backup_keep_since'));
     }
 
     public static function canLimitResources(Machine $machine): bool
@@ -595,6 +846,12 @@ class DaemonJobQueue
     public static function canProjectData(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.project_data_since'));
+    }
+
+    /** Whether the daemon runs each coding agent run in a fresh container of its own (agent_run). */
+    public static function canRunIsolatedAgents(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.agent_run_since'));
     }
 
     public static function canExecEnv(Machine $machine): bool
@@ -708,6 +965,14 @@ class DaemonJobQueue
         return $latest !== null && DaemonRelease::compare($latest, (string) config('daemon.inspect_since')) >= 0;
     }
 
+    // A release's number says what it can do; a build made on the machine (-local) doesn't say how old its code is.
+    private static function versionKnown(Machine $machine): bool
+    {
+        $version = ltrim((string) $machine->daemon_version, 'v');
+
+        return ! str_ends_with($version, '-local') && preg_match('/^\d+\.\d+\.\d+/', $version) === 1;
+    }
+
     private static function atLeast(Machine $machine, string $since): bool
     {
         $version = ltrim((string) $machine->daemon_version, 'v');
@@ -722,11 +987,12 @@ class DaemonJobQueue
     /**
      * @param  array<string, mixed>  $command
      * @param  array<string, string>  $secretEnv
+     * @param  array{retry?: true, held?: true}  $how  sent again, or after waiting for the deploy before it: for the activity log
      */
-    private function send(Machine $machine, DaemonJob $record, array $command, array $secretEnv = []): void
+    private function send(Machine $machine, DaemonJob $record, array $command, array $secretEnv = [], array $how = []): void
     {
         if (self::$deferred !== null) {
-            self::$deferred[] = fn () => $this->send($machine, $record, $command, $secretEnv);
+            self::$deferred[] = fn () => $this->send($machine, $record, $command, $secretEnv, $how);
 
             return;
         }
@@ -734,8 +1000,20 @@ class DaemonJobQueue
             $command['job']['env'] = [...(array) ($command['job']['env'] ?? []), ...$secretEnv];
         }
 
+        if (is_array($command['job'] ?? null)) {
+            $command['job'] = SettingNames::strip($command['job']);
+        }
+
         try {
-            $this->gateway->dispatch($machine, $record->id, $this->withRegistryLogins($machine, $this->withRepoToken($machine, self::withMaps($command))));
+            // Asked of every deploy however it's sent (queued, retried, or released after waiting), so none gives a domain to an app whose database is copying.
+            if (($refused = DokployData::refusal($machine, $record->kind, is_array($command['job'] ?? null) ? $command['job'] : [])) !== null) {
+                throw new RuntimeException($refused);
+            }
+            $command = $this->withRegistryLogins($machine, $this->withRepoToken($machine, self::withMaps($command)));
+            // OpenBao's one-time tokens last, right before the job goes: one minted for a deploy refused above would never be used.
+            [$command, $read] = $this->withSecrets($machine, $command);
+            // withMaps again, so settings that were all references still go as an empty map.
+            $this->gateway->dispatch($machine, $record->id, self::withMaps($command));
         } catch (RuntimeException $e) {
             $record->forceFill([
                 'state' => 'refused',
@@ -744,6 +1022,10 @@ class DaemonJobQueue
             ])->save();
 
             throw $e;
+        }
+        // Only a job the gateway took was handed its tokens.
+        if ($read !== null) {
+            self::recordSecretRead($machine, $record, $read, $how);
         }
     }
 }

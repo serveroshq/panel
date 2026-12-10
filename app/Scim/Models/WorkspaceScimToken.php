@@ -2,6 +2,7 @@
 
 namespace App\Scim\Models;
 
+use App\Enums\WorkspacePermission;
 use App\Models\User;
 use App\Models\Workspace;
 use Carbon\CarbonImmutable;
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $last_used_at
  * @property string|null $last_used_ip
  * @property int|null $created_by
+ * @property list<string>|null $ceiling
  * @property CarbonImmutable|null $revoked_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -41,6 +43,7 @@ class WorkspaceScimToken extends Model
         return [
             'last_used_at' => 'datetime',
             'revoked_at' => 'datetime',
+            'ceiling' => 'array',
         ];
     }
 
@@ -85,6 +88,7 @@ class WorkspaceScimToken extends Model
             'token_hash' => self::hash($secret),
             'token_prefix' => substr($secret, 0, 12),
             'created_by' => $by?->id,
+            'ceiling' => $by === null ? null : array_map(fn (WorkspacePermission $p) => $p->value, $workspace->permissionsOf($by)),
         ]);
 
         return [$token, $secret];

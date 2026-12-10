@@ -97,6 +97,8 @@ final class ApiRoutes
                 ['POST', 'imports/dokploy', 'import_from_dokploy'],
                 ['GET', 'imports', 'get_import'],
                 ['GET', 'imports/{import}', 'get_import'],
+                ['POST', 'imports/{import}/move', 'move_import'],
+                ['POST', 'imports/{import}/data', 'copy_import_data'],
             ],
             'Machine groups' => [
                 ['GET', 'machine-groups', 'list_machine_groups'],
@@ -163,6 +165,13 @@ final class ApiRoutes
                 ['PUT', 'machines/{machine}/apps/{app}/domain', 'set_app_domain'],
                 ['PATCH', 'machines/{machine}/apps/{app}/settings', 'update_app_settings'],
                 ['PATCH', 'machines/{machine}/apps/{app}/site', 'update_site_settings'],
+                ['GET', 'machines/{machine}/apps/{app}/scaling', 'get_app_scaling'],
+                ['PUT', 'machines/{machine}/apps/{app}/scaling', 'update_app_scaling'],
+                ['PUT', 'machines/{machine}/apps/{app}/load-balancer', 'update_app_load_balancer'],
+                ['POST', 'machines/{machine}/apps/{app}/load-balancer/sync', 'sync_app_load_balancer'],
+                ['PUT', 'machines/{machine}/apps/{app}/elastic', 'update_app_elastic_scaling'],
+                ['POST', 'machines/{machine}/apps/{app}/elastic/workers', 'provision_elastic_worker'],
+                ['DELETE', 'machines/{machine}/apps/{app}/elastic/workers/{worker}', 'remove_elastic_worker'],
             ],
             'Projects' => [
                 ['GET', 'projects', 'list_projects'],
@@ -226,6 +235,9 @@ final class ApiRoutes
             'Backups' => [
                 ['GET', 'backups', 'list_backups'],
                 ['GET', 'backups/destinations', 'list_backup_destinations'],
+                ['POST', 'backups/destinations', 'add_backup_destination'],
+                ['POST', 'backups/destinations/{destination}/check', 'check_backup_destination'],
+                ['DELETE', 'backups/destinations/{destination}', 'remove_backup_destination'],
                 ['POST', 'backups/{backup}/restore', 'restore_backup'],
                 ['POST', 'machines/{machine}/backups', 'run_backup'],
                 ['PATCH', 'machines/{machine}/backup-settings', 'update_backup_settings'],

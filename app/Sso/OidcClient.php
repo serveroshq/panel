@@ -62,7 +62,7 @@ final class OidcClient
         return $document;
     }
 
-    public function authorizationUrl(WorkspaceSsoConnection $connection, string $state, string $nonce, string $verifier, ?string $loginHint = null): string
+    public function authorizationUrl(WorkspaceSsoConnection $connection, string $state, string $nonce, string $verifier, ?string $loginHint = null, ?string $redirectUri = null): string
     {
         $discovery = $this->discovery($connection);
         $endpoint = (string) $discovery['authorization_endpoint'];
@@ -70,7 +70,7 @@ final class OidcClient
         $query = http_build_query(array_filter([
             'response_type' => 'code',
             'client_id' => $connection->client_id,
-            'redirect_uri' => WorkspaceSsoConnection::redirectUri(),
+            'redirect_uri' => $redirectUri ?? $connection->currentRedirectUri(),
             'scope' => self::scopes($connection),
             'state' => $state,
             'nonce' => $nonce,
@@ -154,18 +154,33 @@ final class OidcClient
         return ['sid' => $sid, 'sub' => $sub];
     }
 
-    public function profile(WorkspaceSsoConnection $connection, string $code, string $verifier, string $nonce): SsoProfile
+    // RFC 9207: a provider that names itself in the response must name the one this sign-in was sent to.
+    public function checkResponseIssuer(WorkspaceSsoConnection $connection, mixed $issuer): void
     {
-        $claims = $this->claims($connection, $code, $verifier, $nonce);
+        if (is_string($issuer) && $issuer !== '') {
+            if ($issuer !== $connection->issuer) {
+                throw new SsoException('That sign-in came back from a different identity provider. Start again.', 'iss is '.json_encode($issuer).', expected '.$connection->issuer.'.');
+            }
+
+            return;
+        }
+        if ($issuer !== null || ($this->discovery($connection)['authorization_response_iss_parameter_supported'] ?? false) === true) {
+            throw new SsoException('That sign-in came back without saying which identity provider sent it. Start again.', 'The provider says it sends iss, and the response has none.');
+        }
+    }
+
+    public function profile(WorkspaceSsoConnection $connection, string $code, string $verifier, string $nonce, ?string $redirectUri = null): SsoProfile
+    {
+        $claims = $this->claims($connection, $code, $verifier, $nonce, $redirectUri);
 
         return $this->toProfile($connection, $claims['id'], $claims['userinfo']);
     }
 
     /** @return array{id: array<string, mixed>, userinfo: array<string, mixed>, idToken: string} */
-    public function claims(WorkspaceSsoConnection $connection, string $code, string $verifier, string $nonce): array
+    public function claims(WorkspaceSsoConnection $connection, string $code, string $verifier, string $nonce, ?string $redirectUri = null): array
     {
         $discovery = $this->discovery($connection);
-        $tokens = $this->exchange($connection, $discovery, $code, $verifier);
+        $tokens = $this->exchange($connection, $discovery, $code, $verifier, $redirectUri ?? $connection->currentRedirectUri());
 
         $idToken = $tokens['id_token'] ?? null;
         if (! is_string($idToken) || $idToken === '') {
@@ -302,12 +317,12 @@ final class OidcClient
      * @param  array<string, mixed>  $discovery
      * @return array<string, mixed>
      */
-    private function exchange(WorkspaceSsoConnection $connection, array $discovery, string $code, string $verifier): array
+    private function exchange(WorkspaceSsoConnection $connection, array $discovery, string $code, string $verifier, string $redirectUri): array
     {
         $form = [
             'grant_type' => 'authorization_code',
             'code' => $code,
-            'redirect_uri' => WorkspaceSsoConnection::redirectUri(),
+            'redirect_uri' => $redirectUri,
             'code_verifier' => $verifier,
         ];
         try {

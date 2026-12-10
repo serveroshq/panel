@@ -34,7 +34,7 @@ test('starting sends the browser to the provider with PKCE, state and nonce', fu
     expect($params)->toMatchArray([
         'response_type' => 'code',
         'client_id' => 'serveros-client',
-        'redirect_uri' => ssoRoot('/sso/callback'),
+        'redirect_uri' => ssoRoot('/sso/callback/'.ssoConnection($workspace)->uid),
         'scope' => 'openid email profile',
         'code_challenge_method' => 'S256',
     ])
@@ -73,13 +73,13 @@ test('the code is swapped with the PKCE verifier and the client secret', functio
     ssoOidcSignIn($this, $workspace)->assertRedirect($workspace->url());
 
     $flowChallenge = null;
-    Http::assertSent(function (HttpRequest $request) use (&$flowChallenge) {
+    Http::assertSent(function (HttpRequest $request) use (&$flowChallenge, $workspace) {
         if ($request->url() !== SSO_ISSUER.'/token') {
             return false;
         }
         expect($request['grant_type'])->toBe('authorization_code')
             ->and($request['code'])->toBe('the-code')
-            ->and($request['redirect_uri'])->toBe(ssoRoot('/sso/callback'))
+            ->and($request['redirect_uri'])->toBe(ssoRoot('/sso/callback/'.ssoConnection($workspace)->uid))
             ->and(strlen($request['code_verifier']))->toBe(64)
             ->and($request->header('Authorization')[0])->toBe('Basic '.base64_encode('serveros-client:shh-secret'));
 
@@ -143,7 +143,7 @@ test('a callback with an unknown state goes nowhere', function () {
     $workspace = ssoWorkspace();
     $this->get(ssoRoot('/sso/'.$workspace->slug));
 
-    $this->get(ssoRoot('/sso/callback?state=forged&code=x'))
+    $this->get(ssoRoot('/sso/callback/'.ssoConnection($workspace)->uid.'?state=forged&code=x'))
         ->assertRedirect(ssoRoot('/login'))
         ->assertSessionHas('oauth_error', 'That sign-in expired or was started in another browser. Start again.');
     Http::assertNotSent(fn (HttpRequest $request) => $request->url() === SSO_ISSUER.'/token');
@@ -155,9 +155,9 @@ test('a state works once', function () {
     parse_str((string) parse_url((string) $start->headers->get('Location'), PHP_URL_QUERY), $params);
     $GLOBALS['ssoTokenAnswer'] = fn () => ['id_token' => ssoIdToken(['nonce' => $params['nonce']])];
 
-    $this->get(ssoRoot('/sso/callback?state='.$params['state'].'&code=x'))->assertRedirect($workspace->url());
+    $this->get($params['redirect_uri'].'?state='.$params['state'].'&code=x')->assertRedirect($workspace->url());
     auth()->logout();
-    $this->get(ssoRoot('/sso/callback?state='.$params['state'].'&code=x'))->assertRedirect(ssoRoot('/login'));
+    $this->get($params['redirect_uri'].'?state='.$params['state'].'&code=x')->assertRedirect(ssoRoot('/login'));
 });
 
 test('a new signing key is fetched when a token uses one we have not seen', function () {
@@ -296,7 +296,7 @@ test('the provider saying no lands on the sign-in page', function () {
     $start = $this->get(ssoRoot('/sso/'.$workspace->slug));
     parse_str((string) parse_url((string) $start->headers->get('Location'), PHP_URL_QUERY), $params);
 
-    $this->get(ssoRoot('/sso/callback?state='.$params['state'].'&error=access_denied'))
+    $this->get($params['redirect_uri'].'?state='.$params['state'].'&error=access_denied')
         ->assertRedirect(ssoRoot('/login'))
         ->assertSessionHas('oauth_error', fn (string $m) => str_contains($m, 'didn’t let you in'));
 });

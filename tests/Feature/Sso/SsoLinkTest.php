@@ -267,3 +267,83 @@ test('another OIDC issuer unlinks them too', function () {
 
     expect($connection->identities()->count())->toBe(0);
 });
+
+test('emptying the certificates first and adding one later still unlinks, and the new key doesn’t sign in as the owner', function () {
+    $workspace = ssoWorkspace('saml');
+    $owner = linkOwner($workspace);
+    $admin = User::factory()->create(['email' => 'admin@acme.com']);
+    $workspace->members()->attach($admin, ['role' => 'admin']);
+    $connection = ssoConnection($workspace);
+    $connection->identities()->create(['user_id' => $owner->id, 'subject' => 'boss@acme.com', 'email' => 'boss@acme.com']);
+    $made = User::factory()->withoutPassword()->create(['email' => 'ada@acme.com']);
+    $connection->identities()->create(['user_id' => $made->id, 'subject' => 'ada@acme.com', 'email' => 'ada@acme.com']);
+    $url = ssoHost($workspace, "/settings/sso/{$connection->uid}");
+
+    $this->actingAs($admin)->put($url, ['idp_certificates' => ''])->assertSessionHasNoErrors();
+    expect($connection->identities()->count())->toBe(2)
+        ->and($connection->refresh()->proved_trust)->toHaveCount(2);
+
+    $this->actingAs($admin)->put($url, ['idp_certificates' => ssoSamlKeys('mallory')['cert']])->assertSessionHasNoErrors();
+    expect($connection->identities()->pluck('user_id')->all())->toBe([$made->id])
+        ->and(Activity::query()->where('action', 'sso.identities_reset')->sole()->meta)->toBe(['count' => 1]);
+
+    auth()->logout();
+    $this->flushSession();
+    [$requestId, $relay] = ssoSamlStart($this, $workspace);
+    ssoSamlPost($this, $connection->refresh(), ssoSamlResponse($connection, [
+        'inResponseTo' => $requestId,
+        'keys' => ssoSamlKeys('mallory'),
+        'nameId' => 'boss@acme.com',
+        'email' => 'boss@acme.com',
+    ]), $relay);
+    $this->assertGuest();
+});
+
+test('a certificate taken out and put back later is new trust again', function () {
+    $workspace = ssoWorkspace('saml');
+    $owner = linkOwner($workspace);
+    $connection = ssoConnection($workspace);
+    $url = ssoHost($workspace, "/settings/sso/{$connection->uid}");
+    $pem = fn (string ...$names) => implode("\n", array_map(fn (string $name) => ssoSamlKeys($name)['cert'], $names));
+    $this->actingAs($owner);
+
+    $this->put($url, ['idp_certificates' => $pem('idp', 'old')])->assertSessionHasNoErrors();
+    $this->put($url, ['idp_certificates' => $pem('idp')])->assertSessionHasNoErrors();
+    $connection->identities()->create(['user_id' => $owner->id, 'subject' => 'boss@acme.com', 'email' => 'boss@acme.com']);
+
+    $this->put($url, ['idp_certificates' => $pem('idp', 'old')])->assertSessionHasNoErrors();
+    expect($connection->identities()->count())->toBe(0);
+});
+
+test('emptying the entity ID or the issuer first is no way round either, and another client unlinks too', function () {
+    $workspace = ssoWorkspace('saml');
+    $owner = linkOwner($workspace);
+    $connection = ssoConnection($workspace);
+    $connection->identities()->create(['user_id' => $owner->id, 'subject' => 'boss@acme.com', 'email' => 'boss@acme.com']);
+    $url = ssoHost($workspace, "/settings/sso/{$connection->uid}");
+    $this->actingAs($owner);
+
+    $this->put($url, ['idp_entity_id' => ''])->assertSessionHasNoErrors();
+    expect($connection->identities()->count())->toBe(1);
+    $this->put($url, ['idp_entity_id' => 'https://other-idp.example.com/metadata'])->assertSessionHasNoErrors();
+    expect($connection->identities()->count())->toBe(0);
+
+    $workspace = ssoWorkspace(domain: 'beta.com');
+    $owner = $workspace->owner;
+    $connection = ssoConnection($workspace);
+    $connection->forceFill(['issuer' => 'https://old-idp.example.com'])->save();
+    $connection->identities()->create(['user_id' => $owner->id, 'subject' => 'idp-boss', 'email' => $owner->email]);
+    $url = ssoHost($workspace, "/settings/sso/{$connection->uid}");
+    $this->actingAs($owner);
+
+    $this->put($url, ['issuer' => ''])->assertSessionHasNoErrors();
+    expect($connection->identities()->count())->toBe(1);
+    $this->put($url, ['issuer' => SSO_ISSUER])->assertSessionHasNoErrors();
+    expect($connection->identities()->count())->toBe(0);
+
+    $connection->identities()->create(['user_id' => $owner->id, 'subject' => 'idp-boss', 'email' => $owner->email]);
+    $this->put($url, ['client_secret' => 'a-new-secret'])->assertSessionHasNoErrors();
+    expect($connection->identities()->count())->toBe(1);
+    $this->put($url, ['client_id' => 'another-client'])->assertSessionHasNoErrors();
+    expect($connection->identities()->count())->toBe(0);
+});

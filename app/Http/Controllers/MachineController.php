@@ -78,6 +78,7 @@ class MachineController extends Controller
                 ...(new MachineResource($machine))->resolve(),
                 'firewall' => Firewall::view($machine),
                 'serviceStats' => (object) $machine->serviceStatsNow(),
+                'otherProcesses' => $machine->otherProcessesNow(),
                 'plannedMaintenance' => MaintenanceWindow::query()
                     ->where('machine_id', $machine->id)
                     ->whereIn('state', ['scheduled', 'active'])
@@ -120,6 +121,8 @@ class MachineController extends Controller
             ],
             'consoleLock' => fn () => [
                 'twoFactorEnabled' => ! $console->requiresSetup($request->user()),
+                'authenticator' => $request->user()->hasEnabledTwoFactorAuthentication(),
+                'passkey' => $console->passkeyWorks($request->user()),
                 'unlockedUntil' => $console->unlockedUntil()?->toIso8601String(),
                 'minutes' => ConsoleLock::MINUTES,
             ],
@@ -183,7 +186,8 @@ class MachineController extends Controller
                 'security' => $machine->security_updates_count,
                 'checkedAt' => $machine->updates_checked_at?->toIso8601String(),
                 'rebootRequired' => $machine->needsReboot(),
-                'packages' => array_slice(PackageUpdates::sorted(PackageUpdates::stored($machine)), 0, 200),
+                'packages' => array_slice(PackageUpdates::sorted($packages = PackageUpdates::stored($machine)), 0, 200),
+                ...PackageUpdates::plan($machine, $packages),
             ],
             'backup' => [
                 'schedule' => $machine->backup_schedule,

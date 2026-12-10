@@ -2,6 +2,8 @@
 
 namespace App\Support\Integrations\OpenBao;
 
+use App\Models\Activity;
+use App\Models\AppRemote;
 use App\Models\Integration;
 use App\Support\Integrations\Capability;
 use App\Support\Integrations\ConnectedAccount;
@@ -98,7 +100,7 @@ final class OpenBaoProvider extends Provider
 
     public function capabilities(): array
     {
-        return [Capability::SecretsMount];
+        return [Capability::SecretsMount, Capability::SecretSettings];
     }
 
     public function verify(array $credentials): ConnectedAccount
@@ -107,8 +109,11 @@ final class OpenBaoProvider extends Provider
             ?? throw new IntegrationFailed(self::t('That isn’t an OpenBao address. Use the https:// address its API answers at.'), field: 'url');
         $mount = self::path($credentials['mount'] ?? null, self::DEFAULT_MOUNT)
             ?? throw new IntegrationFailed(self::t('Use the mount’s path, like secret or apps/kv.'), field: 'mount');
-        $namespace = self::path($credentials['namespace'] ?? null, '')
-            ?? throw new IntegrationFailed(self::t('Use the namespace’s path, like team-a or team-a/prod.'), field: 'namespace');
+        $namespace = self::path($credentials['namespace'] ?? null, '');
+        // No longer than machines take (the daemon's valid_namespace), since they send it too.
+        if ($namespace === null || strlen($namespace) > 256) {
+            throw new IntegrationFailed(self::t('Use the namespace’s path, like team-a or team-a/prod.'), field: 'namespace');
+        }
         // Taken as it is, never with a leading auth/ dropped: Check again reads back what was saved, so dropping one would turn a path saved as auth/team-login into team-login.
         $authMount = self::path($credentials['auth_mount'] ?? null, self::DEFAULT_AUTH_MOUNT)
             ?? throw new IntegrationFailed(self::t('Use the AppRole’s path, like approle or apps-approle.'), field: 'auth_mount');
@@ -179,6 +184,33 @@ final class OpenBaoProvider extends Provider
             'mount' => (string) ($integration->meta['mount'] ?? self::DEFAULT_MOUNT),
             'host' => PinnedAddress::host((string) ($integration->meta['address'] ?? $integration->credential('url'))),
         ]);
+    }
+
+    public function usage(Integration $integration): array
+    {
+        $reads = Activity::query()->where('workspace_id', $integration->workspace_id)->where('action', 'secret.read')->where('meta->integration', $integration->id);
+        $last = (clone $reads)->latest('id')->first();
+        if ($last === null) {
+            return [self::t('No app reads its settings from it yet. Point one at a secret, like bao://:mount/shop#DB_PASSWORD.', ['mount' => (string) ($integration->meta['mount'] ?? self::DEFAULT_MOUNT)])];
+        }
+        // An app is its name on its machine: two apps called shop on two machines are two. Its copies on
+        // other machines (AppNodes) read for it there, so they count as the app on its own machine.
+        $recent = (clone $reads)->where('created_at', '>=', now()->subDays(30))->distinct()->get(['machine_id', 'subject']);
+        $entries = AppRemote::query()->whereIn('node_machine_id', $recent->pluck('machine_id')->filter()->unique()->all())
+            ->whereIn('service', $recent->pluck('subject')->filter()->unique()->all())->get(['machine_id', 'node_machine_id', 'service'])
+            ->mapWithKeys(fn (AppRemote $copy) => [$copy->node_machine_id.'|'.$copy->service => $copy->machine_id]);
+        $apps = $recent->map(fn (Activity $read) => ($entries[$read->machine_id.'|'.$read->subject] ?? $read->machine_id).'|'.$read->subject)->unique()->count();
+
+        return [
+            $apps === 1
+                ? self::t('1 app read its settings from it in the last 30 days.')
+                : self::t(':count apps read their settings from it in the last 30 days.', ['count' => $apps]),
+            self::t('Last: :app on :machine, :when. The activity log has every read, and OpenBao’s own audit log shows the machine unwrapping it.', [
+                'app' => (string) $last->subject,
+                'machine' => (string) ($last->machine->name ?? self::t('a machine')),
+                'when' => $last->created_at->diffForHumans(),
+            ]),
+        ];
     }
 
     public function facts(Integration $integration): array

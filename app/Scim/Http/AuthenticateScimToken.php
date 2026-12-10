@@ -4,6 +4,7 @@ namespace App\Scim\Http;
 
 use App\Scim\Models\WorkspaceScimToken;
 use App\Scim\Scim;
+use App\Scim\ScimCeiling;
 use App\Support\Audit\AuditContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -51,6 +52,6 @@ class AuthenticateScimToken
         $request->attributes->set('scim.workspace', $workspace);
         $request->attributes->set('scim.token', $token);
 
-        return AuditContext::within(['via' => 'scim', 'client' => $token->name], fn () => $next($request));
+        return ScimCeiling::within($token, fn () => AuditContext::within(['via' => 'scim', 'client' => $token->name], fn () => $next($request)));
     }
 }

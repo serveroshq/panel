@@ -25,6 +25,19 @@ final class SsoHttp
         return null;
     }
 
+    // For addresses a browser is sent to: a redirect, a form action. Anything but a plain web address is refused.
+    public static function isBrowserSafe(?string $url): bool
+    {
+        if ($url === null || $url === '' || preg_match('/[\x00-\x20<>"\'`\\\\\x7f]/', $url) === 1) {
+            return false;
+        }
+        $parts = parse_url($url);
+        $scheme = is_array($parts) ? strtolower((string) ($parts['scheme'] ?? '')) : '';
+
+        return is_array($parts) && ($parts['host'] ?? '') !== ''
+            && ($scheme === 'https' || ($scheme === 'http' && config('sso.allow_insecure_urls')));
+    }
+
     /** @return array{host: string, port: int, ip: string}|null */
     public static function target(string $url): ?array
     {

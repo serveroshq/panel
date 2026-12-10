@@ -9,6 +9,7 @@ use DOMElement;
 use DOMXPath;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use OneLogin\Saml2\Auth;
 use OneLogin\Saml2\Constants;
 use OneLogin\Saml2\LogoutResponse;
@@ -34,7 +35,7 @@ final class SamlLogout
     /** @return array{url: string, id: string}|null */
     public function requestUrl(WorkspaceSsoConnection $connection, TrackedSsoSession $session, string $relayState): ?array
     {
-        if (blank($connection->idp_slo_url) || blank($session->saml_name_id) || ! $connection->isConfigured()) {
+        if (! SsoHttp::isBrowserSafe($connection->idp_slo_url) || blank($session->saml_name_id) || ! $connection->isConfigured()) {
             return null;
         }
         $this->saml->ensureKeys($connection);
@@ -125,16 +126,17 @@ final class SamlLogout
         ];
     }
 
-    /** @return array{redirect: string}|array{html: string}|null */
+    /** @return array{redirect: string}|array{html: string, nonce: string, origin: string}|null */
     public function answer(WorkspaceSsoConnection $connection, string $inResponseTo, ?string $relayState, string $binding): ?array
     {
-        if (blank($connection->idp_slo_url)) {
+        $destination = (string) ($connection->idp_slo_response_url ?: $connection->idp_slo_url);
+        // The browser is sent there, by redirect or by a form: a web address or nothing.
+        if (blank($connection->idp_slo_url) || ! SsoHttp::isBrowserSafe($connection->idp_slo_url) || ! SsoHttp::isBrowserSafe($destination)) {
             return null;
         }
         $this->saml->ensureKeys($connection);
         $settingsArray = $this->saml->settings($connection);
         $settings = new Settings($settingsArray);
-        $destination = (string) ($connection->idp_slo_response_url ?: $connection->idp_slo_url);
         $hasKey = filled($connection->sp_private_key) && filled($connection->sp_certificate);
 
         $response = new LogoutResponse($settings);
@@ -148,9 +150,17 @@ final class SamlLogout
             $fields = '<input type="hidden" name="SAMLResponse" value="'.e(base64_encode($xml)).'">'
                 .($relayState !== null ? '<input type="hidden" name="RelayState" value="'.e($relayState).'">' : '');
 
-            return ['html' => '<!doctype html><html><head><meta charset="utf-8"><title>Signing out</title></head>'
-                .'<body onload="document.forms[0].submit()"><form method="post" action="'.e($destination).'">'.$fields
-                .'<noscript><p>Signed out of ServerOS.</p><button type="submit">Continue</button></noscript></form></body></html>'];
+            $nonce = Str::random(32);
+            $parts = parse_url($destination) ?: [];
+
+            return [
+                'html' => '<!doctype html><html><head><meta charset="utf-8"><title>Signing out</title></head>'
+                    .'<body><form method="post" action="'.e($destination).'">'.$fields
+                    .'<noscript><p>Signed out of ServerOS.</p><button type="submit">Continue</button></noscript></form>'
+                    .'<script nonce="'.$nonce.'">document.forms[0].submit()</script></body></html>',
+                'nonce' => $nonce,
+                'origin' => strtolower(($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '')).(isset($parts['port']) ? ':'.$parts['port'] : ''),
+            ];
         }
 
         $auth = new Auth($settingsArray);

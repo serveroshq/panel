@@ -881,3 +881,218 @@ test('extension attributes are selected, excluded and removed one by one or whol
         ->assertOk()
         ->assertJsonMissingPath('emails');
 });
+
+test('provisioning an address whose account never confirmed it removes every way in to that account first', function () {
+    $workspace = scimWorkspace();
+    $secret = scimSecret($workspace);
+    $elsewhere = Workspace::factory()->create();
+    $early = User::factory()->unverified()->create(['email' => 'newhire@acme.com', 'password' => 'correct horse battery staple']);
+    $early->socialAccounts()->create(['provider' => 'github', 'provider_id' => 'gh-mallory', 'email' => 'mallory@evil.example']);
+    $elsewhere->members()->attach($early, ['role' => 'admin']);
+    [$key] = McpToken::issueKey($elsewhere, $early, 'Planted', ['read']);
+
+    // Whoever made it is signed in when the directory provisions the address.
+    $this->post('/login', ['email' => 'newhire@acme.com', 'password' => 'correct horse battery staple']);
+    $this->assertAuthenticatedAs($early);
+    $browser = session()->all();
+    auth('web')->forgetUser();
+    session()->flush();
+
+    scimCall('POST', scimUrl($workspace, '/Users'), $secret, oktaUser('newhire@acme.com', 'New', 'Hire'))->assertCreated();
+
+    $early->refresh();
+    expect($workspace->hasMember($early))->toBeTrue()
+        ->and($early->email_verified_at)->not->toBeNull()
+        ->and($early->password_set_at)->toBeNull()
+        ->and($early->socialAccounts()->count())->toBe(0)
+        ->and($key->fresh()->revoked_at)->not->toBeNull()
+        ->and(Activity::query()->where('workspace_id', $workspace->id)->where('action', 'scim.account_reclaimed')->exists())->toBeTrue()
+        ->and(ActivityLine::describe(new Activity(['action' => 'scim.account_reclaimed', 'meta' => []]), true)['verb'])->toBe('removed every sign-in method from');
+
+    // The password no longer works, and the session from before can't move the account to another address.
+    $this->post('/login', ['email' => 'newhire@acme.com', 'password' => 'correct horse battery staple']);
+    $this->assertGuest();
+    foreach ($browser as $name => $value) {
+        session()->put($name, $value);
+    }
+    auth('web')->forgetUser();
+    $this->patch('/settings/profile', ['name' => 'x', 'email' => 'someone@elsewhere.example', 'current_password' => 'correct horse battery staple'])->assertRedirect();
+    $this->assertGuest();
+    expect($early->fresh()->email)->toBe('newhire@acme.com');
+});
+
+test('an unconfirmed account that SCIM can’t speak for is a conflict, not a member', function (string $case) {
+    $workspace = scimWorkspace();
+    $secret = scimSecret($workspace);
+    $email = $case === 'outside the verified domains' ? 'contractor@elsewhere.example' : 'boss@acme.com';
+    $existing = User::factory()->unverified()->create(['email' => $email]);
+    if ($case === 'an install admin') {
+        $existing->forceFill(['is_admin' => true])->save();
+    } else {
+        // Already a member, so the domain rule alone would let the address through.
+        $workspace->members()->attach($existing, ['role' => 'viewer']);
+    }
+
+    scimCall('POST', scimUrl($workspace, '/Users'), $secret, oktaUser($email))
+        ->assertStatus(409)
+        ->assertJsonPath('scimType', 'uniqueness');
+
+    expect(ScimUser::forWorkspace($workspace)->count())->toBe(0)
+        ->and($existing->fresh()->email_verified_at)->toBeNull()
+        ->and($existing->fresh()->sessions_ended_at)->toBeNull()
+        ->and($workspace->roleOf($existing)?->value)->toBe($case === 'an install admin' ? null : 'viewer');
+})->with(['outside the verified domains', 'an install admin']);
+
+test('provisioning a confirmed account leaves its sign-in methods alone', function () {
+    $workspace = scimWorkspace();
+    $existing = User::factory()->create(['email' => 'ada@acme.com']);
+    $existing->socialAccounts()->create(['provider' => 'github', 'provider_id' => 'gh-ada', 'email' => 'ada@acme.com']);
+
+    scimCall('POST', scimUrl($workspace, '/Users'), scimSecret($workspace), oktaUser())->assertCreated();
+
+    expect($workspace->hasMember($existing))->toBeTrue()
+        ->and($existing->fresh()->password_set_at)->not->toBeNull()
+        ->and($existing->socialAccounts()->count())->toBe(1)
+        ->and($existing->fresh()->sessions_ended_at)->toBeNull();
+});
+
+/**
+ * Hal holds a custom role that manages members and nothing else. Ada is an Admin.
+ *
+ * @return array{Workspace, User, User}
+ */
+function scimPeopleWorkspace(): array
+{
+    $workspace = scimWorkspace(Plan::Essential);
+    $people = $workspace->customRoles()->create(['name' => 'People', 'permissions' => ['manage-members']]);
+    $hal = User::factory()->create(['email' => 'hal@contractor.io']);
+    $workspace->members()->attach($hal->id, ['role' => 'viewer', 'custom_role_id' => $people->id]);
+    $ada = User::factory()->create(['email' => 'ada@acme.com']);
+    $workspace->members()->attach($ada->id, ['role' => 'admin']);
+
+    return [$workspace->refresh(), $hal, $ada];
+}
+
+/** @return array<string, mixed> */
+function scimActive(bool $active): array
+{
+    return scimPatch(['op' => 'replace', 'path' => 'active', 'value' => $active]);
+}
+
+test('a token can’t be made by someone who couldn’t give the provisioning role themselves', function () {
+    [$workspace, $hal] = scimPeopleWorkspace();
+    expect($workspace->scim_default_role)->toBe('member');
+
+    $this->actingAs($hal)->postJson(scimSettings($workspace, '/settings/scim/tokens'), ['name' => 'Directory'])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.name.0', 'People provisioned with SCIM join as Member, which has more access than your role. Pick a lower provisioning role first, or ask someone with that access to make the token.');
+    expect(WorkspaceScimToken::forWorkspace($workspace)->exists())->toBeFalse();
+
+    $workspace->forceFill(['scim_default_role' => 'viewer'])->save();
+    $this->actingAs($hal)->postJson(scimSettings($workspace, '/settings/scim/tokens'), ['name' => 'Directory'])->assertCreated();
+    expect(WorkspaceScimToken::forWorkspace($workspace)->sole()->ceiling)->toBe(['manage-members']);
+});
+
+test('a token never brings anyone in with more access than its maker has', function () {
+    [$workspace, $hal] = scimPeopleWorkspace();
+    $workspace->forceFill(['scim_default_role' => 'viewer'])->save();
+    $secret = WorkspaceScimToken::issue($workspace, $hal, 'Directory')[1];
+    // Someone with more access raises the provisioning role after the token was made.
+    $workspace->forceFill(['scim_default_role' => 'member'])->save();
+
+    scimCall('POST', scimUrl($workspace, '/Users'), $secret, oktaUser('new@acme.com', 'New', 'Person'))
+        ->assertStatus(403)
+        ->assertJsonPath('detail', 'This SCIM token can’t add people as Member: whoever made it has less access than that. Ask someone with that access to make a new token.');
+    expect(User::query()->where('email', 'new@acme.com')->exists())->toBeFalse()
+        ->and(ScimUser::forWorkspace($workspace)->exists())->toBeFalse();
+
+    // Hal leaves through the token and comes back: never as more than the role Hal could give.
+    $id = scimProvision($workspace, $secret, oktaUser($hal->email, 'Hal', 'Nine'));
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$id}"), $secret, scimActive(false))->assertOk();
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$id}"), $secret, scimActive(true))->assertStatus(403);
+    expect($workspace->hasMember($hal))->toBeFalse();
+
+    $workspace->forceFill(['scim_default_role' => 'viewer'])->save();
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$id}"), $secret, scimActive(true))->assertOk();
+    expect($workspace->roleOf($hal))->toBe(WorkspaceRole::Viewer)
+        ->and($workspace->customRoleOf($hal))->toBeNull();
+});
+
+test('a token can’t remove or demote someone with access its maker lacks', function () {
+    [$workspace, $hal, $ada] = scimPeopleWorkspace();
+    $workspace->forceFill(['scim_default_role' => 'viewer'])->save();
+    $secret = WorkspaceScimToken::issue($workspace, $hal, 'Directory')[1];
+    WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'Auditors', 'role' => 'viewer', 'custom_role_id' => null]);
+    WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'Admins', 'role' => 'admin', 'custom_role_id' => null]);
+
+    $id = scimProvision($workspace, $secret, oktaUser($ada->email));
+    expect($workspace->roleOf($ada))->toBe(WorkspaceRole::Admin);
+
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$id}"), $secret, scimActive(false))
+        ->assertStatus(403)
+        ->assertJsonPath('detail', 'This SCIM token can’t remove ada@acme.com: whoever made it has less access than that. Ask someone with that access to make a new token.');
+    scimCall('DELETE', scimUrl($workspace, "/Users/{$id}"), $secret)->assertStatus(403);
+    scimCall('POST', scimUrl($workspace, '/Groups'), $secret, ['schemas' => [Scim::GROUP], 'displayName' => 'Auditors', 'members' => [['value' => $id]]])->assertStatus(403);
+
+    expect($workspace->roleOf($ada))->toBe(WorkspaceRole::Admin)
+        ->and(ScimUser::forWorkspace($workspace)->sole()->active)->toBeTrue()
+        ->and(ScimGroup::forWorkspace($workspace)->exists())->toBeFalse();
+
+    // Nor can it lift anyone to a role its maker couldn't give.
+    $new = scimProvision($workspace, $secret, oktaUser('new@acme.com', 'New', 'Person'));
+    $newUser = User::query()->where('email', 'new@acme.com')->sole();
+    scimCall('POST', scimUrl($workspace, '/Groups'), $secret, ['schemas' => [Scim::GROUP], 'displayName' => 'Admins', 'members' => [['value' => $new]]])->assertStatus(403);
+    expect($workspace->roleOf($newUser))->toBe(WorkspaceRole::Viewer);
+
+    // The owner's token does all of it.
+    $owners = scimSecret($workspace);
+    scimCall('POST', scimUrl($workspace, '/Groups'), $owners, ['schemas' => [Scim::GROUP], 'displayName' => 'Admins', 'members' => [['value' => $new]]])->assertCreated();
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$id}"), $owners, scimActive(false))->assertOk();
+    expect($workspace->roleOf($newUser))->toBe(WorkspaceRole::Admin)
+        ->and($workspace->hasMember($ada))->toBeFalse();
+});
+
+test('a token follows its maker down, and outlives them only if they made it as an Admin', function () {
+    [$workspace, $hal, $ada] = scimPeopleWorkspace();
+    $workspace->forceFill(['scim_default_role' => 'viewer'])->save();
+    $adas = WorkspaceScimToken::issue($workspace, $ada, 'Okta')[1];
+    $hals = WorkspaceScimToken::issue($workspace, $hal, 'Directory')[1];
+    $zed = User::factory()->create(['email' => 'zed@acme.com']);
+    $workspace->members()->attach($zed->id, ['role' => 'admin']);
+    $id = scimProvision($workspace, $adas, oktaUser($zed->email, 'Zed', 'Zed'));
+
+    // Ada is made a Viewer: her token can no longer touch an Admin.
+    $workspace->members()->updateExistingPivot($ada->id, ['role' => 'viewer']);
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$id}"), $adas, scimActive(false))->assertStatus(403);
+
+    // Ada is an Admin again and then leaves: the token she made as an Admin keeps the directory in step.
+    $workspace->members()->updateExistingPivot($ada->id, ['role' => 'admin']);
+    $workspace->members()->detach($ada->id);
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$id}"), $adas, scimActive(false))->assertOk();
+    expect($workspace->hasMember($zed))->toBeFalse();
+
+    // Hal leaves: the token Hal made with less than that stops changing who is here.
+    $people = $workspace->customRoles()->sole();
+    $kim = User::factory()->create(['email' => 'kim@acme.com']);
+    $workspace->members()->attach($kim->id, ['role' => 'viewer', 'custom_role_id' => $people->id]);
+    $kimId = scimProvision($workspace, $hals, oktaUser($kim->email, 'Kim', 'Kim'));
+    $workspace->members()->detach($hal->id);
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$kimId}"), $hals, scimActive(false))->assertStatus(403);
+    expect($workspace->hasMember($kim))->toBeTrue();
+});
+
+test('a token made before ceilings were stored goes by what its maker has now', function () {
+    [$workspace, $hal, $ada] = scimPeopleWorkspace();
+    [$token, $secret] = WorkspaceScimToken::issue($workspace, $hal, 'Old');
+    $token->forceFill(['ceiling' => null])->save();
+
+    scimCall('POST', scimUrl($workspace, '/Users'), $secret, oktaUser('new@acme.com', 'New', 'Person'))->assertStatus(403);
+    $id = scimProvision($workspace, $secret, oktaUser($ada->email));
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$id}"), $secret, scimActive(false))->assertStatus(403);
+    expect($workspace->roleOf($ada))->toBe(WorkspaceRole::Admin);
+
+    [$token, $secret] = WorkspaceScimToken::issue($workspace, $workspace->owner, 'Old');
+    $token->forceFill(['ceiling' => null])->save();
+    scimCall('PATCH', scimUrl($workspace, "/Users/{$id}"), $secret, scimActive(false))->assertOk();
+    expect($workspace->hasMember($ada))->toBeFalse();
+});

@@ -93,7 +93,11 @@ class SsoController extends Controller
             if ($connection->isOidc()) {
                 $flow['nonce'] = Str::random(48);
                 $flow['verifier'] = Str::random(64);
-                $url = $this->oidc->authorizationUrl($connection, $state, $flow['nonce'], $flow['verifier'], $email);
+                // A test always uses the connection's own address: passing it is what retires the shared one.
+                $flow['redirect_uri'] = $test ? $connection->ownRedirectUri() : $connection->currentRedirectUri();
+                $flow['issuer'] = (string) $connection->issuer;
+                $flow['client_id'] = (string) $connection->client_id;
+                $url = $this->oidc->authorizationUrl($connection, $state, $flow['nonce'], $flow['verifier'], $email, $flow['redirect_uri']);
             } else {
                 [$url, $flow['request_id']] = $this->saml->loginUrl($connection, $state);
             }
@@ -108,16 +112,27 @@ class SsoController extends Controller
         return $request->header('X-Inertia') ? Inertia::location($url) : redirect()->away($url);
     }
 
-    public function callback(Request $request): Response
+    public function callback(Request $request, ?string $connection = null): Response
     {
+        $uid = $connection;
         $flow = SsoSession::pullFlow($request, (string) $request->query('state', ''));
         $id = $flow['connection'] ?? null;
         $connection = is_int($id) ? WorkspaceSsoConnection::query()->whereKey($id)->first() : null;
         if ($flow === null || $connection === null || ! $connection->isOidc()) {
             return $this->failed('That sign-in expired or was started in another browser. Start again.');
         }
+        // The answer has to come back on the address this sign-in was sent out with, from the provider it was sent to.
+        // Checked before the code goes anywhere: a code that landed on another connection's sign-in is never passed on.
+        $arrivedAt = $uid === null ? WorkspaceSsoConnection::redirectUri() : WorkspaceSsoConnection::rootUrl('/sso/callback/'.$uid);
+        if (($flow['redirect_uri'] ?? null) !== $arrivedAt
+            || ($uid === null ? ! $connection->shared_redirect_uri : $uid !== $connection->uid)
+            || ($flow['issuer'] ?? null) !== (string) $connection->issuer
+            || ($flow['client_id'] ?? null) !== (string) $connection->client_id) {
+            return $this->failed('That sign-in came back to the wrong place. Start again.');
+        }
 
         try {
+            $this->oidc->checkResponseIssuer($connection, $request->query('iss'));
             if (is_string($error = $request->query('error'))) {
                 $description = $request->query('error_description');
 
@@ -131,9 +146,14 @@ class SsoController extends Controller
                 throw new SsoException('Your identity provider didn’t finish signing you in. Try again?', 'No code in the callback.');
             }
 
-            $claims = $this->oidc->claims($connection, $code, (string) $flow['verifier'], (string) $flow['nonce']);
+            $claims = $this->oidc->claims($connection, $code, (string) $flow['verifier'], (string) $flow['nonce'], $arrivedAt);
             $profile = $this->oidc->toProfile($connection, $claims['id'], $claims['userinfo']);
             if ($flow['test'] ?? false) {
+                if ($connection->shared_redirect_uri) {
+                    $connection->forceFill(['shared_redirect_uri' => false])->save();
+                    Activity::record($connection->workspace, 'sso.connection_update', $connection->name, meta: ['changed' => ['redirect_uri']]);
+                }
+
                 return $this->testPassed($request, $connection, $profile, array_keys($claims['id'] + $claims['userinfo']));
             }
         } catch (SsoException $e) {
@@ -203,6 +223,9 @@ class SsoController extends Controller
 
         if (isset($outcome['error'])) {
             $flow = is_string($outcome['relay'] ?? null) ? SsoSession::pullFlow($request, $outcome['relay']) : null;
+            if (($flow['connection'] ?? null) !== $model->id) {
+                $flow = null;
+            }
 
             return $this->fail($request, $model, $flow, new SsoException((string) $outcome['error'], is_string($outcome['detail'] ?? null) ? $outcome['detail'] : null));
         }
@@ -258,11 +281,21 @@ class SsoController extends Controller
             }
         }, 'saml');
 
-        $answer = $this->samlLogout->answer($model, $message['id'], $message['relayState'], $message['binding']);
+        // The sessions end whatever state the connection is in. Only a connection in use sends the browser back to its provider.
+        $answer = $model->enabled && $model->workspace->hasSso()
+            ? $this->samlLogout->answer($model, $message['id'], $message['relayState'], $message['binding'])
+            : null;
 
         return match (true) {
             isset($answer['redirect']) => redirect()->away($answer['redirect']),
-            isset($answer['html']) => response($answer['html'], 200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-store']),
+            isset($answer['html'], $answer['nonce'], $answer['origin']) => response($answer['html'], 200, [
+                'Content-Type' => 'text/html; charset=utf-8',
+                'Cache-Control' => 'no-store',
+                'Content-Security-Policy' => "default-src 'none'; script-src 'nonce-{$answer['nonce']}'; form-action {$answer['origin']}; base-uri 'none'; frame-ancestors 'none'",
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Frame-Options' => 'DENY',
+                'Referrer-Policy' => 'no-referrer',
+            ]),
             default => redirect()->to(WorkspaceSsoConnection::rootUrl(route('login', absolute: false))),
         };
     }

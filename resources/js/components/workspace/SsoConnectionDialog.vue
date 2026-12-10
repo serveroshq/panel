@@ -263,7 +263,7 @@ const values = computed(() => {
     if (!c) return [];
     return c.type === 'oidc'
         ? [
-              { label: trans('Redirect URI'), value: props.sso.redirectUri },
+              { label: trans('Redirect URI'), value: c.redirectUri },
               {
                   label: trans('Post-logout redirect URI'),
                   value: props.sso.postLogoutRedirectUri,
@@ -553,6 +553,16 @@ const textarea =
                                     </button>
                                 </div>
                             </div>
+                            <p
+                                v-if="connection.sharedRedirectUri"
+                                class="text-[12.5px]/5 text-(--ds-amber)"
+                            >
+                                {{
+                                    $t(
+                                        'This connection still uses the old redirect URI. Add the one above at your identity provider, then run a test sign-in to switch to it.',
+                                    )
+                                }}
+                            </p>
                         </div>
 
                         <div class="flex flex-col gap-1.5">

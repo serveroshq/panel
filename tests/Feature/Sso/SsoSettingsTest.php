@@ -79,7 +79,8 @@ test('an OIDC connection is set up, its issuer checked against discovery, its se
             ->where('sso.connections.0.hasClientSecret', true)
             ->where('sso.connections.0.clientId', 'serveros-client')
             ->missing('sso.connections.0.clientSecret')
-            ->where('sso.redirectUri', ssoRoot('/sso/callback'))
+            ->where('sso.connections.0.redirectUri', ssoRoot('/sso/callback/'.ssoConnection($workspace)->uid))
+            ->where('sso.connections.0.sharedRedirectUri', false)
             ->where('sso.startUrl', ssoRoot('/sso/'.$workspace->slug)));
     expect(json_encode($this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security'))->viewData('page')))->not->toContain('shh-secret');
 

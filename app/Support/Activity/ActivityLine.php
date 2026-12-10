@@ -4,7 +4,11 @@ namespace App\Support\Activity;
 
 use App\Models\Activity;
 use App\Support\Audit\AuditContext;
+use App\Support\Deploys\AppNodes;
+use App\Support\Deploys\DeployHooks;
+use App\Support\Deploys\DeployOnPush;
 use App\Support\Monitors\MonitorAlerts;
+use Closure;
 use Illuminate\Support\Carbon;
 
 final class ActivityLine
@@ -26,15 +30,9 @@ final class ActivityLine
             : '';
 
         match ($a->action) {
-            'service.deploy' => $set(($meta['retry'] ?? false) ? 'deployed again' : (($meta['no_cache'] ?? false) ? 'rebuilt from scratch' : 'deployed'), match (true) {
-                isset($meta['upload']) => $t('from :file', ['file' => $meta['upload']]),
-                ($meta['trigger'] ?? null) === 'push' => $t('after a push to GitHub'),
-                ($meta['trigger'] ?? null) === 'hook' => $t('from its deploy hook'),
-                is_string($meta['trigger'] ?? null) && str_starts_with($meta['trigger'], 'hook:') => $t('from a :provider push to its deploy hook', ['provider' => match (substr($meta['trigger'], 5)) {
-                    'github' => 'GitHub', 'gitlab' => 'GitLab', 'gitea' => 'Gitea', 'bitbucket' => 'Bitbucket', default => substr($meta['trigger'], 5),
-                }]),
-                default => null,
-            }),
+            'service.deploy' => $set(($meta['retry'] ?? false) ? 'deployed again' : (($meta['no_cache'] ?? false) ? 'rebuilt from scratch' : 'deployed'), isset($meta['upload'])
+                ? $t('from :file', ['file' => $meta['upload']])
+                : self::pushCause($meta['trigger'] ?? null, $t)),
             'service.rollback' => $set('rolled back', trim((isset($meta['commit']) && $meta['commit'] !== '' ? $t('to :commit', ['commit' => $meta['commit']]) : '').(($meta['data'] ?? false) ? $t(', with its data') : '')) ?: null, 'warn'),
             'service.start' => $set('started'),
             'service.stop' => $set('stopped', null, 'warn'),
@@ -73,7 +71,8 @@ final class ActivityLine
                 isset($meta['packages']) => $t($meta['packages'] === 1 ? 'installed :count update on' : 'installed :count updates on', ['count' => $meta['packages']]),
                 (bool) ($meta['security_only'] ?? false) => 'installed security updates on',
                 default => 'installed updates on',
-            }),
+            }, isset($meta['protected']) ? $t('including updates that may restart :services', ['services' => implode(', ', array_slice(array_map('strval', (array) $meta['protected']), 0, 6))]) : null, isset($meta['protected']) ? 'warn' : 'neutral'),
+            'machine.protect_services' => $set('changed the protected services on', ($meta['services'] ?? []) === [] ? $t('none now') : implode(', ', array_slice(array_map('strval', (array) $meta['services']), 0, 6))),
             'machine.packages_add' => $set($t('installed :packages on', ['packages' => implode(', ', array_slice(array_map('strval', (array) ($meta['packages'] ?? [])), 0, 6))]), null, 'warn'),
             'machine.reboot' => $set('restarted', null, 'warn'),
             'machine.docker_install' => $set('installed Docker on'),
@@ -176,11 +175,11 @@ final class ActivityLine
                 ? $set('undid the restore of', null, 'warn')
                 : $set('restored', isset($meta['from']) ? $t('from the backup of :name', ['name' => $meta['from']]) : null, 'warn'),
             'backup.restore_failed' => $set('couldn’t be restored', null, 'bad'),
-            'backups.schedule' => $set('set backups for', match ($meta['schedule'] ?? null) {
-                'off' => 'to manual only',
+            'backups.schedule' => $set('set backups for', self::keeping($t, $meta, match ($meta['schedule'] ?? null) {
+                'off' => $t('to manual only'),
                 null => null,
                 default => $t(isset($meta['destination']) ? 'to :schedule to :destination' : 'to :schedule', ['schedule' => $t($meta['schedule']), 'destination' => $meta['destination'] ?? '']),
-            }),
+            })),
             'backup_destination.add' => $set('added the backup destination'),
             'backup_destination.remove' => $set('removed the backup destination', null, 'bad'),
             'status_page.publish' => $set('published the status page'),
@@ -251,6 +250,11 @@ final class ActivityLine
                 : $set('cleared the machine for the import from'),
             'import.read' => $set(($meta['source'] ?? null) === 'file' ? 'read the import again from the Dokploy export' : 'read the import again from Dokploy at'),
             'import.delete' => $set('discarded the import from', null, 'warn'),
+            'import.move' => $set('started moving the services from'),
+            'import.service' => $set('started moving', isset($meta['as']) ? $t('from Dokploy, as :name in :project', ['name' => $meta['as'], 'project' => $meta['project'] ?? '']) : null),
+            'import.failed' => $set('couldn’t move', $t('from Dokploy'), 'bad'),
+            'import.copy' => $set('started copying the databases’ data from'),
+            'import.data' => $set('copied the data of', $t('from Dokploy').(is_string($meta['note'] ?? null) ? ' ('.$meta['note'].')' : '')),
             'tag.create' => $set('created the tag'),
             'tag.update' => isset($meta['from'])
                 ? $set('renamed a tag to', $t('(was :name)', ['name' => $meta['from']]))
@@ -341,6 +345,7 @@ final class ActivityLine
             'sso.identity_unlink' => $set('unlinked the SSO sign-in of', isset($meta['connection']) ? $t('from :name', ['name' => $meta['connection']]) : null, 'warn'),
             'sso.identities_reset' => $set('changed the identity provider or certificate behind', $t('so :count people with accounts of their own link again at their next sign-in', ['count' => (string) ($meta['count'] ?? 0)]), 'warn'),
             'sso.identity_link' => $set('linked their ServerOS account to', 'after signing in to it', 'good'),
+            'sso.account_reclaimed' => $set('took over an account that had never confirmed their email, by signing in to', null, 'warn'),
             'sso.logout_by_idp' => $set('was signed out by', 'after logging out there'),
             'sso.metadata_certificates_changed' => $set('has new signing certificates', 'from its metadata'),
             'sso.metadata_refresh_failed' => $set('couldn’t have its metadata read again', 'so the saved copy is kept', 'warn'),
@@ -381,6 +386,11 @@ final class ActivityLine
                 'auto' => $set('turned on auto-scaling for', $t('(:min to :max copies, :target% CPU)', ['min' => (int) ($meta['min'] ?? 1), 'max' => (int) ($meta['max'] ?? 1), 'target' => (int) ($meta['cpu_target'] ?? 0)]).$elsewhere($meta)),
                 default => $set('turned off scaling for', null, 'warn'),
             },
+            'app.load_balancer' => $set('updated load balancing for', isset($meta['driver']) ? $t('(:driver)', ['driver' => (string) $meta['driver']]) : null),
+            'app.elastic_scaling' => $set(($meta['enabled'] ?? false) ? 'turned on cloud workers for' : 'turned off cloud workers for', ($meta['enabled'] ?? false) && isset($meta['max_nodes']) ? $t('(up to :max servers)', ['max' => (string) $meta['max_nodes']]) : null),
+            'app.elastic_node_provisioned' => $set('started a cloud worker for', isset($meta['name'], $meta['provider']) ? $t('(:name at :provider)', ['name' => (string) $meta['name'], 'provider' => (string) $meta['provider']]) : null),
+            'app.elastic_node_draining' => $set('started draining a cloud worker for', isset($meta['name'], $meta['provider']) ? $t('(:name at :provider)', ['name' => (string) $meta['name'], 'provider' => (string) $meta['provider']]) : null, 'warn'),
+            'app.elastic_node_terminated' => $set('removed a cloud worker for', isset($meta['name'], $meta['provider']) ? $t('(:name at :provider)', ['name' => (string) $meta['name'], 'provider' => (string) $meta['provider']]) : null, 'warn'),
             'app.schedule_skipped' => $set('didn’t run a scheduled command in', $t(':schedule: :reason', ['schedule' => (string) ($meta['schedule'] ?? ''), 'reason' => rtrim((string) ($meta['reason'] ?? ''), '.')]), 'warn'),
             'app.dns_point' => $set($t('pointed :domain at', ['domain' => (string) ($meta['domain'] ?? '')]), ($meta['change'] ?? null) === 'took_over' ? 'through Cloudflare, in place of the record that was there' : 'through Cloudflare'),
             'app.dns_remove' => ($meta['deleted'] ?? false)
@@ -404,9 +414,24 @@ final class ActivityLine
             'registry.add' => $set('added a login for the registry', isset($meta['username']) ? $t('as :username', ['username' => (string) $meta['username']]) : null),
             'registry.update' => $set('changed the login for the registry', isset($meta['username']) ? $t('to :username', ['username' => (string) $meta['username']]) : null),
             'registry.remove' => $set('removed the login for the registry', null, 'warn'),
+            'secret.token_used' => $set('found a one-time OpenBao token already used for', $t('(:settings from OpenBao at :host). Something else unwrapped it first, so the deploy stopped. OpenBao’s audit log shows who.', [
+                'settings' => implode(', ', array_map('strval', (array) ($meta['settings'] ?? []))),
+                'host' => (string) ($meta['host'] ?? ''),
+            ]), 'bad'),
+            'secret.read' => $set('sent one-time tokens for secrets to', implode(', ', array_filter([
+                trim($t(':settings from :secrets', [
+                    'settings' => implode(', ', array_map('strval', (array) ($meta['settings'] ?? []))),
+                    'secrets' => implode(', ', array_map('strval', (array) ($meta['secrets'] ?? []))),
+                ]).(isset($meta['account']) ? ' '.$t('(OpenBao at :account)', ['account' => (string) $meta['account']]) : '')),
+                // What started the deploy: a push runs as whoever turned it on, so the person alone doesn't say.
+                ($meta['retry'] ?? false) ? $t('for a deploy sent again') : null,
+                self::deployCause($meta['trigger'] ?? null, $t),
+                ($meta['held'] ?? false) ? $t('once the deploy before it finished') : null,
+            ]))),
             'integration.connect' => $set('connected', isset($meta['provider']) ? $t('(:provider)', ['provider' => (string) $meta['provider']]) : null, 'good'),
             'integration.reconnect' => $set('connected', isset($meta['provider']) ? $t('again (:provider)', ['provider' => (string) $meta['provider']]) : 'again', 'good'),
             'integration.rename' => $set('renamed an account to', isset($meta['from']) ? $t('(was :name)', ['name' => (string) $meta['from']]) : null),
+            'integration.openbao_paths' => $set('changed the paths settings can point at in', ($meta['paths'] ?? '') !== '' ? $t('to :paths', ['paths' => (string) $meta['paths']]) : $t('to any path'), ($meta['paths'] ?? '') !== '' ? 'neutral' : 'warn'),
             'integration.tailscale_tags' => $set('changed the tags for new machines on', ($meta['tags'] ?? '') !== '' ? $t('to :tags', ['tags' => (string) $meta['tags']]) : $t('to none')),
             'integration.check' => ($meta['ok'] ?? false) ? $set('checked', 'and it works again', 'good') : $set('checked', 'and it was turned down', 'bad'),
             'integration.disconnect' => $set('disconnected', isset($meta['provider']) ? $t('(:provider)', ['provider' => (string) $meta['provider']]) : null, 'warn'),
@@ -455,6 +480,7 @@ final class ActivityLine
             'scim.token_revoke' => $set('revoked the SCIM token', null, 'warn'),
             'scim.default_role' => $set(isset($meta['role']) ? $t('made people provisioned with SCIM join as :role', ['role' => $t($meta['role'])]) : 'changed the role for people provisioned with SCIM'),
             'scim.user_link' => $set('started managing', 'who was already a member'),
+            'scim.account_reclaimed' => $set('removed every sign-in method from', 'whose account had never confirmed its email', 'warn'),
             'scim.user_delete' => $set('stopped managing', null, 'warn'),
             'scim.email_kept' => $set('kept the sign-in email of', isset($meta['email'], $meta['sent']) ? $t('as :email; the identity provider now sends :sent', ['email' => $meta['email'], 'sent' => $meta['sent']]) : null, 'warn'),
             'scim.owner_kept' => $set('didn’t remove', 'because they own the workspace', 'warn'),
@@ -503,9 +529,13 @@ final class ActivityLine
                 isset($meta['scheduled_for']) ? $t('for :when', ['when' => Carbon::parse($meta['scheduled_for'])->format('j M, H:i').' UTC']) : null,
             ]))) ?: null, 'warn'),
             'updates.rollout_cancel' => $set('cancelled the rollout', null, 'warn'),
-            'updates.rollout_done' => $set('finished the rollout', $t(':done done, :failed failed, :skipped skipped', [
-                'done' => (int) ($meta['done'] ?? 0), 'failed' => (int) ($meta['failed'] ?? 0), 'skipped' => (int) ($meta['skipped'] ?? 0),
-            ]), ($meta['state'] ?? null) === 'failed' ? 'bad' : 'good'),
+            'updates.rollout_done' => $set('finished the rollout', implode('. ', array_filter([
+                $t(':done done, :failed failed, :skipped skipped', [
+                    'done' => (int) ($meta['done'] ?? 0), 'failed' => (int) ($meta['failed'] ?? 0), 'skipped' => (int) ($meta['skipped'] ?? 0),
+                ]),
+                is_array($meta['restarted'] ?? null) && $meta['restarted'] !== [] ? $t('May have restarted :units', ['units' => implode(', ', $meta['restarted'])]) : null,
+                is_array($meta['held'] ?? null) && $meta['held'] !== [] ? $t('Held back :packages', ['packages' => implode(', ', $meta['held'])]) : null,
+            ])), ($meta['state'] ?? null) === 'failed' ? 'bad' : 'good'),
             'updates.hold' => $set('held', $t((int) ($meta['machines'] ?? 0) === 1 ? 'at their version on :count machine' : 'at their version on :count machines', ['count' => (int) ($meta['machines'] ?? 0)]), 'warn'),
             'updates.unhold' => $set('let go of', $t((int) ($meta['machines'] ?? 0) === 1 ? 'on :count machine' : 'on :count machines', ['count' => (int) ($meta['machines'] ?? 0)])),
             'monitor.mute' => $set('muted the monitor', isset($meta['minutes']) ? $t('for :duration', ['duration' => MonitorAlerts::duration((int) $meta['minutes'] * 60)]) : null, 'warn'),
@@ -522,11 +552,26 @@ final class ActivityLine
             'workflow.remove' => $set('deleted the workflow', null, 'bad'),
             'workflow.webhook' => $set('made a new webhook URL for'),
             'workflow.cancel' => $set('stopped a run of', null, 'warn'),
+            'workflow.agent_access' => match ($meta['access'] ?? null) {
+                'auto' => $set('let agents run the workflow', null, 'warn'),
+                'ask' => $set('let agents ask to run the workflow'),
+                default => $set('stopped agents running the workflow'),
+            },
             'workflow.run' => ! $a->byPerson()
                 ? $set('ran', match ($meta['trigger'] ?? null) {
                     'schedule' => 'on schedule', 'webhook' => 'from its webhook', null, 'manual' => null, default => $t('after :trigger', ['trigger' => str_replace(['.', '_'], ' ', $meta['trigger'])])
                 })
-                : $set('ran the workflow'),
+                : $set('ran the workflow', isset($meta['agent_name']) ? $t('through :agent', ['agent' => (string) $meta['agent_name']]) : null),
+            'workflow.ask' => $set('asked to run the workflow', isset($meta['agent_name']) ? $t('through :agent, waiting for approval', ['agent' => (string) $meta['agent_name']]) : null, 'warn'),
+            'workflow.approve' => $set('approved an agent’s run of', isset($meta['agent_name']) ? $t('asked through :agent', ['agent' => (string) $meta['agent_name']]) : null, 'warn'),
+            'workflow.decline' => $set('turned down an agent’s run of', isset($meta['why']) ? (string) $meta['why'] : null),
+            'workflow.undo' => $set(match ($meta['undo'] ?? null) {
+                'start' => 'started again what an agent’s run stopped in',
+                'stop' => 'stopped again what an agent’s run started in',
+                'restore' => 'restored the snapshot taken before an agent’s step in',
+                default => 'rolled back what an agent’s run deployed in',
+            }, isset($meta['agent_name']) ? $t('asked through :agent', ['agent' => (string) $meta['agent_name']]) : null, 'warn'),
+            'workflow.expire' => $set('wasn’t approved in time, so the agent’s run didn’t start', null, 'warn'),
             'workflow.failed' => $set('failed', null, 'bad'),
             'workflow.skipped' => ($meta['reason'] ?? null) === 'late'
                 ? $set('skipped a late push', $t(':commit to :branch, a newer push already ran', ['commit' => (string) ($meta['commit'] ?? ''), 'branch' => (string) ($meta['branch'] ?? '')]), 'warn')
@@ -559,7 +604,7 @@ final class ActivityLine
             $out['detail'] = $t(($meta['reason'] ?? null) === 'left' ? 'They left the workspace.' : 'Their access expired.');
         }
 
-        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'monitor.down', 'monitor.up', 'backup.failed', 'backup.restore_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.certificate_expiring', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end'], true)) {
+        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'monitor.down', 'monitor.up', 'backup.failed', 'backup.restore_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'workflow.expire', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.certificate_expiring', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end'], true)) {
             $out['leads'] = true;
         }
 
@@ -572,6 +617,65 @@ final class ActivityLine
             $n >= 1_000_000_000 => rtrim(rtrim(number_format($n / 1_000_000_000, 1), '0'), '.').'B',
             $n >= 1_000_000 => rtrim(rtrim(number_format($n / 1_000_000, 1), '0'), '.').'M',
             default => number_format($n),
+        };
+    }
+
+    /**
+     * A backup schedule's change, already translated, with how many the
+     * machine now keeps when that changed too.
+     *
+     * @param  Closure(string, array<string, mixed>=): string  $t
+     * @param  array<string, mixed>  $meta
+     */
+    private static function keeping(Closure $t, array $meta, ?string $change): ?string
+    {
+        if (! is_numeric($meta['keep'] ?? null)) {
+            return $change;
+        }
+        $keeping = $t('keeping the last :count', ['count' => (string) (int) $meta['keep']]);
+
+        return $change === null ? $keeping : $t(':change, :keeping', ['change' => $change, 'keeping' => $keeping]);
+    }
+
+    /**
+     * What started a deploy (a job's `trigger`), already translated. Null
+     * for a person, whose name the entry has already.
+     *
+     * @param  Closure(string, array<string, mixed>=): string  $t
+     */
+    private static function deployCause(mixed $trigger, Closure $t): ?string
+    {
+        if (! is_string($trigger) || $trigger === '') {
+            return null;
+        }
+
+        return self::pushCause($trigger, $t) ?? match (true) {
+            $trigger === AppNodes::TRIGGER => $t('as a copy kept in step with its app'),
+            str_starts_with($trigger, 'import:') => $t('while moving it from another panel'),
+            default => $t('after :trigger', ['trigger' => str_replace(['.', '_', '-', ':'], ' ', $trigger)]),
+        };
+    }
+
+    /**
+     * A deploy a push started, already translated, or null. A push to a
+     * GitHub or GitLab repository, or an image pushed to Docker Hub, is
+     * saved as one trigger, so it doesn't name where.
+     *
+     * @param  Closure(string, array<string, mixed>=): string  $t
+     */
+    private static function pushCause(mixed $trigger, Closure $t): ?string
+    {
+        if (! is_string($trigger)) {
+            return null;
+        }
+
+        return match (true) {
+            $trigger === DeployOnPush::TRIGGER => $t('after a push to its repository'),
+            $trigger === DeployHooks::GENERIC => $t('from its deploy hook'),
+            str_starts_with($trigger, DeployHooks::GENERIC.':') => $t('from a :provider push to its deploy hook', ['provider' => match ($provider = substr($trigger, strlen(DeployHooks::GENERIC) + 1)) {
+                'github' => 'GitHub', 'gitlab' => 'GitLab', 'gitea' => 'Gitea', 'bitbucket' => 'Bitbucket', default => $provider,
+            }]),
+            default => null,
         };
     }
 

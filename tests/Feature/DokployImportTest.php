@@ -5,6 +5,7 @@ use App\Models\Activity;
 use App\Models\DaemonJob;
 use App\Models\GitHubInstallation;
 use App\Models\Import;
+use App\Models\ImportItem;
 use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
@@ -50,6 +51,7 @@ function fakeDokployApi(string $base = 'https://dokploy.example.com', array $env
     $one = [
         'application' => [
             'app_store' => ['applicationId' => 'app_store', 'name' => 'Storefront', 'appName' => 'shop-storefront-k2j8x1', 'sourceType' => 'github', 'owner' => 'acme', 'repository' => 'storefront', 'branch' => 'main', 'buildType' => 'nixpacks', 'env' => 'DATABASE_URL=postgres://shop:s3cret-db-pass@shop-db-p9q2w0:5432/shop', 'replicas' => 1, 'serverId' => null, 'githubId' => 'gh_1',
+                'environment' => ['environmentId' => 'env_prod', 'name' => 'production', 'env' => 'ENV_LEVEL=prod'],
                 'domains' => [['host' => 'shop.example.com', 'path' => '/', 'port' => 3000, 'https' => true, 'domainType' => 'application', 'serviceName' => null]],
                 'mounts' => [], 'redirects' => [], 'security' => [], 'ports' => [], 'github' => ['githubId' => 'gh_1']],
             'app_far' => ['applicationId' => 'app_far', 'name' => 'Worker', 'appName' => 'shop-worker-t5y6u7', 'sourceType' => 'docker', 'dockerImage' => 'ghcr.io/acme/worker:1', 'env' => '', 'replicas' => 1, 'serverId' => 'srv_eu',
@@ -175,8 +177,8 @@ test('an export file is read in the background into a preview of every service, 
         ->and(array_column($rows['application:app_store']['notes'], 'text'))->toBe([
             'Connect GitHub for acme so ServerOS can build it.',
             'Builds with Railpack instead of Nixpacks.',
-            'Keeps its bind mount of /srv/shop/uploads at /app/public/uploads.',
-            'Keeps its file at /app/public/robots.txt.',
+            'Its bind mount of /srv/shop/uploads at /app/public/uploads doesn’t come along, so it starts without those files.',
+            'Its file at /app/public/robots.txt doesn’t come along. Add it again after it moves.',
             'Preview deployments become this project’s previews.',
         ])
         ->and($rows['application:app_admin'])->toMatchArray(['state' => 'skip', 'from' => 'acme/admin @ main'])
@@ -247,7 +249,9 @@ test('Dokploy is read through its API, service by service, and the key isn’t k
         ->label->toBe('https://dokploy.example.com')
         ->version->toBe('v0.31.6')
         ->credentials->toBeNull()
-        ->and($import->snapshot['projects'][0]['tags'])->toBe([['name' => 'team:web', 'color' => '#3b82f6']]);
+        ->and($import->snapshot['projects'][0]['tags'])->toBe([['name' => 'team:web', 'color' => '#3b82f6']])
+        // project.all leaves environments' env out; a service's row carries it.
+        ->and($import->snapshot['projects'][0]['environments'][0]['env'])->toBe('ENV_LEVEL=prod');
 
     Http::assertSent(fn ($request) => $request->url() === 'https://dokploy.example.com/api/application.one?applicationId=app_store'
         && $request->method() === 'GET' && $request->header('x-api-key') === ['dk_good']);
@@ -329,7 +333,7 @@ test('a git address keeps its credentials out of the preview, and a cut-off impo
 
     $preview = (new DokployPreview($snapshot, $workspace, null))->build();
     expect(DokploySnapshot::count($snapshot))->toBe(DokploySnapshot::MAX_SERVICES)
-        ->and($preview['warnings'])->toBe(['ServerOS reads 300 services at most, so 3 more aren’t shown here.'])
+        ->and($preview['warnings'])->toBe(['ServerOS reads 300 services at most, so 3 more aren’t shown here.', 'A moved app runs next to Dokploy’s copy with the same env, so both copies use anything outside the machine at once: a managed database, a queue, S3, scheduled jobs, mail.'])
         ->and($preview['rows'][0]['from'])->toBe('https://git.example.com/acme/api.git @ main')
         ->and($preview['rows'][0]['state'])->toBe('ready')
         ->and($preview['rows'][0]['notes'][0])->toBe(['tone' => 'warn', 'text' => 'If https://git.example.com/acme/api.git is private, add a ServerOS deploy key to it.'])
@@ -475,13 +479,19 @@ test('reads that stopped without saying so fail and drop what they were read wit
     $this->travelBack();
     $reading = $make(Import::READING, ['bundle' => 'export', 'passphrase' => 'a long passphrase']);
     $recent = $make(Import::READY);
+    // One whose services moved stays, however old.
+    $this->travel(-30)->days();
+    $moved = $make(Import::READY);
+    ImportItem::query()->forceCreate(['import_id' => $moved->id, 'key' => 'redis:r1', 'service' => 'cache', 'state' => ImportItem::DONE]);
+    $this->travelBack();
 
     $this->artisan('imports:tidy')->assertSuccessful();
 
     expect(Import::query()->find($old->id))->toBeNull()
         ->and($stopped->fresh())->status->toBe(Import::FAILED)->credentials->toBeNull()->error->toBe('Reading it took too long. Try again.')
         ->and($reading->fresh())->status->toBe(Import::READING)->credentials->not->toBeNull()
-        ->and($recent->fresh())->not->toBeNull();
+        ->and($recent->fresh())->not->toBeNull()
+        ->and($moved->fresh())->not->toBeNull();
 });
 
 test('a read that’s too large is turned down: an export that opens up too far, an answer, or what it would keep', function () {

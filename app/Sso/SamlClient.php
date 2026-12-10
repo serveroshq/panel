@@ -49,6 +49,9 @@ final class SamlClient
     /** @return array{0: string, 1: string} */
     public function loginUrl(WorkspaceSsoConnection $connection, string $relayState): array
     {
+        if (! SsoHttp::isBrowserSafe($connection->idp_sso_url)) {
+            throw new SsoException('This connection’s sign-in URL needs to start with https://. Ask your admin to check it.');
+        }
         $this->ensureKeys($connection);
         $auth = new Auth($this->settings($connection));
         $url = $auth->login($relayState, [], false, false, true, false);
@@ -290,6 +293,16 @@ final class SamlClient
         $slo = $idp['singleLogoutService'] ?? [];
         $sloUrl = is_string($slo['url'] ?? null) && $slo['url'] !== '' ? $slo['url'] : null;
         $sloResponseUrl = is_string($slo['responseUrl'] ?? null) && $slo['responseUrl'] !== '' && $slo['responseUrl'] !== $sloUrl ? $slo['responseUrl'] : null;
+
+        // Browsers are sent to all three, so nothing but a web address gets in, on save or on the daily refresh.
+        if (! SsoHttp::isBrowserSafe($ssoUrl)) {
+            throw new SsoException('The sign-in URL in that metadata needs to start with https://.');
+        }
+        foreach ([$sloUrl, $sloResponseUrl] as $logout) {
+            if ($logout !== null && ! SsoHttp::isBrowserSafe($logout)) {
+                throw new SsoException('The logout URL in that metadata needs to start with https://.');
+            }
+        }
 
         return ['entityId' => $entityId, 'ssoUrl' => $ssoUrl, 'certificates' => $certificates, 'sloUrl' => $sloUrl, 'sloResponseUrl' => $sloResponseUrl];
     }

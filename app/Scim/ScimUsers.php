@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Scim\Models\ScimUser;
+use App\Support\Auth\WaysIn;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -35,8 +36,20 @@ final class ScimUsers
         if (! $core['active'] && $user !== null && $workspace->owner_id === $user->id) {
             throw new ScimException(403, "{$email} owns {$workspace->name}, so they can't be provisioned as inactive.", 'mutability');
         }
+        // An account that never confirmed this address may belong to someone who doesn't own it.
+        $unconfirmed = $user !== null && $user->email_verified_at === null;
+        if ($unconfirmed && ($user->is_admin || ! self::onVerifiedDomain($workspace, $email))) {
+            throw ScimException::uniqueness("{$email} already has a ServerOS account that never confirmed its email, so SCIM can't add it. Ask them to confirm their email, then try again.");
+        }
 
-        return DB::transaction(function () use ($workspace, $resource, $core, $email, $user, $isMember): ScimUser {
+        return DB::transaction(function () use ($workspace, $resource, $core, $email, $user, $isMember, $unconfirmed): ScimUser {
+            if ($user !== null && $unconfirmed) {
+                // The directory speaks for addresses on a domain the workspace proved. Whoever set the account up loses
+                // every way in to it, and the person it's provisioned for gets in with SSO or a password reset.
+                WaysIn::clear($user, 'scim', password: true);
+                $user->forceFill(['email_verified_at' => now()])->save();
+                Activity::system($workspace, 'scim.account_reclaimed', $user->name, meta: ['email' => $user->email]);
+            }
             $made = $user === null;
             if ($user === null) {
                 $user = new User;
@@ -235,6 +248,11 @@ final class ScimUsers
         }
 
         return mb_substr($full, 0, 255);
+    }
+
+    private static function onVerifiedDomain(Workspace $workspace, string $email): bool
+    {
+        return $workspace->emailDomains()->whereNotNull('verified_at')->where('domain', mb_strtolower(Str::afterLast($email, '@')))->exists();
     }
 
     private static function requireVerifiedDomain(Workspace $workspace, string $email): void

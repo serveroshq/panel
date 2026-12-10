@@ -6,10 +6,14 @@ use App\Enums\MachineEnvironment;
 use App\Exceptions\MachineLimitReached;
 use App\Models\Concerns\HasTags;
 use App\Support\Deploys\AppNodes;
+use App\Support\Deploys\ElasticNodes;
+use App\Support\Deploys\LoadBalancing\AppLoadBalancing;
 use App\Support\Machines\MachineDisks;
+use App\Support\Machines\MachineName;
 use Carbon\CarbonImmutable;
 use Database\Factories\MachineFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +39,8 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $uid
  * @property string|null $certificate_serial
  * @property string|null $daemon_version
+ * @property bool $deploy_secrets its daemon said in its last hello that deploys can carry `secrets` (OpenBao one-time tokens)
+ * @property bool $deploy_secrets_path its daemon said in its last hello that it checks a token's `path` with OpenBao before unwrapping it
  * @property string|null $proxy caddy, nginx, apache, traefik or none: what serves its app domains
  * @property CarbonImmutable|null $last_seen_at
  * @property CarbonImmutable|null $connected_at when the daemon last said hello (connected)
@@ -44,6 +50,8 @@ use Illuminate\Support\Facades\Storage;
  * @property bool $policy_pending its policy couldn't reach the daemon yet: sent when it next says hello
  * @property int|null $backup_destination_id
  * @property string $backup_schedule off, daily or weekly
+ * @property int $backup_keep how many backups of each service it keeps to restore from
+ * @property array<string, int>|null $backup_kept_from per service, the oldest backup id still on it when backup_keep last went up
  * @property array<string, mixed>|null $facts
  * @property array<string, mixed>|null $inventory
  * @property array<string, string>|null $service_labels names given to services in the panel
@@ -59,6 +67,7 @@ use Illuminate\Support\Facades\Storage;
  * @property array{at?: int, sites?: list<array<string, mixed>>}|null $traffic_sites the sites its own nginx and Apache configs serve, as the daemon last reported them (ExistingSites)
  * @property list<string>|null $log_muted_services services whose log lines aren't kept, by ServiceLabels::identity()
  * @property array<string, array<string, int|float|null>>|null $service_stats
+ * @property array{cpu: float, memUsed: int, processes: int, at: int, top: list<array{name: string, user: string, kernel: bool, cpu: float, memUsed: int, processes: int}>}|null $other_processes what runs outside its services, from daemons that report it
  * @property list<array{mount: string, used: int, total: int}>|null $disks
  * @property int|null $disk_percent
  * @property float|null $load_1 load average over 1, 5 and 15 minutes, as last reported
@@ -80,6 +89,7 @@ use Illuminate\Support\Facades\Storage;
  * @property bool $reboot_required an installed update waits for a restart, as the machine itself says (yes for a new libc too)
  * @property array{services: list<array{unit: string, processes: int, files: list<string>, disruptive: bool}>, systemd: bool, reboot: list<array{kind: string, detail: string}>, later: list<string>, kernel: string|null, newestKernel: string|null}|null $restarts what still runs files an update replaced, from daemons that report it
  * @property list<string>|null $held_packages packages held at their version
+ * @property list<string>|null $protected_services services an automatic install mustn't restart
  * @property array{id: string|null, version_id: string|null, pretty_name: string|null}|null $os_release
  * @property bool $updates_complete false when the list came from an older daemon's capped lines
  * @property CarbonImmutable|null $vulns_scanned_at when its waiting updates were last matched against known vulnerabilities
@@ -93,6 +103,9 @@ class Machine extends Model
     /** The reverse proxies a deploy can pick, by name, with how people write them. */
     public const PROXIES = ['caddy' => 'Caddy', 'nginx' => 'nginx', 'apache' => 'Apache', 'traefik' => 'Traefik', 'none' => 'None'];
 
+    /** How long a reading of what runs outside the services is shown for. */
+    public const OTHER_PROCESSES_FRESH_SECS = 120;
+
     /** @use HasFactory<MachineFactory> */
     use HasFactory;
 
@@ -105,8 +118,23 @@ class Machine extends Model
                 throw MachineLimitReached::for($machine->workspace);
             }
         });
-        // App copies on it, or of its apps on other machines, go with it.
-        static::deleting(fn (Machine $machine) => app(AppNodes::class)->machineLeaving($machine, null, deleting: true));
+        // App copies on it, or of its apps on other machines, go with it — along with its load balancers and elastic workers.
+        static::deleting(function (Machine $machine): void {
+            app(AppLoadBalancing::class)->machineDeleting($machine);
+            app(ElasticNodes::class)->machineDeleting($machine);
+            app(AppNodes::class)->machineLeaving($machine, null, deleting: true);
+        });
+    }
+
+    /**
+     * One line of text, however it arrives: typed, from a connection, or a
+     * hostname the machine reports.
+     *
+     * @return Attribute<string, mixed>
+     */
+    protected function name(): Attribute
+    {
+        return Attribute::make(set: fn (mixed $value) => MachineName::clean($value));
     }
 
     /** @return array<string, string> */
@@ -115,11 +143,15 @@ class Machine extends Model
         return [
             'environment' => MachineEnvironment::class,
             'last_backup_at' => 'datetime',
+            'backup_keep' => 'integer',
+            'backup_kept_from' => 'array',
             'last_seen_at' => 'datetime',
             'connected_at' => 'datetime',
             'disconnected_at' => 'datetime',
             'inventory_scanned_at' => 'datetime',
             'facts' => 'array',
+            'deploy_secrets' => 'boolean',
+            'deploy_secrets_path' => 'boolean',
             'inventory' => 'array',
             'service_labels' => 'array',
             'app_settings' => 'array',
@@ -132,6 +164,7 @@ class Machine extends Model
             'traffic' => 'array',
             'traffic_sites' => 'array',
             'service_stats' => 'array',
+            'other_processes' => 'array',
             'disks' => 'array',
             'load_1' => 'float',
             'load_5' => 'float',
@@ -152,6 +185,7 @@ class Machine extends Model
             'reboot_required' => 'boolean',
             'restarts' => 'array',
             'held_packages' => 'array',
+            'protected_services' => 'array',
             'os_release' => 'array',
             'updates_complete' => 'boolean',
             'vulns_scanned_at' => 'datetime',
@@ -275,6 +309,22 @@ class Machine extends Model
             fn (array $stat) => [...$stat, 'cpu' => null, 'memUsed' => null, 'pids' => null, 'netRx' => null, 'netTx' => null],
             $stats,
         );
+    }
+
+    /**
+     * What is using the machine outside its services, while that is still
+     * fresh: nothing once it stops reporting or the daemon stops sending it.
+     *
+     * @return array{cpu: float, memUsed: int, processes: int, at: int, top: list<array{name: string, user: string, kernel: bool, cpu: float, memUsed: int, processes: int}>}|null
+     */
+    public function otherProcessesNow(): ?array
+    {
+        $other = $this->other_processes;
+        if ($other === null || ! $this->isReporting() || $other['at'] < now()->getTimestamp() - self::OTHER_PROCESSES_FRESH_SECS) {
+            return null;
+        }
+
+        return $other;
     }
 
     /**

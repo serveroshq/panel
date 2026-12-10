@@ -4,6 +4,8 @@ namespace App\Sso;
 
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Admin\Impersonation;
+use App\Support\Auth\GoogleTeamAccess;
 use App\Support\Extensions\SignInHooks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -14,6 +16,7 @@ final class SsoSignInHooks extends SignInHooks
     {
         return [
             'sso.callback' => 'sso',
+            'sso.callback.connection' => 'sso',
             'sso.saml.finish' => 'sso',
             'sso.link.password' => 'sso',
             'sso.link.code' => 'sso',
@@ -70,6 +73,23 @@ final class SsoSignInHooks extends SignInHooks
         $connection = SsoSession::connectionId($request);
 
         return $connection !== null && WorkspaceSso::signedInThrough($workspace, $connection);
+    }
+
+    public function refuseWorkspace(Workspace $workspace, User $user, ?Request $request): ?string
+    {
+        if ($request === null) {
+            return WorkspaceSso::couldSatisfy($workspace, $user)
+                ? null
+                : "{$workspace->name} requires SSO, and this account hasn’t signed in with it there.";
+        }
+        if (Impersonation::active($request)) {
+            return null;
+        }
+        $via = $request->hasSession() ? $request->session()->get(GoogleTeamAccess::VIA) : null;
+
+        return WorkspaceSso::satisfies($workspace, $user, is_string($via) ? $via : null, SsoSession::connectionId($request))
+            ? null
+            : "{$workspace->name} asks you to sign in with SSO.";
     }
 
     public function handoff(Request $request): array

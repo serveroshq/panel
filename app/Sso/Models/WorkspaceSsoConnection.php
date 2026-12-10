@@ -2,7 +2,9 @@
 
 namespace App\Sso\Models;
 
+use App\Enums\WorkspacePermission;
 use App\Enums\WorkspaceRole;
+use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceEmailDomain;
 use App\Support\Workspaces\RoleChoice;
@@ -55,6 +57,9 @@ use Illuminate\Support\Str;
  * @property int|null $default_custom_role_id
  * @property string $group_attribute
  * @property bool $sync_roles
+ * @property bool $shared_redirect_uri
+ * @property list<string>|null $ceiling
+ * @property list<string>|null $proved_trust
  * @property CarbonImmutable|null $tested_at
  * @property CarbonImmutable|null $last_used_at
  * @property CarbonImmutable|null $created_at
@@ -94,6 +99,9 @@ class WorkspaceSsoConnection extends Model
             'idp_metadata_refreshed_at' => 'datetime',
             'allow_idp_initiated' => 'boolean',
             'sync_roles' => 'boolean',
+            'shared_redirect_uri' => 'boolean',
+            'ceiling' => 'array',
+            'proved_trust' => 'array',
             'tested_at' => 'datetime',
             'last_used_at' => 'datetime',
         ];
@@ -181,6 +189,48 @@ class WorkspaceSsoConnection extends Model
             : filled($this->idp_entity_id) && filled($this->idp_sso_url) && ($this->idp_certificates ?? []) !== [];
     }
 
+    /**
+     * The most this connection may give: what whoever turned it on had, less what anyone who changed it since
+     * lacked. A connection from before this was kept gives up to what an Admin has.
+     *
+     * @return list<WorkspacePermission>
+     */
+    public function ceiling(): array
+    {
+        if ($this->ceiling === null) {
+            return WorkspaceRole::Admin->permissions();
+        }
+
+        return array_values(array_filter(array_map(fn (string $p) => WorkspacePermission::tryFrom($p), $this->ceiling)));
+    }
+
+    /** @param  list<WorkspacePermission>  $permissions */
+    public function covers(array $permissions): bool
+    {
+        $ceiling = $this->ceiling();
+        foreach ($permissions as $permission) {
+            if (in_array($permission, WorkspacePermission::offered(), true) && ! in_array($permission, $ceiling, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whoever changes the connection answers for it from then on. Turning it on is a fresh start; any other change
+     * can only lower what it gives.
+     */
+    public function answeredForBy(User $actor, bool $afresh = false): void
+    {
+        $held = $this->workspace->permissionsOf($actor);
+        if (! $afresh) {
+            $ceiling = $this->ceiling();
+            $held = array_values(array_filter($held, fn (WorkspacePermission $p) => in_array($p, $ceiling, true)));
+        }
+        $this->ceiling = array_map(fn (WorkspacePermission $p) => $p->value, $held);
+    }
+
     public function defaultRole(): RoleChoice
     {
         $workspace = $this->workspace;
@@ -198,9 +248,21 @@ class WorkspaceSsoConnection extends Model
         return RoleChoice::of($role, null);
     }
 
+    // The address every connection once shared. Only connections made before each had its own still use it.
     public static function redirectUri(): string
     {
         return self::rootUrl('/sso/callback');
+    }
+
+    // A provider only sends codes to addresses registered for its client, so a code can't land on another connection's callback.
+    public function ownRedirectUri(): string
+    {
+        return self::rootUrl("/sso/callback/{$this->uid}");
+    }
+
+    public function currentRedirectUri(): string
+    {
+        return $this->shared_redirect_uri ? self::redirectUri() : $this->ownRedirectUri();
     }
 
     public static function startUrl(Workspace $workspace): string
@@ -291,6 +353,8 @@ class WorkspaceSsoConnection extends Model
             'spEntityId' => $this->spEntityId(),
             'metadataUrl' => $this->metadataUrl(),
             'slsUrl' => $this->slsUrl(),
+            'redirectUri' => $this->ownRedirectUri(),
+            'sharedRedirectUri' => $this->shared_redirect_uri,
             'startUrl' => $this->connectionStartUrl(),
             'testUrl' => $this->connectionStartUrl().'&test=1',
             'idpSloUrl' => $this->idp_slo_url,

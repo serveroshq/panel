@@ -236,6 +236,30 @@ test('the daily metadata refresh picks up new certificates and notes only real c
     expect(Activity::query()->where('action', 'sso.metadata_certificates_changed')->count())->toBe(1);
 });
 
+test('a certificate the daily refresh brings in unlinks the accounts that have their own way in', function () {
+    $workspace = ssoWorkspace('saml', ['idp_metadata_url' => 'https://idp.example.com/metadata']);
+    $connection = ssoConnection($workspace);
+    $owner = $workspace->owner;
+    $connection->identities()->create(['user_id' => $owner->id, 'subject' => 'boss', 'email' => $owner->email]);
+    $made = User::factory()->withoutPassword()->create(['email' => 'ada@acme.com']);
+    $connection->identities()->create(['user_id' => $made->id, 'subject' => 'ada@acme.com', 'email' => 'ada@acme.com']);
+    ownHttpFakes();
+    $GLOBALS['metadata'] = metadataXml([ssoCertBody(ssoSamlKeys())]);
+    Http::fake(['https://idp.example.com/metadata' => fn () => Http::response($GLOBALS['metadata'])]);
+
+    $this->artisan('sso:refresh-metadata')->assertSuccessful();
+    expect($connection->identities()->count())->toBe(2);
+
+    $GLOBALS['metadata'] = metadataXml([ssoCertBody(ssoSamlKeys('next'))]);
+    $this->artisan('sso:refresh-metadata')->assertSuccessful();
+
+    expect($connection->refresh()->idp_certificates)->toBe([ssoCertBody(ssoSamlKeys('next'))])
+        ->and($connection->identities()->pluck('user_id')->all())->toBe([$made->id]);
+    $line = Activity::query()->where('action', 'sso.identities_reset')->sole();
+    expect($line->meta)->toBe(['count' => 1])
+        ->and($line->user_id)->toBeNull();
+});
+
 test('when the metadata can’t be read, the saved copy stays and the log hears it once', function () {
     $workspace = ssoWorkspace('saml', ['idp_metadata_url' => 'https://idp.example.com/metadata']);
     $connection = ssoConnection($workspace);

@@ -36,6 +36,7 @@ final class ScimMembership
         }
 
         $choice = self::groupRole($scim) ?? self::defaultRole($workspace);
+        ScimCeiling::require($choice->permissions(), "add people as {$choice->label()}");
         $workspace->members()->attach($user->id, ['role' => $choice->role->value, 'custom_role_id' => $choice->custom?->id]);
         $workspace->invitations()->whereRaw('lower(email) = ?', [mb_strtolower($user->email)])->delete();
         $workspace->joinRequests()->where('user_id', $user->id)->pending()->get()->each->decide(WorkspaceJoinRequest::APPROVED, null);
@@ -50,6 +51,7 @@ final class ScimMembership
         $wasMember = $workspace->hasMember($user);
 
         if ($wasMember) {
+            ScimCeiling::require($workspace->permissionsOf($user), "remove {$user->email}");
             $workspace->members()->detach($user->id);
             McpToken::revokeFor($workspace, $user);
         }
@@ -89,6 +91,8 @@ final class ScimMembership
             return;
         }
 
+        ScimCeiling::require($workspace->permissionsOf($user), "change the role of {$user->email}");
+        ScimCeiling::require($choice->permissions(), "make people {$choice->label()}");
         $workspace->members()->updateExistingPivot($user->id, ['role' => $choice->role->value, 'custom_role_id' => $choice->custom?->id]);
         Activity::system($workspace, 'member.role', $user->name, meta: ['role' => $choice->label(), 'groups' => self::groupNames($scim)]);
     }

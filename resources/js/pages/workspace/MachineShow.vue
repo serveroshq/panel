@@ -39,6 +39,7 @@ import type {
     MachineTraffic,
     UsagePoint,
 } from '@/components/machines/MachineOverview.vue';
+import type { OtherProcesses } from '@/components/machines/serviceFormat';
 import MachineServicesTab from '@/components/machines/MachineServicesTab.vue';
 import type { ScheduledTask } from '@/components/machines/MachineServicesTab.vue';
 import MachineUpdatesTab from '@/components/machines/MachineUpdatesTab.vue';
@@ -98,7 +99,10 @@ const DeployServiceDialog = defineAsyncComponent(
 
 const props = defineProps<{
     workspace: Workspace;
-    machine: Machine & { serviceStats?: Record<string, ServiceStat> };
+    machine: Machine & {
+        serviceStats?: Record<string, ServiceStat>;
+        otherProcesses?: OtherProcesses | null;
+    };
     jobs: DaemonJob[];
     deployEnabled: boolean;
     deployWorkflows: { available: boolean; count: number };
@@ -115,6 +119,8 @@ const props = defineProps<{
     files: { places: FilePlace[]; maxWrite: number; maxRead: number };
     consoleLock: {
         twoFactorEnabled: boolean;
+        authenticator: boolean;
+        passkey: boolean;
         unlockedUntil: string | null;
         minutes: number;
     };
@@ -925,7 +931,8 @@ onBeforeUnmount(() => {
         />
 
         <MachineUpdatesTab
-            v-else-if="current === 'system-updates'"
+            v-else-if="current === 'system-updates' && machine.id"
+            :machine-id="machine.id"
             :updates="overview.updates"
             :can-manage="canManage"
             :connected="!!machine.uid"
