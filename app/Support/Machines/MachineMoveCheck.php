@@ -7,6 +7,7 @@ use App\Models\DaemonRelease;
 use App\Models\DeploySource;
 use App\Models\Machine;
 use App\Support\DaemonJobQueue;
+use App\Support\Deploys\DeployRequest;
 use App\Support\Deploys\GitRemote;
 use App\Support\Projects\Placement;
 
@@ -47,10 +48,11 @@ final class MachineMoveCheck
         }
 
         $taken = Placement::taken($to);
+        $owners = DeployRequest::domainOwners($to, '');
         $domains = [];
         $inApps = [];
         foreach ($apps as $app) {
-            $blocking = [...$blocking, ...self::appProblems($app, $from, $to, $taken)];
+            $blocking = [...$blocking, ...self::appProblems($app, $from, $to, $taken, $owners)];
             if (GitRemote::isSsh($app['repo'])) {
                 $warnings[] = self::say(':app is fetched with a deploy key. Add :to’s deploy key to its repository before moving it.', ['app' => $app['name'], 'to' => $to->name]);
             }
@@ -61,9 +63,18 @@ final class MachineMoveCheck
             $inApps = [...$inApps, ...$app['services']];
         }
 
+        foreach (MachineFile::copies($from) as $copy) {
+            $warnings[] = self::say(':app on :from is a copy of the app on :machine, so it won’t move.', ['app' => $copy['name'], 'from' => $from->name, 'machine' => $copy['machine']]);
+            $inApps = [...$inApps, ...$copy['services']];
+        }
+
         $warnings = [...$warnings, ...self::capacity($from, $to)];
 
+        if ($to->backup_schedule === 'off' || $to->backup_destination_id === null) {
+            $warnings[] = self::say('Backups are off on :to. Turn them on there so what you move is backed up.', ['to' => $to->name]);
+        }
         if ($domains !== []) {
+            $blocking = [...$blocking, ...self::proxyProblems($to)];
             $warnings[] = self::say('Point :domains at :to only when you switch over. Their certificates are issued there once they do.', [
                 'domains' => implode(', ', array_slice($domains, 0, 5)).(count($domains) > 5 ? ', …' : ''),
                 'to' => $to->name,
@@ -92,16 +103,23 @@ final class MachineMoveCheck
     /**
      * @param  App  $app
      * @param  array{services: list<string>, ports: list<int>}  $taken
+     * @param  array<string, string>  $owners  the app on the target that serves each domain
      * @return list<string>
      */
-    private static function appProblems(array $app, Machine $from, Machine $to, array $taken): array
+    private static function appProblems(array $app, Machine $from, Machine $to, array $taken, array $owners): array
     {
         $problems = [];
         if (in_array($app['name'], $taken['services'], true)) {
             $problems[] = self::say('Something called :app is already on :to.', ['app' => $app['name'], 'to' => $to->name]);
         }
-        // Code deploys get a free host port from the daemon; a stack binds its own.
-        if ($app['source'] === 'stack' && $app['port'] !== null && in_array($app['port'], $taken['ports'], true)) {
+        foreach ($app['domains'] as $domain) {
+            $owner = $owners[strtolower($domain)] ?? null;
+            if ($owner !== null && $owner !== $app['name']) {
+                $problems[] = self::say(':domain, which :app uses, is already the domain of :owner on :to. Move or remove it there first.', ['domain' => $domain, 'app' => $app['name'], 'owner' => $owner, 'to' => $to->name]);
+            }
+        }
+        // Code and image deploys get a free host port from the daemon; a Compose file publishes its own.
+        if (filled($app['compose_file']) && $app['port'] !== null && in_array($app['port'], $taken['ports'], true)) {
             $problems[] = self::say('Port :port, which :app uses, is already taken on :to.', ['port' => (string) $app['port'], 'app' => $app['name'], 'to' => $to->name]);
         }
         if ($app['source'] === 'upload') {
@@ -110,6 +128,29 @@ final class MachineMoveCheck
             if (! (DeploySource::fromRepoUrl(is_string($repo) ? $repo : null)?->usable() ?? false)) {
                 $problems[] = self::say('The code uploaded for :app has been cleared. Deploy it again on :from first.', ['app' => $app['name'], 'from' => $from->name]);
             }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * Why the target can't serve domains: what DeployRequest::proxy() would
+     * refuse a deploy for.
+     *
+     * @return list<string>
+     */
+    private static function proxyProblems(Machine $to): array
+    {
+        $proxy = $to->proxy ?? 'caddy';
+        if ($proxy === 'none') {
+            return DaemonJobQueue::canUseExternalProxy($to) ? [] : [
+                self::say('The daemon on :to is too old to deploy without a reverse proxy. Update it first with “sudo serverosd update”.', ['to' => $to->name]),
+            ];
+        }
+
+        $problems = [];
+        foreach (DeployRequest::portsHeld($to, $proxy, $proxy) as $port => $program) {
+            $problems[] = self::say(':program is using port :port on :to, which apps with domains need. ServerOS won’t stop it, so free the port first.', ['program' => $program, 'port' => (string) $port, 'to' => $to->name]);
         }
 
         return $problems;
@@ -126,12 +167,12 @@ final class MachineMoveCheck
 
         [$archFrom, $archTo] = [$from->facts['arch'] ?? null, $to->facts['arch'] ?? null];
         if (is_string($archFrom) && is_string($archTo) && $archFrom !== $archTo) {
-            $warnings[] = self::say(':from is :a and :to is :b. Apps built from code are rebuilt there, but a stack’s images must have a :b version.', ['from' => $from->name, 'a' => $archFrom, 'to' => $to->name, 'b' => $archTo]);
+            $warnings[] = self::say(':from is :a and :to is :b. Apps built from code are rebuilt there, but ready-made images must have a :b version.', ['from' => $from->name, 'a' => $archFrom, 'to' => $to->name, 'b' => $archTo]);
         }
 
         $memory = $to->facts['memory_bytes'] ?? null;
-        if (is_numeric($memory) && $from->memory_used_mb !== null && (int) $memory < $from->memory_used_mb * 1024 * 1024) {
-            $warnings[] = self::say(':to has less memory than :from uses now.', ['to' => $to->name, 'from' => $from->name]);
+        if (is_numeric($memory) && $from->memory_used_mb !== null && $from->memory_used_mb * 1024 * 1024 > (int) $memory - ($to->memory_used_mb ?? 0) * 1024 * 1024) {
+            $warnings[] = self::say(':to has less free memory than :from uses now.', ['to' => $to->name, 'from' => $from->name]);
         }
 
         [$source, $target] = [self::root($from), self::root($to)];
