@@ -3,8 +3,13 @@
 namespace App\Support\Machines;
 
 use App\Mcp\Tools\Deploy\Deploys;
+use App\Models\DaemonJob;
 use App\Models\Machine;
+use App\Support\Deploys\AppDeploys;
+use App\Support\Deploys\AppNodes;
 use App\Support\Deploys\AppReleases;
+use App\Support\Deploys\BuildSettings;
+use App\Support\Deploys\ImageDeploy;
 use App\Support\Deploys\ServiceLabels;
 use App\Support\ScheduledTasks;
 
@@ -14,7 +19,7 @@ use App\Support\ScheduledTasks;
  * why, and the machine's own settings. Setting values, file contents and
  * scheduled commands are never in it, since they can hold secrets.
  *
- * @phpstan-type App array{name: string, source: string, repo: string|null, commit: mixed, base_dir: mixed, dockerfile: mixed, compose_file: mixed, files: list<string>, env: list<string>, port: int|null, domains: list<string>, https: bool|null, health: array<mixed>|null, data: list<string>, services: list<string>}
+ * @phpstan-type App array{name: string, source: string, repo: string|null, commit: string|null, image: string|null, digest: string|null, build: array<string, string>|null, base_dir: mixed, dockerfile: mixed, compose_file: mixed, files: list<string>, env: list<string>, port: int|null, domains: list<string>, https: bool|null, health: array<mixed>|null, data: list<string>, services: list<string>}
  */
 final class MachineFile
 {
@@ -26,8 +31,9 @@ final class MachineFile
     public static function for(Machine $machine): array
     {
         $apps = self::apps($machine);
+        $copies = self::copies($machine);
         $inApps = [];
-        foreach ($apps as $app) {
+        foreach ([...$apps, ...$copies] as $app) {
             $inApps = [...$inApps, ...$app['services']];
         }
 
@@ -37,6 +43,7 @@ final class MachineFile
             'exported_at' => now()->toIso8601String(),
             'machine' => self::machine($machine),
             'apps' => array_map(fn (array $app) => array_diff_key($app, ['services' => true]), $apps),
+            'copies' => array_map(fn (array $copy) => ['name' => $copy['name'], 'of_machine' => $copy['machine']], $copies),
             'not_moved' => self::notMoved($machine, $inApps),
             'scheduled' => self::scheduled($machine),
         ];
@@ -44,11 +51,51 @@ final class MachineFile
 
     /**
      * Apps ServerOS deployed and still finds on the machine, by name, each
-     * with the inventory keys of its containers.
+     * with the inventory keys of its containers. Copies of another
+     * machine's app aren't among them.
      *
      * @return list<App>
      */
     public static function apps(Machine $machine): array
+    {
+        $apps = [];
+        foreach (self::found($machine) as $name => $services) {
+            if (AppNodes::copyOf($machine, (string) $name) !== null) {
+                continue;
+            }
+            $spec = Deploys::lastDeploy($machine, (string) $name)?->command['job'] ?? null;
+            if (is_array($spec)) {
+                $apps[] = self::app($machine, (string) $name, $spec, $services);
+            }
+        }
+
+        return $apps;
+    }
+
+    /**
+     * Copies of apps on other machines that run here. The app's own machine
+     * keeps them, so they aren't set up again as apps of their own.
+     *
+     * @return list<array{name: string, machine: string, services: list<string>}>
+     */
+    public static function copies(Machine $machine): array
+    {
+        $copies = [];
+        foreach (self::found($machine) as $name => $services) {
+            if (($of = AppNodes::copyOf($machine, (string) $name)) !== null) {
+                $copies[] = ['name' => (string) $name, 'machine' => $of['machine'], 'services' => array_map(fn (array $s) => (string) $s['key'], $services)];
+            }
+        }
+
+        return $copies;
+    }
+
+    /**
+     * What the machine runs for each app, by the app's name.
+     *
+     * @return array<array-key, list<array<string, mixed>>>
+     */
+    private static function found(Machine $machine): array
     {
         $found = [];
         foreach ($machine->inventory['services'] ?? [] as $service) {
@@ -58,15 +105,7 @@ final class MachineFile
         }
         ksort($found);
 
-        $apps = [];
-        foreach ($found as $name => $services) {
-            $spec = Deploys::lastDeploy($machine, (string) $name)?->command['job'] ?? null;
-            if (is_array($spec)) {
-                $apps[] = self::app((string) $name, $spec, $services);
-            }
-        }
-
-        return $apps;
+        return $found;
     }
 
     /**
@@ -74,12 +113,14 @@ final class MachineFile
      * @param  list<array<string, mixed>>  $services
      * @return App
      */
-    private static function app(string $name, array $spec, array $services): array
+    private static function app(Machine $machine, string $name, array $spec, array $services): array
     {
         $repo = is_string($spec['repo'] ?? null) ? $spec['repo'] : '';
         $health = is_array($spec['health'] ?? null) ? $spec['health'] : null;
         $env = array_map('strval', array_keys((array) ($spec['env'] ?? [])));
-        $files = array_map('strval', array_keys((array) ($spec['files'] ?? [])));
+        $image = AppDeploys::isImage($spec) ? self::image($machine, $name, $spec) : null;
+        // An image app's only file is the Dockerfile that names the image.
+        $files = $image !== null ? [] : array_map('strval', array_keys((array) ($spec['files'] ?? [])));
         sort($env);
         sort($files);
         $data = [];
@@ -94,14 +135,18 @@ final class MachineFile
         return [
             'name' => $name,
             'source' => match (true) {
+                $image !== null => 'image',
                 $repo === '' => 'stack',
                 Deploys::fromUpload($repo) => 'upload',
                 default => 'git',
             },
             'repo' => Deploys::publicRepo($repo),
-            'commit' => $repo === '' ? null : ($spec['commit'] ?? null),
+            'commit' => $repo === '' ? null : (AppDeploys::liveCommit($machine, $name, $spec) ?: null),
+            'image' => $image['reference'] ?? null,
+            'digest' => $image['digest'] ?? null,
+            'build' => $repo === '' ? null : self::build($spec),
             'base_dir' => $spec['base_dir'] ?? null,
-            'dockerfile' => $spec['dockerfile'] ?? null,
+            'dockerfile' => $image !== null ? null : ($spec['dockerfile'] ?? null),
             'compose_file' => $spec['compose_file'] ?? null,
             'files' => $files,
             'env' => $env,
@@ -112,6 +157,49 @@ final class MachineFile
             'data' => $data,
             'services' => array_map(fn (array $s) => (string) $s['key'], $services),
         ];
+    }
+
+    /**
+     * The image the app runs now, which a rollback may have put back.
+     *
+     * @param  array<string, mixed>  $spec
+     * @return array{reference: string|null, digest: string|null}
+     */
+    private static function image(Machine $machine, string $name, array $spec): array
+    {
+        $live = AppReleases::live($machine)[$name] ?? null;
+        if ($live !== null && ! str_starts_with((string) ($spec['commit'] ?? ''), $live)) {
+            $spec = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $name)
+                ->where('state', 'succeeded')->latest()->limit(50)->get()
+                ->map(fn (DaemonJob $job): array => (array) ($job->command['job'] ?? []))
+                ->first(fn (array $job) => AppDeploys::isImage($job) && str_starts_with((string) ($job['commit'] ?? ''), $live)) ?? $spec;
+        }
+        if (($found = ImageDeploy::of($spec)) !== null) {
+            return ['reference' => $found['reference']->display(), 'digest' => $found['digest']];
+        }
+        [$reference, $digest] = array_pad(explode('@', (string) BuildSettings::fromSpec($spec)->image, 2), 2, null);
+
+        return ['reference' => $reference ?: null, 'digest' => $digest];
+    }
+
+    /**
+     * How the app is built from its code. The values its build reads
+     * (build.args) are left out.
+     *
+     * @param  array<string, mixed>  $spec
+     * @return array<string, string>
+     */
+    private static function build(array $spec): array
+    {
+        $build = BuildSettings::fromSpec($spec);
+
+        return array_filter([
+            'method' => $build->method,
+            'target' => $build->target,
+            'install_command' => $build->installCommand,
+            'build_command' => $build->buildCommand,
+            'start_command' => $build->startCommand,
+        ], fn (?string $value) => $value !== null);
     }
 
     /** @param  array<string, mixed>  $service */
