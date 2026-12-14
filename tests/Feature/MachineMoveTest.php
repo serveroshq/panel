@@ -13,6 +13,8 @@ use App\Models\Machine;
 use App\Models\MachineMove;
 use App\Models\MachineMoveApp;
 use App\Models\MachineMoveCopy;
+use App\Models\Project;
+use App\Models\ProjectNode;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Activity\ActivityLine;
@@ -1489,8 +1491,11 @@ test('nothing deploys an app on the source while it switches over, and a deploy 
     $queue = app(DaemonJobQueue::class);
     $spec = moveJobs($from, 'deploy')[0]->command['job'];
 
-    // A deploy still on its way on the source: the switch-over waits for it.
-    $running = $queue->deploy($from, $workspace->owner, $spec);
+    // A deploy still on its way on the source, sent before the move started: the switch-over waits for it.
+    $running = DaemonJob::query()->create([
+        'id' => (string) Str::uuid(), 'machine_id' => $from->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy',
+        'service' => 'shop', 'state' => 'running', 'command' => ['job' => $spec],
+    ]);
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertConflict()
         ->assertJsonPath('error', 'shop is being deployed on old-box. Switch over once that has finished.');
     $running->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
@@ -1511,6 +1516,83 @@ test('nothing deploys an app on the source while it switches over, and a deploy 
         ->and($held->error['message'])->toBe('shop is moving to new-box. Finish or roll back the move before deploying it on old-box.');
     // The destination and other apps aren't held.
     expect($queue->deploy($to, $workspace->owner, ['service' => 'other', ...array_diff_key($spec, ['service' => true])])->state)->not->toBe('refused');
+});
+
+test('nothing deploys an app on the source while the move copies it, so the copies stay of the containers it runs', function () {
+    [$workspace, $from, , , $move] = moveToReady();
+    $queue = app(DaemonJobQueue::class);
+    $spec = moveJobs($from, 'deploy')[0]->command['job'];
+
+    expect(fn () => $queue->deploy($from, $workspace->owner, $spec))
+        ->toThrow(RuntimeException::class, 'shop is being copied to new-box for a move. Cancel the move before deploying it on old-box.');
+
+    $this->actingAs($workspace->owner)->postJson($workspace->url('machines/'.$from->id.'/moves/'.$move->id.'/cancel'))->assertOk();
+    expect($queue->deploy($from, $workspace->owner, $spec)->state)->not->toBe('refused');
+});
+
+test('a switch-over refuses when a container it copies from was replaced since the move started', function () {
+    [$workspace, $from, , $url, $move] = moveToReady();
+    // A rollback on the source (not a deploy, so nothing refused it) runs another release now.
+    $inventory = $from->inventory;
+    $inventory['services'][0]['name'] = 'serveros-shop-cccccccccccc';
+    $from->forceFill(['inventory' => $inventory])->save();
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertConflict()
+        ->assertJsonPath('error', 'serveros-shop-aaaaaaaaaaaa on old-box has changed since the move started, so its data can’t be copied from it. Cancel the move and start it again.');
+    expect($move->refresh()->state)->toBe('ready')
+        ->and(moveJobs($from, 'service_action'))->toBe([]);
+});
+
+test('a job reported twice moves a copy on once', function () {
+    fakeMoveKeys();
+    [$workspace, $from, $to, $url] = moveSetup();
+    $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
+    $move = MachineMove::query()->sole();
+    finishMoveJob(moveJobs($to, 'backup_receiver')[0], result: ['host_key' => 'ssh-ed25519 AAAAhostkey']);
+    destinationRuns($to);
+    foreach (moveJobs($to, 'deploy') as $deploy) {
+        finishMoveJob($deploy, result: ['commit' => $deploy->command['job']['commit'] ?? null]);
+    }
+
+    $send = moveJobs($from, 'backup_to')[0];
+    $result = ['snapshot' => '1700-move1', 'bytes' => 2048, 'location' => "sftp://203.0.113.20/moves/{$move->id}/serveros-shop-aaaaaaaaaaaa/1700-move1"];
+    // The gateway and the tick both report it at once: while one has read
+    // the copy as sending, the other applies the result and queues the restore.
+    $other = false;
+    MachineMoveCopy::retrieved(function (MachineMoveCopy $copy) use (&$other, $send) {
+        if (! $other && $copy->state === 'sending' && $copy->backup_job_id === $send->id) {
+            $other = true;
+            app(MachineMoves::class)->jobFinished($send->refresh());
+        }
+    });
+    finishMoveJob($send, result: $result);
+
+    $copy = MachineMoveCopy::query()->where('backup_job_id', $send->id)->sole();
+    expect($other)->toBeTrue()
+        ->and($copy->state)->toBe('restoring')
+        ->and(moveJobs($to, 'restore'))->toHaveCount(1);
+
+    // Reported again later, it changes nothing either.
+    app(MachineMoves::class)->jobFinished($send->refresh());
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    expect($copy->refresh()->state)->toBe('restoring')
+        ->and(moveJobs($to, 'restore'))->toHaveCount(1);
+
+    // A deploy reported again doesn't deploy the app a second time either.
+    $deploy = moveJobs($to, 'deploy')[0];
+    app(MachineMoves::class)->jobFinished($deploy->refresh());
+    expect(moveJobs($to, 'deploy'))->toHaveCount(2);
+});
+
+test('an app in a project can’t move yet', function () {
+    [$workspace, $from, $to, $url] = moveSetup();
+    $project = new Project(['name' => 'Storefront']);
+    $project->forceFill(['workspace_id' => $workspace->id])->save();
+    (new ProjectNode(['machine_id' => $from->id, 'name' => 'shop', 'kind' => 'app']))->forceFill(['project_id' => $project->id])->save();
+
+    $check = moveCheck($workspace, $url, $to);
+    expect($check['ready'])->toBeFalse()
+        ->and($check['blocking'])->toContain('shop is in the project Storefront. Moves don’t take projects along yet, so its links and private network wouldn’t follow it.');
 });
 
 test('the destination gets the version the source runs, not a newer deploy it rolled back from', function () {
