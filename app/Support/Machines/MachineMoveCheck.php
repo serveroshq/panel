@@ -7,6 +7,7 @@ use App\Models\DaemonRelease;
 use App\Models\DeploySource;
 use App\Models\Machine;
 use App\Models\MachineMoveCopy;
+use App\Models\ProjectNode;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\DeployRequest;
 use App\Support\Deploys\GitRemote;
@@ -149,6 +150,12 @@ final class MachineMoveCheck
         $problems = [];
         if (in_array($app['name'], $taken['services'], true)) {
             $problems[] = self::say('Something called :app is already on :to.', ['app' => $app['name'], 'to' => $to->name]);
+        }
+        // An app's project records, links and private network stay with the
+        // source machine, so a moved app would lose what it connects to.
+        $project = ProjectNode::query()->where('machine_id', $from->id)->where('name', $app['name'])->with('project:id,name')->first()?->project;
+        if ($project !== null) {
+            $problems[] = self::say(':app is in the project :project. Moves don’t take projects along yet, so its links and private network wouldn’t follow it.', ['app' => $app['name'], 'project' => $project->name]);
         }
         foreach ($app['domains'] as $domain) {
             $owner = $owners[strtolower($domain)] ?? null;
