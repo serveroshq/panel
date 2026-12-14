@@ -933,8 +933,8 @@ class DaemonJobQueue
 
     /**
      * Whether the daemon restores a snapshot another machine sent to its
-     * receiver, and takes the receiver's keys as an exact list. Unset until
-     * a daemon release carries it: no move with data starts before then.
+     * receiver, and takes the receiver's keys as an exact list: v0.1.1-pre.60
+     * and later (daemon.move_since). Set empty, no move with data starts.
      */
     public static function canReceiveMoves(Machine $machine): bool
     {

@@ -35,7 +35,6 @@ function moveSetup(): array
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
-    config()->set('daemon.move_since', '0.1.1-pre.60');
     config()->set('serveros.moves', true);
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
 
@@ -1114,8 +1113,10 @@ test('a start the source tries and fails is reported, and doesn’t hold the rol
         ->error->toContain('docker:web: No such container');
 });
 
-test('a daemon too old to restore data blocks a move with data, and so does a panel that hasn’t been told which is new enough', function () {
+test('a daemon older than v0.1.1-pre.60 blocks a move with data, and so does a panel that turns the data steps off', function () {
     [$workspace, , $to, $url] = moveSetup();
+    // The first release that restores what another machine sent (serveroshq/daemon#33).
+    expect(config('daemon.move_since'))->toBe('0.1.1-pre.60');
     $to->forceFill(['daemon_version' => 'v0.1.1-pre.59'])->save();
 
     $check = $this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->json();
@@ -1125,7 +1126,9 @@ test('a daemon too old to restore data blocks a move with data, and so does a pa
         ->assertJsonPath('error', 'new-box’s daemon is too old to receive apps’ data. It updates itself, or run “sudo serverosd update” on it.');
 
     $to->forceFill(['daemon_version' => 'v0.1.1-pre.60'])->save();
-    config()->set('daemon.move_since', null);
+    expect($this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->json('ready'))->toBeTrue();
+
+    config()->set('daemon.move_since', '');
     expect($this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->json('blocking'))
         ->toContain('new-box’s daemon is too old to receive apps’ data. It updates itself, or run “sudo serverosd update” on it.');
     expect(MachineMove::query()->exists())->toBeFalse();
