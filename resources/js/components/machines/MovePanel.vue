@@ -262,7 +262,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                                   { name: machineName },
                               )
                             : $t(
-                                  'The machine file lists the apps ServerOS deployed on :name and their settings, without their values. Check what a move to another machine would take. Nothing is changed on either machine.',
+                                  'The machine file lists the apps ServerOS deployed on :name and their settings, without the settings’ values. Build and start commands are in it as written. Check what a move to another machine would take. Nothing is changed on either machine.',
                                   { name: machineName },
                               )
                     }}
