@@ -30,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property list<array{key: string, job: string|null, start?: string|null, error?: string|null}>|null $stopped
  * @property list<array{key: string, job: string|null}>|null $destination_stopped
  * @property array{state: string, apps: array<string, bool>, hooks: list<int>, docker_hub: list<int>}|null $handover
- * @property list<array{rule: string, state: string, job: string|null, error: string|null}>|null $firewall
+ * @property list<array{rule: string, state: string, job: string|null, error: string|null, left?: bool}>|null $firewall
  * @property array{state: string, job: string|null, tries?: int, error?: string}|null $tunnel
  * @property string|null $tunnel_token
  * @property CarbonImmutable|null $switched_at

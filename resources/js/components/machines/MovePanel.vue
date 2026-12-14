@@ -122,6 +122,8 @@ const STATES: Record<string, string> = {
     copied: 'Copied',
     opening: 'Opening',
     opened: 'Opened',
+    closing: 'Closing',
+    closed: 'Closed',
     removing_domains: 'Taking its domains off',
     removing: 'Removing',
     removed: 'Removed',
@@ -456,7 +458,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 </template>
             </p>
             <p
-                v-if="current.firewall.some((e) => e.error)"
+                v-if="current.firewall.some((e) => e.state === 'failed')"
                 class="text-(--ds-red)"
             >
                 {{

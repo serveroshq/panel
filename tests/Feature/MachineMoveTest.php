@@ -686,6 +686,14 @@ function copyEverything(Machine $from, Machine $to, MachineMove $move): void
     }
 }
 
+/** After a rollback's deploys, the destination says what it runs, then stops the move's copies there. */
+function stopDestinationCopies(Machine $to): void
+{
+    $to->forceFill(['inventory_scanned_at' => now()->addSecond(), 'last_seen_at' => now()])->save();
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    finishStops($to);
+}
+
 /** The machines finish the switch-over's stops: the source's writers, and what uses the databases on the destination. */
 function finishStops(Machine ...$machines): void
 {
@@ -839,6 +847,7 @@ test('rolling back starts the source’s apps again and takes the domains off th
     foreach ($redeploys as $redeploy) {
         finishMoveJob($redeploy);
     }
+    stopDestinationCopies($move->to);
     expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull()
         ->and(MachineMoves::active($from))->toBeNull()
         ->and(Activity::query()->where('action', 'machine.move_rollback')->exists())->toBeTrue();
@@ -1070,6 +1079,7 @@ test('a Cloudflare Tunnel moves at the switch-over with the token pasted then, a
     expect($move->refresh()->state)->toBe('rolling_back');
 
     finishMoveJob($leave);
+    stopDestinationCopies($move->to);
     expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull()
         ->and($move->tunnel['state'])->toBe('returned')
         ->and($move->tunnel_token)->toBeNull();
@@ -1093,6 +1103,7 @@ test('a tunnel stop the destination fails is tried again, then reported, so the 
         finishMoveJob($downs()[$try - 1], 'failed', error: 'cloudflared is busy');
     }
 
+    stopDestinationCopies($move->to);
     expect($downs())->toHaveCount(3)
         ->and($move->refresh()->state)->toBe('rolled_back')
         ->and($move->error)->toBe('The Cloudflare Tunnel couldn’t be stopped on new-box, so it may still answer for the domains there. Stop it from new-box’s page.');
@@ -1210,6 +1221,7 @@ test('a switch-over the source drops halfway through records every stop, fails, 
     foreach ($starts as $start) {
         finishMoveJob($start);
     }
+    stopDestinationCopies($move->to);
     expect($move->refresh()->state)->toBe('rolled_back');
 });
 
@@ -1265,6 +1277,7 @@ test('rolling back while the source is offline starts its apps once it’s back'
     app(MachineMoves::class)->tick(CarbonImmutable::now());
     expect($starts())->toHaveCount(1);
     finishMoveJob($starts()[0]);
+    stopDestinationCopies($move->to);
     expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull();
 });
 
@@ -1278,6 +1291,7 @@ test('a start the source tries and fails is reported, and doesn’t hold the rol
 
     finishMoveJob($start, 'failed', error: 'No such container');
 
+    stopDestinationCopies($move->to);
     expect($move->refresh())->state->toBe('rolled_back')
         ->error->toContain('docker:web: No such container');
 });
@@ -1407,6 +1421,7 @@ test('a move with a tunnel goes over and back as the machines report to the gate
     expect($move->refresh()->state)->toBe('rolling_back');
     finishThroughGateway($queuedTunnel($to));
 
+    stopDestinationCopies($move->to);
     expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull()
         ->and($move->tunnel_token)->toBeNull()
         ->and(DaemonJob::query()->where('kind', 'tunnel')->get()->contains(fn (DaemonJob $j) => isset($j->command['job']['token'])))->toBeFalse();
@@ -1742,6 +1757,7 @@ test('rolling back during the switch-over starts an app only once its stop has f
     finishMoveJob($stop);
     expect($starts())->toHaveCount(1)->and($starts()[0]->command['job']['service'])->toBe('docker:web');
     finishMoveJob($starts()[0]);
+    stopDestinationCopies($move->to);
     expect($move->refresh()->state)->toBe('rolled_back');
 });
 
@@ -1855,8 +1871,11 @@ test('a rolled back app is the source’s to scale again', function () {
     foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start') as $start) {
         finishMoveJob($start);
     }
+    stopDestinationCopies($move->to);
     expect($move->refresh()->state)->toBe('rolled_back')
-        ->and(AppScaling::stoppedByHand($from->fresh(), 'shop'))->toBeFalse();
+        ->and(AppScaling::stoppedByHand($from->fresh(), 'shop'))->toBeFalse()
+        // The copy left on the destination, which took the app's scaling at the switch-over, stays stopped.
+        ->and(AppScaling::stoppedByHand($to->fresh(), 'shop'))->toBeTrue();
 });
 
 test('the final copy restores the databases with nothing else of the moved apps running on the destination, then the files, then deploys them again', function () {
@@ -1943,4 +1962,74 @@ test('a key the destination keeps turning down is tried less often each time, an
     // Once it's gone, the move stops saying so.
     finishMoveJob($revokes()[3]);
     expect($move->refresh())->receiver_state->toBe('revoked')->error->toBeNull();
+});
+
+/** @return list<DaemonJob> the machine's jobs of the kind that are still on their way */
+function queuedMoveJobs(Machine $machine, string $kind): array
+{
+    return array_values(array_filter(moveJobs($machine, $kind), fn (DaemonJob $j) => $j->refresh()->state === 'queued'));
+}
+
+test('rolling back stops the copies on the destination once they’ve let go of the domains, keeps them, and closes the ports the move opened', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '8080/tcp'], 30));
+    finishMoveJob(queuedMoveJobs($to, 'firewall_rule')[0]);
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
+    finishStops($from, $to);
+    copyEverything($from, $to, $move);
+    foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
+        finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    expect($move->refresh()->state)->toBe('switched');
+    $before = count(moveJobs($to, 'service_action'));
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk();
+    $close = queuedMoveJobs($to, 'firewall_rule');
+    expect($close)->toHaveCount(1)
+        ->and($close[0]->command['job'])->toBe(['type' => 'firewall_rule', 'action' => 'close', 'rule' => '8080/tcp']);
+    finishMoveJob($close[0]);
+    finishStops($from);
+    foreach (queuedMoveJobs($from, 'service_action') as $start) {
+        finishMoveJob($start);
+    }
+    foreach (MachineMoveApp::query()->where('state', 'removing_domains')->get() as $app) {
+        finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+
+    // Not until the destination has said what runs there since it let go of the domains.
+    expect(count(moveJobs($to, 'service_action')))->toBe($before)
+        ->and($move->refresh()->state)->toBe('rolling_back');
+    $to->forceFill(['inventory_scanned_at' => now()->addSecond()])->save();
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    $stops = array_slice(moveJobs($to, 'service_action'), $before);
+    expect(array_map(fn (DaemonJob $j) => [$j->command['job']['service'], $j->command['job']['action']], $stops))->toBe([['docker:web2', 'stop'], ['docker:pg2', 'stop']])
+        ->and($move->refresh()->state)->toBe('rolling_back');
+
+    foreach ($stops as $stop) {
+        finishMoveJob($stop);
+    }
+    expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull()
+        ->and(MachineMoves::present($move)['firewall'])->toBe([['rule' => '8080/tcp', 'state' => 'closed', 'error' => null]])
+        ->and(moveJobs($to, 'service_remove'))->toBe([]);
+});
+
+test('cancelling closes the ports the move opened on the destination, and leaves ones that were open there already', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from, Machine $to) {
+        pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '8080/tcp'], 30);
+        pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '9000/tcp'], 25);
+        pastJob($to, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '9000/tcp'], 20);
+    });
+    $opening = queuedMoveJobs($to, 'firewall_rule');
+    expect(array_map(fn (DaemonJob $j) => $j->command['job']['rule'], $opening))->toBe(['8080/tcp']);
+    finishMoveJob($opening[0]);
+    expect($move->refresh()->state)->toBe('ready');
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/cancel')->assertOk();
+    $closing = queuedMoveJobs($to, 'firewall_rule');
+    expect(array_map(fn (DaemonJob $j) => $j->command['job'], $closing))->toBe([['type' => 'firewall_rule', 'action' => 'close', 'rule' => '8080/tcp']]);
+    finishMoveJob($closing[0]);
+
+    expect(MachineMoves::present($move->refresh())['firewall'])->toBe([
+        ['rule' => '8080/tcp', 'state' => 'closed', 'error' => null],
+        ['rule' => '9000/tcp', 'state' => 'opened', 'error' => null],
+    ])->and(queuedMoveJobs($to, 'firewall_rule'))->toBe([]);
 });

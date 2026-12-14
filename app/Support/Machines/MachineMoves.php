@@ -47,7 +47,8 @@ use RuntimeException;
  *   switched      the domains are served by the destination once DNS points
  *                 there; deploys on push and deploy hooks follow the apps
  *   rolling_back  the source's apps start again, retried until they have;
- *                 DNS and the tunnel go back to the source
+ *                 DNS and the tunnel go back to the source, and the
+ *                 destination's copies stop
  *   completed, rolled_back, cancelled or failed
  *
  * The source is only ever stopped, never removed. Each step runs in one
@@ -258,7 +259,11 @@ final class MachineMoves
                     'state' => 'copying',
                 ]);
                 if (Firewall::report($to) !== null) {
-                    $move->forceFill(['firewall' => array_map(fn (string $rule) => ['rule' => $rule, 'state' => 'waiting', 'job' => null, 'error' => null], MachineFile::openedPorts($from))])->save();
+                    // A port already open there is left as it is, now and when the move is undone.
+                    $open = MachineFile::openedPorts($to);
+                    $move->forceFill(['firewall' => array_map(fn (string $rule) => [
+                        'rule' => $rule, 'state' => in_array($rule, $open, true) || self::allowedOn($to, $rule) ? 'opened' : 'waiting', 'job' => null, 'error' => null,
+                    ], MachineFile::openedPorts($from))])->save();
                 }
                 foreach (MachineFile::apps($from) as $app) {
                     $row = $move->apps()->create(['name' => $app['name'], 'source' => $app['source'], 'state' => 'deploying']);
@@ -392,8 +397,9 @@ final class MachineMoves
     /**
      * Starts the source's apps again, and keeps trying until each has: a
      * source that's offline now gets them started once it's back. DNS and
-     * the tunnel go back to the source, and the destination's copies lose
-     * their domains.
+     * the tunnel go back to the source, the destination's copies lose their
+     * domains and stop (they're kept, with anything written to them since
+     * the switch-over), and the ports the move opened there close.
      *
      * @throws RuntimeException
      */
@@ -408,6 +414,9 @@ final class MachineMoves
                 'state' => 'rolling_back',
                 'error' => null,
                 'stopped' => array_map(fn (array $s) => ['key' => $s['key'], 'job' => $s['job'], 'start' => null, 'error' => null], $locked->stopped ?? []),
+                // The destination's copies stop again at the end of the rollback.
+                'destination_stopped' => null,
+                'firewall' => self::unopened($locked->firewall),
             ])->save();
             $this->giveBackPushes($locked);
             Activity::record($locked->workspace_id, 'machine.move_rollback', $locked->from->name, $locked->from, $user, ['to' => $locked->to->name]);
@@ -432,8 +441,9 @@ final class MachineMoves
 
     /**
      * Stops a move before the switch-over, and removes what it deployed on
-     * the destination (with the data copied there), so trying again starts
-     * clean. Nothing on the source changes.
+     * the destination (with the data copied there) and closes the ports it
+     * opened there, so trying again starts clean. Nothing on the source
+     * changes.
      *
      * @throws RuntimeException
      */
@@ -444,7 +454,7 @@ final class MachineMoves
             if (! in_array($locked->state, ['copying', 'ready', 'failed'], true) || $locked->round !== 1) {
                 throw new RuntimeException(self::say('A move that has started switching over is rolled back instead.'));
             }
-            $locked->forceFill(['state' => 'cancelled', 'finished_at' => now()])->save();
+            $locked->forceFill(['state' => 'cancelled', 'finished_at' => now(), 'firewall' => self::unopened($locked->firewall)])->save();
             foreach ($locked->apps as $app) {
                 if ($app->deploy_job_id !== null) {
                     $app->forceFill(['state' => 'removing', 'error' => null])->save();
@@ -557,6 +567,13 @@ final class MachineMoves
                 $moves[$copy->app->machine_move_id] = $copy->app->move;
             }
         }
+        if ($job->kind === 'firewall_rule') {
+            $closing = MachineMove::query()->where('state', 'cancelled')->where('to_machine_id', $job->machine_id)
+                ->whereNotNull('firewall')->where('finished_at', '>=', now()->subDay())->get();
+            foreach ($closing as $move) {
+                $cleanUps[$move->id] = $move;
+            }
+        }
         if ($job->kind === 'service_remove') {
             $removing = MachineMove::query()->where('state', 'cancelled')->where('to_machine_id', $job->machine_id)
                 ->whereHas('apps', fn ($q) => $q->where('state', 'removing'))->get();
@@ -597,9 +614,11 @@ final class MachineMoves
             $this->advance($move);
         }
 
-        // What a cancelled move deployed, removed once the destination can.
+        // What a cancelled move deployed, removed once the destination can,
+        // and the ports it opened there, closed.
         $cancelled = MachineMove::query()->where('state', 'cancelled')
-            ->whereHas('apps', fn ($q) => $q->where('state', 'removing'))->get();
+            ->where(fn ($q) => $q->whereHas('apps', fn ($q) => $q->where('state', 'removing'))
+                ->orWhere(fn ($q) => $q->whereNotNull('firewall')->where('finished_at', '>=', $now->subDay())))->get();
         foreach ($cancelled as $move) {
             $this->cleanUp($move);
         }
@@ -1009,6 +1028,14 @@ final class MachineMoves
                 $done = $done && $app->state !== 'removing_domains';
             }
         }
+        // Then the copies on the destination stop, and the ports the move opened there close.
+        $settled = ! $move->apps->contains(fn (MachineMoveApp $a) => in_array($a->state, ['deploying_domains', 'removing_domains'], true));
+        if (! $settled || ! $this->stopCopies($move, $user, $problems)) {
+            $done = false;
+        }
+        if (! $this->closePorts($move, $user, $problems)) {
+            $done = false;
+        }
 
         if ($offline !== null && ! $done) {
             $problems[] = self::say(':from is offline. Its apps are started once it’s back.', ['from' => $move->from->name]);
@@ -1027,9 +1054,11 @@ final class MachineMoves
             ? ['state' => 'rolled_back', 'finished_at' => now(), 'error' => $error]
             : ['error' => $error])->save();
         if ($done) {
-            // Running on the source again, as when a person starts them.
+            // Running on the source again, as when a person starts them, and
+            // stopped on the destination, as when a person stops them.
             foreach ($move->apps as $app) {
                 AppScaling::markStopped($move->from, $app->name, false);
+                AppScaling::markStopped($move->to, $app->name, true);
             }
             $this->revoke($move, $user);
         }
@@ -1241,7 +1270,156 @@ final class MachineMoves
                 }
                 $app->forceFill(['removals' => ['jobs' => $ids, 'tries' => ($removals['tries'] ?? 0) + 1, 'complete' => $complete]])->save();
             }
+
+            $problems = [];
+            $this->closePorts($move, $user, $problems);
+            if ($problems !== []) {
+                $move->forceFill(['error' => implode(' ', $problems)])->save();
+            }
         });
+    }
+
+    /**
+     * A rollback: the copies the move deployed on the destination stop once
+     * they've let go of the domains and the destination has said what runs
+     * there since. They're kept, with anything written to them after the
+     * switch-over, and scaling leaves them stopped. True once they have, or
+     * couldn't be, which is reported.
+     *
+     * @param  list<string>  $problems
+     */
+    private function stopCopies(MachineMove $move, User $user, array &$problems): bool
+    {
+        $to = $move->to;
+        $entries = $move->destination_stopped;
+        if ($entries === null) {
+            $running = [];
+            foreach ($move->apps as $app) {
+                foreach (self::containers($to, $app->name) as $service) {
+                    if (($service['status'] ?? null) === 'running') {
+                        $running[] = (string) $service['key'];
+                    }
+                }
+            }
+            $offline = $this->queue->unavailable($to) !== null;
+            $since = DaemonJob::query()->where('machine_id', $to->id)->where('kind', 'deploy')->whereIn('service', $move->apps->pluck('name'))->max('finished_at');
+            if (! $offline && ($to->inventory_scanned_at === null || (is_string($since) && $to->inventory_scanned_at->lt(CarbonImmutable::parse($since))))) {
+                $this->queue->rescan($to, $user);
+
+                return false;
+            }
+            $entries = [];
+            foreach ($running as $key) {
+                try {
+                    $job = $offline ? null : $this->send($to, $user, 'service_action', ['type' => 'service_action', 'service' => $key, 'action' => 'stop'], $key)->id;
+                } catch (RuntimeException) {
+                    $job = null;
+                }
+                $entries[] = ['key' => $key, 'job' => $job];
+            }
+            $move->forceFill(['destination_stopped' => $entries])->save();
+        }
+
+        $stops = $this->stops($entries);
+        if ($stops === 'waiting') {
+            return false;
+        }
+        if ($stops === 'failed') {
+            $problems[] = self::say('Some of the apps this move deployed on :to couldn’t be stopped. Stop them from :to’s page.', ['to' => $to->name]);
+        }
+
+        return true;
+    }
+
+    /**
+     * A cancel or a rollback: the ports the move opened on the destination
+     * close again, one at a time, as they opened. A port that was already
+     * open there is left open. One that won't close is reported and left.
+     * True once none is left to close.
+     *
+     * @param  list<string>  $problems
+     */
+    private function closePorts(MachineMove $move, User $user, array &$problems): bool
+    {
+        $entries = $move->firewall ?? [];
+        $waiting = false;
+        foreach ($entries as $i => $entry) {
+            if (! in_array($entry['state'], ['opening', 'closing'], true)) {
+                continue;
+            }
+            $job = $entry['job'] === null ? null : DaemonJob::query()->find($entry['job']);
+            if ($job !== null && $job->isActive() && ! $job->isStale()) {
+                $waiting = true;
+
+                continue;
+            }
+            $ok = $job?->state === 'succeeded';
+            $entries[$i] = match (true) {
+                $entry['state'] === 'opening' => ['state' => $ok ? 'opened' : 'failed', 'error' => $ok ? null : mb_substr((string) ($job?->error['message'] ?? self::say('The port couldn’t be opened.')), 0, 500)] + $entry,
+                $ok => ['state' => 'closed', 'error' => null] + $entry,
+                default => ['state' => 'opened', 'left' => true, 'error' => mb_substr((string) ($job?->error['message'] ?? self::say('The port couldn’t be closed.')), 0, 500)] + $entry,
+            };
+        }
+
+        if (! $waiting) {
+            foreach ($entries as $i => $entry) {
+                [$port, $proto] = explode('/', $entry['rule']);
+                // SSH stays open whatever opened it: closing it could lock everyone out.
+                if ($entry['state'] !== 'opened' || $entry['job'] === null || ($entry['left'] ?? false) || (int) $port === 22) {
+                    continue;
+                }
+                if (($offline = $this->queue->unavailable($move->to)) !== null) {
+                    $entries[$i] = ['left' => true, 'error' => mb_substr($offline, 0, 500)] + $entry;
+
+                    continue;
+                }
+                try {
+                    $job = $this->send($move->to, $user, 'firewall_rule', MachineFirewallController::job('close', (int) $port, $proto), null, 120);
+                    $entries[$i] = ['state' => 'closing', 'job' => $job->id] + $entry;
+                    Activity::record($move->workspace_id, 'machine.firewall', $move->to->name, $move->to, $user, ['action' => 'close', 'port' => $entry['rule']]);
+                    $waiting = true;
+                } catch (RuntimeException $e) {
+                    $entries[$i] = ['left' => true, 'error' => mb_substr($e->getMessage(), 0, 500)] + $entry;
+                }
+                break;
+            }
+        }
+        $move->forceFill(['firewall' => $entries])->save();
+
+        if (collect($entries)->contains(fn (array $e) => $e['left'] ?? false)) {
+            $problems[] = self::say('Some ports this move opened on :to couldn’t be closed again. Close them in its firewall yourself.', ['to' => $move->to->name]);
+        }
+
+        return ! $waiting;
+    }
+
+    /**
+     * The move's ports without those it never got to open.
+     *
+     * @param  list<array{rule: string, state: string, job: string|null, error: string|null, left?: bool}>|null  $entries
+     * @return list<array{rule: string, state: string, job: string|null, error: string|null, left?: bool}>|null
+     */
+    private static function unopened(?array $entries): ?array
+    {
+        return $entries === null ? null : array_values(array_filter($entries, fn (array $e) => $e['state'] !== 'waiting'));
+    }
+
+    /** Whether the machine's firewall already lets the port in, by a rule of any kind. */
+    private static function allowedOn(Machine $machine, string $rule): bool
+    {
+        [$port, $proto] = explode('/', $rule);
+        foreach (Firewall::report($machine)['rules'] ?? [] as $entry) {
+            if (! is_array($entry) || ($entry['verdict'] ?? 'allow') !== 'allow' || ! in_array($entry['proto'] ?? null, [null, $proto], true)) {
+                continue;
+            }
+            foreach ((array) ($entry['ports'] ?? []) as $range) {
+                if (is_array($range) && (int) $port >= (int) ($range['start'] ?? 0) && (int) $port <= (int) ($range['end'] ?? $range['start'] ?? 0)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
