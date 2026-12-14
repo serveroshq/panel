@@ -6182,6 +6182,7 @@
     "Some machines aren’t linked to this :provider account and were skipped: :names.": "कुछ मशीनें इस :provider खाते से जुड़ी नहीं हैं और उन्हें छोड़ दिया गया: :names।",
     "Some machines run an older daemon that only lists the first few dozen updates. Update it with sudo serverosd update to see them all.": "कुछ मशीनों पर पुराना Daemon चल रहा है जो सिर्फ़ शुरुआती कुछ दर्जन अपडेट दिखाता है। सभी देखने के लिए इसे sudo serverosd update से अपडेट करें।",
     "Some of :from’s apps couldn’t be stopped for the final copy. Try again, or roll back to start them again.": ":from के कुछ ऐप्स आख़िरी कॉपी के लिए रोके नहीं जा सके। फिर से कोशिश करें, या उन्हें फिर से शुरू करने के लिए रोलबैक करें।",
+    "Some of the apps on :to couldn’t be stopped before the final copy restores their databases. Try again, or roll back.": ":to पर कुछ ऐप्स को आख़िरी कॉपी से उनके डेटाबेस restore होने से पहले रोका नहीं जा सका। फिर से कोशिश करें, या रोलबैक करें।",
     "Some ports couldn’t be opened on :to. Open them in its firewall yourself.": ":to पर कुछ ports नहीं खुल सके। उन्हें उसकी firewall में खुद खोलें।",
     "Some services aren’t reporting right now.": "कुछ सर्विस अभी रिपोर्ट नहीं कर रहीं।",
     "Some updates finish after a restart, usually the kernel. Restarting takes your services offline for a minute or two.": "कुछ अपडेट रीस्टार्ट के बाद पूरे होते हैं, आम तौर पर कर्नेल। रीस्टार्ट करने से आपकी सर्विस एक-दो मिनट के लिए ऑफ़लाइन हो जाती हैं।",

@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  * @property string|null $receiver_state
  * @property string|null $receiver_job_id
  * @property list<array{key: string, job: string|null, start?: string|null, error?: string|null}>|null $stopped
+ * @property list<array{key: string, job: string|null}>|null $destination_stopped
  * @property array{state: string, apps: array<string, bool>, hooks: list<int>, docker_hub: list<int>}|null $handover
  * @property list<array{rule: string, state: string, job: string|null, error: string|null}>|null $firewall
  * @property array{state: string, job: string|null, tries?: int, error?: string}|null $tunnel
@@ -69,6 +70,7 @@ class MachineMove extends Model
             'private_key' => 'encrypted',
             'tunnel_token' => 'encrypted',
             'stopped' => 'array',
+            'destination_stopped' => 'array',
             'handover' => 'array',
             'firewall' => 'array',
             'tunnel' => 'array',

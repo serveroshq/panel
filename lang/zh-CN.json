@@ -6182,6 +6182,7 @@
     "Some machines aren’t linked to this :provider account and were skipped: :names.": "部分机器未关联到此 :provider 账号，已跳过：:names。",
     "Some machines run an older daemon that only lists the first few dozen updates. Update it with sudo serverosd update to see them all.": "部分机器运行着旧版守护进程，仅会列出前几十项更新。使用 sudo serverosd update 更新守护进程即可查看全部。",
     "Some of :from’s apps couldn’t be stopped for the final copy. Try again, or roll back to start them again.": ":from 上的部分应用无法为最后一次复制而停止。请重试，或回滚以重新启动它们。",
+    "Some of the apps on :to couldn’t be stopped before the final copy restores their databases. Try again, or roll back.": "在最后一次复制恢复数据库之前，:to 上的部分应用无法停止。请重试，或回滚。",
     "Some ports couldn’t be opened on :to. Open them in its firewall yourself.": ":to 上有些端口无法打开。请自行在其防火墙中打开。",
     "Some services aren’t reporting right now.": "部分服务当前未正常报告。",
     "Some updates finish after a restart, usually the kernel. Restarting takes your services offline for a minute or two.": "有些更新会在重启后完成，通常是内核。重启会使服务离线一两分钟。",

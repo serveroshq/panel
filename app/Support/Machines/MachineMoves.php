@@ -40,8 +40,10 @@ use RuntimeException;
  *                 receiver, which the destination restores and checks)
  *   ready         every app runs on the destination with its data
  *   switching     the source's apps are stopped (databases keep running to
- *                 be dumped), the data is copied again, and the apps are
- *                 deployed on the destination with their domains
+ *                 be dumped), and so is what uses the databases on the
+ *                 destination; the data is copied again, databases first,
+ *                 and the apps are deployed on the destination with their
+ *                 domains, which starts them there again
  *   switched      the domains are served by the destination once DNS points
  *                 there; deploys on push and deploy hooks follow the apps
  *   rolling_back  the source's apps start again, retried until they have;
@@ -348,6 +350,18 @@ final class MachineMoves
                 }
             }
 
+            // The final copy's databases are restored into while the copies
+            // deployed at the start still run on the destination, connected
+            // to them: the restore can't drop a database in use, and the rows
+            // already there clash with the ones it brings. So everything else
+            // of the moved apps there stops first. The deploys with domains
+            // start them again once the databases are back.
+            $quieted = [];
+            foreach (self::writersOn($locked->to, $locked) as $key) {
+                $job = $this->send($locked->to, $user, 'service_action', ['type' => 'service_action', 'service' => $key, 'action' => 'stop'], $key);
+                $quieted[] = ['key' => $key, 'job' => $job->id];
+            }
+
             // As if a person had stopped them: nothing scales them up again
             // there, during the move or once it's finished.
             foreach ($locked->apps as $app) {
@@ -360,6 +374,7 @@ final class MachineMoves
                 'state' => 'switching',
                 'round' => 2,
                 'stopped' => $stopped,
+                'destination_stopped' => $quieted,
                 'tunnel' => $tunnel,
                 'tunnel_token' => $tunnel === null ? null : $tunnelToken,
                 'handover' => $this->holdPushes($locked),
@@ -454,6 +469,7 @@ final class MachineMoves
             }
             if ($locked->round === 2) {
                 $this->stopAgain($locked, $user);
+                $this->quietAgain($locked, $user);
                 // A tunnel step that failed is sent again on the next pass.
                 $tunnel = $locked->tunnel;
                 $job = ($tunnel['job'] ?? null) === null ? null : DaemonJob::query()->find($tunnel['job']);
@@ -719,9 +735,16 @@ final class MachineMoves
 
                 return;
             }
-            if ($move->round === 2 && ($stops = $this->stops($move)) !== 'done') {
+            if ($move->round === 2 && ($stops = $this->stops($move->stopped)) !== 'done') {
                 if ($stops === 'failed') {
                     $move->forceFill(['state' => 'failed', 'error' => self::say('Some of :from’s apps couldn’t be stopped for the final copy. Try again, or roll back to start them again.', ['from' => $move->from->name])])->save();
+                }
+
+                return;
+            }
+            if ($move->round === 2 && ($stops = $this->stops($move->destination_stopped)) !== 'done') {
+                if ($stops === 'failed') {
+                    $move->forceFill(['state' => 'failed', 'error' => self::say('Some of the apps on :to couldn’t be stopped before the final copy restores their databases. Try again, or roll back.', ['to' => $move->to->name])])->save();
                 }
 
                 return;
@@ -825,10 +848,17 @@ final class MachineMoves
         if ($app->copies->every(fn (MachineMoveCopy $c) => $c->state === 'copied')) {
             if ($move->round === 1) {
                 $app->forceFill(['state' => 'ready'])->save();
-            } else {
+            } elseif (self::databasesBack($move)) {
+                // A deploy starts the app, which mustn't reach a database still being restored.
                 $this->deploy($move, $app, $user, true);
             }
         }
+    }
+
+    /** Whether the final copy has restored every database the move copies. */
+    private static function databasesBack(MachineMove $move): bool
+    {
+        return $move->apps->flatMap->copies->every(fn (MachineMoveCopy $c) => ! in_array($c->method, MachineMoveCopy::DUMPS, true) || $c->state === 'copied');
     }
 
     private function advanceCopy(MachineMove $move, MachineMoveCopy $copy, User $user): void
@@ -848,6 +878,11 @@ final class MachineMoves
             }
         }
 
+        // Files are restored with their container stopped, which the machine
+        // starts again after: in the final copy, only once the databases are back.
+        if ($copy->state === 'sent' && $move->round === 2 && ! in_array($copy->method, MachineMoveCopy::DUMPS, true) && ! self::databasesBack($move)) {
+            return;
+        }
         if ($copy->state === 'sent') {
             $key = self::keyOf($move->to, $copy->container);
             if ($key === null) {
@@ -1290,6 +1325,52 @@ final class MachineMoves
         $move->forceFill(['handover' => ['state' => 'returned'] + $handover])->save();
     }
 
+    /** A move that failed stopping the destination's apps: stops that didn't go through are sent again. */
+    private function quietAgain(MachineMove $move, User $user): void
+    {
+        $quieted = $move->destination_stopped ?? [];
+        foreach ($quieted as $i => $entry) {
+            $job = $entry['job'] === null ? null : DaemonJob::query()->find($entry['job']);
+            if ($job?->state === 'succeeded' || ($job !== null && $job->isActive() && ! $job->isStale())) {
+                continue;
+            }
+            $quieted[$i]['job'] = $this->send($move->to, $user, 'service_action', ['type' => 'service_action', 'service' => $entry['key'], 'action' => 'stop'], $entry['key'])->id;
+        }
+        $move->forceFill(['destination_stopped' => $quieted])->save();
+    }
+
+    /**
+     * What runs on the destination for the moved apps, other than the
+     * databases the move restores into: what could be using those databases
+     * while they're restored. Nothing when the move copies no database.
+     *
+     * @return list<string> inventory keys
+     */
+    private static function writersOn(Machine $to, MachineMove $move): array
+    {
+        $databases = [];
+        foreach ($move->apps as $app) {
+            foreach ($app->copies as $copy) {
+                if (in_array($copy->method, MachineMoveCopy::DUMPS, true) && ($key = self::keyOf($to, $copy->container)) !== null) {
+                    $databases[] = $key;
+                }
+            }
+        }
+        if ($databases === []) {
+            return [];
+        }
+        $keys = [];
+        foreach ($move->apps as $app) {
+            foreach (self::containers($to, $app->name) as $service) {
+                if (($service['status'] ?? null) === 'running' && ! in_array($service['key'], $databases, true)) {
+                    $keys[] = (string) $service['key'];
+                }
+            }
+        }
+
+        return $keys;
+    }
+
     /** A move that failed stopping the source: stops that didn't go through are sent again. */
     private function stopAgain(MachineMove $move, User $user): void
     {
@@ -1456,14 +1537,17 @@ final class MachineMoves
     }
 
     /**
-     * 'done', 'waiting' or 'failed': the source's apps stopping for the final
-     * copy. A stop the source never answered counts as failed once it's
-     * stale, so a source that drops mid-switch doesn't hold the move forever.
+     * 'done', 'waiting' or 'failed': the source's apps, or the destination's,
+     * stopping for the final copy. A stop the machine never answered counts
+     * as failed once it's stale, so a machine that drops mid-switch doesn't
+     * hold the move forever.
+     *
+     * @param  list<array{key: string, job: string|null}>|null  $entries
      */
-    private function stops(MachineMove $move): string
+    private function stops(?array $entries): string
     {
         $waiting = false;
-        foreach ($move->stopped ?? [] as $entry) {
+        foreach ($entries ?? [] as $entry) {
             $job = $entry['job'] === null ? null : DaemonJob::query()->find($entry['job']);
             if ($job === null) {
                 return 'failed';

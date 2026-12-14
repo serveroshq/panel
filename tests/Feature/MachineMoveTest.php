@@ -665,17 +665,36 @@ function finishThroughGateway(DaemonJob $job, string $state = 'succeeded', array
         ]]]])->assertOk();
 }
 
-/** Sends and restores every copy waiting, as both machines would. */
+/** Sends and restores every copy waiting, as both machines would: a restore can wait for others (files after databases). */
 function copyEverything(Machine $from, Machine $to, MachineMove $move): void
 {
-    foreach (MachineMoveCopy::query()->where('state', 'sending')->get() as $copy) {
-        finishMoveJob(DaemonJob::query()->findOrFail($copy->backup_job_id), result: [
-            'snapshot' => '1700-move'.$copy->round, 'bytes' => 2048,
-            'location' => "sftp://203.0.113.20/moves/{$move->id}/{$copy->container}/1700-move{$copy->round}",
-        ]);
+    foreach (range(1, 5) as $pass) {
+        $sending = MachineMoveCopy::query()->where('state', 'sending')->get();
+        $restoring = MachineMoveCopy::query()->where('state', 'restoring')->get();
+        if ($sending->isEmpty() && $restoring->isEmpty()) {
+            return;
+        }
+        foreach ($sending as $copy) {
+            finishMoveJob(DaemonJob::query()->findOrFail($copy->backup_job_id), result: [
+                'snapshot' => '1700-move'.$copy->round, 'bytes' => 2048,
+                'location' => "sftp://203.0.113.20/moves/{$move->id}/{$copy->container}/1700-move{$copy->round}",
+            ]);
+        }
+        foreach ($restoring as $copy) {
+            finishMoveJob(DaemonJob::query()->findOrFail($copy->restore_job_id));
+        }
     }
-    foreach (MachineMoveCopy::query()->where('state', 'restoring')->get() as $copy) {
-        finishMoveJob(DaemonJob::query()->findOrFail($copy->restore_job_id));
+}
+
+/** The machines finish the switch-over's stops: the source's writers, and what uses the databases on the destination. */
+function finishStops(Machine ...$machines): void
+{
+    foreach ($machines as $machine) {
+        foreach (moveJobs($machine, 'service_action') as $job) {
+            if ($job->refresh()->state === 'queued' && $job->command['job']['action'] === 'stop') {
+                finishMoveJob($job);
+            }
+        }
     }
 }
 
@@ -762,7 +781,14 @@ test('switching over stops the source’s writers, copies the data again and giv
         ->and($stops[0]->command['job'])->toMatchArray(['service' => 'docker:web', 'action' => 'stop'])
         ->and(moveJobs($from, 'backup_to'))->toHaveCount(2);
 
+    // On the destination, the app that uses the database stops too, so the restore has the database to itself.
+    $quiet = moveJobs($to, 'service_action');
+    expect($quiet)->toHaveCount(1)
+        ->and($quiet[0]->command['job'])->toMatchArray(['service' => 'docker:web2', 'action' => 'stop']);
+
     finishMoveJob($stops[0]);
+    expect(moveJobs($from, 'backup_to'))->toHaveCount(2);
+    finishMoveJob($quiet[0]);
     expect(moveJobs($from, 'backup_to'))->toHaveCount(4);
     copyEverything($from, $to, $move);
 
@@ -792,7 +818,7 @@ test('switching over stops the source’s writers, copies the data again and giv
 test('rolling back starts the source’s apps again and takes the domains off the destination', function () {
     [$workspace, $from, $to, $url, $move] = moveToReady();
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
-    finishMoveJob(moveJobs($from, 'service_action')[0]);
+    finishStops($from, $to);
     copyEverything($from, $to, $move);
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
@@ -1008,7 +1034,7 @@ test('a Cloudflare Tunnel moves at the switch-over with the token pasted then, a
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => 'sudo cloudflared service install '.moveTunnelToken()])->assertOk();
     expect($move->refresh()->tunnel_token)->toBe(moveTunnelToken())
         ->and(DB::table('machine_moves')->value('tunnel_token'))->not->toContain(moveTunnelToken());
-    finishMoveJob(moveJobs($from, 'service_action')[0]);
+    finishStops($from, $to);
     copyEverything($from, $to, $move);
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
@@ -1075,7 +1101,7 @@ test('a tunnel stop the destination fails is tried again, then reported, so the 
 test('a tunnel step that failed is sent again when the move is tried again', function () {
     [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => withMoveTunnel($from));
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => moveTunnelToken()])->assertOk();
-    finishMoveJob(moveJobs($from, 'service_action')[0]);
+    finishStops($from, $to);
     copyEverything($from, $to, $move);
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
@@ -1102,9 +1128,7 @@ function moveSwitched(?Closure $before = null, array $switch = []): array
 {
     [$workspace, $from, $to, $url, $move] = moveToReady($before);
     test()->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', $switch)->assertOk();
-    foreach (moveJobs($from, 'service_action') as $stop) {
-        finishMoveJob($stop);
-    }
+    finishStops($from, $to);
     copyEverything($from, $to, $move);
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
@@ -1329,7 +1353,7 @@ test('pushes and deploy hooks follow the apps to the destination, and come back 
     expect($from->refresh()->app_settings['shop']['deploy_on_push'])->toBeFalse()
         ->and($hooked->refresh()->machine_id)->toBe($from->id);
 
-    finishMoveJob(moveJobs($from, 'service_action')[0]);
+    finishStops($from, $to);
     copyEverything($from, $to, $move);
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
@@ -1350,6 +1374,7 @@ test('a move with a tunnel goes over and back as the machines report to the gate
     [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => withMoveTunnel($from));
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => moveTunnelToken()])->assertOk();
     finishThroughGateway(moveJobs($from, 'service_action')[0]);
+    finishThroughGateway(moveJobs($to, 'service_action')[0]);
     copyEverything($from, $to, $move);
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
         finishThroughGateway(DaemonJob::query()->findOrFail($app->deploy_job_id));
@@ -1808,6 +1833,7 @@ test('the autoscaler and scaling leave an app alone on both machines while a mov
     }
 
     // Once the move is over, the source's app stays stopped, as if stopped by hand.
+    finishStops($to);
     copyEverything($from, $to, $move);
     foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
@@ -1831,4 +1857,54 @@ test('a rolled back app is the source’s to scale again', function () {
     }
     expect($move->refresh()->state)->toBe('rolled_back')
         ->and(AppScaling::stoppedByHand($from->fresh(), 'shop'))->toBeFalse();
+});
+
+test('the final copy restores the databases with nothing else of the moved apps running on the destination, then the files, then deploys them again', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady();
+    $roundOne = count(moveJobs($to, 'restore'));
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
+
+    // The shop app on the destination uses the database: it stops. The database keeps running to be restored into.
+    $quiet = moveJobs($to, 'service_action');
+    expect(array_map(fn (DaemonJob $j) => [$j->command['job']['service'], $j->command['job']['action']], $quiet))->toBe([['docker:web2', 'stop']])
+        ->and($move->refresh()->destination_stopped)->toBe([['key' => 'docker:web2', 'job' => $quiet[0]->id]]);
+
+    // Nothing is copied until it has stopped.
+    finishStops($from);
+    expect(count(moveJobs($from, 'backup_to')))->toBe(2);
+    finishMoveJob($quiet[0]);
+    foreach (MachineMoveCopy::query()->where('state', 'sending')->get() as $copy) {
+        finishMoveJob(DaemonJob::query()->findOrFail($copy->backup_job_id), result: [
+            'snapshot' => '1700-move2', 'bytes' => 2048, 'location' => "sftp://203.0.113.20/moves/{$move->id}/{$copy->container}/1700-move2",
+        ]);
+    }
+
+    // The database first; the files, whose restore starts their container again, and the deploys only after.
+    $restores = fn () => array_slice(moveJobs($to, 'restore'), $roundOne);
+    expect(array_map(fn (DaemonJob $j) => $j->command['job']['service'], $restores()))->toBe(['docker:pg2'])
+        ->and(array_filter(moveJobs($to, 'deploy'), fn (DaemonJob $j) => ($j->command['job']['domains'] ?? []) !== []))->toBe([]);
+    finishMoveJob($restores()[0]);
+    expect(array_map(fn (DaemonJob $j) => $j->command['job']['service'], $restores()))->toBe(['docker:pg2', 'docker:web2']);
+    finishMoveJob($restores()[1]);
+
+    // The deploys with the domains start the apps again.
+    expect(MachineMoveApp::query()->pluck('state', 'name')->all())->toBe(['shop' => 'deploying_domains', 'shopdb' => 'deploying_domains']);
+});
+
+test('a destination stop that didn’t go through fails the switch-over, and is sent again on a retry', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady();
+    refuseJobs(fn (array $job) => ($job['action'] ?? null) === 'stop' && ($job['service'] ?? null) === 'docker:web2');
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
+    finishStops($from);
+
+    expect($move->refresh())->state->toBe('failed')
+        ->error->toBe('Some of the apps on new-box couldn’t be stopped before the final copy restores their databases. Try again, or roll back.')
+        ->and(count(moveJobs($from, 'backup_to')))->toBe(2);
+
+    refuseJobs(fn () => false);
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/retry')->assertOk()->assertJsonPath('state', 'switching');
+    $stops = moveJobs($to, 'service_action');
+    expect($stops)->toHaveCount(2)->and($stops[1]->command['job'])->toMatchArray(['service' => 'docker:web2', 'action' => 'stop']);
+    finishMoveJob($stops[1]);
+    expect(count(moveJobs($from, 'backup_to')))->toBe(4);
 });

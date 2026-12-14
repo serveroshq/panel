@@ -6182,6 +6182,7 @@
     "Some machines aren’t linked to this :provider account and were skipped: :names.": "Algunas máquinas no están vinculadas a esta cuenta de :provider y se omitieron: :names.",
     "Some machines run an older daemon that only lists the first few dozen updates. Update it with sudo serverosd update to see them all.": "Algunas máquinas tienen un daemon antiguo que solo muestra las primeras docenas de actualizaciones. Actualízalo con sudo serverosd update para verlas todas.",
     "Some of :from’s apps couldn’t be stopped for the final copy. Try again, or roll back to start them again.": "Algunas apps de :from no se pudieron detener para la copia final. Vuelve a intentarlo, o revierte para iniciarlas de nuevo.",
+    "Some of the apps on :to couldn’t be stopped before the final copy restores their databases. Try again, or roll back.": "Algunas apps de :to no se pudieron detener antes de que la copia final restaure sus bases de datos. Vuelve a intentarlo, o revierte.",
     "Some ports couldn’t be opened on :to. Open them in its firewall yourself.": "Algunos puertos no se pudieron abrir en :to. Ábrelos tú en su cortafuegos.",
     "Some services aren’t reporting right now.": "Algunos servicios no están informando ahora mismo.",
     "Some updates finish after a restart, usually the kernel. Restarting takes your services offline for a minute or two.": "Algunas actualizaciones terminan tras un reinicio, normalmente el kernel. Reiniciar deja tus servicios sin conexión un minuto o dos.",
