@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
                         :can-manage="canManage"
                     />
                     <MovePanel
-                        v-if="canManage && machine.id"
+                        v-if="canManage && machine.id && (movesEnabled || move)"
                         :machine-id="machine.id"
                         :machine-name="machine.name"
                         :targets="moveTargets"

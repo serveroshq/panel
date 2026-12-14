@@ -81,10 +81,18 @@ final class MachineMoves
         private readonly CloudflareDns $dns,
     ) {}
 
-    /** Whether this panel starts moves (SERVEROS_MOVES). One under way carries on either way. */
-    public static function enabled(): bool
+    /**
+     * Whether this panel starts moves (SERVEROS_MOVES): on, off, or "staff" for its admins only,
+     * to try them on real machines before anyone else sees them. One under way carries on either way.
+     */
+    public static function enabled(?User $user = null): bool
     {
-        return (bool) config('serveros.moves');
+        $setting = config('serveros.moves');
+        if ($setting === 'staff') {
+            return $user?->is_admin === true;
+        }
+
+        return filter_var($setting, FILTER_VALIDATE_BOOL);
     }
 
     public static function active(Machine $from): ?MachineMove
@@ -152,7 +160,7 @@ final class MachineMoves
     /** @throws RuntimeException */
     public function start(Machine $from, Machine $to, User $user): MachineMove
     {
-        if (! self::enabled()) {
+        if (! self::enabled($user)) {
             throw new RuntimeException(self::say('Moving apps isn’t turned on for this panel.'));
         }
         if (($reason = self::busy($from, $to)) !== null) {

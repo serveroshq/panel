@@ -63,7 +63,7 @@ class MachineSettingsController extends Controller
             'move' => ! Gate::allows('manageMachines', $workspace)
                 || ($move = MachineMove::query()->where('from_machine_id', $machine->id)->latest('id')->first()) === null
                 || ($move->finished_at !== null && $move->finished_at->lt(now()->subDays(7))) ? null : MachineMoves::present($move),
-            'movesEnabled' => MachineMoves::enabled(),
+            'movesEnabled' => MachineMoves::enabled($request->user()),
             'deployEnabled' => (bool) config('daemon.commands_enabled') && filled(config('daemon.gateway_internal_url')),
             'detected' => [
                 'provider' => DaemonFacts::provider($machine->facts ?? []),

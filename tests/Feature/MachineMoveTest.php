@@ -1391,6 +1391,32 @@ test('moves are off unless the panel turns them on, but the check, the file and 
     expect(MachineMove::query()->count())->toBe(1);
 });
 
+test('with moves set to staff, only the panel’s admins see and start them', function () {
+    [$workspace, $from, $to, $url] = moveSetup();
+    config()->set('serveros.moves', 'staff');
+
+    $this->actingAs($workspace->owner)->get($url.'/settings')->assertInertia(fn (Assert $page) => $page->where('movesEnabled', false));
+    $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertNotFound();
+    expect(fn () => app(MachineMoves::class)->start($from, $to, $workspace->owner))->toThrow(RuntimeException::class, 'Moving apps isn’t turned on for this panel.');
+
+    $workspace->owner->forceFill(['is_admin' => true, 'two_factor_confirmed_at' => now()])->save();
+    expect(MachineMoves::enabled($workspace->owner->refresh()))->toBeTrue()
+        ->and(MachineMoves::enabled(null))->toBeFalse();
+    $this->actingAs($workspace->owner)->get($url.'/settings')->assertInertia(fn (Assert $page) => $page->where('movesEnabled', true));
+});
+
+test('moves read the setting as people write it in .env', function (mixed $setting, bool $on) {
+    config()->set('serveros.moves', $setting);
+
+    expect(MachineMoves::enabled())->toBe($on);
+})->with([
+    'true' => [true, true],
+    'the word true' => ['true', true],
+    'false' => [false, false],
+    'unset' => [null, false],
+    'the word false' => ['false', false],
+]);
+
 test('an app with data the move can’t copy can’t move', function () {
     [$workspace, $from, $to, $url] = moveSetup();
     $inventory = $from->inventory;
