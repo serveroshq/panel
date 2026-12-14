@@ -126,23 +126,29 @@ final class MachineMoves
     }
 
     /**
-     * Why the app can't be deployed on the machine now: a move is switching
-     * it over from there, with its writers stopped for the final copy, or it
-     * runs on the destination now. A deploy would start it on the source.
+     * Why the app can't be deployed on the machine now: a move is copying it
+     * from there (a new version would leave the move copying from containers
+     * that are gone), switching it over with its writers stopped for the
+     * final copy, or it runs on the destination now.
      */
     public static function deployRefusal(Machine $machine, ?string $app): ?string
     {
         if ($app === null) {
             return null;
         }
-        $move = MachineMove::query()->where('from_machine_id', $machine->id)->where('round', 2)
-            ->whereIn('state', ['switching', 'switched', 'failed'])
+        $move = MachineMove::query()->where('from_machine_id', $machine->id)
+            ->where(fn ($q) => $q->where(fn ($q) => $q->where('round', 1)->whereIn('state', ['copying', 'ready', 'failed']))
+                ->orWhere(fn ($q) => $q->where('round', 2)->whereIn('state', ['switching', 'switched', 'failed'])))
             ->whereHas('apps', fn ($q) => $q->where('name', $app))
             ->with('to:id,name')->first();
+        if ($move === null) {
+            return null;
+        }
+        $names = ['app' => $app, 'to' => $move->to->name, 'from' => $machine->name];
 
-        return $move === null ? null : self::say(':app is moving to :to. Finish or roll back the move before deploying it on :from.', [
-            'app' => $app, 'to' => $move->to->name, 'from' => $machine->name,
-        ]);
+        return $move->round === 1
+            ? self::say(':app is being copied to :to for a move. Cancel the move before deploying it on :from.', $names)
+            : self::say(':app is moving to :to. Finish or roll back the move before deploying it on :from.', $names);
     }
 
     /** Why the machine can't be removed now: a move to or from it is under way, and removing it would lose the move. */
@@ -244,6 +250,15 @@ final class MachineMoves
                 ->first(fn (DaemonJob $job) => ! $job->isStale());
             if ($deploying !== null) {
                 throw new RuntimeException(self::say(':app is being deployed on :from. Switch over once that has finished.', ['app' => (string) $deploying->service, 'from' => $locked->from->name]));
+            }
+            // The final copy is from the containers the first one came from:
+            // one a rollback or a deploy has replaced since can't be copied.
+            foreach ($locked->apps as $app) {
+                foreach ($app->copies as $copy) {
+                    if (self::keyOf($locked->from, $copy->container) === null) {
+                        throw new RuntimeException(self::say(':container on :from has changed since the move started, so its data can’t be copied from it. Cancel the move and start it again.', ['container' => $copy->container, 'from' => $locked->from->name]));
+                    }
+                }
             }
             $tunnel = null;
             if (CloudflareTunnel::active($locked->from)) {
@@ -414,11 +429,16 @@ final class MachineMoves
         $moves = [];
         $cleanUps = [];
 
+        // A job's result is applied only while its row is still waiting on
+        // it: the gateway and the tick can both report the same job, and a
+        // second report must not undo a step the first one led to.
         foreach (MachineMove::query()->where('receiver_job_id', $job->id)->where('receiver_state', 'setting_up')->get() as $move) {
-            $move->forceFill($ok
+            $values = $ok
                 ? ['receiver_state' => 'ready', 'host_key' => is_string($job->result['host_key'] ?? null) ? mb_substr($job->result['host_key'], 0, 1000) : null]
-                : ['receiver_state' => 'failed', 'error' => self::say(':to couldn’t be set up to receive data: :error', ['to' => $move->to->name, 'error' => $error])])->save();
-            $moves[$move->id] = $move;
+                : ['receiver_state' => 'failed', 'error' => self::say(':to couldn’t be set up to receive data: :error', ['to' => $move->to->name, 'error' => $error])];
+            if (MachineMove::query()->whereKey($move->id)->where('receiver_job_id', $job->id)->where('receiver_state', 'setting_up')->update($values) > 0) {
+                $moves[$move->id] = $move;
+            }
         }
         // The key is gone only once the destination says so; otherwise the tick takes it off again.
         if ($ok) {
@@ -426,9 +446,9 @@ final class MachineMoves
         }
         foreach (MachineMoveApp::query()->where('deploy_job_id', $job->id)->get() as $app) {
             if (in_array($app->state, ['deploying', 'deploying_domains'], true)) {
-                $app->forceFill($ok
+                MachineMoveApp::query()->whereKey($app->id)->where('deploy_job_id', $job->id)->where('state', $app->state)->update($ok
                     ? ['state' => $app->state === 'deploying' ? 'deployed' : 'switched', 'error' => null]
-                    : ['state' => 'failed', 'error' => $error])->save();
+                    : ['state' => 'failed', 'error' => $error]);
             } elseif ($app->state === 'removing_domains') {
                 $this->domainsRemoved($app, $ok ? null : $error);
             } elseif ($app->state === 'removing') {
@@ -438,14 +458,18 @@ final class MachineMoves
         }
         foreach (MachineMoveCopy::query()->where('backup_job_id', $job->id)->where('state', 'sending')->get() as $copy) {
             $received = $ok ? self::receivedPath($job) : null;
-            $copy->forceFill($ok && $received !== null
+            $values = $ok && $received !== null
                 ? ['state' => 'sent', 'snapshot' => mb_substr((string) $job->result['snapshot'], 0, 80), 'received' => $received, 'bytes' => is_numeric($job->result['bytes'] ?? null) ? (int) $job->result['bytes'] : null]
-                : ['state' => 'failed', 'error' => $ok ? self::say('The machine didn’t say where it sent the data.') : $error])->save();
-            $moves[$copy->app->machine_move_id] = $copy->app->move;
+                : ['state' => 'failed', 'error' => $ok ? self::say('The machine didn’t say where it sent the data.') : $error];
+            if (MachineMoveCopy::query()->whereKey($copy->id)->where('backup_job_id', $job->id)->where('state', 'sending')->update($values) > 0) {
+                $moves[$copy->app->machine_move_id] = $copy->app->move;
+            }
         }
         foreach (MachineMoveCopy::query()->where('restore_job_id', $job->id)->where('state', 'restoring')->get() as $copy) {
-            $copy->forceFill($ok ? ['state' => 'copied', 'error' => null] : ['state' => 'failed', 'error' => $error])->save();
-            $moves[$copy->app->machine_move_id] = $copy->app->move;
+            $values = $ok ? ['state' => 'copied', 'error' => null] : ['state' => 'failed', 'error' => $error];
+            if (MachineMoveCopy::query()->whereKey($copy->id)->where('restore_job_id', $job->id)->where('state', 'restoring')->update($values) > 0) {
+                $moves[$copy->app->machine_move_id] = $copy->app->move;
+            }
         }
         if ($job->kind === 'service_remove') {
             $removing = MachineMove::query()->where('state', 'cancelled')->where('to_machine_id', $job->machine_id)
