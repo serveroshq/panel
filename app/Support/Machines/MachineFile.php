@@ -268,12 +268,18 @@ final class MachineFile
         return $rows;
     }
 
-    /** @return list<array{kind: string, schedule: string, user: string|null, service: string|null}> */
+    /**
+     * Scheduled tasks someone set up on the machine. ServerOS's own are left
+     * out, and so are the ones the OS or its packages put there: the
+     * destination has its own of those.
+     *
+     * @return list<array{kind: string, schedule: string, user: string|null, service: string|null}>
+     */
     public static function scheduled(Machine $machine): array
     {
         $rows = [];
         foreach (ScheduledTasks::for($machine) as $task) {
-            if (! $task['ours']) {
+            if (! $task['ours'] && ! ScheduledTasks::fromSystem($task)) {
                 $rows[] = ['kind' => $task['kind'], 'schedule' => $task['schedule'], 'user' => $task['user'], 'service' => $task['service']['name'] ?? null];
             }
         }

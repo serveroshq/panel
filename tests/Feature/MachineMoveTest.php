@@ -198,6 +198,56 @@ test('a move onto a ready machine has no blockers, and says what won’t move', 
     Http::assertNothingSent();
 });
 
+test('scheduled tasks a stock Ubuntu install and its packages set up don’t count as ones that won’t move', function () {
+    [$workspace, $from, $to, $url] = moveSetup();
+    $cron = fn (string $source, string $schedule, string $command, string $user = 'root') => compact('source', 'schedule', 'command', 'user');
+    $periodic = fn (string $period, string $script) => $cron("/etc/cron.{$period}", "@{$period}", "/etc/cron.{$period}/{$script}");
+    $timer = fn (string $unit, string $schedule) => ['source' => 'systemd-timer', 'schedule' => $schedule, 'command' => str_replace('.timer', '.service', $unit), 'unit' => $unit, 'description' => null];
+    // What the daemon reports for a fresh Ubuntu 24.04 server with sysstat and PHP, plus one job of the person's own.
+    $from->forceFill(['inventory' => [...$from->inventory, 'scheduled' => [
+        $cron('/etc/crontab', '17 * * * *', 'cd / && run-parts --report /etc/cron.hourly'),
+        $cron('/etc/crontab', '25 6 * * *', 'test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.daily; }'),
+        $cron('/etc/crontab', '47 6 * * 7', 'test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.weekly; }'),
+        $cron('/etc/crontab', '52 6 1 * *', 'test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.monthly; }'),
+        ...array_map(fn (string $script) => $periodic('daily', $script), ['apport', 'apt-compat', 'dpkg', 'logrotate', 'man-db', 'sysstat']),
+        $periodic('weekly', 'man-db'),
+        $cron('/etc/cron.d/sysstat', '5-55/10 * * * *', 'command -v debian-sa1 > /dev/null && debian-sa1 1 1'),
+        $cron('/etc/cron.d/sysstat', '59 23 * * *', 'command -v debian-sa1 > /dev/null && debian-sa1 60 2'),
+        $cron('/etc/cron.d/php', '09,39 * * * *', '[ -x /usr/lib/php/sessionclean ] && if [ ! -d /run/systemd/system ]; then /usr/lib/php/sessionclean; fi'),
+        $timer('apt-daily.timer', '*-*-* 6,18:00'),
+        $timer('apt-daily-upgrade.timer', '*-*-* 6:00'),
+        $timer('dpkg-db-backup.timer', 'daily'),
+        $timer('e2scrub_all.timer', 'Sun *-*-* 03:10:00'),
+        $timer('fstrim.timer', 'weekly'),
+        $timer('fwupd-refresh.timer', '*-*-* 6,18:00'),
+        $timer('logrotate.timer', 'daily'),
+        $timer('man-db.timer', 'daily'),
+        $timer('motd-news.timer', '*-*-* 6,18:00:00'),
+        $timer('snapd.snap-repair.timer', '*-*-* 05:28'),
+        $timer('sysstat-collect.timer', '*:00/10'),
+        $timer('sysstat-summary.timer', '*-*-* 00:07:00'),
+        $timer('ua-timer.timer', 'OnUnitActiveSec=6h'),
+        $timer('update-notifier-download.timer', 'OnUnitActiveSec=1d'),
+        $timer('update-notifier-motd.timer', 'OnUnitActiveSec=7d'),
+        $cron('/etc/cron.d/serveros', '*/5 * * * *', '/usr/bin/serverosd backfill'),
+        $cron('crontab:deploy', '* * * * *', 'cd /srv/shop && php artisan schedule:run >> /dev/null 2>&1', 'deploy'),
+    ]]])->save();
+
+    expect($this->actingAs($workspace->owner)->get($url.'/machine-file')->assertOk()->json('scheduled'))
+        ->toBe([['kind' => 'cron', 'schedule' => '* * * * *', 'user' => 'deploy', 'service' => null]])
+        ->and(implode("\n", moveCheck($workspace, $url, $to)['warnings']))->toContain('1 scheduled task on old-box won’t move.');
+
+    // Only what's known to come with the OS is left out: a script or timer of the person's own,
+    // or a run-parts line that runs something more, still counts.
+    $from->forceFill(['inventory' => [...$from->inventory, 'scheduled' => [
+        ...$from->inventory['scheduled'],
+        $periodic('daily', 'backup-db'),
+        $timer('backup.timer', 'daily'),
+        $cron('/etc/crontab', '30 2 * * *', 'run-parts /etc/cron.daily && /usr/local/bin/sync-offsite'),
+    ]]])->save();
+    expect(implode("\n", moveCheck($workspace, $url, $to)['warnings']))->toContain('4 scheduled tasks on old-box won’t move.');
+});
+
 test('name and port clashes, a missing Docker and an offline machine block a move', function () {
     [$workspace, , $to, $url] = moveSetup();
     $to->forceFill([
