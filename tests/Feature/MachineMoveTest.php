@@ -6,6 +6,7 @@ use App\Models\AppDeployHook;
 use App\Models\AppRemote;
 use App\Models\BackupDestination;
 use App\Models\DaemonJob;
+use App\Models\DeploySource;
 use App\Models\Integration;
 use App\Models\IntegrationDnsRecord;
 use App\Models\Machine;
@@ -153,13 +154,13 @@ test('the machine file describes what ServerOS deployed without any secret value
 
 test('an uploaded app is described without the upload’s secret address', function () {
     [$workspace, $from, , $url] = moveSetup();
-    moveDeploy($from, 'shop', ['repo' => 'https://panel.test/api/deploy-sources/'.str_repeat('t', 40).'.git', 'commit' => str_repeat('b', 40)])
+    moveDeploy($from, 'shop', ['repo' => 'https://panel.test/api/deploy-sources/'.str_repeat('t', 48).'.git', 'commit' => str_repeat('b', 40)])
         ->forceFill(['created_at' => now()->addMinute()])->save();
 
     $raw = $this->actingAs($workspace->owner)->get($url.'/machine-file')->assertOk()->getContent();
 
     expect(json_decode($raw, true)['apps'][0])->toMatchArray(['source' => 'upload', 'repo' => null])
-        ->and($raw)->not->toContain(str_repeat('t', 40));
+        ->and($raw)->not->toContain(str_repeat('t', 48));
 });
 
 test('only people who manage machines can download the file or check a move', function () {
@@ -271,7 +272,7 @@ test('name and port clashes, a missing Docker and an offline machine block a mov
 
 test('a move warns about a smaller or older destination and blocks cleared uploads', function () {
     [$workspace, $from, $to, $url] = moveSetup();
-    moveDeploy($from, 'shop', ['repo' => 'https://panel.test/api/deploy-sources/'.str_repeat('c', 40).'.git', 'commit' => str_repeat('b', 40)])
+    moveDeploy($from, 'shop', ['repo' => 'https://panel.test/api/deploy-sources/'.str_repeat('c', 48).'.git', 'commit' => str_repeat('b', 40)])
         ->forceFill(['created_at' => now()->addMinute()])->save();
     $to->forceFill([
         'daemon_version' => 'v0.1.1-pre.40',
@@ -287,6 +288,49 @@ test('a move warns about a smaller or older destination and blocks cleared uploa
         ->toContain('new-box has less free memory than old-box uses now')
         ->toContain('new-box has less free disk than old-box uses now')
         ->and(implode("\n", $check['blocking']))->toContain('new-box’s daemon is too old to receive apps’ data');
+});
+
+/** An upload of the shop's code, deployed last on the machine. */
+function moveUpload(Workspace $workspace, Machine $from, CarbonImmutable $expires): DeploySource
+{
+    $source = new DeploySource(['token' => Str::random(48), 'filename' => 'shop.zip', 'commit' => str_repeat('b', 40), 'size' => 10, 'received' => 10, 'status' => 'ready', 'expires_at' => $expires]);
+    $source->forceFill(['workspace_id' => $workspace->id])->save();
+    moveDeploy($from, 'shop', ['repo' => $source->repoUrl(), 'commit' => str_repeat('b', 40), 'dockerfile' => 'Dockerfile'])
+        ->forceFill(['created_at' => now()->addMinute()])->save();
+
+    return $source;
+}
+
+test('an upload past its expiry that hasn’t been pruned is still there to move', function () {
+    [$workspace, $from, $to, $url] = moveSetup();
+    $source = moveUpload($workspace, $from, CarbonImmutable::now()->subMinutes(20));
+    $cleared = 'The code uploaded for shop has been cleared. Deploy it again on old-box first.';
+
+    expect($source->usable())->toBeFalse()
+        ->and(moveCheck($workspace, $url, $to)['blocking'])->not->toContain($cleared);
+
+    // Prune keeps the upload an app was last deployed from.
+    $this->artisan('deploy-sources:prune')->assertSuccessful();
+    expect($source->fresh()?->usable())->toBeTrue()
+        ->and(moveCheck($workspace, $url, $to)['blocking'])->not->toContain($cleared);
+
+    // An upload that has stopped, or that's gone, has been cleared.
+    $source->forceFill(['status' => 'failed'])->save();
+    expect(moveCheck($workspace, $url, $to)['blocking'])->toContain($cleared);
+    $source->delete();
+    expect(moveCheck($workspace, $url, $to)['blocking'])->toContain($cleared);
+});
+
+test('a move keeps the upload it deploys from, so the destination can fetch it', function () {
+    fakeMoveKeys();
+    [$workspace, $from, $to, $url] = moveSetup();
+    $source = moveUpload($workspace, $from, CarbonImmutable::now()->subMinutes(20));
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
+
+    $deploy = collect(moveJobs($to, 'deploy'))->firstWhere('service', 'shop');
+    expect($deploy?->command['job']['repo'])->toBe($source->repoUrl())
+        ->and($source->fresh()?->usable())->toBeTrue();
 });
 
 test('the settings page offers the workspace’s other machines to move to', function () {

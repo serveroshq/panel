@@ -7,6 +7,7 @@ use App\Mcp\Tools\Deploy\Deploys;
 use App\Models\Activity;
 use App\Models\AppDeployHook;
 use App\Models\DaemonJob;
+use App\Models\DeploySource;
 use App\Models\DockerHubApp;
 use App\Models\Machine;
 use App\Models\MachineMove;
@@ -1214,6 +1215,12 @@ final class MachineMoves
         // older than its last deploy: the copied data is that version's.
         if (! AppDeploys::isImage($spec)) {
             $spec['commit'] = AppDeploys::liveCommit($move->from, $app->name, $spec);
+        }
+        // The destination fetches uploaded code from the panel, which serves
+        // an upload only before its expiry: keep it, as prune would.
+        $upload = DeploySource::fromRepoUrl(is_string($spec['repo'] ?? null) ? $spec['repo'] : null);
+        if ($upload?->onHand() ?? false) {
+            $upload->forceFill(['expires_at' => now()->addHours(DeploySource::KEEP_HOURS)])->save();
         }
 
         try {

@@ -159,8 +159,9 @@ final class MachineMoveCheck
         }
         if ($app['source'] === 'upload') {
             // The file leaves out the upload's address (it carries a token), so ask the deploy.
+            // It's the app's last deploy, whose upload prune keeps past its expiry.
             $repo = Deploys::lastDeploy($from, $app['name'])?->command['job']['repo'] ?? null;
-            if (! (DeploySource::fromRepoUrl(is_string($repo) ? $repo : null)?->usable() ?? false)) {
+            if (! (DeploySource::fromRepoUrl(is_string($repo) ? $repo : null)?->onHand() ?? false)) {
                 $problems[] = self::say('The code uploaded for :app has been cleared. Deploy it again on :from first.', ['app' => $app['name'], 'from' => $from->name]);
             }
         }
