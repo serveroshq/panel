@@ -221,6 +221,10 @@ class DaemonJobQueue
         if ($kind === 'deploy' && ($reason = MachineMoves::deployRefusal($machine, $service)) !== null) {
             throw new RuntimeException($reason);
         }
+        // Nor are its copies changed while a move switches it over, on either machine.
+        if ($kind === 'scale' && ($reason = MachineMoves::scalingRefusal($machine, $service)) !== null) {
+            throw new RuntimeException($reason);
+        }
         if ($hold && $secretEnv !== []) {
             throw new RuntimeException('A job with secrets is sent straight away, never held.');
         }

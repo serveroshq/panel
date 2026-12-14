@@ -19,11 +19,13 @@ use App\Support\Backups\ReceiverKey;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppReleases;
+use App\Support\Deploys\AppScaling;
 use App\Support\Firewall;
 use App\Support\Integrations\Cloudflare\CloudflareDns;
 use App\Support\Projects\Placement;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -149,6 +151,27 @@ final class MachineMoves
         return $move->round === 1
             ? self::say(':app is being copied to :to for a move. Cancel the move before deploying it on :from.', $names)
             : self::say(':app is moving to :to. Finish or roll back the move before deploying it on :from.', $names);
+    }
+
+    /**
+     * Why the app's copies can't change on the machine now: a move is
+     * switching it over between this machine and another, has switched it,
+     * or is rolling it back, and the move is what starts and stops it there.
+     * The autoscaler holds it, and scale jobs are refused.
+     */
+    public static function scalingRefusal(Machine $machine, ?string $app): ?string
+    {
+        if ($app === null) {
+            return null;
+        }
+        $move = MachineMove::query()->where('round', 2)->whereIn('state', ['switching', 'switched', 'rolling_back', 'failed'])
+            ->where(fn ($q) => $q->where('from_machine_id', $machine->id)->orWhere('to_machine_id', $machine->id))
+            ->whereHas('apps', fn ($q) => $q->where('name', $app))
+            ->with(['from:id,name', 'to:id,name'])->first();
+
+        return $move === null ? null : self::say(':app is moving from :from to :to. Its copies can change once the move is finished or rolled back.', [
+            'app' => $app, 'from' => $move->from->name, 'to' => $move->to->name,
+        ]);
     }
 
     /** Why the machine can't be removed now: a move to or from it is under way, and removing it would lose the move. */
@@ -323,6 +346,12 @@ final class MachineMoves
                     $job = $this->send($locked->from, $user, 'service_action', ['type' => 'service_action', 'service' => $service['key'], 'action' => 'stop'], $service['key']);
                     $stopped[] = ['key' => (string) $service['key'], 'job' => $job->id, 'start' => null, 'error' => null];
                 }
+            }
+
+            // As if a person had stopped them: nothing scales them up again
+            // there, during the move or once it's finished.
+            foreach ($locked->apps as $app) {
+                AppScaling::markStopped($locked->from, $app->name, true);
             }
 
             MachineMoveCopy::query()->whereIn('machine_move_app_id', MachineMoveApp::query()->where('machine_move_id', $locked->id)->select('id'))
@@ -958,6 +987,10 @@ final class MachineMoves
             ? ['state' => 'rolled_back', 'finished_at' => now(), 'error' => $error]
             : ['error' => $error])->save();
         if ($done) {
+            // Running on the source again, as when a person starts them.
+            foreach ($move->apps as $app) {
+                AppScaling::markStopped($move->from, $app->name, false);
+            }
             $this->revoke($move, $user);
         }
     }
@@ -1210,7 +1243,8 @@ final class MachineMoves
         $source = $from->app_settings ?? [];
         $target = $to->app_settings ?? [];
         foreach ($handover['apps'] as $app => $push) {
-            $target[$app] = [...($target[$app] ?? []), ...($source[$app] ?? []), 'deploy_on_push' => $push];
+            // Stopped on the source is about the source's release, not the destination's.
+            $target[$app] = [...($target[$app] ?? []), ...Arr::except($source[$app] ?? [], ['stopped']), 'deploy_on_push' => $push];
         }
         $to->forceFill(['app_settings' => $target])->save();
 

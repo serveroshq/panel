@@ -23,6 +23,8 @@ use App\Support\Backups\BackupReceivers;
 use App\Support\Backups\ReceiverKey;
 use App\Support\DaemonGatewayClient;
 use App\Support\DaemonJobQueue;
+use App\Support\Deploys\AppScaling;
+use App\Support\Deploys\Autoscaler;
 use App\Support\Integrations\Cloudflare\CloudflareDns;
 use App\Support\Machines\MachineMoves;
 use Carbon\CarbonImmutable;
@@ -1761,4 +1763,72 @@ test('with Cloudflare connected, a tunnel’s records stay on the tunnel through
     }
     $onTunnel();
     expect(IntegrationDnsRecord::query()->sole()->machine_id)->toBe($from->id);
+});
+
+/** Scaling is on for the machine's daemon, and the shop app scales itself on it. */
+function moveAutoscaled(Machine $machine): void
+{
+    config()->set('daemon.scaling_since', '0.1.1-pre.54');
+    $settings = $machine->app_settings ?? [];
+    $settings['shop'] = [...($settings['shop'] ?? []), 'scaling' => ['mode' => 'auto', 'min' => 1, 'max' => 4, 'cpu_target' => 60, 'user_id' => $machine->workspace->owner_id]];
+    $machine->forceFill(['app_settings' => $settings])->save();
+}
+
+/** The machine reports the app's container stopped. */
+function moveContainerStopped(Machine $machine, string $key): void
+{
+    $inventory = $machine->inventory;
+    foreach ($inventory['services'] as $i => $service) {
+        if ($service['key'] === $key) {
+            $inventory['services'][$i]['status'] = 'exited';
+        }
+    }
+    $inventory['complete'] = true;
+    $machine->forceFill(['inventory' => $inventory, 'inventory_scanned_at' => now(), 'last_seen_at' => now()])->save();
+}
+
+test('the autoscaler and scaling leave an app alone on both machines while a move switches it over, and the source stays stopped after', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => moveAutoscaled($from));
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
+    finishMoveJob(moveJobs($from, 'service_action')[0]);
+    // Long enough after the last change that a copy gone from the list has stopped.
+    $this->travel(3)->minutes();
+    moveContainerStopped($from, 'docker:web');
+
+    $decision = app(Autoscaler::class)->decide($from->fresh(), 'shop');
+    expect($decision['action'])->toBe('hold')
+        ->and($decision['reason']->english())->toBe('Holding steady: a move is taking the app to another machine.');
+    app(Autoscaler::class)->run();
+    expect(DaemonJob::query()->where('kind', 'scale')->exists())->toBeFalse();
+
+    // Nor by hand, on either machine.
+    foreach ([$from, $to] as $machine) {
+        expect(fn () => app(DaemonJobQueue::class)->queue($machine->fresh(), $workspace->owner, 'scale', ['type' => 'scale', 'service' => 'shop', 'replicas' => 2], 'shop'))
+            ->toThrow(RuntimeException::class, 'shop is moving from old-box to new-box. Its copies can change once the move is finished or rolled back.');
+    }
+
+    // Once the move is over, the source's app stays stopped, as if stopped by hand.
+    copyEverything($from, $to, $move);
+    foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
+        finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/finish')->assertOk();
+    expect(app(Autoscaler::class)->decide($from->fresh(), 'shop')['reason']->english())->toBe('Holding steady: the app was stopped. Start it again to scale it.')
+        ->and($to->fresh()->app_settings['shop'])->not->toHaveKey('stopped');
+});
+
+test('a rolled back app is the source’s to scale again', function () {
+    [$workspace, $from, $to, $url, $move] = moveSwitched(fn (Machine $from) => moveAutoscaled($from));
+    expect(AppScaling::stoppedByHand($from->fresh(), 'shop'))->toBeTrue();
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk();
+    foreach (MachineMoveApp::query()->where('state', 'removing_domains')->get() as $app) {
+        finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    expect(AppScaling::stoppedByHand($from->fresh(), 'shop'))->toBeTrue();
+    foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start') as $start) {
+        finishMoveJob($start);
+    }
+    expect($move->refresh()->state)->toBe('rolled_back')
+        ->and(AppScaling::stoppedByHand($from->fresh(), 'shop'))->toBeFalse();
 });
