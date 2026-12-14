@@ -174,6 +174,23 @@ final class MachineMoves
         ]);
     }
 
+    /**
+     * The Cloudflare Tunnel a switch-over is moving for the machine, as its
+     * source or its destination: its apps' records stay on that tunnel the
+     * whole time, whichever machine runs it at the moment. A deploy with
+     * domains on the destination goes out before the tunnel has moved there,
+     * and the source gives the tunnel up before a rollback brings it back.
+     */
+    public static function tunnelThrough(Machine $machine): ?string
+    {
+        $move = MachineMove::query()->whereIn('state', MachineMove::ACTIVE)->where('round', 2)->whereNotNull('tunnel')
+            ->where(fn ($q) => $q->where('from_machine_id', $machine->id)->orWhere('to_machine_id', $machine->id))
+            ->latest('id')->first();
+        $token = $move?->tunnel_token;
+
+        return is_string($token) ? CloudflareTunnel::tunnelId($token) : null;
+    }
+
     /** The move to or from the machine that's under way, if any. */
     private static function underWay(Machine $machine): ?MachineMove
     {

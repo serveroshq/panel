@@ -1717,3 +1717,48 @@ test('rolling back during the switch-over starts an app only once its stop has f
     finishMoveJob($starts()[0]);
     expect($move->refresh()->state)->toBe('rolled_back');
 });
+
+test('with Cloudflare connected, a tunnel’s records stay on the tunnel through the switch-over and a rollback', function () {
+    $cloudflare = null;
+    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from) use (&$cloudflare) {
+        $cloudflare = FakeCloudflare::install(strict: false);
+        $cloudflare->zone('example.com');
+        moveCloudflare($from->workspace);
+        withMoveTunnel($from);
+        app(CloudflareDns::class)->point($from, 'shop', ['shop.example.com']);
+    });
+    $onTunnel = function () use ($cloudflare) {
+        $records = $cloudflare->recordsNamed('shop.example.com');
+        expect($records)->toHaveCount(1)
+            ->and($records[0])->toMatchArray(['type' => 'CNAME', 'content' => MOVE_TUNNEL_ID.'.cfargotunnel.com', 'proxied' => true]);
+    };
+    $onTunnel();
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => moveTunnelToken()])->assertOk();
+    foreach (moveJobs($from, 'service_action') as $stop) {
+        finishThroughGateway($stop);
+    }
+    foreach (moveJobs($to, 'service_action') as $stop) {
+        finishThroughGateway($stop);
+    }
+    copyEverything($from, $to, $move);
+    // The destination deploys with the domains before the tunnel has moved to it.
+    foreach (MachineMoveApp::query()->where('state', 'deploying_domains')->get() as $app) {
+        finishThroughGateway(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    $onTunnel();
+    $tunnel = ['tunnel' => ['state' => 'connected', 'tunnel_id' => MOVE_TUNNEL_ID, 'plain_http' => true]];
+    finishThroughGateway(moveJobs($to, 'tunnel')[0], result: $tunnel);
+    finishThroughGateway(collect(moveJobs($from, 'tunnel'))->last());
+    expect($move->refresh()->state)->toBe('switched')
+        ->and($from->refresh()->tunnel)->toBeNull();
+    $onTunnel();
+
+    // Rolling back: the destination lets go of the domains before the tunnel is back on the source.
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk();
+    foreach (MachineMoveApp::query()->where('state', 'removing_domains')->get() as $app) {
+        finishThroughGateway(DaemonJob::query()->findOrFail($app->deploy_job_id));
+    }
+    $onTunnel();
+    expect(IntegrationDnsRecord::query()->sole()->machine_id)->toBe($from->id);
+});
