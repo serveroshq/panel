@@ -85,16 +85,30 @@ class DaemonJobQueue
     /** @param  array<string, mixed>  $job */
     public function unavailable(Machine $machine, ?string $kind = null, array $job = []): ?string
     {
+        $reason = $this->unavailableReason($machine, $kind, $job);
+
+        return $reason === null ? null : strtr($reason[0], [':machine' => $machine->name]);
+    }
+
+    /**
+     * What unavailable() says, as the sentence and its values (:machine), so
+     * a caller can put it in the reader's language.
+     *
+     * @param  array<string, mixed>  $job
+     * @return array{0: string, 1: array<string, string>}|null
+     */
+    public function unavailableReason(Machine $machine, ?string $kind = null, array $job = []): ?array
+    {
         if (! config('daemon.commands_enabled')) {
-            return 'Sending work to machines isn’t turned on for this panel.';
+            return ['Sending work to machines isn’t turned on for this panel.', []];
         }
 
         if ($kind !== null && ($reason = self::needsPlan($machine, $kind, $job)) !== null) {
-            return $reason;
+            return [$reason, []];
         }
 
         if ($machine->uid === null || $machine->disconnected_at !== null || $machine->last_seen_at === null || $machine->last_seen_at->lt(now()->subSeconds(60))) {
-            return "{$machine->name} is offline, so it can’t take work right now. Check the machine is on and the ServerOS daemon is running.";
+            return [':machine is offline, so it can’t take work right now. Check the machine is on and the ServerOS daemon is running.', ['machine' => $machine->name]];
         }
 
         return null;

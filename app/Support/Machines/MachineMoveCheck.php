@@ -37,14 +37,17 @@ final class MachineMoveCheck
             $blocking[] = self::say('Nothing on :from was deployed by ServerOS, so there’s nothing to move.', ['from' => $from->name]);
         }
         foreach ([$from, $to] as $machine) {
-            if (($reason = $this->queue->unavailable($machine, 'deploy')) !== null) {
-                $blocking[] = $reason;
+            if (($reason = $this->queue->unavailableReason($machine, 'deploy')) !== null) {
+                $blocking[] = self::say($reason[0], $reason[1]);
             }
         }
 
         $docker = $to->hasDocker();
         if ($docker === false) {
-            $blocking[] = self::say('Docker isn’t installed on :to. Run `curl -fsSL https://get.docker.com | sh` on it as root first.', ['to' => $to->name]);
+            // A newer daemon installs Docker itself, from the dashboard (DeployRequest::assertDocker).
+            $blocking[] = DaemonJobQueue::canDeployBuild($to)
+                ? self::say('Docker isn’t installed on :to. Install it from the dashboard first (it takes a few minutes), then check the move again.', ['to' => $to->name])
+                : self::say('Docker isn’t installed on :to. Run `curl -fsSL https://get.docker.com | sh` on it as root, then check the move again.', ['to' => $to->name]);
         } elseif ($docker === null) {
             $warnings[] = self::say(':to hasn’t been scanned yet, so ServerOS can’t tell if Docker is installed.', ['to' => $to->name]);
         }

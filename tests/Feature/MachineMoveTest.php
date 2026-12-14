@@ -520,7 +520,9 @@ test('a move warns when the target has backups off', function () {
 });
 
 test('what a move check says comes in the person’s language', function () {
-    $source = file_get_contents(app_path('Support/Machines/MachineMoveCheck.php')).file_get_contents(app_path('Http/Controllers/MachineMoveController.php'));
+    $source = implode('', array_map(fn (string $file) => file_get_contents(app_path($file)), [
+        'Support/Machines/MachineMoveCheck.php', 'Support/Machines/MachineMoves.php', 'Http/Controllers/MachineMoveController.php',
+    ]));
     preg_match_all("/(?:self::say|trans_choice|__)\\('([^']+)'/u", $source, $found);
     expect(count($found[1]))->toBeGreaterThan(20);
     foreach (['de', 'es', 'hi', 'zh-CN'] as $code) {
@@ -536,6 +538,44 @@ test('what a move check says comes in the person’s language', function () {
         $workspace->owner->forceFill(['locale' => $code])->save();
         expect(implode("\n", moveCheck($workspace, $url, $to)['warnings']))->toContain($line);
     }
+});
+
+test('a missing Docker is installed from the dashboard, or by hand on an older daemon', function () {
+    [$workspace, , $to, $url] = moveSetup();
+    $to->forceFill(['facts' => ['arch' => 'x86_64', 'memory_bytes' => 16 << 30]])->save();
+
+    expect(moveCheck($workspace, $url, $to)['blocking'])
+        ->toBe(['Docker isn’t installed on new-box. Install it from the dashboard first (it takes a few minutes), then check the move again.']);
+
+    config()->set('daemon.deploy_build_since', '9.0.0');
+    expect(moveCheck($workspace, $url, $to)['blocking'])
+        ->toBe(['Docker isn’t installed on new-box. Run `curl -fsSL https://get.docker.com | sh` on it as root, then check the move again.']);
+});
+
+test('why a machine can’t take work comes in the person’s language too', function () {
+    config(['serveros.hard_paywall' => false]);
+    [$workspace, , $to, $url] = moveSetup();
+    $workspace->owner->forceFill(['locale' => 'de'])->save();
+
+    $to->forceFill(['last_seen_at' => now()->subMinutes(10)])->save();
+    expect(moveCheck($workspace, $url, $to)['blocking'])
+        ->toContain('new-box ist offline und kann gerade keine Aufträge annehmen. Prüfen Sie, ob die Maschine eingeschaltet ist und der ServerOS-Daemon läuft.');
+
+    $to->forceFill(['last_seen_at' => now()])->save();
+    $workspace->forceFill(['plan' => null, 'billing_interval' => null, 'trial_ends_at' => now()->subDay()])->save();
+    expect(moveCheck($workspace, $url, $to)['blocking'])
+        ->toContain('Deployments brauchen einen Tarif. Wählen Sie unter Abrechnung einen aus, um wieder zu deployen. Alles, was schon läuft, läuft weiter.');
+
+    config()->set('daemon.commands_enabled', false);
+    expect(moveCheck($workspace, $url, $to)['blocking'])
+        ->toContain('Das Senden von Aufträgen an Maschinen ist in diesem Panel nicht aktiviert.');
+
+    // Everywhere else it reads as it did.
+    expect(app(DaemonJobQueue::class)->unavailable($to->fresh(), 'deploy'))->toBe('Sending work to machines isn’t turned on for this panel.');
+    config()->set('daemon.commands_enabled', true);
+    $to->forceFill(['last_seen_at' => now()->subMinutes(10)])->save();
+    expect(app(DaemonJobQueue::class)->unavailable($to->fresh()))
+        ->toBe('new-box is offline, so it can’t take work right now. Check the machine is on and the ServerOS daemon is running.');
 });
 
 test('nothing to move is a blocker', function () {

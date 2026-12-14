@@ -225,8 +225,8 @@ final class MachineMoves
                 throw new RuntimeException(self::say('Only a move that’s ready can switch over.'));
             }
             foreach ([$locked->from, $locked->to] as $machine) {
-                if (($reason = $this->queue->unavailable($machine, 'deploy')) !== null) {
-                    throw new RuntimeException($reason);
+                if (($reason = $this->queue->unavailableReason($machine, 'deploy')) !== null) {
+                    throw new RuntimeException(self::say($reason[0], $reason[1]));
                 }
             }
             // A deploy still on its way on the source would start an app
