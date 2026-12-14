@@ -1680,3 +1680,18 @@ test('a move that breaks while following a job never stops what else follows tha
     Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'A move bug.');
     Queue::assertPushed(PointCloudflareDomains::class, fn (PointCloudflareDomains $job) => $job->finishedJobId === $deploy->id);
 });
+
+test('a machine a move is under way to or from can’t go to another workspace', function () {
+    [$workspace, $from, $to, $url, $move] = moveToReady();
+
+    foreach ([$from, $to] as $machine) {
+        $this->actingAs($workspace->owner)->post('/workspaces', ['name' => 'Client B', 'machines' => [$machine->id]])
+            ->assertSessionHasErrors(['machines' => "A move from old-box to new-box is under way. Finish, roll back or cancel it before moving {$machine->name} to another workspace."]);
+        expect($machine->refresh()->workspace_id)->toBe($workspace->id);
+    }
+    expect(Workspace::query()->where('name', 'Client B')->exists())->toBeFalse();
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/cancel')->assertOk();
+    $this->actingAs($workspace->owner)->post('/workspaces', ['name' => 'Client B', 'machines' => [$from->id]])->assertSessionHasNoErrors();
+    expect($from->refresh()->workspace_id)->toBe(Workspace::query()->where('name', 'Client B')->sole()->id);
+});

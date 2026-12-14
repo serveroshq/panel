@@ -154,13 +154,32 @@ final class MachineMoves
     /** Why the machine can't be removed now: a move to or from it is under way, and removing it would lose the move. */
     public static function blocksRemoval(Machine $machine): ?string
     {
-        $move = MachineMove::query()->whereIn('state', MachineMove::ACTIVE)
-            ->where(fn ($q) => $q->where('from_machine_id', $machine->id)->orWhere('to_machine_id', $machine->id))
-            ->with(['from:id,name', 'to:id,name'])->first();
+        $move = self::underWay($machine);
 
         return $move === null ? null : self::say('A move from :from to :to is under way. Finish, roll back or cancel it before removing :machine.', [
             'from' => $move->from->name, 'to' => $move->to->name, 'machine' => $machine->name,
         ]);
+    }
+
+    /**
+     * Why the machine can't go to another workspace now: a move to or from
+     * it is under way, and the move and its jobs stay with this workspace.
+     */
+    public static function blocksWorkspaceMove(Machine $machine): ?string
+    {
+        $move = self::underWay($machine);
+
+        return $move === null ? null : self::say('A move from :from to :to is under way. Finish, roll back or cancel it before moving :machine to another workspace.', [
+            'from' => $move->from->name, 'to' => $move->to->name, 'machine' => $machine->name,
+        ]);
+    }
+
+    /** The move to or from the machine that's under way, if any. */
+    private static function underWay(Machine $machine): ?MachineMove
+    {
+        return MachineMove::query()->whereIn('state', MachineMove::ACTIVE)
+            ->where(fn ($q) => $q->where('from_machine_id', $machine->id)->orWhere('to_machine_id', $machine->id))
+            ->with(['from:id,name', 'to:id,name'])->first();
     }
 
     /** @throws RuntimeException */
