@@ -747,6 +747,7 @@
     ":to has less free disk than :from uses now.": ":to में उतनी डिस्क खाली नहीं है जितनी :from अभी इस्तेमाल कर रहा है।",
     ":to has less free memory than :from uses now.": ":to में उतनी मेमोरी खाली नहीं है जितनी :from अभी इस्तेमाल कर रहा है।",
     ":to hasn’t been scanned yet, so ServerOS can’t tell if Docker is installed.": ":to अभी तक स्कैन नहीं हुआ है, इसलिए ServerOS नहीं बता सकता कि Docker इंस्टॉल है या नहीं।",
+    ":to hasn’t taken this move’s key off its backup receiver yet. ServerOS keeps trying, less often each time. Check :to’s daemon is running and up to date.": ":to ने अभी तक इस move की key अपने बैकअप रिसीवर से नहीं हटाई है। ServerOS कोशिश करता रहता है, हर बार थोड़ा कम। जाँचें कि :to का daemon चल रहा है और अपडेटेड है।",
     ":to is moving its apps to :other. Finish that move first.": ":to अपने ऐप्स :other पर move कर रहा है। पहले वह move पूरा करें।",
     ":to runs an older daemon (:old) than :from (:new). Update it first with “sudo serverosd update”.": ":to पर daemon (:old) :from (:new) से पुराना है। पहले इसे “sudo serverosd update” से अपडेट करें।",
     ":to, updated from :from": ":to, :from से अपडेट हुआ",

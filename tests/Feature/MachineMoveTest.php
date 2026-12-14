@@ -1908,3 +1908,39 @@ test('a destination stop that didn’t go through fails the switch-over, and is 
     finishMoveJob($stops[1]);
     expect(count(moveJobs($from, 'backup_to')))->toBe(4);
 });
+
+test('a key the destination keeps turning down is tried less often each time, and the move says so', function () {
+    [$workspace, $from, $to, $url, $move] = moveSwitched();
+    $revokes = fn () => array_values(array_filter(moveJobs($to, 'backup_receiver'), fn (DaemonJob $j) => $j->command['job']['public_keys'] === []));
+    $tick = function () use ($to) {
+        $to->forceFill(['last_seen_at' => now()])->save();
+        app(MachineMoves::class)->tick(CarbonImmutable::now());
+    };
+    $left = 'new-box hasn’t taken this move’s key off its backup receiver yet. ServerOS keeps trying, less often each time. Check new-box’s daemon is running and up to date.';
+
+    // The first is tried again on the next minute, then 2, then 4 minutes after each.
+    finishMoveJob($revokes()[0], 'failed', error: 'authorized_keys is read-only');
+    $tick();
+    expect($revokes())->toHaveCount(2);
+    finishMoveJob($revokes()[1], 'failed', error: 'authorized_keys is read-only');
+    $tick();
+    expect($revokes())->toHaveCount(2);
+    $this->travel(2)->minutes();
+    $tick();
+    expect($revokes())->toHaveCount(3)->and($move->refresh()->error)->toBeNull();
+    finishMoveJob($revokes()[2], 'failed', error: 'authorized_keys is read-only');
+    foreach (range(1, 3) as $minute) {
+        $this->travel(1)->minutes();
+        $tick();
+    }
+    expect($revokes())->toHaveCount(3);
+    $this->travel(1)->minutes();
+    $tick();
+    expect($revokes())->toHaveCount(4)
+        ->and($move->refresh()->error)->toBe($left)
+        ->and(MachineMoves::present($move)['error'])->toBe($left);
+
+    // Once it's gone, the move stops saying so.
+    finishMoveJob($revokes()[3]);
+    expect($move->refresh())->receiver_state->toBe('revoked')->error->toBeNull();
+});

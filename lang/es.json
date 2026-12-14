@@ -747,6 +747,7 @@
     ":to has less free disk than :from uses now.": ":to tiene menos disco libre del que usa :from ahora.",
     ":to has less free memory than :from uses now.": ":to tiene menos memoria libre de la que usa :from ahora.",
     ":to hasn’t been scanned yet, so ServerOS can’t tell if Docker is installed.": ":to aún no se ha escaneado, así que ServerOS no sabe si Docker está instalado.",
+    ":to hasn’t taken this move’s key off its backup receiver yet. ServerOS keeps trying, less often each time. Check :to’s daemon is running and up to date.": ":to aún no ha quitado la clave de este traslado de su receptor de copias de seguridad. ServerOS lo sigue intentando, cada vez con menos frecuencia. Comprueba que el daemon de :to está en marcha y actualizado.",
     ":to is moving its apps to :other. Finish that move first.": ":to está trasladando sus apps a :other. Termina ese traslado primero.",
     ":to runs an older daemon (:old) than :from (:new). Update it first with “sudo serverosd update”.": ":to tiene un daemon más antiguo (:old) que :from (:new). Actualízalo antes con “sudo serverosd update”.",
     ":to, updated from :from": ":to, actualizado desde :from",

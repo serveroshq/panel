@@ -69,6 +69,9 @@ final class MachineMoves
     /** Times a tunnel stop or a removal on the destination is tried before it's left to the user. */
     private const int TRIES = 3;
 
+    /** The longest a failed try at taking the move's key off the destination waits before the next, in minutes. */
+    private const int REVOKE_WAIT_MAX = 24 * 60;
+
     /** How long a sent copy waits for the destination to report the container it's restored into. */
     private const int RESTORE_WAIT_MINUTES = 30;
 
@@ -523,7 +526,9 @@ final class MachineMoves
         }
         // The key is gone only once the destination says so; otherwise the tick takes it off again.
         if ($ok) {
-            MachineMove::query()->where('receiver_job_id', $job->id)->where('receiver_state', 'revoking')->update(['receiver_state' => 'revoked']);
+            foreach (MachineMove::query()->where('receiver_job_id', $job->id)->where('receiver_state', 'revoking')->get() as $move) {
+                $move->forceFill(['receiver_state' => 'revoked', 'error' => $move->error === self::keyLeft($move) ? null : $move->error])->save();
+            }
         }
         foreach (MachineMoveApp::query()->where('deploy_job_id', $job->id)->get() as $app) {
             if (in_array($app->state, ['deploying', 'deploying_domains'], true)) {
@@ -1421,7 +1426,7 @@ final class MachineMoves
     private function setUpReceiver(MachineMove $move, User $user): void
     {
         $pair = $this->keys->generate();
-        $move->forceFill(['private_key' => $pair['private'], 'public_key' => $pair['public'], 'host_key' => null, 'receiver_state' => 'setting_up'])->save();
+        $move->forceFill(['private_key' => $pair['private'], 'public_key' => $pair['public'], 'host_key' => null, 'receiver_state' => 'setting_up', 'receiver_tries' => 0])->save();
 
         try {
             $job = $this->send($move->to, $user, 'backup_receiver', [
@@ -1438,6 +1443,9 @@ final class MachineMoves
      * Takes the move's key off the destination's receiver, keeping every
      * other key it has. It's revoked once the destination confirms; until
      * then moves:tick sends it again whenever the last try didn't get there.
+     * A try the destination turned down is sent again at once, then after 2,
+     * 4, 8 minutes and so on, up to a day apart, and after a few the move
+     * says so, as a key left allowed in is worth knowing about.
      */
     private function revoke(MachineMove $move, User $user): void
     {
@@ -1447,12 +1455,21 @@ final class MachineMoves
         if ($move->receiver_state === 'revoking' && $move->receiver_job_id !== null) {
             $job = DaemonJob::query()->find($move->receiver_job_id);
             if ($job?->state === 'succeeded') {
-                $move->forceFill(['receiver_state' => 'revoked'])->save();
+                $move->forceFill(['receiver_state' => 'revoked', 'error' => $move->error === self::keyLeft($move) ? null : $move->error])->save();
 
                 return;
             }
             if ($job !== null && $job->isActive() && ! $job->isStale()) {
                 return;
+            }
+            $tries = $move->receiver_tries;
+            $wait = $tries <= 1 ? 0 : min(self::REVOKE_WAIT_MAX, 2 ** ($tries - 1));
+            $last = $job->finished_at ?? $job?->updated_at;
+            if ($last !== null && $last->gt(now()->subMinutes($wait))) {
+                return;
+            }
+            if ($tries >= self::TRIES && $move->error === null) {
+                $move->forceFill(['error' => self::keyLeft($move)])->save();
             }
         }
         // Not now: a job to an offline machine would only be refused.
@@ -1466,10 +1483,16 @@ final class MachineMoves
                 'type' => 'backup_receiver',
                 'public_keys' => self::otherKeys($move),
             ], null, 120);
-            $move->forceFill(['receiver_state' => 'revoking', 'receiver_job_id' => $job->id])->save();
+            $move->forceFill(['receiver_state' => 'revoking', 'receiver_job_id' => $job->id, 'receiver_tries' => $move->receiver_tries + 1])->save();
         } catch (RuntimeException) {
             $move->forceFill(['receiver_state' => 'revoking', 'receiver_job_id' => null])->save();
         }
+    }
+
+    /** What the move says while the destination keeps turning down taking its key off. */
+    private static function keyLeft(MachineMove $move): string
+    {
+        return self::say(':to hasn’t taken this move’s key off its backup receiver yet. ServerOS keeps trying, less often each time. Check :to’s daemon is running and up to date.', ['to' => $move->to->name]);
     }
 
     /** @return list<string> keys the destination's receiver keeps for its backups and other moves */

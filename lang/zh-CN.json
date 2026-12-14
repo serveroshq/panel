@@ -747,6 +747,7 @@
     ":to has less free disk than :from uses now.": ":to 的可用磁盘空间少于 :from 当前使用的空间。",
     ":to has less free memory than :from uses now.": ":to 的可用内存少于 :from 当前使用的内存。",
     ":to hasn’t been scanned yet, so ServerOS can’t tell if Docker is installed.": ":to 尚未扫描，因此 ServerOS 无法判断是否已安装 Docker。",
+    ":to hasn’t taken this move’s key off its backup receiver yet. ServerOS keeps trying, less often each time. Check :to’s daemon is running and up to date.": ":to 还没有从其备份接收端移除此次迁移的密钥。ServerOS 会继续尝试，间隔越来越长。请检查 :to 的守护进程是否在运行且为最新版本。",
     ":to is moving its apps to :other. Finish that move first.": ":to 正在把它的应用迁移到 :other。请先完成那次迁移。",
     ":to runs an older daemon (:old) than :from (:new). Update it first with “sudo serverosd update”.": ":to 的守护进程版本（:old）比 :from（:new）旧。请先使用“sudo serverosd update”更新。",
     ":to, updated from :from": ":to，从 :from 更新",
