@@ -6,9 +6,11 @@ use App\Mcp\Tools\Deploy\Deploys;
 use App\Models\DaemonRelease;
 use App\Models\DeploySource;
 use App\Models\Machine;
+use App\Models\MachineMoveCopy;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\DeployRequest;
 use App\Support\Deploys\GitRemote;
+use App\Support\Firewall;
 use App\Support\Projects\Placement;
 
 /**
@@ -56,8 +58,12 @@ final class MachineMoveCheck
             if (GitRemote::isSsh($app['repo'])) {
                 $warnings[] = self::say(':app is fetched with a deploy key. Add :to’s deploy key to its repository before moving it.', ['app' => $app['name'], 'to' => $to->name]);
             }
+            // Data kept any other way wouldn't be copied, and the app would start empty there.
+            if (($unknown = array_values(array_diff($app['data'], MachineMoveCopy::METHODS))) !== []) {
+                $blocking[] = self::say(':app keeps data ServerOS can’t copy to another machine yet (:methods), so it can’t be moved.', ['app' => $app['name'], 'methods' => implode(', ', $unknown)]);
+            }
             if (in_array('tar', $app['data'], true)) {
-                $warnings[] = self::say(':app keeps files outside its container. They aren’t copied between machines yet, so only its setup would move.', ['app' => $app['name']]);
+                $warnings[] = self::say(':app keeps files outside its container. They’re copied while it runs, then again once it’s stopped for the switch-over.', ['app' => $app['name']]);
             }
             $domains = [...$domains, ...$app['domains']];
             $inApps = [...$inApps, ...$app['services']];
@@ -68,17 +74,46 @@ final class MachineMoveCheck
             $inApps = [...$inApps, ...$copy['services']];
         }
 
+        if (array_filter($apps, fn (array $app) => $app['data'] !== []) !== []) {
+            if (! DaemonJobQueue::canReceiveMoves($to)) {
+                $blocking[] = self::say(':to’s daemon is too old to receive apps’ data. It updates itself, or run “sudo serverosd update” on it.', ['to' => $to->name]);
+            }
+            if (blank($to->ip_address)) {
+                $blocking[] = self::say('ServerOS doesn’t know :to’s address, so :from can’t send it data.', ['to' => $to->name, 'from' => $from->name]);
+            }
+        }
+        if (($busy = MachineMoves::busy($from, $to)) !== null) {
+            $blocking[] = $busy;
+        }
+
         $warnings = [...$warnings, ...self::capacity($from, $to)];
 
         if ($to->backup_schedule === 'off' || $to->backup_destination_id === null) {
             $warnings[] = self::say('Backups are off on :to. Turn them on there so what you move is backed up.', ['to' => $to->name]);
         }
+
+        // The panel keeps no tunnel token, so the switch-over asks for it.
+        $tunnel = CloudflareTunnel::active($from);
+        if ($tunnel && CloudflareTunnel::supported($to)) {
+            $warnings[] = self::say('At the switch-over, :from’s Cloudflare Tunnel moves to :to with its token, which you paste then, so the domains need no DNS change.', ['from' => $from->name, 'to' => $to->name]);
+        } elseif ($tunnel) {
+            $blocking[] = self::say(':to’s daemon can’t run :from’s Cloudflare Tunnel yet. It updates itself, or run “sudo serverosd update” on it.', ['to' => $to->name, 'from' => $from->name]);
+        }
+
+        if (($ports = MachineFile::openedPorts($from)) !== []) {
+            $warnings[] = Firewall::report($to) !== null
+                ? self::say('Ports ServerOS opened on :from (:ports) are opened on :to too.', ['from' => $from->name, 'to' => $to->name, 'ports' => implode(', ', $ports)])
+                : self::say('ServerOS can’t see :to’s firewall, so the ports it opened on :from (:ports) aren’t opened there. Open them yourself.', ['from' => $from->name, 'to' => $to->name, 'ports' => implode(', ', $ports)]);
+        }
+
         if ($domains !== []) {
             $blocking = [...$blocking, ...self::proxyProblems($to)];
-            $warnings[] = self::say('Point :domains at :to only when you switch over. Their certificates are issued there once they do.', [
-                'domains' => implode(', ', array_slice($domains, 0, 5)).(count($domains) > 5 ? ', …' : ''),
-                'to' => $to->name,
-            ]);
+            if (! $tunnel) {
+                $warnings[] = self::say('Point :domains at :to only when you switch over. Their certificates are issued there once they do.', [
+                    'domains' => implode(', ', array_slice($domains, 0, 5)).(count($domains) > 5 ? ', …' : ''),
+                    'to' => $to->name,
+                ]);
+            }
         }
         if (($count = count(MachineFile::notMoved($from, $inApps))) > 0) {
             $warnings[] = trans_choice(':count service on :from wasn’t deployed by ServerOS and won’t move. The machine file lists it and why.|:count services on :from weren’t deployed by ServerOS and won’t move. The machine file lists them and why.', $count, ['from' => $from->name]);
