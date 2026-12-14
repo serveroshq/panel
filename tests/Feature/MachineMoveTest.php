@@ -1174,8 +1174,12 @@ test('a switch-over the source drops halfway through records every stop, fails, 
 
     refuseJobs(fn () => false);
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk()->assertJsonPath('state', 'rolling_back');
-    $starts = array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start'));
-    expect(array_map(fn (DaemonJob $j) => $j->command['job']['service'], $starts))->toBe(['docker:web', 'docker:worker']);
+    $starts = fn () => array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start'));
+    // The web stop is still on its way, so only the worker starts now.
+    expect(array_map(fn (DaemonJob $j) => $j->command['job']['service'], $starts()))->toBe(['docker:worker']);
+    finishMoveJob($stops[0]);
+    $starts = $starts();
+    expect(array_map(fn (DaemonJob $j) => $j->command['job']['service'], $starts))->toBe(['docker:worker', 'docker:web']);
 
     foreach ($starts as $start) {
         finishMoveJob($start);
@@ -1694,4 +1698,22 @@ test('a machine a move is under way to or from can’t go to another workspace',
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/cancel')->assertOk();
     $this->actingAs($workspace->owner)->post('/workspaces', ['name' => 'Client B', 'machines' => [$from->id]])->assertSessionHasNoErrors();
     expect($from->refresh()->workspace_id)->toBe(Workspace::query()->where('name', 'Client B')->sole()->id);
+});
+
+test('rolling back during the switch-over starts an app only once its stop has finished', function () {
+    [$workspace, $from, , $url, $move] = moveToReady();
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
+    $stop = moveJobs($from, 'service_action')[0];
+    expect($stop->command['job'])->toMatchArray(['action' => 'stop', 'service' => 'docker:web'])->and($stop->state)->toBe('queued');
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk()->assertJsonPath('state', 'rolling_back');
+    $starts = fn () => array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start'));
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    expect($starts())->toBe([])->and($move->refresh()->state)->toBe('rolling_back');
+
+    // The machine finishes the stop, then gets the start.
+    finishMoveJob($stop);
+    expect($starts())->toHaveCount(1)->and($starts()[0]->command['job']['service'])->toBe('docker:web');
+    finishMoveJob($starts()[0]);
+    expect($move->refresh()->state)->toBe('rolled_back');
 });

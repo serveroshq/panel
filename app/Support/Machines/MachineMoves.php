@@ -896,7 +896,10 @@ final class MachineMoves
                 continue;
             }
             $done = false;
-            if ($offline !== null) {
+            // A stop still on its way could finish after a start sent now, as
+            // the machine runs jobs side by side, and leave it stopped.
+            $stop = $entry['job'] === null ? null : DaemonJob::query()->find($entry['job']);
+            if ($offline !== null || ($stop !== null && $stop->isActive() && ! $stop->isStale())) {
                 continue;
             }
             try {
