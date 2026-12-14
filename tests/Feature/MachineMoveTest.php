@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Plan;
+use App\Jobs\PointCloudflareDomains;
 use App\Models\Activity;
 use App\Models\AppDeployHook;
 use App\Models\AppRemote;
@@ -27,7 +28,9 @@ use App\Support\Machines\MachineMoves;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeCloudflare;
@@ -1645,4 +1648,35 @@ test('rolling back points Cloudflare records back at the source instead of delet
     expect($records)->toHaveCount(1)
         ->and($records[0]['content'])->toBe('203.0.113.10')
         ->and(IntegrationDnsRecord::query()->sole()->machine_id)->toBe($from->id);
+});
+
+/** The workspace has a Cloudflare account connected, as far as the panel knows. */
+function moveCloudflare(Workspace $workspace): void
+{
+    $workspace->integrations()->create([
+        'provider' => 'cloudflare', 'label' => 'Acme', 'credentials' => ['token' => FakeCloudflare::TOKEN],
+        'fingerprint' => Integration::fingerprintOf('cloudflare', ['token' => FakeCloudflare::TOKEN]),
+        'meta' => ['account' => 'Acme', 'zones' => 1], 'status' => Integration::CONNECTED, 'last_checked_at' => now(),
+    ]);
+}
+
+test('a move that breaks while following a job never stops what else follows that job', function () {
+    Exceptions::fake();
+    Queue::fake([PointCloudflareDomains::class]);
+    [$workspace, $from] = moveSetup();
+    moveCloudflare($workspace);
+    app()->bind(MachineMoves::class, fn () => new class
+    {
+        public function jobFinished(DaemonJob $job): void
+        {
+            throw new RuntimeException('A move bug.');
+        }
+    });
+    $deploy = moveDeploy($from, 'shop', ['repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('a', 40), 'domains' => ['shop.example.com']]);
+    $deploy->forceFill(['state' => 'running'])->save();
+
+    finishThroughGateway($deploy);
+
+    Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'A move bug.');
+    Queue::assertPushed(PointCloudflareDomains::class, fn (PointCloudflareDomains $job) => $job->finishedJobId === $deploy->id);
 });

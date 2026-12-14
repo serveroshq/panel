@@ -694,8 +694,13 @@ class DaemonGatewayController extends Controller
             if (in_array($job->kind, ['service_exec', 'adopt', 'unadopt'], true)) {
                 app(DokployData::class)->jobFinished($job);
             }
+            // A move moves on, and its trouble never stops what follows either.
             if (in_array($job->kind, ['backup_receiver', 'deploy', 'backup_to', 'restore', 'service_action', 'service_remove', 'firewall_rule', 'tunnel'], true)) {
-                app(MachineMoves::class)->jobFinished($job);
+                try {
+                    app(MachineMoves::class)->jobFinished($job);
+                } catch (Throwable $e) {
+                    report($e);
+                }
             }
             PointCloudflareDomains::afterJob($job);
             app(SentryReleases::class)->jobFinished($job);
