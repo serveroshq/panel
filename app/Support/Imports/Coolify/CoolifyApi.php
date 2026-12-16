@@ -98,12 +98,7 @@ final class CoolifyApi
                     continue;
                 }
                 $others = is_int($environment['id'] ?? null) ? ($this->others()[$environment['id']] ?? []) : [];
-                foreach ($this->rows($resources, $others) as $row) {
-                    if ($count >= DokploySnapshot::MAX_SERVICES) {
-                        $skipped++;
-
-                        continue;
-                    }
+                foreach ($this->rows($resources, $others, DokploySnapshot::MAX_SERVICES - $count, $skipped) as $row) {
                     $services[] = [...$row, 'environmentId' => $environment['uuid']];
                     $count++;
                 }
@@ -122,28 +117,35 @@ final class CoolifyApi
     /**
      * An environment's resources, as the rows DokploySnapshot reads.
      *
+     * Each is asked about only once it's known to fit in what one import
+     * reads ($room), so one past the limit costs no calls; those are counted
+     * in $skipped instead.
+     *
      * @param  array<string, mixed>  $resources
      * @param  list<array<string, mixed>>  $others  its databases the environment doesn't list
      * @return list<array<string, mixed>>
+     *
+     * @throws ImportFailed
      */
-    private function rows(array $resources, array $others): array
+    private function rows(array $resources, array $others, int $room, int &$skipped): array
     {
-        $rows = [];
+        /** @var list<\Closure(): array<string, mixed>> $pending */
+        $pending = [];
         foreach ((array) ($resources['applications'] ?? []) as $app) {
             if (is_array($app) && is_string($app['uuid'] ?? null)) {
-                $rows[] = $this->application($app);
+                $pending[] = fn () => $this->application($app);
             }
         }
         foreach ((array) ($resources['services'] ?? []) as $service) {
             if (is_array($service) && is_string($service['uuid'] ?? null)) {
-                $rows[] = $this->service($service);
+                $pending[] = fn () => $this->service($service);
             }
         }
         $seen = [];
         foreach (self::DATABASES as $list => $kind) {
             foreach ((array) ($resources[$list] ?? []) as $database) {
                 if (is_array($database) && is_string($database['uuid'] ?? null)) {
-                    $rows[] = $this->database($kind, $database);
+                    $pending[] = fn () => $this->database($kind, $database);
                     $seen[$database['uuid']] = true;
                 }
             }
@@ -151,17 +153,20 @@ final class CoolifyApi
         foreach ($others as $database) {
             $kind = self::OTHER_DATABASES[$database['database_type'] ?? null] ?? null;
             if ($kind !== null && is_string($database['uuid'] ?? null) && ! isset($seen[$database['uuid']])) {
-                $rows[] = $this->database($kind, $database);
+                $pending[] = fn () => $this->database($kind, $database);
             }
         }
+        $room = max(0, $room);
+        $skipped += max(0, count($pending) - $room);
 
-        return $rows;
+        return array_map(fn (\Closure $row) => $row(), array_slice($pending, 0, $room));
     }
 
     /**
      * The workspace's KeyDB, Dragonfly and ClickHouse databases, by the id
      * of their environment: Coolify lists them only with every database.
-     * A Coolify without that call has none to add.
+     * A Coolify without that call (it answers 404) has none to add; any
+     * other failure fails the read, rather than leave them out unsaid.
      *
      * @return array<int, list<array<string, mixed>>>
      *
@@ -172,14 +177,7 @@ final class CoolifyApi
         if ($this->others !== null) {
             return $this->others;
         }
-        try {
-            $all = $this->list('/databases');
-        } catch (ImportFailed $e) {
-            if ($e->field === 'api_key') {
-                throw $e;
-            }
-            $all = [];
-        }
+        $all = $this->list('/databases', optional: true);
         $this->others = [];
         foreach ($all as $database) {
             if (isset(self::OTHER_DATABASES[$database['database_type'] ?? null]) && is_int($database['environment_id'] ?? null)) {
@@ -213,9 +211,11 @@ final class CoolifyApi
             'domains' => self::domains((string) ($detail['fqdn'] ?? ''), $exposed),
             'ports' => self::ports((string) ($detail['ports_mappings'] ?? '')),
             'mounts' => $this->mounts('/applications/'.rawurlencode($uuid).'/storages'),
+            'port' => $exposed,
             'replicas' => 1,
-            'redirects' => 0,
-            'security' => ($detail['is_http_basic_auth_enabled'] ?? false) === true ? 1 : 0,
+            // Counted as lists: Coolify keeps no redirects of its own, and basic auth is one setting.
+            'redirects' => [],
+            'security' => ($detail['is_http_basic_auth_enabled'] ?? false) === true ? [true] : [],
             'isPreviewDeploymentsActive' => ($detail['settings']['is_preview_deployments_enabled'] ?? false) === true,
             'registryUrl' => null,
         ];
@@ -379,21 +379,15 @@ final class CoolifyApi
 
     /**
      * A resource's volumes, folders and files, as Dokploy's mounts are kept.
-     * Older Coolify versions have no storages call: then it has none.
+     * Older Coolify versions have no storages call (it answers 404): then it
+     * has none. Any other failure fails the read, so nothing moves without
+     * volumes it has.
      *
      * @return list<array<string, mixed>>
      */
     private function mounts(string $path): array
     {
-        try {
-            $storages = $this->get($path);
-        } catch (ImportFailed $e) {
-            if ($e->field === 'api_key') {
-                throw $e;
-            }
-
-            return [];
-        }
+        $storages = $this->get($path, optional: true);
         $mounts = [];
         foreach (is_array($storages) ? (array) ($storages['persistent_storages'] ?? []) : [] as $storage) {
             if (is_array($storage) && is_string($storage['mount_path'] ?? null)) {
@@ -442,19 +436,20 @@ final class CoolifyApi
      *
      * @throws ImportFailed
      */
-    private function list(string $path): array
+    private function list(string $path, bool $optional = false): array
     {
-        $body = $this->get($path);
+        $body = $this->get($path, optional: $optional);
 
         return is_array($body) && array_is_list($body) ? array_values(array_filter($body, 'is_array')) : [];
     }
 
     /**
-     * What Coolify answered, decoded (or as text, for /version).
+     * What Coolify answered, decoded (or as text, for /version). A call
+     * that's optional answers null when Coolify doesn't have it (404).
      *
      * @throws ImportFailed
      */
-    private function get(string $path, bool $raw = false): mixed
+    private function get(string $path, bool $raw = false, bool $optional = false): mixed
     {
         $address = "{$this->url}/api/v1{$path}";
         try {
@@ -502,6 +497,9 @@ final class CoolifyApi
         }
         if ($response->status() === 403) {
             throw new ImportFailed(self::t('Coolify’s API is off, or doesn’t take calls from this panel. In Coolify, turn on the API under Settings, Advanced, and allow this panel’s address.'), 'url');
+        }
+        if ($response->status() === 404 && $optional) {
+            return null;
         }
         if ($response->status() === 404 && ($path === '/version' || $path === '/projects')) {
             throw new ImportFailed(self::t('That address answered, but not like Coolify does. Check it’s the address you open Coolify at.'), 'url');

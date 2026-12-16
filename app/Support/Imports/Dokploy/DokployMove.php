@@ -340,7 +340,7 @@ final class DokployMove
      */
     private function appJob(Import $import, User $user, Machine $machine, string $name, array $service, array $env): array
     {
-        $port = $service['domains'][0]['port'] ?? ($service['ports'][0]['target'] ?? null);
+        $port = $service['domains'][0]['port'] ?? $service['port'] ?? ($service['ports'][0]['target'] ?? null);
         $repo = match ($service['source']) {
             'github' => $service['repo'] === null ? null : "https://github.com/{$service['repo']}.git",
             'git' => $service['repo'],
