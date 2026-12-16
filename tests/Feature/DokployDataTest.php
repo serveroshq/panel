@@ -192,7 +192,7 @@ test('a copy’s note says its counts are the dump’s, and how far MySQL’s an
     'Postgres' => ['postgres:pg', 'serveros-copy rows 4', 'Rows match in 4 tables. Counts are from the dump: Dokploy keeps taking writes.'],
     'MySQL' => ['mysql:my', 'serveros-copy rows 4', 'Rows match in 4 tables. Counts are from the dump: Dokploy keeps taking writes. Only InnoDB tables are dumped at a single moment.'],
     'MariaDB' => ['mariadb:gone', 'serveros-copy rows 1', 'Rows match in 1 table. Counts are from the dump: Dokploy keeps taking writes. Only InnoDB tables are dumped at a single moment.'],
-    'MongoDB' => ['mongo:mg', 'serveros-copy rows 2', 'Documents match in 2 collections. Counts are from the dump: Dokploy keeps taking writes. Each collection is dumped at its own moment.'],
+    'MongoDB' => ['mongo:mg', 'serveros-copy rows 2', 'Documents match in 2 collections. Counts are mongorestore’s, of the documents it read from the dump: Dokploy keeps taking writes. Each collection is dumped at its own moment.'],
 ]);
 
 test('a container ServerOS already managed copies straight away, isn’t let go of after, and copying again replaces the data', function () {
@@ -1208,4 +1208,51 @@ test('the MongoDB copy counts each collection’s documents from what mongoresto
     'all restored' => ['1234 documents, 0 failures', 0],
     'some failed' => ['1230 documents, 4 failures', 0],
     'some missing' => ['1230 documents, 0 failures', 3],
+]);
+
+test('a stuck copy is taken back by one request only', function () {
+    [, , $import] = dokployCopyImport();
+    $this->travel(-10)->minutes();
+    // Claimed, but the request that claimed it never queued the copy.
+    ImportItem::query()->where('key', 'postgres:pg')->sole()->forceFill(['data_state' => 'copying', 'data_job_id' => null])->save();
+    $this->travelBack();
+
+    // Two requests at once both find it stale; only the first takes it.
+    $first = ImportItem::query()->where('key', 'postgres:pg')->sole();
+    $second = ImportItem::query()->where('key', 'postgres:pg')->sole();
+    $claim = fn (ImportItem $item) => (new ReflectionMethod(DokployData::class, 'claim'))->invoke(app(DokployData::class), $import, $item);
+    expect($claim($first))->toBeTrue()
+        ->and($claim($second))->toBeFalse();
+});
+
+test('an adopt or a copy from a stuck copy, finishing as it’s started again, changes nothing', function (string $kind, string $state) {
+    [$workspace, , $import] = dokployCopyImport();
+    $old = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $import->machine_id, 'user_id' => $workspace->owner_id, 'kind' => $kind,
+        'service' => 'docker:pg1', 'state' => 'failed', 'finished_at' => now(), 'command' => ['job' => ['type' => $kind]]]);
+    $this->travel(-10)->minutes();
+    ImportItem::query()->where('key', 'postgres:pg')->sole()->forceFill(['data_state' => $state, 'data_job_id' => $old->id])->save();
+    $this->travelBack();
+    $old->forceFill(['state' => 'succeeded', 'result' => ['exit_code' => 0], 'log' => ['Copied 3 tables.']])->save();
+
+    // The old job's word comes in, and right after it has found the item, Copy data runs again and takes the stale copy over.
+    $once = true;
+    DB::listen(function ($query) use (&$once, $workspace, $import) {
+        if ($once && str_contains($query->sql, 'from "import_items" where "data_job_id"')) {
+            $once = false;
+            app(DokployData::class)->start(Import::query()->findOrFail($import->id), $workspace->owner);
+        }
+    });
+    app(DokployData::class)->jobFinished($old);
+
+    $item = ImportItem::query()->where('key', 'postgres:pg')->sole();
+    $new = DaemonJob::query()->findOrFail($item->data_job_id);
+    expect($once)->toBeFalse()
+        ->and($item->data_state)->toBe('adopting')
+        ->and($new->kind)->toBe('adopt')
+        ->and($new->id)->not->toBe($old->id)
+        ->and(collect(dokployCopyJobsSent())->where('type', 'service_exec')->all())->toBe([])
+        ->and(Activity::query()->where('action', 'import.data')->exists())->toBeFalse();
+})->with([
+    'an adopt' => ['adopt', 'adopting'],
+    'a copy' => ['service_exec', 'copying'],
 ]);

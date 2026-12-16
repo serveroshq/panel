@@ -13,8 +13,10 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\DaemonJobQueue;
 use App\Support\Imports\Dokploy\DokployPreview;
+use App\Support\Imports\Dokploy\DokploySwitch;
 use App\Support\Projects\Placement;
 use App\Support\Projects\ProjectNetwork;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
@@ -77,14 +79,46 @@ final class Imports
      * passphrase isn't kept once it's read), keeping what it read until the
      * new read is in. Changes made in Dokploy since show in what would move.
      *
+     * Null while its domains are, or may be, switched (readRefusal() says
+     * why): what it read says which apps Traefik's routes are for, and
+     * the checks on a switched app's deploys go by it, while the routes
+     * stay as they were written. Checked under the row's lock a switch
+     * takes to start (DokploySwitch::start()), which won't start while
+     * it's reading.
+     *
      * @param  array{url: string, key: string}|array{bundle: string, passphrase: string}  $credentials
      */
-    public static function readAgain(Import $import, array $credentials): Import
+    public static function readAgain(Import $import, array $credentials): ?Import
     {
-        $import->forceFill(['status' => Import::READING, 'credentials' => $credentials, 'error' => null, 'error_field' => null])->save();
+        $started = DB::transaction(function () use ($import, $credentials) {
+            $locked = Import::query()->whereKey($import->id)->lockForUpdate()->first();
+            if ($locked === null || DokploySwitch::live($locked)) {
+                return false;
+            }
+            $locked->forceFill(['status' => Import::READING, 'credentials' => $credentials, 'error' => null, 'error_field' => null])->save();
+
+            return true;
+        });
+        if (! $started) {
+            return null;
+        }
         ReadImport::dispatch($import->id);
 
         return $import->refresh();
+    }
+
+    /** Why it can't be read again now its domains are, or may be, switched, or null. */
+    public static function readRefusal(Import $import): ?string
+    {
+        if (in_array($import->switch_state, DokploySwitch::BUSY, true)) {
+            return __('The domains are switching. Wait for it to finish, then read it again.');
+        }
+
+        if (DokploySwitch::live($import)) {
+            return __('Its domains are switched to ServerOS. Switch them back before reading it again.');
+        }
+
+        return null;
     }
 
     /**
@@ -98,7 +132,7 @@ final class Imports
             ->map(fn (Import $import) => self::present($import))->all());
     }
 
-    /** @return array{id: int, platform: string, source: string, label: string, status: string, error: string|null, errorField: string|null, version: string|null, machine: int|null, cleared: bool, moving: bool, readAt: string|null, createdAt: string|null} */
+    /** @return array{id: int, platform: string, source: string, label: string, status: string, error: string|null, errorField: string|null, version: string|null, machine: int|null, cleared: bool, moving: bool, readAt: string|null, switch: array{state: string, note: string|null, at: string|null, stale: bool, joined: bool, leaving: bool, silent: list<string>}|null, createdAt: string|null} */
     public static function present(Import $import): array
     {
         return [
@@ -115,6 +149,19 @@ final class Imports
             // A move queued or running, before any of its services is deploying: the page keeps looking until it's over.
             'moving' => MoveImport::underway($import),
             'readAt' => $import->read_at?->toIso8601String(),
+            'switch' => $import->switch_state === null ? null : [
+                'state' => $import->switch_state,
+                'note' => $import->switch_note,
+                'at' => $import->switched_at?->toIso8601String(),
+                // Stuck partway: Switch back, or Switch domains again, takes it over.
+                'stale' => in_array($import->switch_state, DokploySwitch::BUSY, true) && app(DokploySwitch::class)->stuck($import),
+                // Switched back, with apps still on Dokploy's network: Switch back again takes them off.
+                'joined' => app(DokploySwitch::class)->joinedStill($import),
+                // Apps leaving Dokploy's network after a switch back: the page looks again until they have, or one fails.
+                'leaving' => app(DokploySwitch::class)->leaving($import),
+                // Domains Dokploy's apps didn't answer for at the last switch back, which didn't go ahead: Switch back anyway is offered.
+                'silent' => app(DokploySwitch::class)->silentOnBack($import),
+            ],
             'createdAt' => $import->created_at?->toIso8601String(),
         ];
     }

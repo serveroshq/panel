@@ -7,6 +7,7 @@ use App\Models\DaemonJob;
 use App\Models\Import;
 use App\Models\ImportItem;
 use App\Support\Imports\Dokploy\DokployData;
+use App\Support\Imports\Dokploy\DokploySwitch;
 use App\Support\Imports\Imports;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,8 @@ class TidyImports extends Command
             $stopped++;
         }
         $settled = $this->settleStuck() + app(DokployData::class)->settleStuck();
+        // A Traefik a switch adopted, whose unadopt couldn't be sent or failed on the machine, is asked again.
+        app(DokploySwitch::class)->releaseStuck();
         // What an import read includes every app's secrets: it isn't kept longer than it takes to move. One a service has
         // moved from, or is still moving from, stays, as what ties the moved apps to where they came from, but what it read
         // goes after a month.
@@ -35,7 +38,9 @@ class TidyImports extends Command
         $deleted = Import::query()->where(fn ($q) => $this->readBefore($q, Imports::KEEP_DAYS))
             ->whereDoesntHave('items', fn ($q) => $q->whereNotNull('service')->whereIn('state', [ImportItem::DEPLOYING, ImportItem::DONE]))
             ->delete();
+        // Not while its domains are, or may be, on ServerOS: switching back and keeping the switched apps on Traefik's network read it.
         Import::query()->where(fn ($q) => $this->readBefore($q, Imports::KEEP_MOVED_DAYS))->whereNotNull('snapshot')
+            ->where(fn ($q) => $q->whereNull('switch_state')->orWhereNotIn('switch_state', [...DokploySwitch::BUSY, 'switched']))->whereNull('switched_at')
             ->update(['snapshot' => null, 'updated_at' => now()]);
 
         $this->info("Failed {$stopped} stopped ".($stopped === 1 ? 'read' : 'reads').", settled {$settled} stuck ".($settled === 1 ? 'move' : 'moves').", deleted {$deleted} old ".($deleted === 1 ? 'import' : 'imports').'.');
