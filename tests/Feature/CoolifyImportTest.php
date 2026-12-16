@@ -1,0 +1,302 @@
+<?php
+
+use App\Models\Activity;
+use App\Models\Import;
+use App\Models\Machine;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Support\Activity\ActivityLine;
+use App\Support\Imports\Imports;
+use App\Support\Monitors\HostResolver;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    app()->instance(HostResolver::class, new class extends HostResolver
+    {
+        public function resolve(string $host): array
+        {
+            return ['203.0.113.30'];
+        }
+    });
+});
+
+/**
+ * Coolify's API for a Shop project, trimmed to the fields ServerOS reads: an
+ * app from an image and one from a public repository on another server, a
+ * Postgres and a Redis, a Compose service, and a KeyDB ServerOS can't run.
+ * The token cl_blind has no read:sensitive, so secrets come back empty. The
+ * daemon gateway answers too, for moves.
+ */
+function fakeCoolifyApi(string $base = 'https://coolify.example.com'): void
+{
+    config()->set('daemon.commands_enabled', true);
+    config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
+    config()->set('daemon.gateway_secret', 'test-gateway-secret');
+
+    Http::fake(function (ClientRequest $request) use ($base) {
+        $url = (string) $request->url();
+        if (str_starts_with($url, 'http://127.0.0.1:8090/')) {
+            return Http::response(['queued' => true], 202);
+        }
+        if (! str_starts_with($url, "{$base}/api/v1/")) {
+            return Http::response('<html>Not here</html>', 404);
+        }
+        $token = $request->header('Authorization')[0] ?? '';
+        if (! in_array($token, ['Bearer cl_good', 'Bearer cl_blind'], true)) {
+            return Http::response(['message' => 'Unauthenticated.'], 401);
+        }
+        $blind = $token === 'Bearer cl_blind';
+        $secret = fn (mixed $value) => $blind ? null : $value;
+        $path = substr($url, strlen("{$base}/api/v1"));
+
+        return match ($path) {
+            '/version' => Http::response('4.7.6'),
+            '/servers' => Http::response([
+                ['uuid' => 'srv_host', 'name' => 'localhost', 'ip' => 'host.docker.internal', 'is_coolify_host' => true],
+                ['uuid' => 'srv_eu', 'name' => 'eu-worker', 'ip' => '198.51.100.7', 'is_coolify_host' => false],
+            ]),
+            '/projects' => Http::response([['uuid' => 'prj_shop', 'name' => 'Shop']]),
+            '/projects/prj_shop' => Http::response(['uuid' => 'prj_shop', 'name' => 'Shop', 'environments' => [['uuid' => 'env_prod', 'name' => 'production']]]),
+            '/projects/prj_shop/env_prod' => Http::response([
+                'applications' => [['uuid' => 'app_web', 'name' => 'shop-web'], ['uuid' => 'app_node', 'name' => 'node-hello']],
+                'postgresqls' => [['uuid' => 'pg_shop', 'name' => 'shop-db']],
+                'redis' => [['uuid' => 'rd_cache', 'name' => 'shop-cache']],
+                'services' => [['uuid' => 'svc_tools', 'name' => 'shop-tools']],
+                'keydbs' => [['uuid' => 'kd_sessions', 'name' => 'sessions']],
+                'mysqls' => [], 'mariadbs' => [], 'mongodbs' => [],
+            ]),
+            '/applications/app_web' => Http::response([
+                'uuid' => 'app_web', 'name' => 'shop-web', 'build_pack' => 'dockerimage',
+                'docker_registry_image_name' => 'traefik/whoami', 'docker_registry_image_tag' => 'v1.10',
+                'fqdn' => 'https://shop.example.com', 'ports_exposes' => '80', 'ports_mappings' => null,
+                'destination' => ['server' => ['uuid' => 'srv_host']],
+            ]),
+            '/applications/app_web/envs' => Http::response([
+                ['key' => 'DATABASE_URL', 'value' => $secret('postgres://shop:pg-secret@pg_shop:5432/shop'), 'real_value' => $secret('postgres://shop:pg-secret@pg_shop:5432/shop'), 'is_preview' => false],
+                ['key' => 'DATABASE_URL', 'value' => $secret('postgres://preview'), 'real_value' => $secret('postgres://preview'), 'is_preview' => true],
+                ['key' => 'SHOP_CURRENCY', 'value' => $secret('{{project.CURRENCY}}'), 'real_value' => $secret('GBP'), 'is_preview' => false],
+            ]),
+            '/applications/app_web/storages' => Http::response(['persistent_storages' => [['name' => 'shop-uploads', 'mount_path' => '/data', 'host_path' => null]], 'file_storages' => []]),
+            '/applications/app_node' => Http::response([
+                'uuid' => 'app_node', 'name' => 'node-hello', 'build_pack' => 'nixpacks',
+                'git_repository' => 'acme/node-hello', 'git_branch' => 'main', 'base_directory' => '/',
+                'source_type' => 'App\Models\GithubApp', 'source_id' => 0,
+                'fqdn' => 'http://node.example.com', 'ports_exposes' => '3000',
+                'destination' => ['server' => ['uuid' => 'srv_eu']],
+            ]),
+            '/applications/app_node/envs' => Http::response([]),
+            '/applications/app_node/storages' => Http::response(['persistent_storages' => [], 'file_storages' => []]),
+            '/databases/pg_shop' => Http::response([
+                'uuid' => 'pg_shop', 'name' => 'shop-db', 'image' => 'postgres:16-alpine', 'is_public' => false,
+                'postgres_user' => 'shop', 'postgres_password' => $secret('pg-secret'), 'postgres_db' => 'shop',
+                'internal_db_url' => $secret('postgres://shop:pg-secret@pg_shop:5432/shop'),
+                'destination' => ['server' => ['uuid' => 'srv_host']],
+            ]),
+            '/databases/pg_shop/storages' => Http::response(['persistent_storages' => [['name' => 'postgres-data-pg_shop', 'mount_path' => '/var/lib/postgresql/data', 'host_path' => null]], 'file_storages' => []]),
+            '/databases/rd_cache' => Http::response([
+                'uuid' => 'rd_cache', 'name' => 'shop-cache', 'image' => 'redis:7.2', 'is_public' => false,
+                'internal_db_url' => $secret('redis://default:cache-pw@rd_cache:6379/0'),
+                'destination' => ['server' => ['uuid' => 'srv_host']],
+            ]),
+            '/databases/rd_cache/storages' => Http::response(['persistent_storages' => [], 'file_storages' => []]),
+            '/services/svc_tools' => Http::response([
+                'uuid' => 'svc_tools', 'name' => 'shop-tools',
+                'docker_compose_raw' => $blind ? '' : "services:\n  board:\n    image: 'traefik/whoami:v1.10'\n    environment:\n      - 'GREETING=\${GREETING}'\n",
+                'applications' => [['name' => 'board', 'fqdn' => 'https://board.example.com']],
+                'server' => ['uuid' => 'srv_host'],
+            ]),
+            '/services/svc_tools/envs' => Http::response([
+                ['key' => 'BOARD_NAME', 'value' => null, 'real_value' => null, 'is_preview' => false],
+                ['key' => 'GREETING', 'value' => $secret('hi'), 'real_value' => $secret('hi'), 'is_preview' => false],
+            ]),
+            default => Http::response(['message' => 'Not found.'], 404),
+        };
+    });
+}
+
+function coolifyImportsUrl(Workspace $workspace, string $path = ''): string
+{
+    return $workspace->url().'/imports'.$path;
+}
+
+/** A machine that's online and can take deploys. */
+function coolifyMachine(Workspace $workspace, string $name = 'coolify-box'): Machine
+{
+    $machine = Machine::factory()->for($workspace)->create(['name' => $name, 'ip_address' => '203.0.113.9']);
+    $machine->forceFill([
+        'uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'daemon_version' => '0.1.1-pre.63',
+        'facts' => ['docker_version' => '28.5.0', 'interfaces' => [['name' => 'docker0', 'addresses' => ['172.17.0.1/16']]]],
+    ])->save();
+
+    return $machine;
+}
+
+test('Coolify is read through its API, with what each app, database and service becomes, and the token isn’t kept', function () {
+    fakeCoolifyApi();
+    $workspace = Workspace::factory()->create();
+    $machine = coolifyMachine($workspace);
+
+    $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace), [
+        'platform' => 'coolify', 'source' => 'api', 'url' => 'coolify.example.com/api/v1', 'api_key' => ' cl_good ', 'machine' => $machine->id,
+    ])->assertRedirect();
+
+    $import = Import::query()->sole();
+    expect($import)->status->toBe(Import::READY)
+        ->platform->toBe('coolify')
+        ->label->toBe('https://coolify.example.com')
+        ->version->toBe('4.7.6')
+        ->credentials->toBeNull()
+        ->and($import->snapshot['warnings'])->toContain('sessions is a KeyDB database, which ServerOS can’t run yet, so it isn’t shown here.');
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://coolify.example.com/api/v1/applications/app_web/envs'
+        && $request->header('Authorization') === ['Bearer cl_good']);
+    Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+
+    $preview = Imports::preview($import);
+    $rows = collect($preview['rows'])->keyBy('key');
+    expect($rows->keys()->sort()->values()->all())->toBe(['application:app_node', 'application:app_web', 'compose:svc_tools', 'postgres:pg_shop', 'redis:rd_cache'])
+        ->and($rows['application:app_web'])->toMatchArray(['state' => 'ready', 'target' => 'shop-web', 'domains' => ['shop.example.com']])
+        ->and($rows['postgres:pg_shop'])->toMatchArray(['state' => 'ready', 'target' => 'shop-db'])
+        ->and($rows['redis:rd_cache'])->toMatchArray(['state' => 'ready', 'target' => 'shop-cache'])
+        ->and($rows['compose:svc_tools'])->toMatchArray(['state' => 'ready', 'domains' => ['board.example.com']])
+        // On another of Coolify's servers, it waits for that server to join.
+        ->and($rows['application:app_node'])->toMatchArray(['state' => 'input', 'server' => 'eu-worker'])
+        ->and(array_column($rows['application:app_node']['notes'], 'text'))->toContain('Runs on the Coolify server eu-worker. Join it to ServerOS first.')
+        ->and(array_column($rows['postgres:pg_shop']['notes'], 'text'))->not->toContain('Its volumes start empty here. Their files stay with Dokploy’s copy.');
+
+    expect(ActivityLine::sentence(Activity::query()->where('action', 'import.create')->sole()))
+        ->toBe("{$workspace->owner->name} started an import from Coolify at https://coolify.example.com");
+
+    $this->actingAs($workspace->owner)->get(coolifyImportsUrl($workspace, '/'.$import->id))
+        ->assertInertia(fn (Assert $p) => $p->where('summary.platform', 'coolify')->where('summary.status', 'ready'));
+});
+
+test('moving a Coolify import deploys next to Coolify, with its env, and points apps at the moved database', function () {
+    fakeCoolifyApi();
+    $workspace = Workspace::factory()->create();
+    $machine = coolifyMachine($workspace);
+    $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace), [
+        'platform' => 'coolify', 'source' => 'api', 'url' => 'https://coolify.example.com', 'api_key' => 'cl_good', 'machine' => $machine->id,
+    ]);
+    $import = Import::query()->sole();
+
+    $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace, "/{$import->id}/move"))->assertSessionHasNoErrors();
+
+    $deploys = collect(Http::recorded())
+        ->map(fn (array $pair) => $pair[0])
+        ->filter(fn (ClientRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->map(fn (ClientRequest $request) => json_decode($request->body(), true)['command']['job'] ?? null)
+        ->filter(fn ($job) => is_array($job) && ($job['type'] ?? null) === 'deploy')
+        ->keyBy('service');
+
+    // The app on Coolify's other server waits for it to join; the rest move, databases first, without domains.
+    expect($deploys->keys()->all())->toBe(['shop-db', 'shop-cache', 'shop-web', 'shop-tools'])
+        ->and($deploys->every(fn (array $job) => ($job['domains'] ?? []) === []))->toBeTrue()
+        ->and($deploys['shop-db']['env'])->toMatchArray(['POSTGRES_USER' => 'shop', 'POSTGRES_PASSWORD' => 'pg-secret', 'POSTGRES_DB' => 'shop'])
+        ->and($deploys['shop-web']['build']['image'])->toBe('traefik/whoami:v1.10')
+        ->and($deploys['shop-web']['volumes'])->toBe([['name' => 'data', 'path' => '/data']])
+        ->and($deploys['shop-web']['env'])->toMatchArray([
+            'DATABASE_URL' => 'postgres://shop:pg-secret@172.17.0.1:'.$deploys['shop-db']['port'].'/shop',
+            'SHOP_CURRENCY' => 'GBP',
+        ])
+        // A Compose variable Coolify never set is left out, so the file's own default applies.
+        ->and($deploys['shop-tools']['env'])->toBe(['GREETING' => 'hi']);
+
+    expect(ActivityLine::sentence(Activity::query()->where('action', 'import.service')->orderBy('id')->first()))
+        ->toBe("{$workspace->owner->name} started moving shop-db from Coolify, as shop-db in Shop on coolify-box");
+});
+
+test('a token Coolify turns down, one that can’t see secrets, or an address that isn’t Coolify fails with the field to fix', function () {
+    fakeCoolifyApi();
+    $workspace = Workspace::factory()->create();
+    $read = function (string $url, string $token) use ($workspace) {
+        $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace), ['platform' => 'coolify', 'source' => 'api', 'url' => $url, 'api_key' => $token]);
+
+        return Import::query()->latest('id')->first();
+    };
+
+    expect($read('https://coolify.example.com', 'cl_wrong'))
+        ->status->toBe(Import::FAILED)
+        ->error_field->toBe('api_key')
+        ->error->toContain('Coolify turned down that API token.');
+
+    expect($read('https://coolify.example.com', 'cl_blind'))
+        ->status->toBe(Import::FAILED)
+        ->error_field->toBe('api_key')
+        ->error->toContain('That API token can’t see secrets')
+        ->snapshot->toBeNull();
+
+    expect($read('https://not-coolify.example.com', 'cl_good'))
+        ->status->toBe(Import::FAILED)
+        ->error_field->toBe('url')
+        ->error->toContain('not like Coolify does');
+});
+
+test('Coolify is read only through its API, and its address has to be one', function () {
+    $workspace = Workspace::factory()->create();
+
+    $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace), [
+        'platform' => 'coolify', 'source' => 'file',
+        'file' => UploadedFile::fake()->createWithContent('shop.dokploy', '{}'), 'passphrase' => 'correct horse battery',
+    ])->assertSessionHasErrors('source');
+
+    $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace), [
+        'platform' => 'coolify', 'source' => 'api', 'url' => 'ftp://coolify.example.com', 'api_key' => 'cl_good',
+    ])->assertSessionHasErrors(['url' => 'Enter the address you open Coolify at, like https://coolify.example.com.']);
+
+    $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace), [
+        'platform' => 'caprover', 'source' => 'api', 'url' => 'https://captain.example.com', 'api_key' => 'k',
+    ])->assertSessionHasErrors('platform');
+
+    expect(Import::query()->count())->toBe(0);
+});
+
+test('a Coolify import is read again on its page with a new token, not through the Dokploy tool', function () {
+    fakeCoolifyApi();
+    $workspace = Workspace::factory()->create();
+    $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace), [
+        'platform' => 'coolify', 'source' => 'api', 'url' => 'https://coolify.example.com', 'api_key' => 'cl_good',
+    ]);
+    $import = Import::query()->sole();
+
+    $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace, "/{$import->id}/read"), ['api_key' => 'cl_good'])->assertSessionHasNoErrors();
+
+    expect($import->fresh())->status->toBe(Import::READY)->credentials->toBeNull()
+        ->and(ActivityLine::sentence(Activity::query()->where('action', 'import.read')->sole()))
+        ->toBe("{$workspace->owner->name} read the import again from Coolify at https://coolify.example.com");
+});
+
+test('a machine running Coolify offers its import, and the dialog picks it', function () {
+    $workspace = Workspace::factory()->create();
+    $coolify = Machine::factory()->for($workspace)->create(['name' => 'old-box']);
+    $coolify->forceFill(['inventory' => ['services' => [
+        ['key' => 'docker:bceb', 'name' => 'coolify', 'manager' => 'docker', 'details' => ['image' => 'docker.io/coollabsio/coolify:4.7.6']],
+        ['key' => 'docker:b180', 'name' => 'coolify-sentinel', 'manager' => 'docker', 'details' => ['image' => 'docker.io/coollabsio/sentinel:1.1.5']],
+    ]]])->save();
+    // Coolify's helper image runs on the servers it deploys to, not where Coolify itself runs.
+    $helper = Machine::factory()->for($workspace)->create(['name' => 'worker-box']);
+    $helper->forceFill(['inventory' => ['services' => [
+        ['key' => 'docker:77aa', 'name' => 'coolify-helper', 'details' => ['image' => 'ghcr.io/coollabsio/coolify-helper:1.0.12']],
+    ]]])->save();
+
+    $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$coolify->id)
+        ->assertInertia(fn (Assert $p) => $p->where('importPlatform', 'coolify'));
+    $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$helper->id)
+        ->assertInertia(fn (Assert $p) => $p->where('importPlatform', null));
+
+    $this->actingAs($workspace->owner)->get($workspace->url().'/projects')
+        ->assertInertia(fn (Assert $page) => $page->reloadOnly('importSetup', fn (Assert $reload) => $reload
+            ->where('importSetup.machines', [
+                ['id' => $coolify->id, 'name' => 'old-box', 'platform' => 'coolify'],
+                ['id' => $helper->id, 'name' => 'worker-box', 'platform' => null],
+            ])));
+
+    $member = User::factory()->create();
+    $workspace->members()->attach($member, ['role' => 'member']);
+    $this->actingAs($member)->get($workspace->url().'/machines/'.$coolify->id)
+        ->assertInertia(fn (Assert $p) => $p->where('importPlatform', null));
+});

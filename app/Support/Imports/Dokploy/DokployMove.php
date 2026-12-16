@@ -21,6 +21,7 @@ use App\Support\Deploys\EnvFile;
 use App\Support\Deploys\HostControl;
 use App\Support\Images\ImageReference;
 use App\Support\Imports\Imports;
+use App\Support\Imports\Platform;
 use App\Support\Projects\Placement;
 use App\Support\Projects\ProjectActions;
 use App\Support\Projects\ProjectNetwork;
@@ -67,6 +68,9 @@ final class DokployMove
     /** @var array<string, array{host: string, port: int, default: int}> a database's Dokploy appName => where apps reach it here, moved or moving in this run */
     private array $moved = [];
 
+    /** The name of the platform the import was read from, in what it says. */
+    private string $platform = 'Dokploy';
+
     /** @var array<string, int> a database moving in this run, by key => the port it takes */
     private array $planned = [];
 
@@ -106,7 +110,8 @@ final class DokployMove
             throw new RuntimeException($reason);
         }
 
-        $rows = collect((new DokployPreview($snapshot, $import->workspace, $machine, Imports::own($import), Imports::pinned($import)))->build()['rows'])->keyBy('key');
+        $this->platform = Platform::name($import->platform);
+        $rows = collect((new DokployPreview($snapshot, $import->workspace, $machine, Imports::own($import), Imports::pinned($import), $this->platform))->build()['rows'])->keyBy('key');
         $items = $import->items()->with('job')->get()->keyBy('key');
         $this->ports($snapshot, $machine);
         // Where every database is, or will be, before any app's settings are made: an app can use a database in a
@@ -312,7 +317,7 @@ final class DokployMove
             throw $e;
         }
         $item->forceFill(['daemon_job_id' => $job->id])->save();
-        Activity::record($import->workspace, 'import.service', $service['name'], $machine, $user, ['as' => $name, 'project' => $target->name]);
+        Activity::record($import->workspace, 'import.service', $service['name'], $machine, $user, ['as' => $name, 'project' => $target->name, 'platform' => $import->platform]);
     }
 
     /**
@@ -399,7 +404,7 @@ final class DokployMove
         }
         // Its preview waits on these too: two copies on one data directory corrupt it, and a folder emptied on every
         // deploy, or another app's, loses or mixes its files.
-        if (($waits = DokployPreview::composeWaits(DokployPreview::composeData($service['composeFile'], $name))) !== []) {
+        if (($waits = DokployPreview::composeWaits(DokployPreview::composeData($service['composeFile'], $name), $this->platform)) !== []) {
             throw new RuntimeException($waits[0]);
         }
         $original = $compose;
@@ -637,8 +642,8 @@ final class DokployMove
                     }
                     $sent = $item->job?->command['job']['env'] ?? null;
                     if (! is_array($sent) || self::names(implode("\n", array_map('strval', $sent)), $database['appName'])) {
-                        $error = __(':database moved after this app, so its env still names Dokploy’s :old. Point it at :address and deploy the app again.', [
-                            'database' => $name, 'old' => $database['appName'], 'address' => "{$to['host']}:{$to['port']}",
+                        $error = __(':database moved after this app, so its env still names :platform’s :old. Point it at :address and deploy the app again.', [
+                            'database' => $name, 'old' => $database['appName'], 'address' => "{$to['host']}:{$to['port']}", 'platform' => $this->platform,
                         ]);
                     } elseif ($from !== null && $from !== $to['port']) {
                         $error = __(':database is on port :port now, after this app moved with :old in its env. Change it there and deploy the app again.', [
