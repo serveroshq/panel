@@ -13,6 +13,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\Yaml\Yaml;
 
 beforeEach(function () {
     app()->instance(HostResolver::class, new class extends HostResolver
@@ -133,7 +134,8 @@ function fakeCoolifyApi(string $base = 'https://coolify.example.com'): void
             '/databases/rd_cache/storages' => Http::response(['persistent_storages' => [], 'file_storages' => []]),
             '/services/svc_tools' => Http::response([
                 'uuid' => 'svc_tools', 'name' => 'shop-tools',
-                'docker_compose_raw' => $blind ? '' : "services:\n  board:\n    image: 'traefik/whoami:v1.10'\n    environment:\n      - 'GREETING=\${GREETING}'\n",
+                // As Coolify keeps a one-click service's file: its named volume isn't declared.
+                'docker_compose_raw' => $blind ? '' : "services:\n  board:\n    image: 'traefik/whoami:v1.10'\n    environment:\n      - 'GREETING=\${GREETING}'\n    volumes:\n      - 'board-data:/data'\n",
                 'applications' => [['name' => 'board', 'fqdn' => 'https://board.example.com']],
                 'server' => ['uuid' => 'srv_host'],
             ]),
@@ -246,7 +248,9 @@ test('moving a Coolify import deploys next to Coolify, with its env, and points 
             'SHOP_CURRENCY' => 'GBP',
         ])
         // A Compose variable Coolify never set is left out, so the file's own default applies.
-        ->and($deploys['shop-tools']['env'])->toBe(['GREETING' => 'hi']);
+        ->and($deploys['shop-tools']['env'])->toBe(['GREETING' => 'hi'])
+        // The volume Coolify adds only when it deploys is declared, or Compose won't run the file.
+        ->and(Yaml::parse($deploys['shop-tools']['files']['compose.yaml'])['volumes'])->toBe(['board-data' => []]);
 
     expect(ActivityLine::sentence(Activity::query()->where('action', 'import.service')->orderBy('id')->first()))
         ->toBe("{$workspace->owner->name} started moving shop-db from Coolify, as shop-db in Shop on coolify-box");

@@ -11,6 +11,8 @@ use App\Support\Integrations\PinnedAddress;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * Reads a Coolify install (v4) through its API with a token that can read
@@ -289,7 +291,7 @@ final class CoolifyApi
             'serverId' => $this->server($detail['server']['uuid'] ?? null),
             'sourceType' => 'raw',
             'composeType' => 'docker-compose',
-            'composeFile' => $file !== '' ? $file : null,
+            'composeFile' => $file !== '' ? self::declareVolumes($file) : null,
             'env' => $this->env('/services/'.rawurlencode($uuid).'/envs'),
             'domains' => $domains,
             'replicas' => 1,
@@ -545,6 +547,46 @@ final class CoolifyApi
         }
 
         return $domains;
+    }
+
+    /**
+     * The Compose file with every named volume its services use declared:
+     * Coolify keeps a one-click service's file without its top-level
+     * volumes and adds them when it deploys, and Compose won't run a file
+     * that uses a volume it doesn't declare. A file it can't read is kept
+     * as it is, for the move to say so.
+     */
+    private static function declareVolumes(string $file): string
+    {
+        try {
+            $compose = Yaml::parse($file);
+        } catch (ParseException) {
+            return $file;
+        }
+        if (! is_array($compose) || ! is_array($compose['services'] ?? null)) {
+            return $file;
+        }
+        $declared = is_array($compose['volumes'] ?? null) ? $compose['volumes'] : [];
+        $missing = [];
+        foreach ($compose['services'] as $service) {
+            foreach (is_array($service) && is_array($service['volumes'] ?? null) ? $service['volumes'] : [] as $volume) {
+                // name:/path, not ./folder:/path, /folder:/path, ${VAR}:/path or an anonymous /path.
+                $source = match (true) {
+                    is_string($volume) && str_contains($volume, ':') => explode(':', $volume, 2)[0],
+                    is_array($volume) && ($volume['type'] ?? 'volume') === 'volume' => $volume['source'] ?? null,
+                    default => null,
+                };
+                if (is_string($source) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]*$/', $source) === 1 && ! array_key_exists($source, $declared)) {
+                    $missing[$source] = [];
+                }
+            }
+        }
+        if ($missing === []) {
+            return $file;
+        }
+        $compose['volumes'] = $declared + $missing;
+
+        return Yaml::dump($compose, 10, 2);
     }
 
     /** The first port it says it listens on (Coolify's "3000,8080"). */
