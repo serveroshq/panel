@@ -27,8 +27,9 @@ beforeEach(function () {
 /**
  * Coolify's API for a Shop project, trimmed to the fields ServerOS reads: an
  * app from an image and one from a public repository on another server, a
- * Postgres and a Redis, a Compose service, and a KeyDB ServerOS can't run.
- * The token cl_blind has no read:sensitive, so secrets come back empty. The
+ * Postgres, a Redis running Valkey, a Compose service, and a KeyDB and a
+ * ClickHouse, which an environment doesn't list (only /databases does). The
+ * token cl_blind has no read:sensitive, so secrets come back empty. The
  * daemon gateway answers too, for moves.
  */
 function fakeCoolifyApi(string $base = 'https://coolify.example.com'): void
@@ -60,15 +61,42 @@ function fakeCoolifyApi(string $base = 'https://coolify.example.com'): void
                 ['uuid' => 'srv_eu', 'name' => 'eu-worker', 'ip' => '198.51.100.7', 'is_coolify_host' => false],
             ]),
             '/projects' => Http::response([['uuid' => 'prj_shop', 'name' => 'Shop']]),
-            '/projects/prj_shop' => Http::response(['uuid' => 'prj_shop', 'name' => 'Shop', 'environments' => [['uuid' => 'env_prod', 'name' => 'production']]]),
+            '/projects/prj_shop' => Http::response(['uuid' => 'prj_shop', 'name' => 'Shop', 'environments' => [['id' => 7, 'uuid' => 'env_prod', 'name' => 'production']]]),
             '/projects/prj_shop/env_prod' => Http::response([
                 'applications' => [['uuid' => 'app_web', 'name' => 'shop-web'], ['uuid' => 'app_node', 'name' => 'node-hello']],
                 'postgresqls' => [['uuid' => 'pg_shop', 'name' => 'shop-db']],
                 'redis' => [['uuid' => 'rd_cache', 'name' => 'shop-cache']],
                 'services' => [['uuid' => 'svc_tools', 'name' => 'shop-tools']],
-                'keydbs' => [['uuid' => 'kd_sessions', 'name' => 'sessions']],
                 'mysqls' => [], 'mariadbs' => [], 'mongodbs' => [],
             ]),
+            '/databases' => Http::response([
+                ['uuid' => 'pg_shop', 'name' => 'shop-db', 'database_type' => 'standalone-postgresql', 'environment_id' => 7],
+                ['uuid' => 'kd_sessions', 'name' => 'sessions', 'database_type' => 'standalone-keydb', 'environment_id' => 7],
+                ['uuid' => 'ch_events', 'name' => 'events', 'database_type' => 'standalone-clickhouse', 'environment_id' => 7],
+                ['uuid' => 'df_queue', 'name' => 'queue', 'database_type' => 'standalone-dragonfly', 'environment_id' => 7],
+                // Another team's environment, which this project doesn't have.
+                ['uuid' => 'df_other', 'name' => 'other', 'database_type' => 'standalone-dragonfly', 'environment_id' => 99],
+            ]),
+            '/databases/kd_sessions' => Http::response([
+                'uuid' => 'kd_sessions', 'name' => 'sessions', 'image' => 'eqalpha/keydb:latest', 'is_public' => false, 'database_type' => 'standalone-keydb',
+                'keydb_password' => $secret('kd-secret'), 'internal_db_url' => $secret('redis://:kd-secret@kd_sessions:6379/0'),
+                'destination' => ['server' => ['uuid' => 'srv_host']],
+            ]),
+            '/databases/kd_sessions/storages' => Http::response(['persistent_storages' => [], 'file_storages' => []]),
+            '/databases/ch_events' => Http::response([
+                'uuid' => 'ch_events', 'name' => 'events', 'image' => 'clickhouse/clickhouse-server:26.8', 'is_public' => false, 'database_type' => 'standalone-clickhouse',
+                'clickhouse_admin_user' => 'default', 'clickhouse_admin_password' => $secret('ch-secret'), 'clickhouse_db' => 'default',
+                'internal_db_url' => $secret('clickhouse://default:ch-secret@ch_events:9000/default'),
+                'destination' => ['server' => ['uuid' => 'srv_host']],
+            ]),
+            '/databases/ch_events/storages' => Http::response(['persistent_storages' => [], 'file_storages' => []]),
+            // Coolify runs Dragonfly from Dragonfly's own registry, without a tag.
+            '/databases/df_queue' => Http::response([
+                'uuid' => 'df_queue', 'name' => 'queue', 'image' => 'docker.dragonflydb.io/dragonflydb/dragonfly', 'is_public' => false, 'database_type' => 'standalone-dragonfly',
+                'dragonfly_password' => $secret('df-secret'), 'internal_db_url' => $secret('redis://:df-secret@df_queue:6379/0'),
+                'destination' => ['server' => ['uuid' => 'srv_host']],
+            ]),
+            '/databases/df_queue/storages' => Http::response(['persistent_storages' => [], 'file_storages' => []]),
             '/applications/app_web' => Http::response([
                 'uuid' => 'app_web', 'name' => 'shop-web', 'build_pack' => 'dockerimage',
                 'docker_registry_image_name' => 'traefik/whoami', 'docker_registry_image_tag' => 'v1.10',
@@ -98,7 +126,7 @@ function fakeCoolifyApi(string $base = 'https://coolify.example.com'): void
             ]),
             '/databases/pg_shop/storages' => Http::response(['persistent_storages' => [['name' => 'postgres-data-pg_shop', 'mount_path' => '/var/lib/postgresql/data', 'host_path' => null]], 'file_storages' => []]),
             '/databases/rd_cache' => Http::response([
-                'uuid' => 'rd_cache', 'name' => 'shop-cache', 'image' => 'redis:7.2', 'is_public' => false,
+                'uuid' => 'rd_cache', 'name' => 'shop-cache', 'image' => 'valkey/valkey:9-alpine', 'is_public' => false,
                 'internal_db_url' => $secret('redis://default:cache-pw@rd_cache:6379/0'),
                 'destination' => ['server' => ['uuid' => 'srv_host']],
             ]),
@@ -150,7 +178,7 @@ test('Coolify is read through its API, with what each app, database and service 
         ->label->toBe('https://coolify.example.com')
         ->version->toBe('4.7.6')
         ->credentials->toBeNull()
-        ->and($import->snapshot['warnings'])->toContain('sessions is a KeyDB database, which ServerOS can’t run yet, so it isn’t shown here.');
+        ->and($import->snapshot['warnings'])->toBe([]);
 
     Http::assertSent(fn ($request) => $request->url() === 'https://coolify.example.com/api/v1/applications/app_web/envs'
         && $request->header('Authorization') === ['Bearer cl_good']);
@@ -158,10 +186,15 @@ test('Coolify is read through its API, with what each app, database and service 
 
     $preview = Imports::preview($import);
     $rows = collect($preview['rows'])->keyBy('key');
-    expect($rows->keys()->sort()->values()->all())->toBe(['application:app_node', 'application:app_web', 'compose:svc_tools', 'postgres:pg_shop', 'redis:rd_cache'])
+    expect($rows->keys()->sort()->values()->all())->toBe(['application:app_node', 'application:app_web', 'clickhouse:ch_events', 'compose:svc_tools', 'dragonfly:df_queue', 'keydb:kd_sessions', 'postgres:pg_shop', 'valkey:rd_cache'])
         ->and($rows['application:app_web'])->toMatchArray(['state' => 'ready', 'target' => 'shop-web', 'domains' => ['shop.example.com']])
         ->and($rows['postgres:pg_shop'])->toMatchArray(['state' => 'ready', 'target' => 'shop-db'])
-        ->and($rows['redis:rd_cache'])->toMatchArray(['state' => 'ready', 'target' => 'shop-cache'])
+        // Coolify's Redis runs Valkey, so it moves as Valkey, on Coolify's tag.
+        ->and($rows['valkey:rd_cache'])->toMatchArray(['state' => 'ready', 'target' => 'shop-cache', 'type' => 'Valkey'])
+        ->and($rows['keydb:kd_sessions'])->toMatchArray(['state' => 'ready', 'target' => 'sessions', 'type' => 'KeyDB'])
+        ->and($rows['clickhouse:ch_events'])->toMatchArray(['state' => 'ready', 'target' => 'events', 'type' => 'ClickHouse'])
+        ->and($rows['dragonfly:df_queue'])->toMatchArray(['state' => 'ready', 'target' => 'queue', 'type' => 'Dragonfly'])
+        ->and(array_column($rows['clickhouse:ch_events']['notes'], 'text'))->toContain('It takes HTTP on port 8123 here. Apps that use its native port 9000 need pointing at it once it’s moved.')
         ->and($rows['compose:svc_tools'])->toMatchArray(['state' => 'ready', 'domains' => ['board.example.com']])
         // On another of Coolify's servers, it waits for that server to join.
         ->and($rows['application:app_node'])->toMatchArray(['state' => 'input', 'server' => 'eu-worker'])
@@ -194,9 +227,18 @@ test('moving a Coolify import deploys next to Coolify, with its env, and points 
         ->keyBy('service');
 
     // The app on Coolify's other server waits for it to join; the rest move, databases first, without domains.
-    expect($deploys->keys()->all())->toBe(['shop-db', 'shop-cache', 'shop-web', 'shop-tools'])
+    expect($deploys->keys()->all())->toBe(['shop-db', 'shop-cache', 'sessions', 'events', 'queue', 'shop-web', 'shop-tools'])
         ->and($deploys->every(fn (array $job) => ($job['domains'] ?? []) === []))->toBeTrue()
         ->and($deploys['shop-db']['env'])->toMatchArray(['POSTGRES_USER' => 'shop', 'POSTGRES_PASSWORD' => 'pg-secret', 'POSTGRES_DB' => 'shop'])
+        // Each runs ServerOS's own template, with Coolify's password and Coolify's tag of the image.
+        ->and($deploys['shop-cache']['env'])->toMatchArray(['VALKEY_PASSWORD' => 'cache-pw'])
+        ->and($deploys['shop-cache']['files']['compose.yaml'])->toContain('image: valkey/valkey:9-alpine')
+        ->and($deploys['sessions']['env'])->toMatchArray(['KEYDB_PASSWORD' => 'kd-secret'])
+        ->and($deploys['sessions']['files']['compose.yaml'])->toContain('image: eqalpha/keydb:latest')
+        ->and($deploys['events']['env'])->toMatchArray(['CLICKHOUSE_DB' => 'default', 'CLICKHOUSE_USER' => 'default', 'CLICKHOUSE_PASSWORD' => 'ch-secret'])
+        ->and($deploys['events']['files']['compose.yaml'])->toContain('image: clickhouse/clickhouse-server:26.8')
+        ->and($deploys['queue']['env'])->toMatchArray(['DRAGONFLY_PASSWORD' => 'df-secret'])
+        ->and($deploys['queue']['files']['compose.yaml'])->toContain('image: ghcr.io/dragonflydb/dragonfly:latest')
         ->and($deploys['shop-web']['build']['image'])->toBe('traefik/whoami:v1.10')
         ->and($deploys['shop-web']['volumes'])->toBe([['name' => 'data', 'path' => '/data']])
         ->and($deploys['shop-web']['env'])->toMatchArray([

@@ -20,7 +20,7 @@ namespace App\Support\Imports\Dokploy;
  */
 final class DokploySnapshot
 {
-    public const KINDS = ['application', 'compose', 'postgres', 'mysql', 'mariadb', 'mongo', 'redis', 'libsql'];
+    public const KINDS = ['application', 'compose', 'postgres', 'mysql', 'mariadb', 'mongo', 'redis', 'valkey', 'keydb', 'dragonfly', 'clickhouse', 'libsql'];
 
     /** The most services one import reads. */
     public const MAX_SERVICES = 300;

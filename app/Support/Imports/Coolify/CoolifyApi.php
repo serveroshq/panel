@@ -3,6 +3,7 @@
 namespace App\Support\Imports\Coolify;
 
 use App\Support\Deploys\EnvFile;
+use App\Support\Images\ImageReference;
 use App\Support\Imports\Dokploy\DokploySnapshot;
 use App\Support\Imports\ImportFailed;
 use App\Support\Integrations\IntegrationFailed;
@@ -21,8 +22,9 @@ use Illuminate\Support\Facades\Http;
  *   when its build pack is Docker Compose;
  * - a service (one-click, or a Compose file pasted in): a Compose app from
  *   the file Coolify keeps, with its env (SERVICE_URL_*, SERVICE_PASSWORD_*);
- * - a database (PostgreSQL, MySQL, MariaDB, MongoDB, Redis): a database with
- *   its credentials. KeyDB, Dragonfly and ClickHouse aren't read.
+ * - a database (PostgreSQL, MySQL, MariaDB, MongoDB, Redis or Valkey, KeyDB,
+ *   Dragonfly, ClickHouse): a database with its credentials. An environment
+ *   lists the first five; the rest come from the list of every database.
  *
  * Each keeps Coolify's uuid as its appName: it's the database's host on
  * Coolify's network (what apps' env names), and its container's name.
@@ -39,14 +41,14 @@ final class CoolifyApi
     /** Coolify's lists of databases in an environment, and the snapshot kind each is. */
     private const DATABASES = ['postgresqls' => 'postgres', 'mysqls' => 'mysql', 'mariadbs' => 'mariadb', 'mongodbs' => 'mongo', 'redis' => 'redis'];
 
-    /** Databases Coolify runs that ServerOS has no template for, by the list they come in. */
-    private const UNSUPPORTED = ['keydbs' => 'KeyDB', 'dragonflies' => 'Dragonfly', 'clickhouses' => 'ClickHouse'];
+    /** Databases an environment doesn't list, by their type in the list of every database, and the snapshot kind each is. */
+    private const OTHER_DATABASES = ['standalone-keydb' => 'keydb', 'standalone-dragonfly' => 'dragonfly', 'standalone-clickhouse' => 'clickhouse'];
+
+    /** @var array<int, list<array<string, mixed>>>|null those databases, by the id of their environment, once asked for */
+    private ?array $others = null;
 
     /** @var array<string, array{serverId: string, name: string, ipAddress: string|null}> Coolify's other servers, by uuid; its own host isn't one */
     private array $servers = [];
-
-    /** @var list<string> */
-    private array $warnings = [];
 
     public function __construct(private readonly string $url, private readonly string $token) {}
 
@@ -93,7 +95,8 @@ final class CoolifyApi
                 if (! is_array($resources)) {
                     continue;
                 }
-                foreach ($this->rows($resources) as $row) {
+                $others = is_int($environment['id'] ?? null) ? ($this->others()[$environment['id']] ?? []) : [];
+                foreach ($this->rows($resources, $others) as $row) {
                     if ($count >= DokploySnapshot::MAX_SERVICES) {
                         $skipped++;
 
@@ -111,16 +114,17 @@ final class CoolifyApi
             ];
         }
 
-        return DokploySnapshot::make($trees, array_values($this->servers), $version, [...$this->warnings, ...DokploySnapshot::capped($skipped)]);
+        return DokploySnapshot::make($trees, array_values($this->servers), $version, DokploySnapshot::capped($skipped));
     }
 
     /**
      * An environment's resources, as the rows DokploySnapshot reads.
      *
      * @param  array<string, mixed>  $resources
+     * @param  list<array<string, mixed>>  $others  its databases the environment doesn't list
      * @return list<array<string, mixed>>
      */
-    private function rows(array $resources): array
+    private function rows(array $resources, array $others): array
     {
         $rows = [];
         foreach ((array) ($resources['applications'] ?? []) as $app) {
@@ -133,22 +137,55 @@ final class CoolifyApi
                 $rows[] = $this->service($service);
             }
         }
+        $seen = [];
         foreach (self::DATABASES as $list => $kind) {
             foreach ((array) ($resources[$list] ?? []) as $database) {
                 if (is_array($database) && is_string($database['uuid'] ?? null)) {
                     $rows[] = $this->database($kind, $database);
+                    $seen[$database['uuid']] = true;
                 }
             }
         }
-        foreach (self::UNSUPPORTED as $list => $engine) {
-            foreach ((array) ($resources[$list] ?? []) as $database) {
-                if (is_array($database)) {
-                    $this->warnings[] = self::t(':name is a :engine database, which ServerOS can’t run yet, so it isn’t shown here.', ['name' => (string) ($database['name'] ?? $engine), 'engine' => $engine]);
-                }
+        foreach ($others as $database) {
+            $kind = self::OTHER_DATABASES[$database['database_type'] ?? null] ?? null;
+            if ($kind !== null && is_string($database['uuid'] ?? null) && ! isset($seen[$database['uuid']])) {
+                $rows[] = $this->database($kind, $database);
             }
         }
 
         return $rows;
+    }
+
+    /**
+     * The workspace's KeyDB, Dragonfly and ClickHouse databases, by the id
+     * of their environment: Coolify lists them only with every database.
+     * A Coolify without that call has none to add.
+     *
+     * @return array<int, list<array<string, mixed>>>
+     *
+     * @throws ImportFailed
+     */
+    private function others(): array
+    {
+        if ($this->others !== null) {
+            return $this->others;
+        }
+        try {
+            $all = $this->list('/databases');
+        } catch (ImportFailed $e) {
+            if ($e->field === 'api_key') {
+                throw $e;
+            }
+            $all = [];
+        }
+        $this->others = [];
+        foreach ($all as $database) {
+            if (isset(self::OTHER_DATABASES[$database['database_type'] ?? null]) && is_int($database['environment_id'] ?? null)) {
+                $this->others[$database['environment_id']][] = $database;
+            }
+        }
+
+        return $this->others;
     }
 
     /**
@@ -273,6 +310,10 @@ final class CoolifyApi
             throw self::hidden();
         }
         $s = fn (string $key): ?string => is_string($d[$key] ?? null) && $d[$key] !== '' ? $d[$key] : null;
+        // Coolify's Redis runs Valkey unless it was set to Redis's own image: it moves as the Valkey it is.
+        if ($kind === 'redis' && ($image = ImageReference::parse((string) $s('image'))) !== null && $image->repository === 'valkey/valkey') {
+            $kind = 'valkey';
+        }
         // What apps reach it at, and its logins, as Coolify lays each engine's out.
         $credentials = match ($kind) {
             'postgres' => ['databaseName' => $s('postgres_db'), 'databaseUser' => $s('postgres_user'), 'databasePassword' => $s('postgres_password')],
@@ -280,7 +321,10 @@ final class CoolifyApi
             'mariadb' => ['databaseName' => $s('mariadb_database'), 'databaseUser' => $s('mariadb_user'), 'databasePassword' => $s('mariadb_password'), 'databaseRootPassword' => $s('mariadb_root_password')],
             'mongo' => ['databaseName' => $s('mongo_initdb_database'), 'databaseUser' => $s('mongo_initdb_root_username'), 'databasePassword' => $s('mongo_initdb_root_password')],
             // Coolify leaves a Redis password out of its own field but keeps it in the database's address.
-            'redis' => ['databasePassword' => $s('redis_password') ?? self::password($s('internal_db_url'))],
+            'redis', 'valkey' => ['databasePassword' => $s('redis_password') ?? self::password($s('internal_db_url'))],
+            'keydb' => ['databasePassword' => $s('keydb_password') ?? self::password($s('internal_db_url'))],
+            'dragonfly' => ['databasePassword' => $s('dragonfly_password') ?? self::password($s('internal_db_url'))],
+            'clickhouse' => ['databaseName' => $s('clickhouse_db'), 'databaseUser' => $s('clickhouse_admin_user'), 'databasePassword' => $s('clickhouse_admin_password')],
             default => [],
         };
 

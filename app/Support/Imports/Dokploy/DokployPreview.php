@@ -30,7 +30,7 @@ final class DokployPreview
 
     public const SKIP = 'skip';
 
-    private const DATABASES = ['postgres' => 'PostgreSQL', 'mysql' => 'MySQL', 'mariadb' => 'MariaDB', 'mongo' => 'MongoDB', 'redis' => 'Redis', 'libsql' => 'LibSQL'];
+    public const DATABASES = ['postgres' => 'PostgreSQL', 'mysql' => 'MySQL', 'mariadb' => 'MariaDB', 'mongo' => 'MongoDB', 'redis' => 'Redis', 'valkey' => 'Valkey', 'keydb' => 'KeyDB', 'dragonfly' => 'Dragonfly', 'clickhouse' => 'ClickHouse', 'libsql' => 'LibSQL'];
 
     /** Where the daemon keeps each app's folder: a Compose app runs from compose/ in it. */
     private const APPS = '/var/lib/serveros/apps';
@@ -187,6 +187,10 @@ final class DokployPreview
         }
         if ($kind === 'libsql') {
             $notes[] = ['tone' => 'warn', 'text' => $this->t('Runs from its image, since ServerOS has no LibSQL template.')];
+        }
+        // ServerOS's ClickHouse publishes its HTTP port; Coolify's address for it is the native one.
+        if ($kind === 'clickhouse') {
+            $notes[] = ['tone' => 'warn', 'text' => $this->t('It takes HTTP on port 8123 here. Apps that use its native port 9000 need pointing at it once it’s moved.')];
         }
         if ($service['replicas'] > 1) {
             $notes[] = ['tone' => 'warn', 'text' => $this->t('Runs as one container instead of :count replicas.', ['count' => (string) $service['replicas']])];

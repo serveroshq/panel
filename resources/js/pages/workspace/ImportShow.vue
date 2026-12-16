@@ -79,7 +79,17 @@ const moving = computed(
         ),
 );
 // Databases that have moved, whose data Copy data copies.
-const DATABASE_KINDS = ['postgres', 'mysql', 'mariadb', 'mongo', 'redis'];
+const DATABASE_KINDS = [
+    'postgres',
+    'mysql',
+    'mariadb',
+    'mongo',
+    'redis',
+    'valkey',
+    'keydb',
+    'dragonfly',
+    'clickhouse',
+];
 const movedDatabases = computed(
     () =>
         (props.preview?.rows ?? []).filter(

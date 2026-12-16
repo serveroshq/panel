@@ -53,13 +53,22 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class DokployMove
 {
-    /** Dokploy's databases, as ServerOS's templates, the node kind they make, and the official image the template runs. */
+    /**
+     * The databases an import moves, as ServerOS's templates, the node kind
+     * they make, and the image the template runs (on Docker Hub, unless it
+     * says which registries hand it out).
+     */
     public const DATABASES = [
         'postgres' => ['template' => 'postgres', 'kind' => 'database', 'image' => 'library/postgres'],
         'mysql' => ['template' => 'mysql', 'kind' => 'database', 'image' => 'library/mysql'],
         'mariadb' => ['template' => 'mariadb', 'kind' => 'database', 'image' => 'library/mariadb'],
         'mongo' => ['template' => 'mongodb', 'kind' => 'database', 'image' => 'library/mongo'],
         'redis' => ['template' => 'redis', 'kind' => 'cache', 'image' => 'library/redis'],
+        'valkey' => ['template' => 'valkey', 'kind' => 'cache', 'image' => 'valkey/valkey'],
+        'keydb' => ['template' => 'keydb', 'kind' => 'cache', 'image' => 'eqalpha/keydb'],
+        // Dragonfly's own registry hands out the image GitHub's does, which the template runs.
+        'dragonfly' => ['template' => 'dragonfly', 'kind' => 'cache', 'image' => 'dragonflydb/dragonfly', 'registries' => ['ghcr.io', 'docker.dragonflydb.io']],
+        'clickhouse' => ['template' => 'clickhouse', 'kind' => 'database', 'image' => 'clickhouse/clickhouse-server'],
     ];
 
     /** Builders that become Railpack here; Dockerfile stays itself. */
@@ -695,10 +704,11 @@ final class DokployMove
      */
     public static function officialTag(array $service): ?string
     {
-        $official = self::DATABASES[$service['kind']]['image'] ?? null;
+        $database = self::DATABASES[$service['kind']] ?? null;
         $image = $service['image'] === null ? null : ImageReference::parse($service['image']);
 
-        return $official !== null && $image !== null && $image->registry === ContainerRegistry::DOCKER_HUB && $image->repository === $official ? $image->tag : null;
+        return $database !== null && $image !== null && $image->repository === $database['image']
+            && in_array($image->registry, $database['registries'] ?? [ContainerRegistry::DOCKER_HUB], true) ? $image->tag : null;
     }
 
     /**
@@ -728,6 +738,10 @@ final class DokployMove
             'mariadb' => ['MARIADB_DATABASE' => $d['name'] ?? null, 'MARIADB_USER' => $d['user'] ?? null, 'MARIADB_PASSWORD' => $d['password'] ?? null, 'MARIADB_ROOT_PASSWORD' => $d['rootPassword'] ?? null],
             'mongo' => ['MONGO_USER' => $d['user'] ?? null, 'MONGO_PASSWORD' => $d['password'] ?? null],
             'redis' => ['REDIS_PASSWORD' => $d['password'] ?? null],
+            'valkey' => ['VALKEY_PASSWORD' => $d['password'] ?? null],
+            'keydb' => ['KEYDB_PASSWORD' => $d['password'] ?? null],
+            'dragonfly' => ['DRAGONFLY_PASSWORD' => $d['password'] ?? null],
+            'clickhouse' => ['CLICKHOUSE_DB' => $d['name'] ?? null, 'CLICKHOUSE_USER' => $d['user'] ?? null, 'CLICKHOUSE_PASSWORD' => $d['password'] ?? null],
             default => [],
         }, fn ($v) => is_string($v) && $v !== '');
     }

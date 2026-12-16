@@ -110,7 +110,10 @@ final class DokployData
             }
             $item->refresh();
             if (! in_array($kind, self::ENGINES, true)) {
-                $item->forceFill(['data_state' => 'skipped', 'data_note' => __('Redis starts empty: it’s a cache. Copy it yourself if it holds more.')])->save();
+                $engine = DokployPreview::DATABASES[$kind];
+                $item->forceFill(['data_state' => 'skipped', 'data_note' => DokployMove::DATABASES[$kind]['kind'] === 'cache'
+                    ? __(':engine starts empty: it’s a cache. Copy it yourself if it holds more.', ['engine' => $engine])
+                    : __(':engine starts empty: ServerOS doesn’t copy its data yet. Copy it yourself.', ['engine' => $engine])])->save();
 
                 continue;
             }
