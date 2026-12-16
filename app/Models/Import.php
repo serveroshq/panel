@@ -33,6 +33,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Snapshot|null $snapshot
  * @property CarbonImmutable|null $read_at
  * @property CarbonImmutable|null $moved_at when moving its services last started
+ * @property string|null $switch_state its domains: preparing, adopting, checking, switching, settling, switched, failed, reverting or reverted
+ * @property string|null $switch_job_id the job switching them (or adopting Dokploy's Traefik first)
+ * @property string|null $switch_note what the switch said: each domain, or why it stopped
+ * @property CarbonImmutable|null $switched_at
+ * @property bool $switch_adopted whether a switch adopted Dokploy's Traefik, to let it go again once nothing is switched
+ * @property string|null $handoff_state ports 80 and 443: checking, freeing, routing, verifying, handed, failed, restoring, awaiting (its machine, to restore) or restored
+ * @property string|null $handoff_job_id the job handing them over (or back)
+ * @property string|null $handoff_attempt changes each time a request takes the handoff on, so a stalled one knows it's no longer its own
+ * @property string|null $handoff_note what the handoff said, or why it stopped
+ * @property array{restart?: string, dashboard?: list<string>, restores?: int, settled?: bool, adopt?: string|null}|null $handoff_facts what the handoff noted when it began: how Dokploy's Traefik restarts, and Dokploy's own page's domains; then how often the watchdog tried a hand back again, and whether the last try said something serves the ports; and the take-over of Traefik it sent to ask it, until that's over (one that took is held as switch_adopted)
+ * @property CarbonImmutable|null $handed_at when Dokploy's Traefik stopped for ServerOS's proxy, until it has the ports back
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Workspace $workspace
@@ -61,6 +72,10 @@ class Import extends Model
             'snapshot' => 'encrypted:array',
             'read_at' => 'datetime',
             'moved_at' => 'datetime',
+            'switched_at' => 'datetime',
+            'switch_adopted' => 'boolean',
+            'handed_at' => 'datetime',
+            'handoff_facts' => 'array',
         ];
     }
 

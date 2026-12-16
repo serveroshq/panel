@@ -9,7 +9,10 @@ use App\Mcp\Tool;
 use App\Mcp\ToolError;
 use App\Models\BackupDestination;
 use App\Models\Machine;
+use App\Support\Imports\Dokploy\DokployHandoff;
+use App\Support\Imports\Dokploy\DokploySwitch;
 use App\Support\Machines\MachineMoves;
+use Illuminate\Support\Facades\DB;
 
 final class RemoveMachine extends Tool
 {
@@ -26,7 +29,7 @@ final class RemoveMachine extends Tool
     public function description(): string
     {
         return 'Removes a machine from ServerOS, with its deploy and job history, service groups, status page, backup records and logs. If it receives other machines’ backups (an SFTP backup destination), that destination goes too and those machines stop backing up until given another. Its monitors stay, no longer tied to it. '
-            .'Nothing on the machine is touched: its services keep running, but ServerOS stops watching, alerting on and backing it up, and the daemon there is no longer accepted (to bring the machine back, connect it again with add_machine; to clean up the machine, run “serverosd disconnect” on it). Can’t be undone: ask the person first, then pass confirm set to the machine’s name exactly. With confirm empty ("") it changes nothing and says what would go with it, to tell the person.';
+            .'Nothing on the machine is touched: its services keep running, but ServerOS stops watching, alerting on and backing it up, and the daemon there is no longer accepted (to bring the machine back, connect it again with add_machine; to clean up the machine, run “serverosd disconnect” on it). It isn’t removed while an import’s domains are switched to it, or a switch back there hasn’t finished (switch_import_domains). Can’t be undone: ask the person first, then pass confirm set to the machine’s name exactly. With confirm empty ("") it changes nothing and says what would go with it, to tell the person.';
     }
 
     public function inputSchema(): array
@@ -67,12 +70,21 @@ final class RemoveMachine extends Tool
         $warning = 'This can’t be undone.'.($destinations->isEmpty() ? '' : ' It also removes the backup destination '
             .$destinations->map(fn (BackupDestination $d) => "“{$d->name}”")->implode(', ').' it receives backups for'
             .($senders->isEmpty() ? '.' : ', so '.$senders->pluck('name')->implode(', ').' will stop backing up until given another.'));
+        if (($why = DokployHandoff::keepsMachine($machine)) !== null) {
+            throw new ToolError($why);
+        }
         ServerWork::confirm($data, $machine->name, 'machine', $warning);
 
         $name = $machine->name;
         $id = $machine->id;
-        $context->record('machine.remove', $name);
-        $machine->delete();
+        // An import that switched domains to it has to take its routes out of Traefik first, and it'd lose the machine.
+        DB::transaction(function () use ($context, $machine, $name) {
+            if (($held = DokploySwitch::holdsMachine($machine)) !== null) {
+                throw new ToolError($held);
+            }
+            $context->record('machine.remove', $name);
+            $machine->delete();
+        });
 
         return [
             'removed' => ['id' => $id, 'name' => $name],

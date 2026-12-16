@@ -24,6 +24,8 @@ use App\Support\Deploys\HostControl;
 use App\Support\Deploys\SettingNames;
 use App\Support\GitHub\GitHubApp;
 use App\Support\Imports\Dokploy\DokployData;
+use App\Support\Imports\Dokploy\DokployHandoff;
+use App\Support\Imports\Dokploy\DokploySwitch;
 use App\Support\Integrations\GitLab\GitLabRepositories;
 use App\Support\Integrations\OpenBao\SecretReferences;
 use App\Support\Integrations\OpenBao\SecretRotation;
@@ -44,6 +46,12 @@ class DaemonJobQueue
 
     /** @var list<callable(): void>|null jobs recorded in afterCommit(), sent once it commits */
     private static ?array $deferred = null;
+
+    /** Set only while deployHandoffStep sends one of a Dokploy handoff's steps. */
+    private bool $handoffStep = false;
+
+    /** Set only while deployHandoffStep sends a hand back's restore, which needs no plan: it's the way back. */
+    private bool $handingBack = false;
 
     public function __construct(private readonly DaemonGatewayClient $gateway) {}
 
@@ -114,11 +122,24 @@ class DaemonJobQueue
         return null;
     }
 
-    /** @param  array<string, mixed>  $job */
-    public static function needsPlan(Machine $machine, string $kind, array $job = []): ?string
+    /**
+     * @param  array<string, mixed>  $job
+     * @param  string|null  $trigger  what started it (daemon_jobs.trigger)
+     */
+    public static function needsPlan(Machine $machine, string $kind, array $job = [], ?string $trigger = null): ?string
     {
         // A package's own machine is paid for by the package (agent time on ServerOS's machines).
         if (! in_array($kind, self::NEEDS_PLAN, true) || $machine->hosted_by !== null || $machine->workspace->isActive()) {
+            return null;
+        }
+        // Switching an import's domains back to Dokploy (ServerOS's routes out of its Traefik, the apps off its
+        // network) is clean-up too, and the way back: only DokploySwitch marks its jobs so.
+        if (in_array($trigger, [DokploySwitch::BACK, DokploySwitch::BACK_ANYWAY], true)) {
+            return null;
+        }
+        // So is handing a Dokploy import's ports back: the apps a hand back puts back on Dokploy's network, or takes
+        // the handoff's domains off. Its restore goes through deployHandoffStep. Only DokployHandoff marks them so.
+        if ($trigger === DokployHandoff::BACK) {
             return null;
         }
         // Fewer of an app's copies for another machine (stopping them, or
@@ -144,6 +165,7 @@ class DaemonJobQueue
      */
     public function deploy(Machine $machine, User $user, array $job, bool $hold = false, ?string $trigger = null, bool $noCache = false, array $meta = [], ?bool $snapshot = null): DaemonJob
     {
+        self::refuseHandoffStep($machine, (string) ($job['service'] ?? ''), $this->handoffStep);
         $job = SentryReleases::withRelease($machine, AppScaling::forJob($machine, AppLimits::forJob($machine, $job)));
         // Building from scratch is for the one deploy that asks for it: the
         // next deploy copies this spec, so it's never left in.
@@ -153,7 +175,7 @@ class DaemonJobQueue
         if ($noCache) {
             $job['build'] = [...(is_array($job['build'] ?? null) ? $job['build'] : ['method' => 'dockerfile']), 'no_cache' => true];
         }
-        // A caller whose service holds no data (copies for another machine) says so; others follow the app's setting.
+        // A caller whose service holds no data (copies for another machine, a one-off step) says so; others follow the app's setting.
         $job['snapshot_before'] = $snapshot ?? $machine->snapshotsBeforeDeploy((string) $job['service']);
         $database = $job['snapshot_before'] ? AppDatabase::for($machine, (string) $job['service'], (array) ($job['env'] ?? [])) : null;
         $job['snapshot_also'] = $database === null ? [] : [$database['key']];
@@ -163,6 +185,36 @@ class DaemonJobQueue
         event(new DeployQueued($machine, $record, (array) ($job['domains'] ?? [])));
 
         return $record;
+    }
+
+    /**
+     * Deploys one of a Dokploy handoff's one-off steps: the only way one goes
+     * out. The handoff checks Traefik first and follows each step; sent any
+     * other way (a rollback to the stop, say), it could stop Traefik with
+     * nothing taking its place. It holds no data, so nothing is snapshot.
+     *
+     * @param  array<string, mixed>  $job
+     *
+     * @throws RuntimeException
+     */
+    public function deployHandoffStep(Machine $machine, User $user, array $job, bool $back = false): DaemonJob
+    {
+        $this->handoffStep = true;
+        $this->handingBack = $back;
+        try {
+            return $this->deploy($machine, $user, $job, trigger: DokployHandoff::STEP_TRIGGER, snapshot: false);
+        } finally {
+            $this->handoffStep = false;
+            $this->handingBack = false;
+        }
+    }
+
+    /** @throws RuntimeException */
+    private static function refuseHandoffStep(Machine $machine, ?string $service, bool $sentByHandoff): void
+    {
+        if (! $sentByHandoff && DokployHandoff::isStep($machine, $service)) {
+            throw new RuntimeException('This step belongs to a Dokploy import’s handoff. Use Hand over ports or Hand back on the import instead.');
+        }
     }
 
     /**
@@ -176,7 +228,7 @@ class DaemonJobQueue
         }
         $record->forceFill(['held' => false, 'phase' => null, 'log' => [...($record->log ?? []), 'The deploy before it finished: starting now.']])->save();
 
-        $reason = self::needsPlan($record->machine, $record->kind)
+        $reason = self::needsPlan($record->machine, $record->kind, trigger: $record->trigger)
             ?? ($record->kind === 'deploy' ? MachineMoves::deployRefusal($record->machine, $record->service) : null);
         if ($reason !== null) {
             $record->forceFill(['state' => 'refused', 'error' => ['phase' => 'queue', 'message' => $reason], 'finished_at' => now()])->save();
@@ -208,7 +260,7 @@ class DaemonJobQueue
      */
     public function queue(Machine $machine, User $user, string $kind, array $job, ?string $service, int $timeoutSecs = 300, ?array $then = null, array $meta = [], bool $hold = false, ?string $trigger = null, bool $audit = true, array $secretEnv = []): DaemonJob
     {
-        if (($reason = self::needsPlan($machine, $kind, $job)) !== null) {
+        if (! $this->handingBack && ($reason = self::needsPlan($machine, $kind, $job, $trigger)) !== null) {
             throw new RuntimeException($reason);
         }
         // Copies of another machine's app change only with that app.
@@ -224,6 +276,10 @@ class DaemonJobQueue
         // Nor are its copies changed while a move switches it over, on either machine.
         if ($kind === 'scale' && ($reason = MachineMoves::scalingRefusal($machine, $service)) !== null) {
             throw new RuntimeException($reason);
+        }
+        // Every deploy comes through here, whichever way it was sent.
+        if ($kind === 'deploy') {
+            self::refuseHandoffStep($machine, $service, $this->handoffStep);
         }
         if ($hold && $secretEnv !== []) {
             throw new RuntimeException('A job with secrets is sent straight away, never held.');
@@ -452,7 +508,10 @@ class DaemonJobQueue
     public function retry(DaemonJob $job, User $user): DaemonJob
     {
         $command = $job->command ?? throw new RuntimeException('This deploy can’t be retried.');
-        if (($reason = self::needsPlan($job->machine, $job->kind, (array) ($command['job'] ?? []))) !== null
+        // A handoff's one-off step only runs as part of the handoff, which checks Traefik first. Here, so a workflow's redeploy
+        // and any other caller are refused too.
+        self::refuseHandoffStep($job->machine, $job->service, false);
+        if (($reason = self::needsPlan($job->machine, $job->kind, (array) ($command['job'] ?? []), $job->trigger)) !== null
             || ($reason = AppNodes::copyRefusal($job->machine, $job->kind, (array) ($command['job'] ?? []), $job->service)) !== null) {
             throw new RuntimeException($reason);
         }
@@ -1106,8 +1165,11 @@ class DaemonJobQueue
         $read = null;
         $unconfirmed = false;
         try {
-            // Asked of every deploy however it's sent (queued, retried, or released after waiting), so none gives a domain to an app whose database is copying.
-            if (($refused = DokployData::refusal($machine, $record->kind, is_array($command['job'] ?? null) ? $command['job'] : [])) !== null) {
+            // Asked of every job however it's sent (queued, retried, or released after waiting), so none can take a switched app
+            // away from its domains, nor a handed-over app off ServerOS's proxy, nor give a domain to an app whose database is copying.
+            $job = is_array($command['job'] ?? null) ? $command['job'] : [];
+            if (($refused = DokploySwitch::refusal($machine, $record->kind, $job, $record->id) ?? DokployHandoff::refusal($machine, $record->kind, $job)
+                ?? DokployData::refusal($machine, $record->kind, $job)) !== null) {
                 throw new RuntimeException($refused);
             }
             $command = $this->withRegistryLogins($machine, $this->withRepoToken($machine, self::withMaps($command)));
