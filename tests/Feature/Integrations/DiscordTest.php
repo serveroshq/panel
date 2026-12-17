@@ -136,6 +136,7 @@ test('the account page lists the server’s channels, and the picked ones must b
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
         ->assertInertia(fn (Assert $p) => $p->component('workspace/IntegrationShow')
             ->loadDeferredProps(fn (Assert $p) => $p
+                ->where('account.kind', 'discord')
                 ->where('account.channels', [['id' => FakeDiscord::ALERTS, 'name' => 'alerts'], ['id' => FakeDiscord::DEPLOYS, 'name' => 'deploys']])
                 ->where('account.alerts', null)
                 ->where('account.commands', true)));

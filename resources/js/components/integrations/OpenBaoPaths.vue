@@ -2,6 +2,7 @@
 import { useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
+import DashTray from '@/components/dash/DashTray.vue';
 import {
     Dialog,
     DialogContent,
@@ -65,26 +66,21 @@ const error = computed(
 </script>
 
 <template>
-    <section
-        class="flex flex-col gap-2 border-t-[0.5px] border-edge-tabs pt-[18px]"
-        :aria-label="$t('Allowed paths')"
-    >
-        <div class="flex items-center gap-2">
-            <h2
-                class="flex-1 text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
-            >
-                {{ $t('Allowed paths') }}
-            </h2>
+    <DashTray icon="key-fill" :title="$t('Allowed paths')">
+        <template #actions>
             <DashButton size="sm" :label="$t('Edit')" @click="editing = true" />
-        </div>
-        <p v-if="paths.length === 0" class="text-[12px]/4 text-fg-muted">
+        </template>
+        <p
+            v-if="paths.length === 0"
+            class="px-3.5 py-3 text-[13px]/5 text-fg-muted"
+        >
             {{
                 $t(
                     'Any path its sign-in can read. Anyone who can deploy can point a setting at any of those secrets.',
                 )
             }}
         </p>
-        <ul v-else class="flex flex-col gap-1">
+        <ul v-else class="flex flex-col gap-1 px-3.5 py-3">
             <li
                 v-for="path in paths"
                 :key="path"
@@ -106,7 +102,7 @@ const error = computed(
                 >
             </li>
         </ul>
-    </section>
+    </DashTray>
 
     <Dialog v-model:open="editing">
         <DialogContent

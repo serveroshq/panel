@@ -129,6 +129,7 @@ final class DiscordChat extends ThreadedChat
         }
 
         return [
+            'kind' => 'discord',
             'channels' => $channels,
             'error' => $error,
             'alerts' => $integration->setting('alerts'),
