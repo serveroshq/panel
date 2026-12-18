@@ -43,10 +43,8 @@ import type { BackupStorageAccount } from '@/components/integrations/storage';
 import { STORAGE_PROVIDERS } from '@/components/integrations/storage';
 import { isAiAccount } from '@/components/integrations/ai';
 import ChatAccount from '@/components/integrations/ChatAccount.vue';
-import type {
-    SlackAccount,
-    TeamsAccount,
-} from '@/components/integrations/chat';
+import { isChatAccount } from '@/components/integrations/chat';
+import type { ChatAccountProps } from '@/components/integrations/chat';
 import ImportServerDialog from '@/components/integrations/ImportServerDialog.vue';
 import IntegrationLogo from '@/components/integrations/IntegrationLogo.vue';
 import type {
@@ -131,6 +129,29 @@ const integrationsUrl = computed(
     () => onWorkspace(workspaceRoutes.integrations(props.workspace.slug)).url,
 );
 const failing = computed(() => props.integration.status === 'failing');
+const accountRows = computed(() => [
+    { label: trans('Provider'), value: props.integration.providerName },
+    ...props.integration.facts.map((fact) => ({
+        label: fact.label,
+        value: fact.value.trim() === '' ? '–' : fact.value,
+    })),
+    {
+        label: trans('Last checked'),
+        value: props.integration.lastCheckedAt
+            ? timeAgo(props.integration.lastCheckedAt)
+            : '–',
+    },
+    {
+        label: trans('Connected'),
+        value: props.integration.createdBy
+            ? trans(':when by :name', {
+                  when: timeAgo(props.integration.createdAt),
+                  name: props.integration.createdBy,
+              })
+            : timeAgo(props.integration.createdAt),
+    },
+    { label: trans('Token'), value: trans('Encrypted') },
+]);
 const plainHttp = computed(
     () => !!props.openBaoPaths && props.integration.attention,
 );
@@ -297,10 +318,6 @@ onMounted(() => {
 });
 onBeforeUnmount(() => clearTimeout(opsTimer));
 
-const sectionTitle =
-    'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
-const rowLabel =
-    'min-w-0 flex-1 text-[13px]/5 tracking-[-0.005em] text-fg-muted';
 const fieldClass =
     'h-8 w-full rounded-[7px] border-[0.5px] border-edge-field bg-surface-field px-2.5 text-[13px]/5 text-fg-primary shadow-field outline-none placeholder:text-fg-faint focus:border-[rgba(51,97,255,0.7)]';
 </script>
@@ -332,8 +349,8 @@ const fieldClass =
         </template>
     </DashHeader>
 
-    <div class="flex min-h-full flex-col">
-        <div class="flex flex-wrap items-center gap-3 px-6 pt-5 pb-4">
+    <div class="flex w-full min-w-0 flex-col gap-4 px-6 pt-6 pb-12 max-sm:px-4">
+        <div class="flex flex-wrap items-center gap-3">
             <IntegrationLogo :logo="integration.logo" small />
             <h1
                 class="min-w-0 truncate text-[20px]/7 font-medium tracking-[-0.02em] text-fg-primary"
@@ -352,541 +369,458 @@ const fieldClass =
             />
             <span class="grow" />
             <span
-                v-for="chip in [integration.providerName, integration.summary]"
-                :key="chip"
-                class="flex h-[26px] items-center gap-1.5 rounded-full border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] whitespace-nowrap text-fg-secondary dark:border-[#303030] dark:bg-[#202020]"
-                >{{ chip }}</span
+                class="flex h-[26px] max-w-full items-center rounded-full border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] text-fg-secondary dark:border-[#303030] dark:bg-[#202020]"
+                ><span class="truncate">{{ integration.summary }}</span></span
             >
         </div>
-
         <div
-            class="flex grow flex-col border-t-[0.5px] border-edge-tabs xl:flex-row"
+            v-if="plainHttp || failing || integration.lastError"
+            class="flex items-start gap-2.5 rounded-[10px] border-[0.5px] px-3.5 py-3 text-[13px]/5"
+            :class="
+                failing || plainHttp
+                    ? 'border-[rgba(240,105,90,0.25)] bg-[rgba(240,105,90,0.07)]'
+                    : 'border-[rgba(240,148,60,0.25)] bg-[rgba(240,148,60,0.07)]'
+            "
+            role="alert"
         >
-            <div class="flex min-w-0 flex-1 flex-col gap-2.5 px-6 py-4">
+            <FilledIcon
+                name="info-fill"
+                :size="15"
+                class="mt-0.5"
+                :class="
+                    failing || plainHttp
+                        ? 'text-status-down'
+                        : 'text-status-pending'
+                "
+            />
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="font-medium text-fg-primary">{{
+                    plainHttp
+                        ? $t('This OpenBao address uses http')
+                        : failing
+                          ? $t(':provider stopped taking this token', {
+                                provider: integration.providerName,
+                            })
+                          : $t('The last check didn’t work')
+                }}</span>
+                <span class="text-fg-tertiary">{{
+                    plainHttp
+                        ? $t(
+                              'ServerOS connects to OpenBao only over https, so it no longer signs in here or fetches secrets for deploys. Give OpenBao’s https:// address and paste the secret ID or token again: it’s only sent once the new address answers over https, and the account keeps its allowed paths.',
+                          )
+                        : integration.lastError
+                }}</span>
+                <OpenBaoAddress
+                    v-if="plainHttp"
+                    :integration-id="integration.id"
+                />
+                <span v-else-if="failing" class="text-fg-tertiary">{{
+                    $t(
+                        'Make a new token, then disconnect this account and connect it again with the new one.',
+                    )
+                }}</span>
+            </div>
+        </div>
+
+        <DashTray icon="info-fill" :title="$t('Account')" panel-class="py-0.5">
+            <template #actions>
+                <DashButton
+                    size="sm"
+                    :label="$t('Rename')"
+                    @click="renaming = true"
+                />
+            </template>
+            <dl class="grid sm:grid-cols-2">
                 <div
-                    v-if="plainHttp || failing || integration.lastError"
-                    class="flex items-start gap-2.5 rounded-[10px] border-[0.5px] px-3.5 py-3 text-[13px]/5"
-                    :class="
-                        failing || plainHttp
-                            ? 'border-[rgba(240,105,90,0.25)] bg-[rgba(240,105,90,0.07)]'
-                            : 'border-[rgba(240,148,60,0.25)] bg-[rgba(240,148,60,0.07)]'
-                    "
+                    v-for="row in accountRows"
+                    :key="row.label"
+                    class="flex min-w-0 items-center justify-between gap-4 border-t-[0.5px] border-edge-tray-panel px-3.5 py-2.5 first:border-t-0 sm:odd:border-r-[0.5px] sm:[&:nth-child(2)]:border-t-0"
+                >
+                    <dt class="shrink-0 text-[13px]/5 text-fg-muted">
+                        {{ row.label }}
+                    </dt>
+                    <dd
+                        class="min-w-0 truncate text-right text-[13px]/5 text-fg-secondary tabular-nums"
+                        :title="row.value"
+                    >
+                        {{ row.value }}
+                    </dd>
+                </div>
+            </dl>
+        </DashTray>
+
+        <OpenBaoPaths
+            v-if="openBaoPaths"
+            :paths="openBaoPaths.paths"
+            :stale="openBaoPaths.stale"
+            :mount="openBaoPaths.mount"
+            :kv="openBaoPaths.kv"
+            :integration-id="integration.id"
+        />
+
+        <DashTray
+            v-if="managesServers"
+            icon="machines-fill"
+            :title="$t('Servers')"
+            :meta="serversMeta"
+            panel-class="py-0.5"
+        >
+            <div
+                v-if="servers === undefined"
+                class="flex flex-col"
+                role="status"
+                :aria-label="$t('Loading servers')"
+            >
+                <div
+                    v-for="n in 3"
+                    :key="n"
+                    class="flex items-center gap-3 border-t-[0.5px] border-edge-tray-panel px-3.5 py-3 first:border-t-0"
+                >
+                    <span
+                        class="h-3 w-28 animate-pulse rounded bg-surface-badge motion-reduce:animate-none"
+                    />
+                    <span
+                        class="h-3 w-44 animate-pulse rounded bg-surface-badge motion-reduce:animate-none"
+                    />
+                </div>
+            </div>
+            <template v-else-if="servers">
+                <p
+                    v-if="servers.error"
+                    class="border-b-[0.5px] border-edge-tray-panel px-3.5 py-2.5 text-[12.5px]/[18px] text-status-down"
                     role="alert"
                 >
-                    <FilledIcon
-                        name="info-fill"
-                        :size="15"
-                        class="mt-0.5"
-                        :class="
-                            failing || plainHttp
-                                ? 'text-status-down'
-                                : 'text-status-pending'
-                        "
-                    />
-                    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span class="font-medium text-fg-primary">{{
-                            plainHttp
-                                ? $t('This OpenBao address uses http')
-                                : failing
-                                  ? $t(':provider stopped taking this token', {
-                                        provider: integration.providerName,
-                                    })
-                                  : $t('The last check didn’t work')
-                        }}</span>
-                        <span class="text-fg-tertiary">{{
-                            plainHttp
-                                ? $t(
-                                      'ServerOS connects to OpenBao only over https, so it no longer signs in here or fetches secrets for deploys. Give OpenBao’s https:// address and paste the secret ID or token again: it’s only sent once the new address answers over https, and the account keeps its allowed paths.',
-                                  )
-                                : integration.lastError
-                        }}</span>
-                        <OpenBaoAddress
-                            v-if="plainHttp"
-                            :integration-id="integration.id"
-                        />
-                        <span v-else-if="failing" class="text-fg-tertiary">{{
-                            $t(
-                                'Make a new token, then disconnect this account and connect it again with the new one.',
-                            )
-                        }}</span>
-                    </div>
-                </div>
-
-                <DashTray
-                    v-if="managesServers"
-                    icon="machines-fill"
-                    :title="$t('Servers')"
-                    :meta="serversMeta"
-                    panel-class="py-0.5"
-                >
-                    <div
-                        v-if="servers === undefined"
-                        class="flex flex-col"
-                        role="status"
-                        :aria-label="$t('Loading servers')"
+                    {{ servers.error }}
+                    {{ $t('This is the list from the last time it worked.') }}
+                </p>
+                <ul v-if="servers.list.length" class="flex flex-col">
+                    <li
+                        v-for="server in servers.list"
+                        :key="server.id"
+                        class="flex min-w-0 items-center gap-3 border-t-[0.5px] border-edge-tray-panel px-3.5 py-2.5 first:border-t-0"
                     >
-                        <div
-                            v-for="n in 3"
-                            :key="n"
-                            class="flex items-center gap-3 border-t-[0.5px] border-edge-tray-panel px-3.5 py-3 first:border-t-0"
-                        >
+                        <span
+                            class="size-1.5 shrink-0 rounded-full"
+                            :class="statusTone[server.status]"
+                            :title="statusLabel[server.status]"
+                        />
+                        <span class="sr-only">{{
+                            statusLabel[server.status]
+                        }}</span>
+                        <span class="flex min-w-0 flex-1 flex-col">
                             <span
-                                class="h-3 w-28 animate-pulse rounded bg-surface-badge motion-reduce:animate-none"
-                            />
-                            <span
-                                class="h-3 w-44 animate-pulse rounded bg-surface-badge motion-reduce:animate-none"
-                            />
-                        </div>
-                    </div>
-                    <template v-else-if="servers">
-                        <p
-                            v-if="servers.error"
-                            class="border-b-[0.5px] border-edge-tray-panel px-3.5 py-2.5 text-[12.5px]/[18px] text-status-down"
-                            role="alert"
-                        >
-                            {{ servers.error }}
-                            {{
-                                $t(
-                                    'This is the list from the last time it worked.',
-                                )
-                            }}
-                        </p>
-                        <ul v-if="servers.list.length" class="flex flex-col">
-                            <li
-                                v-for="server in servers.list"
-                                :key="server.id"
-                                class="flex min-w-0 items-center gap-3 border-t-[0.5px] border-edge-tray-panel px-3.5 py-2.5 first:border-t-0"
+                                class="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary"
+                                >{{ server.name }}</span
                             >
-                                <span
-                                    class="size-1.5 shrink-0 rounded-full"
-                                    :class="statusTone[server.status]"
-                                    :title="statusLabel[server.status]"
-                                />
-                                <span class="sr-only">{{
-                                    statusLabel[server.status]
-                                }}</span>
-                                <span class="flex min-w-0 flex-1 flex-col">
+                            <span class="truncate text-[12px]/4 text-fg-muted"
+                                >{{ server.typeLabel }} ·
+                                {{ sizeLine(server) }} ·
+                                {{ server.city ?? server.location }}
+                                <template v-if="readOnly(server)"
+                                    >·
                                     <span
-                                        class="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                                        >{{ server.name }}</span
-                                    >
-                                    <span
-                                        class="truncate text-[12px]/4 text-fg-muted"
-                                        >{{ server.typeLabel }} ·
-                                        {{ sizeLine(server) }} ·
-                                        {{ server.city ?? server.location }}
-                                        <template v-if="readOnly(server)"
-                                            >·
-                                            <span
-                                                :title="
-                                                    $t(
-                                                        'ServerOS lists it and links it to its machine, but doesn’t change it at :provider.',
-                                                        {
-                                                            provider:
-                                                                integration.providerName,
-                                                        },
-                                                    )
-                                                "
-                                                >{{ $t('Read only') }}</span
-                                            ></template
-                                        >
-                                    </span>
-                                </span>
-                                <span
-                                    class="w-[132px] shrink-0 truncate font-ui-mono text-[11.5px]/4 text-fg-tertiary max-md:hidden"
-                                    >{{
-                                        server.ipv4 ?? server.ipv6 ?? '–'
-                                    }}</span
-                                >
-                                <span
-                                    class="flex w-[150px] shrink-0 justify-end max-sm:w-auto"
-                                >
-                                    <Link
-                                        v-if="server.machine"
-                                        :href="
-                                            workspacePath(server.machine.href)
-                                        "
-                                        class="flex max-w-full items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[13px]/5 text-fg-secondary hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                                         :title="
-                                            $t('Linked to :machine', {
-                                                machine: server.machine.name,
-                                            })
+                                            $t(
+                                                'ServerOS lists it and links it to its machine, but doesn’t change it at :provider.',
+                                                {
+                                                    provider:
+                                                        integration.providerName,
+                                                },
+                                            )
                                         "
-                                    >
-                                        <FilledIcon
-                                            name="machines-fill"
-                                            :size="14"
-                                            class="text-fg-muted"
-                                        />
-                                        <span class="truncate">{{
-                                            server.machine.name
-                                        }}</span>
-                                        <FilledIcon
-                                            name="chevron-right"
-                                            :size="13"
-                                            class="text-fg-muted"
-                                        />
-                                    </Link>
-                                    <StatusBadge
-                                        v-else-if="server.joining"
-                                        status="deploying"
-                                        :label="$t('Joining')"
-                                    />
-                                    <DashButton
-                                        v-else-if="canImport"
-                                        size="sm"
-                                        :label="$t('Import')"
-                                        :aria-label="
-                                            $t('Import :name', {
-                                                name: server.name,
-                                            })
-                                        "
-                                        @click="startImport(server)"
-                                    />
-                                    <span
-                                        v-else
-                                        class="text-[12px]/4 text-fg-muted"
-                                        >{{ $t('Not in ServerOS') }}</span
-                                    >
-                                </span>
-                            </li>
-                        </ul>
-                        <div
-                            v-else
-                            class="flex flex-col items-start gap-2 px-3.5 py-3"
-                        >
-                            <p class="text-[13px]/5 text-fg-muted">
-                                {{ $t('No servers here yet.') }}
-                            </p>
-                            <DashButton
-                                v-if="canMakeServers"
-                                size="sm"
-                                :icon="Plus"
-                                :label="$t('New server')"
-                                @click="creating = true"
-                            />
-                        </div>
-                    </template>
-                </DashTray>
-
-                <CloudRegions
-                    v-if="regions !== null"
-                    :regions="regions"
-                    :integration-id="integration.id"
-                    :disabled="failing"
-                />
-
-                <CloudflareZones
-                    v-if="cloudflare !== null"
-                    :account="cloudflare"
-                />
-
-                <GitLabProjects v-if="projects !== null" :projects="projects" />
-
-                <TailscaleDevices
-                    v-if="tailscale !== null"
-                    :account="tailscale"
-                    :integration-id="integration.id"
-                    :disabled="failing"
-                />
-
-                <NetbirdPeers v-if="netbird !== null" :account="netbird" />
-
-                <DockerHubAccountTrays
-                    v-if="dockerHub !== null"
-                    :account="dockerHub"
-                    :workspace-slug="workspace.slug"
-                    :integration-id="integration.id"
-                    :disabled="failing"
-                />
-
-                <BackupBuckets
-                    v-if="
-                        STORAGE_PROVIDERS.includes(integration.provider) &&
-                        account !== null
-                    "
-                    :account="account as BackupStorageAccount | undefined"
-                    :integration-id="integration.id"
-                    :provider-name="integration.providerName"
-                    :disabled="failing"
-                />
-
-                <AiAccount
-                    v-if="isAiAccount(account)"
-                    :account="account"
-                    :workspace-slug="workspace.slug"
-                    :disabled="failing"
-                />
-
-                <N8nAccount
-                    v-if="integration.provider === 'n8n' && account !== null"
-                    :account="account as N8nAccountProps | undefined"
-                    :integration-id="integration.id"
-                    :disabled="failing"
-                />
-
-                <ChatAccount
-                    v-if="
-                        (integration.provider === 'slack' ||
-                            integration.provider === 'teams') &&
-                        account !== null
-                    "
-                    :account="
-                        account as SlackAccount | TeamsAccount | undefined
-                    "
-                    :integration-id="integration.id"
-                    :disabled="failing"
-                />
-
-                <GrafanaAccount
-                    v-if="
-                        integration.provider === 'grafana' && account !== null
-                    "
-                    :account="account as GrafanaAccountProps | undefined"
-                    :integration-id="integration.id"
-                    :disabled="failing"
-                />
-
-                <IncidentRouting
-                    v-if="
-                        routing &&
-                        (integration.provider === 'pagerduty' ||
-                            integration.provider === 'linear')
-                    "
-                    :provider="integration.provider"
-                    :routing="routing"
-                    :workspace-slug="workspace.slug"
-                    :integration-id="integration.id"
-                    :disabled="failing"
-                />
-                <OpenIncidents
-                    v-if="incidents?.length"
-                    :incidents="incidents"
-                    :title="
-                        integration.provider === 'linear'
-                            ? $t('Open issues')
-                            : $t('Open alerts')
-                    "
-                />
-                <SentryApps v-if="linkedApps" :apps="linkedApps" />
-                <IntegrationEventList
-                    v-if="events"
-                    :events="events"
-                    :workspace-slug="workspace.slug"
-                    :integration-id="integration.id"
-                    :empty="
-                        integration.provider === 'sentry'
-                            ? $t(
-                                  'Nothing sent yet. Each deploy of a linked app makes a release here.',
-                              )
-                            : $t(
-                                  'Nothing sent yet. It shows here as soon as something goes wrong, or when you send a test.',
-                              )
-                    "
-                />
-
-                <DashTray
-                    v-if="operations.length"
-                    icon="activity-fill"
-                    :title="$t('Recent changes')"
-                    panel-class="py-0.5"
-                >
-                    <ul class="flex flex-col">
-                        <li
-                            v-for="op in operations"
-                            :key="op.id"
-                            class="flex flex-col gap-2.5 border-t-[0.5px] border-edge-tray-panel px-3.5 py-3 first:border-t-0"
-                        >
-                            <div class="flex items-center gap-2.5">
-                                <span
-                                    class="min-w-0 flex-1 truncate text-[13px]/5 font-medium text-fg-primary"
-                                    >{{ opTitle(op) }}</span
+                                        >{{ $t('Read only') }}</span
+                                    ></template
                                 >
-                                <span class="text-[12px]/4 text-fg-muted">{{
-                                    timeAgo(op.createdAt)
-                                }}</span>
-                                <StatusBadge
-                                    :status="
-                                        op.state === 'done'
-                                            ? 'live'
-                                            : op.state === 'failed'
-                                              ? 'down'
-                                              : 'deploying'
-                                    "
-                                    :label="
-                                        op.state === 'done'
-                                            ? $t('Done')
-                                            : op.state === 'failed'
-                                              ? $t('Failed')
-                                              : $t('In progress')
-                                    "
+                            </span>
+                        </span>
+                        <span
+                            class="w-[132px] shrink-0 truncate font-ui-mono text-[11.5px]/4 text-fg-tertiary max-md:hidden"
+                            >{{ server.ipv4 ?? server.ipv6 ?? '–' }}</span
+                        >
+                        <span
+                            class="flex w-[150px] shrink-0 justify-end max-sm:w-auto"
+                        >
+                            <Link
+                                v-if="server.machine"
+                                :href="workspacePath(server.machine.href)"
+                                class="flex max-w-full items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[13px]/5 text-fg-secondary hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+                                :title="
+                                    $t('Linked to :machine', {
+                                        machine: server.machine.name,
+                                    })
+                                "
+                            >
+                                <FilledIcon
+                                    name="machines-fill"
+                                    :size="14"
+                                    class="text-fg-muted"
                                 />
-                            </div>
-                            <OperationSteps
-                                v-if="op.state !== 'done'"
-                                :operation="op"
+                                <span class="truncate">{{
+                                    server.machine.name
+                                }}</span>
+                                <FilledIcon
+                                    name="chevron-right"
+                                    :size="13"
+                                    class="text-fg-muted"
+                                />
+                            </Link>
+                            <StatusBadge
+                                v-else-if="server.joining"
+                                status="deploying"
+                                :label="$t('Joining')"
                             />
-                        </li>
-                    </ul>
-                </DashTray>
-            </div>
-
-            <aside
-                class="flex w-full shrink-0 flex-col gap-[22px] border-edge-tabs p-5 max-xl:border-t-[0.5px] xl:w-[316px] xl:border-l-[0.5px]"
-            >
-                <section
-                    class="flex flex-col gap-2.5"
-                    :aria-label="$t('Account')"
-                >
-                    <div class="flex items-center gap-2">
-                        <h2 :class="[sectionTitle, 'flex-1']">
-                            {{ $t('Account') }}
-                        </h2>
-                        <DashButton
-                            size="sm"
-                            :label="$t('Rename')"
-                            @click="renaming = true"
-                        />
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span :class="rowLabel">{{ $t('Provider') }}</span>
-                        <span class="text-[13px]/5 text-fg-secondary">{{
-                            integration.providerName
-                        }}</span>
-                    </div>
-                    <div
-                        v-for="fact in integration.facts"
-                        :key="fact.label"
-                        class="flex items-center gap-2"
-                    >
-                        <span :class="rowLabel">{{ fact.label }}</span>
-                        <span
-                            class="text-[13px]/5 text-fg-secondary tabular-nums"
-                            >{{ fact.value }}</span
-                        >
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span :class="rowLabel">{{ $t('Last checked') }}</span>
-                        <span class="text-[13px]/5 text-fg-secondary">{{
-                            integration.lastCheckedAt
-                                ? timeAgo(integration.lastCheckedAt)
-                                : '–'
-                        }}</span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span :class="rowLabel">{{ $t('Connected') }}</span>
-                        <span
-                            class="truncate text-[13px]/5 text-fg-secondary"
-                            >{{
-                                integration.createdBy
-                                    ? $t(':when by :name', {
-                                          when: timeAgo(integration.createdAt),
-                                          name: integration.createdBy,
-                                      })
-                                    : timeAgo(integration.createdAt)
-                            }}</span
-                        >
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span :class="rowLabel">{{ $t('Token') }}</span>
-                        <span
-                            class="flex items-center gap-1.5 text-[13px]/5 text-fg-secondary"
-                            ><FilledIcon
-                                name="lock-fill"
-                                :size="13"
-                                class="text-fg-muted"
-                            />{{ $t('Encrypted') }}</span
-                        >
-                    </div>
-                </section>
-
-                <OpenBaoPaths
-                    v-if="openBaoPaths"
-                    :paths="openBaoPaths.paths"
-                    :stale="openBaoPaths.stale"
-                    :mount="openBaoPaths.mount"
-                    :kv="openBaoPaths.kv"
-                    :integration-id="integration.id"
-                />
-
-                <section
-                    v-if="usage.length"
-                    class="flex flex-col gap-2 border-t-[0.5px] border-edge-tabs pt-[18px]"
-                    :aria-label="$t('Used for')"
-                >
-                    <h2 :class="sectionTitle">{{ $t('Used for') }}</h2>
-                    <p
-                        v-for="line in usage"
-                        :key="line"
-                        class="text-[13px]/5 text-fg-tertiary"
-                    >
-                        {{ line }}
-                    </p>
-                </section>
-
-                <section
-                    class="flex flex-col gap-2.5 border-t-[0.5px] border-edge-tabs pt-[18px]"
-                    :aria-label="$t('What it can do')"
-                >
-                    <h2 :class="sectionTitle">{{ $t('What it can do') }}</h2>
-                    <div
-                        v-for="capability in provider.capabilities"
-                        :key="capability.key"
-                        class="flex items-start gap-2"
-                    >
-                        <FilledIcon
-                            name="check"
-                            :size="14"
-                            class="mt-[3px] text-status-live"
-                        />
-                        <span class="flex min-w-0 flex-col">
-                            <span class="text-[13px]/5 text-fg-secondary">{{
-                                capability.label
-                            }}</span>
-                            <span class="text-[12px]/4 text-fg-muted">{{
-                                capability.description
+                            <DashButton
+                                v-else-if="canImport"
+                                size="sm"
+                                :label="$t('Import')"
+                                :aria-label="
+                                    $t('Import :name', {
+                                        name: server.name,
+                                    })
+                                "
+                                @click="startImport(server)"
+                            />
+                            <span v-else class="text-[12px]/4 text-fg-muted">{{
+                                $t('Not in ServerOS')
                             }}</span>
                         </span>
-                    </div>
-                </section>
+                    </li>
+                </ul>
+                <div v-else class="flex flex-col items-start gap-2 px-3.5 py-3">
+                    <p class="text-[13px]/5 text-fg-muted">
+                        {{ $t('No servers here yet.') }}
+                    </p>
+                    <DashButton
+                        v-if="canMakeServers"
+                        size="sm"
+                        :icon="Plus"
+                        :label="$t('New server')"
+                        @click="creating = true"
+                    />
+                </div>
+            </template>
+        </DashTray>
 
-                <section
-                    class="flex flex-col gap-2.5 border-t-[0.5px] border-edge-tabs pt-[18px]"
-                    :aria-label="$t('Disconnect')"
+        <CloudRegions
+            v-if="regions !== null"
+            :regions="regions"
+            :integration-id="integration.id"
+            :disabled="failing"
+        />
+
+        <CloudflareZones v-if="cloudflare !== null" :account="cloudflare" />
+
+        <GitLabProjects v-if="projects !== null" :projects="projects" />
+
+        <TailscaleDevices
+            v-if="tailscale !== null"
+            :account="tailscale"
+            :integration-id="integration.id"
+            :disabled="failing"
+        />
+
+        <NetbirdPeers v-if="netbird !== null" :account="netbird" />
+
+        <DockerHubAccountTrays
+            v-if="dockerHub !== null"
+            :account="dockerHub"
+            :workspace-slug="workspace.slug"
+            :integration-id="integration.id"
+            :disabled="failing"
+        />
+
+        <BackupBuckets
+            v-if="
+                STORAGE_PROVIDERS.includes(integration.provider) &&
+                account !== null
+            "
+            :account="account as BackupStorageAccount | undefined"
+            :integration-id="integration.id"
+            :provider-name="integration.providerName"
+            :disabled="failing"
+        />
+
+        <AiAccount
+            v-if="isAiAccount(account)"
+            :account="account"
+            :workspace-slug="workspace.slug"
+            :disabled="failing"
+        />
+
+        <N8nAccount
+            v-if="integration.provider === 'n8n' && account !== null"
+            :account="account as N8nAccountProps | undefined"
+            :integration-id="integration.id"
+            :disabled="failing"
+        />
+
+        <ChatAccount
+            v-if="
+                ['slack', 'teams', 'discord'].includes(integration.provider) &&
+                (account === undefined || isChatAccount(account))
+            "
+            :account="account as ChatAccountProps | undefined"
+            :integration-id="integration.id"
+            :disabled="failing"
+        />
+
+        <GrafanaAccount
+            v-if="integration.provider === 'grafana' && account !== null"
+            :account="account as GrafanaAccountProps | undefined"
+            :integration-id="integration.id"
+            :disabled="failing"
+        />
+
+        <IncidentRouting
+            v-if="
+                routing &&
+                (integration.provider === 'pagerduty' ||
+                    integration.provider === 'linear')
+            "
+            :provider="integration.provider"
+            :routing="routing"
+            :workspace-slug="workspace.slug"
+            :integration-id="integration.id"
+            :disabled="failing"
+        />
+        <OpenIncidents
+            v-if="incidents?.length"
+            :incidents="incidents"
+            :title="
+                integration.provider === 'linear'
+                    ? $t('Open issues')
+                    : $t('Open alerts')
+            "
+        />
+        <SentryApps v-if="linkedApps" :apps="linkedApps" />
+        <IntegrationEventList
+            v-if="events"
+            :events="events"
+            :workspace-slug="workspace.slug"
+            :integration-id="integration.id"
+            :empty="
+                integration.provider === 'sentry'
+                    ? $t(
+                          'Nothing sent yet. Each deploy of a linked app makes a release here.',
+                      )
+                    : $t(
+                          'Nothing sent yet. It shows here as soon as something goes wrong, or when you send a test.',
+                      )
+            "
+        />
+
+        <DashTray
+            v-if="operations.length"
+            icon="activity-fill"
+            :title="$t('Recent changes')"
+            panel-class="py-0.5"
+        >
+            <ul class="flex flex-col">
+                <li
+                    v-for="op in operations"
+                    :key="op.id"
+                    class="flex flex-col gap-2.5 border-t-[0.5px] border-edge-tray-panel px-3.5 py-3 first:border-t-0"
                 >
-                    <h2 :class="sectionTitle">{{ $t('Disconnect') }}</h2>
                     <div class="flex items-center gap-2.5">
-                        <p
-                            class="min-w-0 flex-1 text-[12px]/4 tracking-[-0.005em] text-fg-muted"
+                        <span
+                            class="min-w-0 flex-1 truncate text-[13px]/5 font-medium text-fg-primary"
+                            >{{ opTitle(op) }}</span
                         >
-                            {{
-                                hasHooks
-                                    ? $t(
-                                          'ServerOS forgets the token and takes its webhooks off :provider. Nothing else changes there.',
-                                          {
-                                              provider:
-                                                  integration.providerName,
-                                          },
-                                      )
-                                    : $t(
-                                          'ServerOS forgets the token. Nothing changes at :provider.',
-                                          {
-                                              provider:
-                                                  integration.providerName,
-                                          },
-                                      )
-                            }}
-                        </p>
-                        <DashButton
-                            size="sm"
-                            class="text-status-down!"
-                            :label="$t('Disconnect')"
-                            @click="disconnecting = true"
+                        <span class="text-[12px]/4 text-fg-muted">{{
+                            timeAgo(op.createdAt)
+                        }}</span>
+                        <StatusBadge
+                            :status="
+                                op.state === 'done'
+                                    ? 'live'
+                                    : op.state === 'failed'
+                                      ? 'down'
+                                      : 'deploying'
+                            "
+                            :label="
+                                op.state === 'done'
+                                    ? $t('Done')
+                                    : op.state === 'failed'
+                                      ? $t('Failed')
+                                      : $t('In progress')
+                            "
                         />
                     </div>
-                </section>
-            </aside>
+                    <OperationSteps
+                        v-if="op.state !== 'done'"
+                        :operation="op"
+                    />
+                </li>
+            </ul>
+        </DashTray>
+
+        <div class="grid items-start gap-4 lg:grid-cols-2">
+            <DashTray
+                v-if="usage.length"
+                icon="activity"
+                :title="$t('Used for')"
+                panel-class="py-0.5"
+            >
+                <ul class="flex flex-col">
+                    <li
+                        v-for="line in usage"
+                        :key="line"
+                        class="border-t-[0.5px] border-edge-tray-panel px-3.5 py-2.5 text-[13px]/5 text-fg-secondary first:border-t-0"
+                    >
+                        {{ line }}
+                    </li>
+                </ul>
+            </DashTray>
+            <DashTray
+                icon="list-checks"
+                :title="$t('What it can do')"
+                panel-class="py-0.5"
+                :class="{ 'lg:col-span-2': !usage.length }"
+            >
+                <ul class="flex flex-col">
+                    <li
+                        v-for="capability in provider.capabilities"
+                        :key="capability.key"
+                        class="flex flex-col border-t-[0.5px] border-edge-tray-panel px-3.5 py-2.5 first:border-t-0"
+                    >
+                        <span class="text-[13px]/5 text-fg-primary">{{
+                            capability.label
+                        }}</span>
+                        <span class="text-[12px]/4 text-pretty text-fg-muted">{{
+                            capability.description
+                        }}</span>
+                    </li>
+                </ul>
+            </DashTray>
         </div>
+
+        <DashTray :title="$t('Disconnect')" panel-class="py-0.5">
+            <div
+                class="flex items-center gap-4 px-3.5 py-3 max-sm:flex-col max-sm:items-start"
+            >
+                <p
+                    class="min-w-0 flex-1 text-[13px]/5 text-pretty text-fg-muted"
+                >
+                    {{
+                        hasHooks
+                            ? $t(
+                                  'ServerOS forgets the token and takes its webhooks off :provider. Nothing else changes there.',
+                                  { provider: integration.providerName },
+                              )
+                            : $t(
+                                  'ServerOS forgets the token. Nothing changes at :provider.',
+                                  { provider: integration.providerName },
+                              )
+                    }}
+                </p>
+                <DashButton
+                    size="sm"
+                    class="text-status-down!"
+                    :label="$t('Disconnect')"
+                    @click="disconnecting = true"
+                />
+            </div>
+        </DashTray>
     </div>
 
     <CreateServerDialog
