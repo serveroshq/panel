@@ -130,7 +130,10 @@ services:
             DAEMON_GATEWAY_SECRET: ${DAEMON_GATEWAY_SECRET:?Set DAEMON_GATEWAY_SECRET in .env}
             RUST_LOG: ${GATEWAY_LOG:-info}
         ports:
-            - '${GATEWAY_PORT:-8443}:8443'
+            # GATEWAY_PUBLISH (ADDRESS:PORT) when the install listens on one of
+            # the server's addresses (--bind). GATEWAY_PORT stays the plain port
+            # machines are told to connect to.
+            - '${GATEWAY_PUBLISH:-${GATEWAY_PORT:-8443}}:8443'
         volumes:
             - gateway:/gateway:ro
         depends_on:

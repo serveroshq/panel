@@ -255,6 +255,30 @@ The script adds this to `/opt/serveros/.env`:
 | `GATEWAY_PANEL_CA=/gateway/panel-ca.crt` | The gateway checks the panel against Caddy's CA. |
 | `DAEMON_PANEL_CA=/gateway/panel-ca.crt`  | The install command pins that CA on machines.    |
 
+### On a server with several IP addresses
+
+The panel listens on every address the server has. To keep it to one, so other programs can use ports 80, 443 and 8443 on the rest, give that address with `--bind`:
+
+```sh
+curl -fsSL https://serveros.com/panel.sh | sudo bash -s -- --domain=panel.example.com --email=you@example.com --bind=203.0.113.10
+```
+
+Point the domain's record at that address. The script checks that the server has it, and only counts a program using one of the ports on that address (or on all of them) as being in the way. An IPv6 address works too, like `--bind=2001:db8::10`. On an existing install, run the script again with `--bind` and it moves over.
+
+The script adds this to `/opt/serveros/.env`:
+
+| Setting                   | What it does                                                            |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `SERVEROS_BIND`           | The address, kept when you run the script again.                        |
+| `HTTP_PORT`, `HTTPS_PORT` | `203.0.113.10:80` and `203.0.113.10:443`: the panel answers there only. |
+| `GATEWAY_PUBLISH`         | `203.0.113.10:8443`: machines connect to the gateway there only.        |
+
+Behind a Cloudflare Tunnel the panel already listens on `127.0.0.1` only, so `--bind` moves just the gateway.
+
+To listen on every address again, remove those four lines and run `docker compose up -d` in `/opt/serveros`.
+
+This is only the panel. When the server is also one of your machines, apps you deploy there with a domain are served by its web server (Caddy or nginx), which listens on all its addresses.
+
 ### Getting the code again
 
 The code is the same until you finish. To see it again:
