@@ -127,7 +127,7 @@ test('serveros-panel bind moves an install that’s running to one address and b
     file_put_contents("{$dir}/.env", "SERVEROS_TUNNEL=cloudflare\nHTTP_PORT=127.0.0.1:18080\nHTTPS_PORT=127.0.0.1:18443\n");
     $run('bind 127.0.0.1');
     expect($settings())->toBe(['SERVEROS_TUNNEL' => 'cloudflare', 'HTTP_PORT' => '127.0.0.1:18080', 'HTTPS_PORT' => '127.0.0.1:18443', 'SERVEROS_BIND' => '127.0.0.1', 'GATEWAY_PUBLISH' => '127.0.0.1:8443'])
-        ->and($file('docs/self-hosting.md'))->toContain('sudo serveros-panel bind 203.0.113.10')
+        ->and($file('docs/self-hosting.md'))->toContain("sudo serveros-panel upgrade latest\nsudo serveros-panel bind 203.0.113.10")
         ->toContain('sudo serveros-panel bind all');
 
     shell_exec('rm -rf '.escapeshellarg($dir));

@@ -264,9 +264,11 @@ The panel listens on every address the server has: ports 80 and 443 for the pane
 Update the panel, then bind it to the address:
 
 ```sh
-sudo serveros-panel upgrade
+sudo serveros-panel upgrade latest
 sudo serveros-panel bind 203.0.113.10
 ```
+
+`upgrade latest` moves the install onto the newest release, which has `bind`, even if it was pinned to an older version. Plain `upgrade` would keep a pinned one where it is.
 
 `bind` checks that the server has the address, saves it in `/opt/serveros/.env` and restarts the panel on it. If something else already uses one of the ports on that address, the panel goes back to its old settings and says so. Point your domain's record at the address if it doesn't already.
 

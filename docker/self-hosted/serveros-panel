@@ -387,7 +387,7 @@ bind_address() {
     address="${address#[}"
     address="${address%]}"
     [ -n "$address" ] || fail "give the address, like: serveros-panel bind 203.0.113.10 (or serveros-panel bind all)"
-    grep -q GATEWAY_PUBLISH compose.yaml || fail "this install is older than bind. Run serveros-panel upgrade first, then this again."
+    grep -q GATEWAY_PUBLISH compose.yaml || fail "this install is older than bind. Run serveros-panel upgrade latest first, then this again."
     current_value() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- || true; }
     port_of() { local port="${1##*:}"; printf '%s' "${port:-$2}"; }
     http="$(port_of "$(current_value HTTP_PORT)" 80)"
