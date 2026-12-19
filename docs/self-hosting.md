@@ -313,20 +313,33 @@ To undo it by hand instead of with `serveros-panel bind all`, remove `SERVEROS_B
 
 #### When this server is also one of your machines
 
-The steps above are for the panel. Apps you deploy on a machine with a domain are served by that machine's web server, which listens on every address too. To keep those to one address as well, add `proxy_address` to the daemon's config in `/etc/serveros/daemon.toml`:
+The steps above are for the panel. Apps you deploy on a machine with a domain are served by that machine's web server, which listens on every address too. To keep those to one address as well, pick one the panel isn't bound to, since the panel already has ports 80 and 443 on its own:
 
-```toml
-[integrations]
-proxy_address = "203.0.113.11"
-```
+1. Update the daemon. This needs daemon 0.1.1-pre.65 or newer, and an older one won't start with the setting below. Daemons update themselves; to update now, run `sudo serverosd update`.
+2. Open `/etc/serveros/daemon.toml`. It already has an `[integrations]` section: add a `proxy_address` line to it, and leave the lines already there as they are. Don't add a second `[integrations]`:
 
-Then restart the daemon, which rewrites the sites it serves for the new address:
+   ```toml
+   [integrations]
+   proxy = "caddy"
+   firewall = "ufw"
+   proxy_address = "203.0.113.11"
+   ```
 
-```sh
-sudo systemctl restart serverosd
-```
+3. Restart the daemon:
 
-It works with Caddy (the default) and nginx. Apache and Traefik choose their addresses in their own config (`Listen` in Apache's `ports.conf`, the entry points in Traefik's), so set it there for those. Machines need daemon `v0.1.1-pre.65` or newer for this.
+   ```sh
+   sudo systemctl restart serverosd
+   ```
+
+   About 30 seconds later it rewrites the sites it serves for that address and reloads the web server. If the web server won't take them, it puts them back and says why in `journalctl -u serverosd`.
+
+It works with Caddy (the default) and nginx. Apache and Traefik listen where their own config says (`Listen` in Apache's `ports.conf`, the entry points in `traefik.toml`), so set the address there for those. A few things the daemon doesn't change:
+
+- Sites you wrote yourself, outside ServerOS, keep their own addresses. Debian's default nginx site listens on every address (`listen 80 default_server`), so change it or remove it.
+- With a Cloudflare Tunnel, change its routes from `http://localhost:80` to `http://203.0.113.11:80`.
+- Reconnecting the machine with `serverosd enrol` writes a new `daemon.toml`, so add the line again afterwards.
+
+To go back to every address, take the line out and restart the daemon.
 
 ### Getting the code again
 
