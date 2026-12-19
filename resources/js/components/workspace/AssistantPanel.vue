@@ -5,24 +5,33 @@ import {
     ArrowUp,
     ArrowUpRight,
     Check,
+    Copy,
     Maximize2,
     Minimize2,
     Eye,
     EyeOff,
     ImagePlus,
-    Pause,
+    Minus,
+    SquarePen,
     X,
 } from '@lucide/vue';
+import { SolarSquare as Square } from '@/lib/solarIcons';
 import {
-    SolarCopy as Copy,
-    SolarSquare as Square,
-    SolarSquarePen as SquarePen,
-} from '@/lib/solarIcons';
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onUpdated,
+    ref,
+    useTemplateRef,
+    watch,
+} from 'vue';
 import type { AssistantStep } from '@/composables/useAssistant';
 import { useAssistant } from '@/composables/useAssistant';
+import { useFileDrop } from '@/composables/useFileDrop';
 import AssistantModelPicker from '@/components/workspace/AssistantModelPicker.vue';
 import { imageForAi } from '@/lib/imageForAi';
+import { attachImages } from '@/lib/imageAttach';
+import { addCopyButtons, createCodeCopier } from '@/lib/codeCopy';
 import { renderMarkdown } from '@/lib/markdown';
 
 const emit = defineEmits<{ close: [] }>();
@@ -46,7 +55,6 @@ const filePicker = useTemplateRef<HTMLInputElement>('filePicker');
 const MAX_IMAGES = 4;
 const attachments = ref<string[]>([]);
 const attachNote = ref<string | null>(null);
-const dropping = ref(false);
 const scroller = useTemplateRef<HTMLElement>('scroller');
 const copied = ref<number | null>(null);
 
@@ -83,6 +91,12 @@ const glow = computed(() =>
     activity.value ? glows[activity.value] : 'transparent',
 );
 
+const allowanceLow = computed(() => {
+    const a = allowance.value;
+    if (!a) return false;
+    return a.limit - a.used <= Math.max(1, Math.ceil(a.limit * 0.2));
+});
+
 const allowanceLine = computed(() => {
     const a = allowance.value;
     if (!a) return null;
@@ -106,20 +120,25 @@ function ask(text = draft.value) {
 // Reference images: picked, pasted or dropped, shrunk to what a model reads.
 async function attach(files: Iterable<File>) {
     attachNote.value = null;
-    for (const file of files) {
-        if (!file.type.startsWith('image/')) continue;
-        if (attachments.value.length >= MAX_IMAGES) {
-            attachNote.value = trans('Up to :count images a message.', {
-                count: String(MAX_IMAGES),
-            });
-            break;
-        }
-        try {
-            attachments.value.push(await imageForAi(file));
-        } catch {
-            attachNote.value = trans('That image couldn’t be read.');
-        }
-    }
+    const note = await attachImages(
+        files,
+        {
+            count: () => attachments.value.length,
+            add: (src) => {
+                attachments.value.push(src);
+            },
+        },
+        MAX_IMAGES,
+        imageForAi,
+    );
+    if (note === 'only-images')
+        attachNote.value = trans('Only images can be attached here.');
+    else if (note === 'limit')
+        attachNote.value = trans('Up to :count images a message.', {
+            count: String(MAX_IMAGES),
+        });
+    else if (note === 'unreadable')
+        attachNote.value = trans('That image couldn’t be read.');
 }
 
 function onPick(event: Event) {
@@ -137,10 +156,15 @@ function onPaste(event: ClipboardEvent) {
     void attach(files);
 }
 
-function onDrop(event: DragEvent) {
-    dropping.value = false;
-    void attach(Array.from(event.dataTransfer?.files ?? []));
-}
+// Dropped anywhere on the panel; the page's deploy drop leaves this panel alone.
+const {
+    over: dropping,
+    refused: dropRefused,
+    onDragenter,
+    onDragover,
+    onDragleave,
+    onDrop,
+} = useFileDrop((files) => void attach(files), { imagesOnly: true });
 
 function onKeydown(event: KeyboardEvent) {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -163,6 +187,28 @@ async function copy(index: number, text: string) {
         setTimeout(() => (copied.value = null), 1500);
     } catch {}
 }
+
+function codeLabels() {
+    return {
+        copy: trans('Copy code'),
+        copied: trans('Copied'),
+    };
+}
+
+// The copied state lives on the button itself (see createCodeCopier), so the
+// answer is not rendered again and keeps focus, selection and scroll.
+const codeCopier = createCodeCopier({
+    write: (text) => navigator.clipboard.writeText(text),
+    labels: codeLabels,
+});
+
+function renderAnswer(text: string, index: number): string {
+    return addCopyButtons(renderMarkdown(text), String(index), codeLabels());
+}
+
+onUpdated(() => codeCopier.restore());
+
+onBeforeUnmount(() => codeCopier.dispose());
 
 function pagePath(url: string | null | undefined): string | null {
     if (!url) return null;
@@ -214,6 +260,13 @@ watch(
 );
 
 function onProseClick(event: MouseEvent) {
+    const copyButton = (event.target as Element | null)?.closest(
+        'button[data-code-copy]',
+    );
+    if (copyButton) {
+        void codeCopier.copy(copyButton);
+        return;
+    }
     if (
         event.defaultPrevented ||
         event.button !== 0 ||
@@ -237,6 +290,10 @@ function focus() {
 
 defineExpose({ focus });
 
+// The header controls are plain icons: a soft background only on hover.
+const headerButton =
+    'flex size-8 cursor-pointer items-center justify-center rounded-[7px] text-(--ds-text-muted) transition-colors hover:bg-(--ds-hover) hover:text-(--ds-text) active:bg-(--ds-active)';
+
 const focusRing =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)';
 </script>
@@ -245,6 +302,11 @@ const focusRing =
     <section
         class="relative isolate flex h-full min-h-0 flex-col overflow-hidden font-ui text-(--ds-text)"
         :aria-label="$t('Ask AI')"
+        data-assistant-drop
+        @dragenter="onDragenter"
+        @dragover="onDragover"
+        @dragleave="onDragleave"
+        @drop="onDrop"
     >
         <div
             class="assistant-glow pointer-events-none absolute inset-0 -z-10"
@@ -260,11 +322,14 @@ const focusRing =
                 class="size-4 shrink-0 object-contain invert dark:invert-0"
             />
             <h2 class="grow text-[14px]/5 font-medium">{{ $t('Ask AI') }}</h2>
-            <div class="assistant-input flex gap-0.5 rounded-[9px] p-px">
+            <div class="flex items-center gap-0.5">
                 <button
                     type="button"
-                    class="assistant-key flex size-7 cursor-pointer items-center justify-center rounded-[7px]"
-                    :class="[focusRing, follow ? 'text-(--ds-text)!' : '']"
+                    :class="[
+                        headerButton,
+                        focusRing,
+                        follow ? 'text-(--ds-text)!' : '',
+                    ]"
                     :title="
                         follow
                             ? $t(
@@ -276,24 +341,22 @@ const focusRing =
                     :aria-pressed="follow"
                     @click="follow = !follow"
                 >
-                    <Eye v-if="follow" class="size-3.5" :stroke-width="1.8" />
-                    <EyeOff v-else class="size-3.5" :stroke-width="1.8" />
+                    <Eye v-if="follow" class="size-3.5" :stroke-width="1.7" />
+                    <EyeOff v-else class="size-3.5" :stroke-width="1.7" />
                 </button>
                 <button
                     v-if="!empty"
                     type="button"
-                    class="assistant-key flex size-7 cursor-pointer items-center justify-center rounded-[7px]"
-                    :class="focusRing"
+                    :class="[headerButton, focusRing]"
                     :title="$t('New chat')"
                     :aria-label="$t('New chat')"
                     @click="(clear(), focus())"
                 >
-                    <SquarePen class="size-3.5" :stroke-width="1.6" />
+                    <SquarePen class="size-3.5" :stroke-width="1.7" />
                 </button>
                 <button
                     type="button"
-                    class="assistant-key hidden size-7 cursor-pointer items-center justify-center rounded-[7px] lg:flex"
-                    :class="focusRing"
+                    :class="[headerButton, focusRing, 'max-lg:hidden']"
                     :title="expanded ? $t('Shrink') : $t('Expand')"
                     :aria-label="
                         expanded ? $t('Shrink panel') : $t('Expand panel')
@@ -304,30 +367,29 @@ const focusRing =
                     <Minimize2
                         v-if="expanded"
                         class="mi-shrink size-3.5"
-                        :stroke-width="1.6"
+                        :stroke-width="1.7"
                     />
                     <Maximize2
                         v-else
                         class="mi-grow size-3.5"
-                        :stroke-width="1.6"
+                        :stroke-width="1.7"
                     />
                 </button>
                 <button
                     type="button"
-                    class="assistant-key flex size-7 cursor-pointer items-center justify-center rounded-[7px]"
-                    :class="focusRing"
+                    :class="[headerButton, focusRing]"
                     :title="$t('Close')"
                     :aria-label="$t('Close')"
                     @click="emit('close')"
                 >
-                    <X class="mi-close size-3.5" :stroke-width="1.6" />
+                    <X class="mi-close size-3.5" :stroke-width="1.7" />
                 </button>
             </div>
         </header>
 
         <div
             ref="scroller"
-            class="min-h-0 grow overflow-y-auto overscroll-contain px-4"
+            class="assistant-scroll min-h-0 grow overflow-y-auto overscroll-contain px-4"
         >
             <div
                 v-if="empty"
@@ -392,7 +454,7 @@ const focusRing =
                         </div>
                         <p
                             v-if="item.text"
-                            class="assistant-bubble max-w-[85%] rounded-[8px] px-3.5 py-2 text-[13px]/5 whitespace-pre-wrap"
+                            class="assistant-bubble max-w-[85%] rounded-[8px] px-3.5 py-2 text-[13px]/5 break-words whitespace-pre-wrap"
                         >
                             {{ item.text }}
                         </p>
@@ -448,11 +510,11 @@ const focusRing =
                                 v-for="field in item.approval.fields"
                                 :key="field.label"
                             >
-                                <dt class="text-(--ds-text-faint)">
+                                <dt class="text-(--ds-text-muted)">
                                     {{ field.label }}
                                 </dt>
                                 <dd
-                                    class="max-h-60 min-w-0 overflow-y-auto font-mono break-all whitespace-pre-wrap text-(--ds-text-secondary)"
+                                    class="max-h-60 min-w-0 overflow-y-auto font-mono break-words whitespace-pre-wrap text-(--ds-text-secondary)"
                                 >
                                     {{ field.value }}
                                 </dd>
@@ -464,12 +526,12 @@ const focusRing =
                             <button
                                 type="button"
                                 :data-agent-approve="item.id"
-                                class="flex h-7 cursor-pointer items-center gap-1.5 rounded-[7px] px-3 text-[12px]/4 font-medium text-white transition-[scale,filter] active:scale-[0.97] disabled:cursor-default disabled:opacity-50"
+                                class="flex h-7 cursor-pointer items-center gap-1.5 rounded-[7px] px-3 text-[12px]/4 font-medium transition-[scale,background-color] active:scale-[0.97] disabled:cursor-default disabled:opacity-50"
                                 :class="[
                                     focusRing,
                                     item.approval.destructive
-                                        ? 'bg-(--ds-red) hover:brightness-110'
-                                        : 'bg-(--ds-blue) hover:brightness-110',
+                                        ? 'bg-(--ds-red) text-white hover:bg-[color-mix(in_srgb,var(--ds-red)_88%,black)] dark:bg-[color-mix(in_srgb,var(--ds-red)_75%,black)] dark:hover:bg-[color-mix(in_srgb,var(--ds-red)_65%,black)]'
+                                        : 'bg-(--ds-primary-bg) text-(--ds-primary-text) hover:bg-(--ds-primary-bg-hover)',
                                 ]"
                                 :disabled="streaming"
                                 @click="decide(item, true)"
@@ -526,9 +588,9 @@ const focusRing =
                                 class="size-3.5 text-(--ds-red)"
                                 :stroke-width="2.2"
                             />
-                            <Pause
+                            <Minus
                                 v-else
-                                class="size-3 text-(--ds-text-faint)"
+                                class="size-3.5 text-(--ds-text-muted)"
                                 :stroke-width="2"
                             />
                             <span class="sr-only">{{ stateLabel(item) }}</span>
@@ -536,7 +598,8 @@ const focusRing =
                         <div class="min-w-0 grow">
                             <p class="flex min-w-0 items-baseline gap-1.5">
                                 <span
-                                    class="shrink-0"
+                                    class="line-clamp-2 min-w-0"
+                                    :title="item.title"
                                     :class="
                                         item.state === 'running'
                                             ? 'assistant-thinking'
@@ -546,7 +609,8 @@ const focusRing =
                                 >
                                 <span
                                     v-if="item.detail"
-                                    class="truncate text-(--ds-text-faint)"
+                                    class="shrink-[2] truncate text-(--ds-text-muted)"
+                                    :title="item.detail"
                                     >{{ item.detail }}</span
                                 >
                             </p>
@@ -556,7 +620,7 @@ const focusRing =
                                 :class="
                                     item.state === 'failed'
                                         ? 'text-(--ds-red)'
-                                        : 'text-(--ds-text-faint)'
+                                        : 'text-(--ds-text-muted)'
                                 "
                             >
                                 {{ item.summary }}
@@ -568,13 +632,14 @@ const focusRing =
                                 item.summary &&
                                 item.summary !== 'Done'
                             "
-                            class="shrink-0 text-[12px]/5 text-(--ds-text-faint)"
+                            class="max-w-2/5 min-w-0 shrink-0 truncate text-right text-[12px]/5 text-(--ds-text-muted)"
+                            :title="item.summary"
                             >{{ item.summary }}</span
                         >
                         <Link
                             v-if="pagePath(item.url)"
                             :href="pagePath(item.url)!"
-                            class="flex size-5 shrink-0 items-center justify-center rounded-[5px] text-(--ds-text-faint) hover:bg-(--ds-hover) hover:text-(--ds-text)"
+                            class="flex size-5 shrink-0 items-center justify-center rounded-[5px] text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text)"
                             :class="focusRing"
                             :title="$t('Open')"
                             :aria-label="$t('Open')"
@@ -591,7 +656,7 @@ const focusRing =
                         <div
                             class="assistant-prose text-[13px]/[1.6] text-(--ds-text-secondary)"
                             @click="onProseClick"
-                            v-html="renderMarkdown(item.text)"
+                            v-html="renderAnswer(item.text, index)"
                         />
                         <!-- eslint-enable vue/no-v-html -->
                         <div
@@ -600,7 +665,7 @@ const focusRing =
                         >
                             <button
                                 type="button"
-                                class="flex size-7 cursor-pointer items-center justify-center rounded-md text-(--ds-text-faint) hover:bg-(--ds-hover) hover:text-(--ds-text)"
+                                class="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-[12px]/4 text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text)"
                                 :class="focusRing"
                                 :aria-label="
                                     copied === index
@@ -622,6 +687,11 @@ const focusRing =
                                     class="mi-copy size-3.5"
                                     :stroke-width="1.75"
                                 />
+                                {{
+                                    copied === index
+                                        ? $t('Copied')
+                                        : $t('Copy answer')
+                                }}
                             </button>
                         </div>
                     </template>
@@ -638,9 +708,6 @@ const focusRing =
         <form
             class="mx-auto w-full max-w-[744px] shrink-0 px-3 pt-1 pb-3"
             @submit.prevent="ask()"
-            @dragover.prevent="dropping = true"
-            @dragleave="dropping = false"
-            @drop.prevent="onDrop"
         >
             <div
                 v-if="attachments.length"
@@ -678,9 +745,20 @@ const focusRing =
                 {{ attachNote }}
             </p>
             <div
-                class="assistant-input flex items-end gap-2 rounded-[10px] py-1 pr-1 pl-3"
+                class="assistant-input relative rounded-[10px] px-3 pt-2 pb-1.5"
                 :class="{ 'outline-2 outline-(--ds-ring)': dropping }"
             >
+                <span
+                    v-if="dropping"
+                    class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[10px] bg-(--ds-frame) text-[13px]/5 font-medium text-(--ds-text)"
+                    aria-hidden="true"
+                >
+                    {{
+                        dropRefused
+                            ? $t('Only images can be attached here.')
+                            : $t('Drop images to attach')
+                    }}
+                </span>
                 <label for="assistant-input" class="sr-only">{{
                     $t('Ask or tell Ask AI what to do')
                 }}</label>
@@ -694,7 +772,7 @@ const focusRing =
                             ? $t('Approve above, or say what to do instead…')
                             : $t('Ask, or tell me what to do…')
                     "
-                    class="max-h-37 min-h-8 min-w-0 grow resize-none bg-transparent py-1.5 text-[13px]/5 text-(--ds-text) outline-none placeholder:text-(--ds-text-faint)"
+                    class="block max-h-37 min-h-7 w-full resize-none bg-transparent py-1 text-[13px]/5 text-(--ds-text) outline-none placeholder:text-(--ds-text-muted)"
                     @input="resize"
                     @keydown="onKeydown"
                     @paste="onPaste"
@@ -708,54 +786,66 @@ const focusRing =
                     tabindex="-1"
                     @change="onPick"
                 />
-                <button
-                    type="button"
-                    class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text) disabled:cursor-default disabled:opacity-50"
-                    :class="focusRing"
-                    :disabled="attachments.length >= MAX_IMAGES"
-                    :aria-label="$t('Add images')"
-                    :title="$t('Add images. You can paste or drop them too.')"
-                    @click="filePicker?.click()"
-                >
-                    <ImagePlus class="size-4" :stroke-width="1.9" />
-                </button>
-                <AssistantModelPicker mode="button" />
-                <button
-                    v-if="streaming"
-                    type="button"
-                    class="assistant-key flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[7px]"
-                    :class="focusRing"
-                    :aria-label="$t('Stop')"
-                    :title="$t('Stop')"
-                    @click="stop"
-                >
-                    <Square class="size-3" fill="currentColor" />
-                </button>
-                <button
-                    v-else
-                    type="submit"
-                    class="assistant-key flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[7px] disabled:cursor-default"
-                    :class="focusRing"
-                    :disabled="!draft.trim() && attachments.length === 0"
-                    :aria-label="$t('Send')"
-                    :title="$t('Send')"
-                >
-                    <ArrowUp class="size-4" :stroke-width="2.2" />
-                </button>
+                <div class="mt-1 flex items-center gap-1">
+                    <button
+                        type="button"
+                        class="-ml-1.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text) disabled:cursor-default disabled:opacity-50"
+                        :class="focusRing"
+                        :disabled="attachments.length >= MAX_IMAGES"
+                        :aria-label="$t('Add images')"
+                        :title="
+                            $t('Add images. You can paste or drop them too.')
+                        "
+                        @click="filePicker?.click()"
+                    >
+                        <ImagePlus class="size-4" :stroke-width="1.9" />
+                    </button>
+                    <span class="grow" />
+                    <AssistantModelPicker mode="button" />
+                    <button
+                        v-if="streaming"
+                        type="button"
+                        class="assistant-key flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[7px]"
+                        :class="focusRing"
+                        :aria-label="$t('Stop')"
+                        :title="$t('Stop')"
+                        @click="stop"
+                    >
+                        <Square class="size-3" fill="currentColor" />
+                    </button>
+                    <button
+                        v-else
+                        type="submit"
+                        class="assistant-key flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[7px] disabled:cursor-default"
+                        :class="focusRing"
+                        :disabled="!draft.trim() && attachments.length === 0"
+                        :aria-label="$t('Send')"
+                        :title="$t('Send')"
+                    >
+                        <ArrowUp class="size-4" :stroke-width="2.2" />
+                    </button>
+                </div>
             </div>
-            <p class="mt-2 text-center text-[11px]/4 text-(--ds-text-faint)">
-                {{
-                    ' ' +
-                    $t(
-                        'Changes wait for your approval. Answers can be wrong.',
-                    ) +
-                    ' '
-                }}
-                <template v-if="allowanceLine">
-                    {{ ' ' + allowanceLine + ' ' }}
-                </template>
-                <AssistantModelPicker mode="note" />
-            </p>
+            <div
+                class="mt-2 space-y-0.5 text-center text-[12px]/4 text-(--ds-text-muted)"
+            >
+                <p>
+                    {{
+                        ' ' +
+                        $t(
+                            'Changes wait for your approval. Answers can be wrong.',
+                        ) +
+                        ' '
+                    }}
+                    <AssistantModelPicker mode="note" />
+                </p>
+                <p
+                    v-if="allowanceLine"
+                    :class="allowanceLow ? 'text-(--ds-amber)' : ''"
+                >
+                    {{ allowanceLine }}
+                </p>
+            </div>
         </form>
     </section>
 </template>
