@@ -318,20 +318,20 @@ The steps above are for the panel. Apps you deploy on a machine with a domain ar
 1. Update the daemon. This needs daemon 0.1.1-pre.65 or newer, and an older one won't start with the setting below. Daemons update themselves; to update now, run `sudo serverosd update`.
 2. Open `/etc/serveros/daemon.toml`. It already has an `[integrations]` section: add a `proxy_address` line to it, and leave the lines already there as they are. Don't add a second `[integrations]`:
 
-   ```toml
-   [integrations]
-   proxy = "caddy"
-   firewall = "ufw"
-   proxy_address = "203.0.113.11"
-   ```
+    ```toml
+    [integrations]
+    proxy = "caddy"
+    firewall = "ufw"
+    proxy_address = "203.0.113.11"
+    ```
 
 3. Restart the daemon:
 
-   ```sh
-   sudo systemctl restart serverosd
-   ```
+    ```sh
+    sudo systemctl restart serverosd
+    ```
 
-   About 30 seconds later it rewrites the sites it serves for that address and reloads the web server. If the web server won't take them, it puts them back and says why in `journalctl -u serverosd`.
+    About 30 seconds later it rewrites the sites it serves for that address and reloads the web server. If the web server won't take them, it puts them back and says why in `journalctl -u serverosd`.
 
 It works with Caddy (the default) and nginx. Apache and Traefik listen where their own config says (`Listen` in Apache's `ports.conf`, the entry points in `traefik.toml`), so set the address there for those. A few things the daemon doesn't change:
 
