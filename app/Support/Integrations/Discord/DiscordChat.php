@@ -129,6 +129,7 @@ final class DiscordChat extends ThreadedChat
         }
 
         return [
+            'kind' => 'discord',
             'channels' => $channels,
             'error' => $error,
             'alerts' => $integration->setting('alerts'),
@@ -136,6 +137,8 @@ final class DiscordChat extends ThreadedChat
             'commands' => (int) ($integration->meta['commands'] ?? 0) > 0,
             'members' => ChatIdentity::query()->where('workspace_id', $integration->workspace_id)->where('chat', 'discord')
                 ->with('user:id,name,email')->orderBy('created_at')->get()
+                ->filter(fn (ChatIdentity $identity) => $integration->workspace->hasMember($identity->user))
+                ->values()
                 ->map(fn (ChatIdentity $identity) => [
                     'id' => $identity->id,
                     'name' => $identity->user->name,
