@@ -257,27 +257,74 @@ The script adds this to `/opt/serveros/.env`:
 
 ### On a server with several IP addresses
 
-The panel listens on every address the server has. To keep it to one, so other programs can use ports 80, 443 and 8443 on the rest, give that address with `--bind`:
+The panel listens on every address the server has: ports 80 and 443 for the panel itself, and 8443 where your machines connect. To keep those to one address, so other programs can use the same ports on the rest, tell the panel which one.
+
+#### Already installed
+
+Update the panel, then bind it to the address:
+
+```sh
+sudo serveros-panel upgrade
+sudo serveros-panel bind 203.0.113.10
+```
+
+`bind` checks that the server has the address, saves it in `/opt/serveros/.env` and restarts the panel on it. If something else already uses one of the ports on that address, the panel goes back to its old settings and says so. Point your domain's record at the address if it doesn't already.
+
+To listen on every address again:
+
+```sh
+sudo serveros-panel bind all
+```
+
+#### A new install
+
+Give the address to the install script with `--bind`:
 
 ```sh
 curl -fsSL https://serveros.com/panel.sh | sudo bash -s -- --domain=panel.example.com --email=you@example.com --bind=203.0.113.10
 ```
 
-Point the domain's record at that address. The script checks that the server has it, and only counts a program using one of the ports on that address (or on all of them) as being in the way. An IPv6 address works too, like `--bind=2001:db8::10`. On an existing install, run the script again with `--bind` and it moves over.
+The script checks the address the same way, and only counts a program using one of the ports on that address (or on all of them) as being in the way.
 
-The script adds this to `/opt/serveros/.env`:
+#### What it saves
 
-| Setting                   | What it does                                                            |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `SERVEROS_BIND`           | The address, kept when you run the script again.                        |
-| `HTTP_PORT`, `HTTPS_PORT` | `203.0.113.10:80` and `203.0.113.10:443`: the panel answers there only. |
-| `GATEWAY_PUBLISH`         | `203.0.113.10:8443`: machines connect to the gateway there only.        |
+Both write the same lines to `/opt/serveros/.env`, so you can also set them by hand and run `docker compose up -d` in `/opt/serveros`:
 
-Behind a Cloudflare Tunnel the panel already listens on `127.0.0.1` only, so `--bind` moves just the gateway.
+```ini
+SERVEROS_BIND=203.0.113.10
+HTTP_PORT=203.0.113.10:80
+HTTPS_PORT=203.0.113.10:443
+GATEWAY_PUBLISH=203.0.113.10:8443
+```
 
-To listen on every address again, remove those four lines and run `docker compose up -d` in `/opt/serveros`.
+| Setting                   | What it does                                                    |
+| ------------------------- | --------------------------------------------------------------- |
+| `SERVEROS_BIND`           | The address, kept when you run the install script again.        |
+| `HTTP_PORT`, `HTTPS_PORT` | Where the panel answers: that address only, on its usual ports. |
+| `GATEWAY_PUBLISH`         | Where machines connect to the gateway: that address only.       |
 
-This is only the panel. When the server is also one of your machines, apps you deploy there with a domain are served by its web server (Caddy or nginx), which listens on all its addresses.
+An IPv6 address works too, like `serveros-panel bind 2001:db8::10`, which writes `[2001:db8::10]:80` and so on.
+
+Behind a Cloudflare Tunnel the panel already listens on `127.0.0.1` only, so just the gateway moves: `bind` writes only `SERVEROS_BIND` and `GATEWAY_PUBLISH`, and leaves `HTTP_PORT=127.0.0.1:18080` and `HTTPS_PORT=127.0.0.1:18443` as they are.
+
+To undo it by hand instead of with `serveros-panel bind all`, remove `SERVEROS_BIND` and `GATEWAY_PUBLISH`, and `HTTP_PORT` and `HTTPS_PORT` too unless the install is behind a tunnel, then run `docker compose up -d` in `/opt/serveros`. A tunnel install needs its two `127.0.0.1` lines: without them the panel would answer on every address.
+
+#### When this server is also one of your machines
+
+The steps above are for the panel. Apps you deploy on a machine with a domain are served by that machine's web server, which listens on every address too. To keep those to one address as well, add `proxy_address` to the daemon's config in `/etc/serveros/daemon.toml`:
+
+```toml
+[integrations]
+proxy_address = "203.0.113.11"
+```
+
+Then restart the daemon, which rewrites the sites it serves for the new address:
+
+```sh
+sudo systemctl restart serverosd
+```
+
+It works with Caddy (the default) and nginx. Apache and Traefik choose their addresses in their own config (`Listen` in Apache's `ports.conf`, the entry points in Traefik's), so set it there for those. Machines need daemon `v0.1.1-pre.65` or newer for this.
 
 ### Getting the code again
 

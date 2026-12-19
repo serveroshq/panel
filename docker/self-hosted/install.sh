@@ -114,6 +114,37 @@ fi
 
 is_ipv4() { printf '%s' "$1" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; }
 is_ipv6() { printf '%s' "$1" | grep -Eq '^[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}$'; }
+# An IPv6 address as ss and ip print it (RFC 5952: lower case, no leading
+# zeros, the longest run of zero groups as ::), so two spellings of one
+# address compare equal.
+ipv6_canonical() {
+    printf '%s\n' "$1" | awk '{
+        a = tolower($0); n = 0
+        if (index(a, "::")) {
+            left = substr(a, 1, index(a, "::") - 1); right = substr(a, index(a, "::") + 2)
+            nl = left == "" ? 0 : split(left, L, ":"); nr = right == "" ? 0 : split(right, R, ":")
+            for (i = 1; i <= nl; i++) g[++n] = L[i]
+            for (i = 1; i <= 8 - nl - nr; i++) g[++n] = "0"
+            for (i = 1; i <= nr; i++) g[++n] = R[i]
+        } else {
+            n = split(a, g, ":")
+        }
+        for (i = 1; i <= n; i++) { sub(/^0+/, "", g[i]); if (g[i] == "") g[i] = "0" }
+        best = 0; start = 0; run = 0
+        for (i = 1; i <= n; i++) {
+            if (g[i] == "0") { run++; if (run > best) { best = run; start = i - run + 1 } } else run = 0
+        }
+        out = ""
+        if (best >= 2) {
+            for (i = 1; i < start; i++) out = out (i > 1 ? ":" : "") g[i]
+            out = out "::"
+            for (i = start + best; i <= n; i++) out = out g[i] (i < n ? ":" : "")
+        } else {
+            for (i = 1; i <= n; i++) out = out (i > 1 ? ":" : "") g[i]
+        }
+        print out
+    }'
+}
 # A private address: behind NAT, so the internet reaches this server on
 # another one.
 is_private() { printf '%s' "$1" | grep -Eqi '^(10\.|127\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|f[cd]|fe80:|::1$)'; }
@@ -162,6 +193,7 @@ BIND="${BIND#[}"
 BIND="${BIND%]}"
 if [ -n "$BIND" ]; then
     is_ipv4 "$BIND" || is_ipv6 "$BIND" || fail "\"$BIND\" isn't an IP address. Give one of this server's, like --bind=203.0.113.10"
+    ! is_ipv6 "$BIND" || BIND="$(ipv6_canonical "$BIND")"
     case "$BIND" in
         0.0.0.0|::) fail "--bind takes one of the server's addresses. Leave it out to listen on all of them." ;;
     esac
@@ -277,9 +309,7 @@ if [ -f "$DIR/.env" ]; then
     [ -z "$(existing DAEMON_PANEL_CA)" ] || LOCAL_CERTS=1
 fi
 if [ -n "$BIND" ] && ! has_address "$BIND"; then
-    # IPv6 addresses can be written more than one way, so only a warning.
-    is_ipv6 "$BIND" || fail "this server doesn't have the address $BIND, so nothing could listen on it. Give one of its own with --bind (ip addr lists them)."
-    warn "couldn't find $BIND among this server's addresses. If Docker can't listen on it, the panel won't start."
+    fail "this server doesn't have the address $BIND, so nothing could listen on it. Give one of its own with --bind (ip addr lists them)."
 fi
 # Where the internet reaches the panel: the address it listens on, unless
 # that's a private one behind NAT.
@@ -523,10 +553,10 @@ if [ "$LOCAL" = 1 ]; then
         [ -z "$value" ] || set_env "$key" "$value"
     done
 fi
-if [ -n "$BIND" ]; then
-    # One of the server's addresses (--bind): Docker publishes the panel's and
-    # the gateway's ports on it alone. Behind a tunnel the panel stays on
-    # 127.0.0.1 and only the gateway moves.
+# bind_settings: --bind's settings in .env. Docker publishes the panel's and
+# the gateway's ports on that one address. Behind a tunnel the panel stays on
+# 127.0.0.1 and only the gateway moves.
+bind_settings() {
     current() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- || true; }
     on="$BIND"
     case "$BIND" in *:*) on="[$BIND]" ;; esac
@@ -540,7 +570,7 @@ if [ -n "$BIND" ]; then
     fi
     [ -z "$gateway" ] || set_env GATEWAY_PORT "$(port_number "$gateway" 8443)"
     set_env GATEWAY_PUBLISH "$on:$(port_number "$gateway" 8443)"
-fi
+}
 grep -q '^DAEMON_RELEASE_PUBKEY=' .env || printf 'DAEMON_RELEASE_PUBKEY=%s\n' "5245716675785d7bf5dc36d783fa5c690c705da4d542082f398e3e79543d06f8" >> .env
 
 say "Pulling $IMAGE"
@@ -556,6 +586,13 @@ image_compose="$(docker run --rm --entrypoint cat "$IMAGE" /app/docker/self-host
 # serve the panel to one, so it would only fail to start.
 if [ "$TUNNEL" = 1 ] && ! printf '%s' "$image_compose" | grep -q cloudflared; then
     fail "$IMAGE doesn't support Cloudflare Tunnels (1.2.0 and later do). Run the script again with --version=1.2.0, or a newer one."
+fi
+# An image from before --bind publishes the gateway on every address whatever
+# .env says, so it isn't switched over halfway.
+if [ -n "$BIND" ]; then
+    printf '%s' "$image_compose" | grep -q GATEWAY_PUBLISH \
+        || fail "$IMAGE can't keep the gateway to one address. Run the script again with a newer --version, or without --bind."
+    bind_settings
 fi
 printf '%s\n' "$image_compose" > compose.yaml
 # The serveros-panel command, on the PATH when this user may write there.
