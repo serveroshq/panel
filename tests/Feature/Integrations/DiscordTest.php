@@ -13,6 +13,7 @@ use App\Models\Workspace;
 use App\Support\Health\JobAlerts;
 use App\Support\Integrations\Chat\ChatLinks;
 use App\Support\Integrations\Discord\DiscordClient;
+use App\Support\Integrations\Discord\DiscordProvider;
 use App\Support\Integrations\Discord\DiscordSignature;
 use App\Support\Integrations\WorkspaceIntegrations;
 use App\Support\Monitors\MonitorAlerts;
@@ -169,6 +170,10 @@ test('the account page lists linked members, without people who left the workspa
                 ->has('account.members', 1)
                 ->where('account.members.0.name', 'Dana')
                 ->where('account.members.0.discord', 'dana')));
+
+    $provider = new DiscordProvider;
+    expect(collect($provider->facts($integration))->firstWhere('label', 'Linked members')['value'])->toBe('1')
+        ->and($provider->usage($integration))->toContain('1 member has linked their Discord account.');
 });
 
 test('interactions are checked against the app’s Ed25519 key before anything is read', function () {

@@ -201,22 +201,22 @@ function stateLabel(post: Pick<ChatPostRow, 'state'>): string {
 
 const discordCommands = computed(() => [
     {
-        text: '/status',
+        text: 'status',
         help: trans('What’s down: machines, services and monitors'),
     },
-    { text: '/machine web-1', help: trans('How one machine is doing') },
-    { text: '/checknow homepage', help: trans('Checks a monitor now') },
+    { text: 'machine web-1', help: trans('How one machine is doing') },
+    { text: 'checknow homepage', help: trans('Checks a monitor now') },
     {
-        text: '/mute homepage',
+        text: 'mute homepage',
         help: trans('Mutes a monitor’s alerts for a while'),
     },
     {
-        text: '/link',
+        text: 'link',
         help: trans(
             'Links your Discord account, with the code from your ServerOS profile',
         ),
     },
-    { text: '/help', help: trans('What ServerOS can do here') },
+    { text: 'help', help: trans('What ServerOS can do here') },
 ]);
 
 const commands = computed(() =>
@@ -565,7 +565,7 @@ const rowHelp = 'text-[12px]/4 tracking-[-0.005em] text-fg-muted';
                 >
                     <code
                         class="font-ui-mono text-[12px]/5 whitespace-nowrap text-fg-primary"
-                        >{{ command.text }}</code
+                        >/{{ command.text }}</code
                     >
                     <span class="min-w-0 text-[12.5px]/[18px] text-fg-muted">{{
                         command.help
