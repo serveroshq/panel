@@ -88,8 +88,9 @@ test('tools are listed by what the connection and role allow', function () {
         'install_updates', 'install_packages', 'reboot_machine', 'add_machine', 'get_machine_connection_status', 'remove_machine',
         'get_firewall', 'open_port', 'close_port', 'get_disk_usage', 'clear_machine_data',
         'list_package_updates', 'create_package_rollout', 'get_package_rollout', 'list_vulnerabilities',
+        'list_cloud_accounts', 'get_cloud_account_options', 'list_setup_profiles', 'create_cloud_server', 'get_cloud_server_operation', 'delete_cloud_server',
     ]);
-    foreach (['remove_machine', 'reboot_machine', 'delete_machine_group', 'install_updates', 'close_port', 'clear_machine_data', 'create_package_rollout'] as $name) {
+    foreach (['remove_machine', 'delete_cloud_server', 'reboot_machine', 'delete_machine_group', 'install_updates', 'close_port', 'clear_machine_data', 'create_package_rollout'] as $name) {
         expect($all[$name]['annotations']['destructiveHint'])->toBeTrue()
             ->and($all[$name]['inputSchema']['required'])->toContain('confirm');
     }
@@ -100,7 +101,7 @@ test('tools are listed by what the connection and role allow', function () {
         ->and($all['update_machine']['annotations']['readOnlyHint'])->toBeFalse();
 
     $read = collect(mcpRequest($workspace, mcpKey($workspace, scopes: [Scopes::READ]), 'tools/list')->json('result.tools'))->pluck('name');
-    expect($read->all())->toEqualCanonicalizing(['list_machines', 'get_machine', 'list_machine_groups', 'list_machine_policies', 'rescan_machine', 'get_updates_result', 'get_machine_connection_status', 'get_firewall', 'list_package_updates', 'get_package_rollout', 'list_vulnerabilities'])
+    expect($read->all())->toEqualCanonicalizing(['list_machines', 'get_machine', 'list_machine_groups', 'list_machine_policies', 'rescan_machine', 'get_updates_result', 'get_machine_connection_status', 'get_firewall', 'list_package_updates', 'get_package_rollout', 'list_vulnerabilities', 'list_cloud_accounts', 'get_cloud_account_options', 'list_setup_profiles', 'get_cloud_server_operation'])
         ->and($all['check_updates']['annotations']['readOnlyHint'])->toBeFalse();
 
     $viewer = collect(mcpRequest($workspace, machineToolsViewer($workspace), 'tools/list')->json('result.tools'))->pluck('name');
