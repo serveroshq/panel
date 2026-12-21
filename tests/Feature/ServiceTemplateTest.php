@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Symfony\Component\Yaml\Yaml;
 
+use function Pest\Laravel\actingAs;
+
 /** @return array{0: Workspace, 1: Machine, 2: string} */
 function templateMachine(): array
 {
@@ -47,10 +49,10 @@ function sentJob(): array
     return json_decode($command->body(), true)['command']['job'];
 }
 
-test('the catalog has four hundred and fifty-five valid templates and every compose variable is provided', function () {
+test('the catalog has four hundred and fifty-six valid templates and every compose variable is provided', function () {
     $templates = app(ServiceTemplateCatalog::class)->all();
 
-    expect($templates)->toHaveCount(455);
+    expect($templates)->toHaveCount(456);
 
     foreach ($templates as $template) {
         expect(in_array($template->category, ServiceTemplate::CATEGORIES, true))->toBeTrue();
@@ -86,6 +88,29 @@ test('the catalog has four hundred and fifty-five valid templates and every comp
         expect(array_diff(array_unique($m[1]), $provided))
             ->toBe([], "{$template->slug} uses variables it never sets");
     }
+});
+
+test('AgentOS protects the first login and only publishes the web port on loopback', function () {
+    [$workspace, , $url] = templateMachine();
+
+    actingAs($workspace->owner)->postJson($url, [
+        'template' => 'agentos',
+        'service' => 'workers',
+        'domain' => 'workers.acme.io',
+        'port' => 3010,
+    ])->assertAccepted();
+
+    $job = sentJob();
+    $services = Yaml::parse($job['files']['compose.yaml'])['services'];
+
+    expect($job['env']['AGENTOS_TRUSTED_OPERATOR_ORIGINS'])->toBe('https://workers.acme.io')
+        ->and($job['env']['PORT'])->toBe('3010')
+        ->and(strlen($job['env']['AGENTOS_INITIAL_ADMIN_PASSWORD']))->toBe(32)
+        ->and($job['env']['OPENCLAW_GATEWAY_TOKEN'])->not->toBe($job['env']['AGENTOS_API_TOKEN'])
+        ->and($services['gateway']['ports'])->toBe(['127.0.0.1:${PORT}:3000'])
+        ->and($services['gateway']['environment'])->not->toHaveKey('AGENTOS_INITIAL_ADMIN_PASSWORD')
+        ->and($services['agentos']['network_mode'])->toBe('service:gateway')
+        ->and($services['agentos'])->not->toHaveKey('ports');
 });
 
 test('a database template deploys its compose file with a generated password', function () {
