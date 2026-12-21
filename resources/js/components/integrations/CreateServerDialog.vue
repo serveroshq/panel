@@ -634,7 +634,9 @@ const labelClass = 'text-[12.5px]/4 text-fg-tertiary';
                     </div>
 
                     <label v-if="!custom" class="flex flex-col gap-1.5">
-                        <span :class="labelClass">{{ $t('Operating system') }}</span>
+                        <span :class="labelClass">{{
+                            $t('Operating system')
+                        }}</span>
                         <SelectMenu
                             v-model="image"
                             :options="imageOptions"
