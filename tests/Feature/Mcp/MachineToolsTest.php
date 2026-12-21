@@ -17,6 +17,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceStatusPage;
+use App\Support\Machines\MachinePolicies;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Monitors\HostResolver;
 use Illuminate\Support\Facades\Http;
@@ -790,6 +791,11 @@ test('a disk scan says what\'s using the disk and what\'s safe to clear', functi
         ->and($result['data']['suggestions'][1]['detail'])->toStartWith('Images: 1.371GB.')
         ->and($result['data']['suggestions'][3]['title'])->toStartWith('Postgres data takes')
         ->and(mcpCall($workspace, $key, 'get_disk_usage', ['machine' => machineToolsMachine($workspace, 'db-1')->id, 'job' => $scan['data']['jobId']])['text'])->toContain('No disk scan');
+
+    MachinePolicies::defaultFor($workspace)->update(['docker_cleanup' => false]);
+    $kept = mcpCall($workspace, $key, 'get_disk_usage', ['machine' => 'web-1', 'job' => $scan['data']['jobId']]);
+    expect(array_column($kept['data']['suggestions'], 'command'))->toBe(['journalctl --vacuum-size=200M', 'apt-get clean', null])
+        ->and($kept['data']['docker'])->toHaveCount(2);
 
     mcpCall($workspace, $key, 'get_disk_usage', ['machine' => 'web-1', 'path' => '/var/lib']);
     expect(machineToolsSent()[1]['command']['job'])->toBe(['type' => 'disk_usage', 'path' => '/var/lib'])
