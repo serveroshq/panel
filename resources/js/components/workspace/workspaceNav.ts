@@ -19,12 +19,13 @@ import marketplace from '@/routes/workspace/marketplace';
 import members from '@/routes/workspace/members';
 import monitors from '@/routes/workspace/monitors';
 import projects from '@/routes/workspace/projects';
+import security from '@/routes/workspace/security';
 import serverless from '@/routes/workspace/serverless';
 import services from '@/routes/workspace/services';
 import settings from '@/routes/workspace/settings';
 import updates from '@/routes/workspace/updates';
 import workflows from '@/routes/workspace/workflows';
-import type { SetupGuide, Workspace } from '@/types';
+import type { SetupGuide, Workspace, WorkspaceAccess } from '@/types';
 
 export type WorkspaceNavSection = 'menu' | 'other' | 'hidden';
 
@@ -86,6 +87,7 @@ export function useWorkspaceNav(): ComputedRef<WorkspaceNavItem[]> {
         agentsPreview?: boolean;
         serverlessEnabled?: boolean;
         githubAppSetup?: boolean;
+        workspaceAccess?: WorkspaceAccess | null;
         extensions?: { nav: ExtensionNavItem[] } | null;
     }>();
 
@@ -109,6 +111,11 @@ export function useWorkspaceNav(): ComputedRef<WorkspaceNavItem[]> {
                     current: item.components.includes(component),
                 }));
 
+        const canManageMachines =
+            page.props.workspaceAccess?.permissions.includes(
+                'manage-machines',
+            ) ?? false;
+
         const machineChildren: WorkspaceNavChild[] = [
             {
                 key: 'services',
@@ -126,6 +133,16 @@ export function useWorkspaceNav(): ComputedRef<WorkspaceNavItem[]> {
                 href: url(onWorkspace(updates.index(slug))),
                 current: is(component, 'workspace/Updates'),
             },
+            ...(canManageMachines
+                ? [
+                      {
+                          key: 'security',
+                          label: trans('Security'),
+                          href: url(onWorkspace(security.index(slug))),
+                          current: is(component, 'workspace/Security'),
+                      },
+                  ]
+                : []),
             {
                 key: 'backups',
                 label: trans('Backups'),
