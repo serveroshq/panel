@@ -302,7 +302,8 @@ test('Next-Identity Server runs its migrations before a pinned release, on https
     expect($compose)->toContain('image: ghcr.io/sajanv88/auth-server:v1.10.0')
         ->and($compose)->not->toContain(':latest')
         ->and($compose)->toContain('node packages/db/dist/migrate.mjs && exec node apps/auth-server/server.js')
-        ->and($compose)->toContain('DATABASE_URL: postgres://auth:${DB_PASSWORD}@db:5432/auth')
+        ->and($compose)->toContain('DATABASE_URL: postgres://auth@db:5432/auth')
+        ->and($compose)->toContain('PGPASSWORD: ${DB_PASSWORD}')
         ->and($compose)->toContain('EMAIL_PROVIDER: smtp')
         ->and($compose)->toContain('127.0.0.1:${PORT}:3000')
         ->and($job['env']['APP_URL'])->toBe('https://auth.example.com')
@@ -315,6 +316,29 @@ test('Next-Identity Server runs its migrations before a pinned release, on https
             'AUTH_SECRET' => $job['env']['AUTH_SECRET'],
             'DB_PASSWORD' => $job['env']['DB_PASSWORD'],
         ]);
+});
+
+test('Next-Identity Server takes a database password with URL characters, since it stays out of the URL', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'next-identity-server',
+        'service' => 'auth',
+        'domain' => 'auth.example.com',
+        'port' => 3000,
+        'env' => [
+            'EMAIL_FROM' => 'Auth <no-reply@example.com>',
+            'SMTP_HOST' => 'smtp.example.com',
+            'SMTP_USER' => 'mailer',
+            'SMTP_PASSWORD' => 'smtp-secret',
+            'DB_PASSWORD' => 'p#ss/w@rd:x?y%z',
+        ],
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env']['DB_PASSWORD'])->toBe('p#ss/w@rd:x?y%z')
+        ->and($job['files']['compose.yaml'])->not->toContain(':${DB_PASSWORD}@');
 });
 
 test('Next-Identity Server needs its SMTP settings, since it only sends email over SMTP', function () {

@@ -31,7 +31,8 @@ services:
     depends_on: [db]
     command: ["sh", "-c", "node packages/db/dist/migrate.mjs && exec node apps/auth-server/server.js"]
     environment:
-      DATABASE_URL: postgres://auth:${DB_PASSWORD}@db:5432/auth
+      DATABASE_URL: postgres://auth@db:5432/auth
+      PGPASSWORD: ${DB_PASSWORD}
       BETTER_AUTH_SECRET: ${AUTH_SECRET}
       BETTER_AUTH_URL: ${APP_URL}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS}
