@@ -24,7 +24,9 @@ services:
     restart: unless-stopped
     depends_on: [mongo]
     environment:
-      MONGO_CONNECTION_URL: mongodb://root:${MONGO_PASSWORD}@mongo:27017/
+      MONGO_PASSWORD: ${MONGO_PASSWORD}
+      # Sets MONGO_CONNECTION_URL with the password URL-encoded, also for docker exec scripts.
+      NODE_OPTIONS: "--import=data:text/javascript,process.env.MONGO_CONNECTION_URL='mongodb://root:'+encodeURIComponent(process.env.MONGO_PASSWORD)+'@mongo:27017/'"
       MONGONAUT_AUTH_SECRET: ${AUTH_SECRET}
       MONGONAUT_EXTERNAL_URL: ${APP_URL}
       MONGONAUT_TRUSTED_PROXY_HOPS: "1"

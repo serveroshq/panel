@@ -154,6 +154,23 @@ test('Mongonaut deploys with its own MongoDB and generated secrets', function ()
         ->and($job['files']['compose.yaml'])->toContain('ghcr.io/withzu/mongonaut:1', '127.0.0.1:${PORT}:8081');
 });
 
+test('Mongonaut encodes the database password before it goes into the connection URL', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'mongonaut',
+        'service' => 'mongo-ui',
+        'port' => 8081,
+        'env' => ['MONGO_PASSWORD' => 'pass/w@rd#1'],
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env']['MONGO_PASSWORD'])->toBe('pass/w@rd#1')
+        ->and($job['files']['compose.yaml'])->toContain('encodeURIComponent(process.env.MONGO_PASSWORD)')
+        ->and($job['files']['compose.yaml'])->not->toContain(':${MONGO_PASSWORD}@');
+});
+
 test('OrangePost offers Cloudflare setup and deploys a persistent local SMTP installation', function () {
     [$workspace, , $url] = templateMachine();
     $template = app(ServiceTemplateCatalog::class)->find('orangepost');
