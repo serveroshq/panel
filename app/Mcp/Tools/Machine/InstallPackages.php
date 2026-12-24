@@ -31,7 +31,7 @@ final class InstallPackages extends Tool
 
     public function description(): string
     {
-        return 'Installs operating system packages a machine doesn’t have yet, by name, from the repositories it already has (apt on Debian and Ubuntu, dnf or yum on RHEL-likes): for example git, which deploys from a Git repository need on the machine, or unzip. Up to '.self::MAX.' at a time. It can’t add repositories, remove packages or run commands, and packages already installed are left as they are (to upgrade those, use install_updates). '
+        return 'Installs operating system packages a machine doesn’t have yet, by name, from the repositories it already has (apt on Debian and Ubuntu, dnf or yum on RHEL-likes, pacman on Arch-likes): for example git, which deploys from a Git repository need on the machine, or unzip. Up to '.self::MAX.' at a time. It can’t add repositories, remove packages or run commands, and packages already installed are left as they are (to upgrade those, use install_updates). '
             .'Installing changes the machine, so ask the person first and pass confirm set to the machine’s name exactly. It runs as a job: pass wait (up to 25 seconds) or follow it with get_job. Needs daemon 0.1.1-pre.35 or newer.';
     }
 

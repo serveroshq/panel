@@ -24,7 +24,7 @@ final class CheckUpdates extends Tool
 
     public function description(): string
     {
-        return 'Asks the machine’s package manager (apt, dnf or yum) which operating system updates are waiting. Installs nothing. Runs as a job on the machine and usually takes 10–60 seconds: pass wait (up to 25 seconds) to get the result in this answer, or call get_updates_result with the jobId. The result lists each package (name, from and to versions, whether it’s a security update) and whether a reboot is needed. The machine must be online.';
+        return 'Asks the machine’s package manager (apt, dnf, yum or pacman) which operating system updates are waiting. Installs nothing. Runs as a job on the machine and usually takes 10–60 seconds: pass wait (up to 25 seconds) to get the result in this answer, or call get_updates_result with the jobId. The result lists each package (name, from and to versions, whether it’s a security update) and whether a reboot is needed. The machine must be online.';
     }
 
     public function inputSchema(): array
