@@ -47,10 +47,10 @@ function sentJob(): array
     return json_decode($command->body(), true)['command']['job'];
 }
 
-test('the catalog has four hundred and fifty-five valid templates and every compose variable is provided', function () {
+test('the catalog has four hundred and fifty-seven valid templates and every compose variable is provided', function () {
     $templates = app(ServiceTemplateCatalog::class)->all();
 
-    expect($templates)->toHaveCount(455);
+    expect($templates)->toHaveCount(457);
 
     foreach ($templates as $template) {
         expect(in_array($template->category, ServiceTemplate::CATEGORIES, true))->toBeTrue();
@@ -133,6 +133,42 @@ test('a database template runs another tag of its image when one is asked for, a
         ->toContain("image: postgres:18\n")->toContain("- data:/var/lib/postgresql\n")->not->toContain('/var/lib/postgresql/data')
         // Not a tag Docker takes.
         ->and($sent(new TemplateDeployment($template, $machine, ['service' => 'db', 'tag' => '16 && rm']))['files']['compose.yaml'])->toBe($template->files['compose.yaml']);
+});
+
+test('Mongonaut deploys with its own MongoDB and generated secrets', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'mongonaut',
+        'service' => 'mongo-ui',
+        'domain' => 'db.example.com',
+        'port' => 8081,
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env']['APP_URL'])->toBe('https://db.example.com')
+        ->and($job['env']['AUTH_SECRET'])->toHaveLength(48)
+        ->and($job['env']['MONGO_PASSWORD'])->toHaveLength(24)
+        ->and($job['health']['path'])->toBe('/api/ready')
+        ->and($job['files']['compose.yaml'])->toContain('ghcr.io/withzu/mongonaut:1', '127.0.0.1:${PORT}:8081');
+});
+
+test('Mongonaut encodes the database password before it goes into the connection URL', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'mongonaut',
+        'service' => 'mongo-ui',
+        'port' => 8081,
+        'env' => ['MONGO_PASSWORD' => 'pass/w@rd#1'],
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env']['MONGO_PASSWORD'])->toBe('pass/w@rd#1')
+        ->and($job['files']['compose.yaml'])->toContain('encodeURIComponent(process.env.MONGO_PASSWORD)')
+        ->and($job['files']['compose.yaml'])->not->toContain(':${MONGO_PASSWORD}@');
 });
 
 test('OrangePost offers Cloudflare setup and deploys a persistent local SMTP installation', function () {
@@ -278,6 +314,77 @@ test('OpenBao keeps its data in raft on the 2.7 image, since OpenBao 2.7.0 has n
         ->and($config)->toContain('node_id = "openbao"')
         ->and($config)->toContain('cluster_addr  = "http://127.0.0.1:8201"')
         ->and($config)->not->toContain('storage "file"');
+});
+
+test('Next-Identity Server runs its migrations before a pinned release, on https at its domain, with secrets it generates', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $response = $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'next-identity-server',
+        'service' => 'auth',
+        'domain' => 'auth.example.com',
+        'port' => 3000,
+        'env' => [
+            'EMAIL_FROM' => 'Auth <no-reply@example.com>',
+            'SMTP_HOST' => 'smtp.example.com',
+            'SMTP_USER' => 'mailer',
+            'SMTP_PASSWORD' => 'smtp-secret',
+        ],
+    ])->assertAccepted();
+
+    $job = sentJob();
+    $compose = $job['files']['compose.yaml'];
+
+    expect($compose)->toContain('image: ghcr.io/sajanv88/auth-server:v1.12.0')
+        ->and($compose)->not->toContain(':latest')
+        ->and($compose)->toContain('node packages/db/dist/migrate.mjs && exec node apps/auth-server/server.js')
+        ->and($compose)->toContain('DATABASE_URL: postgres://auth@db:5432/auth')
+        ->and($compose)->toContain('PGPASSWORD: ${DB_PASSWORD}')
+        ->and($compose)->toContain('EMAIL_PROVIDER: smtp')
+        ->and($compose)->toContain('127.0.0.1:${PORT}:3000')
+        ->and($job['env']['APP_URL'])->toBe('https://auth.example.com')
+        ->and($job['env']['SMTP_PORT'])->toBe('587')
+        ->and($job['env']['AUTH_SECRET'])->toHaveLength(48)
+        ->and($job['env']['DB_PASSWORD'])->toHaveLength(24)
+        ->and($job['health']['path'])->toBe('/api/ready')
+        ->and($job['domains'])->toBe(['auth.example.com'])
+        ->and(collect($response->json('generated'))->pluck('value', 'key')->all())->toBe([
+            'AUTH_SECRET' => $job['env']['AUTH_SECRET'],
+            'DB_PASSWORD' => $job['env']['DB_PASSWORD'],
+        ]);
+});
+
+test('Next-Identity Server takes a database password with URL characters, since it stays out of the URL', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'next-identity-server',
+        'service' => 'auth',
+        'domain' => 'auth.example.com',
+        'port' => 3000,
+        'env' => [
+            'EMAIL_FROM' => 'Auth <no-reply@example.com>',
+            'SMTP_HOST' => 'smtp.example.com',
+            'SMTP_USER' => 'mailer',
+            'SMTP_PASSWORD' => 'smtp-secret',
+            'DB_PASSWORD' => 'p#ss/w@rd:x?y%z',
+        ],
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env']['DB_PASSWORD'])->toBe('p#ss/w@rd:x?y%z')
+        ->and($job['files']['compose.yaml'])->not->toContain(':${DB_PASSWORD}@');
+});
+
+test('Next-Identity Server needs its SMTP settings, since it only sends email over SMTP', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'next-identity-server', 'service' => 'auth',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['env.EMAIL_FROM', 'env.SMTP_HOST', 'env.SMTP_USER', 'env.SMTP_PASSWORD']);
+
+    Http::assertNothingSent();
 });
 
 test('Supabase gets its anon and service role keys signed with the JWT secret it generates', function () {
