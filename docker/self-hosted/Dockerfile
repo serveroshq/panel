@@ -24,13 +24,13 @@
 # that's moved upstream can't change what gets built. Dependabot raises a
 # pull request when a tag moves (.github/dependabot.yml).
 
-FROM composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS node
+FROM composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
+FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS node
 
 # The gateway (serveros-gateway) from the daemon's public repository, at
 # the release tag the panel is tested with, which must still be the commit
 # in DAEMON_COMMIT (a tag can be moved; bump both together).
-FROM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS gateway
+FROM rust:1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS gateway
 ARG DAEMON_REF=v0.1.1-pre.67
 ARG DAEMON_COMMIT=78823f0c8e809c68dd230ec07df03429a6ada043
 RUN git clone --depth 1 --branch "${DAEMON_REF}" https://github.com/serveroshq/daemon.git /src \
