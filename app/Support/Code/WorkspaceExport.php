@@ -212,7 +212,7 @@ final class WorkspaceExport
     public static function monitorsOf(Project $project, Collection $monitors): array
     {
         $slug = self::slug($project->name);
-        $domains = self::apps($project)->flatMap(fn (ProjectNode $app) => array_map('strval', (array) (self::spec($app)['domains'] ?? [])))->all();
+        $domains = self::apps($project)->flatMap(fn (ProjectNode $app): array => array_map('strval', (array) (self::spec($app)['domains'] ?? [])))->all();
 
         return array_values($monitors
             ->filter(function (Monitor $monitor) use ($slug, $domains) {
@@ -220,7 +220,7 @@ final class WorkspaceExport
 
                 return $host !== '' && (in_array($host, $domains, true) || str_contains($host, $slug));
             })
-            ->map(fn (Monitor $monitor) => (string) $monitor->url)
+            ->map(fn (Monitor $monitor): string => (string) $monitor->url)
             ->sort()
             ->all());
     }
@@ -231,15 +231,15 @@ final class WorkspaceExport
         $first = $project->environments->first()?->id;
 
         return $project->nodes
-            ->filter(fn (ProjectNode $node) => $node->environment_id === null || $node->environment_id === $first)
-            ->sortBy(fn (ProjectNode $node) => [$node->isApp() ? 0 : 1, $node->name])
+            ->filter(fn (ProjectNode $node): bool => $node->environment_id === null || $node->environment_id === $first)
+            ->sortBy(fn (ProjectNode $node): array => [$node->isApp() ? 0 : 1, $node->name])
             ->values();
     }
 
     /** @return Collection<int, ProjectNode> */
     public static function apps(Project $project): Collection
     {
-        return self::nodes($project)->filter(fn (ProjectNode $node) => $node->isApp())->values();
+        return self::nodes($project)->filter(fn (ProjectNode $node): bool => $node->isApp())->values();
     }
 
     /** @return array<string, mixed> */
@@ -288,7 +288,7 @@ final class WorkspaceExport
     {
         return array_values(array_filter(
             AppReleases::visible($machine),
-            fn (array $service) => isset($service['key']) && ! ($service['hidden'] ?? false),
+            fn (array $service): bool => isset($service['key']) && ! ($service['hidden'] ?? false),
         ));
     }
 
@@ -317,7 +317,7 @@ final class WorkspaceExport
         }
         $lines[] = 'environment: '.$machine->environment->value;
         if ($machine->tags->isNotEmpty()) {
-            $lines[] = 'tags: ['.$machine->tags->map(fn ($tag) => self::scalar($tag->name))->implode(', ').']';
+            $lines[] = 'tags: ['.$machine->tags->map(fn ($tag): string => self::scalar($tag->name))->implode(', ').']';
         }
         $policy = $machine->policy ?? $default;
         if ($policy !== null) {

@@ -104,14 +104,14 @@ final class ListBackups extends Tool
         if (! isset($data['before'])) {
             $answer['machines'] = $machines
                 ->when($machine !== null, fn ($all) => $all->where('id', $machine->id))
-                ->map(fn (Machine $m) => BackupView::machine($m, $this->runner, $context))
+                ->map(fn (Machine $m): array => BackupView::machine($m, $this->runner, $context))
                 ->values()
                 ->all();
         }
 
         return [
             ...$answer,
-            'backups' => $page->map(fn (Backup $b) => BackupView::backup($b, $cannot[$b->id] ?? null))->values()->all(),
+            'backups' => $page->map(fn (Backup $b): array => BackupView::backup($b, $cannot[$b->id] ?? null))->values()->all(),
             'count' => $page->count(),
             'hasMore' => $more,
             'nextCursor' => $more ? $page->last()->id : null,

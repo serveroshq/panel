@@ -27,7 +27,7 @@ final class FakeTeams
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['*.environment.api.powerplatform.com*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['*.environment.api.powerplatform.com*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -42,7 +42,7 @@ final class FakeTeams
     /** @return list<string> each card's title */
     public function titles(): array
     {
-        return array_map(fn (array $card) => (string) ($card['body'][0]['text'] ?? ''), $this->cards);
+        return array_map(fn (array $card): string => (string) ($card['body'][0]['text'] ?? ''), $this->cards);
     }
 
     public function handle(Request $request): PromiseInterface

@@ -104,7 +104,7 @@ final class DockerHubClient extends ProviderClient
     public function tags(string $namespace, string $repository, int $pages = 2): array
     {
         $tags = $this->all(self::namespace($namespace).'/repositories/'.rawurlencode($repository).'/tags', [], $pages);
-        usort($tags, fn (array $a, array $b) => strcmp((string) ($b['tag_last_pushed'] ?? $b['last_updated'] ?? ''), (string) ($a['tag_last_pushed'] ?? $a['last_updated'] ?? '')));
+        usort($tags, fn (array $a, array $b): int => strcmp((string) ($b['tag_last_pushed'] ?? $b['last_updated'] ?? ''), (string) ($a['tag_last_pushed'] ?? $a['last_updated'] ?? '')));
 
         return $tags;
     }

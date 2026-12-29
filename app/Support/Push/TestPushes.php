@@ -52,7 +52,7 @@ final class TestPushes
         ];
 
         return array_map(
-            fn (string $key, PushMessage $message) => ['key' => $key, 'message' => $message->toArray()],
+            fn (string $key, PushMessage $message): array => ['key' => $key, 'message' => $message->toArray()],
             array_keys($samples),
             array_values($samples),
         );

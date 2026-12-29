@@ -31,7 +31,7 @@ class FixController extends Controller
 
         return Inertia::render('workspace/Fixes', [
             'workspace' => $workspace->toPageProps(),
-            'fixes' => $fixes->map(fn (AgentFix $f) => [
+            'fixes' => $fixes->map(fn (AgentFix $f): array => [
                 'id' => $f->id,
                 'title' => $f->title ?? ($f->service_name ? "Looking into {$f->service_name}" : "Looking into {$f->machine->name}"),
                 'state' => $f->state,
@@ -40,13 +40,13 @@ class FixController extends Controller
                 'createdAt' => $f->created_at->toIso8601String(),
             ])->values(),
             'selected' => $selected === null ? null : $this->detail($selected->load(['user:id,name', 'decider:id,name']), $workspace->allows($user, WorkspacePermission::ManageMachines)),
-            'machines' => $workspace->machines()->orderBy('name')->get()->map(fn ($m) => [
+            'machines' => $workspace->machines()->orderBy('name')->get()->map(fn ($m): array => [
                 'id' => $m->id,
                 'name' => $m->name,
                 'services' => collect(is_array($m->inventory['services'] ?? null) ? $m->inventory['services'] : [])
-                    ->filter(fn ($s) => is_array($s) && is_string($s['key'] ?? null))
-                    ->map(fn ($s) => ['key' => $s['key'], 'name' => $s['name'] ?? $s['key'], 'status' => $s['status'] ?? null])
-                    ->sortBy(fn ($s) => [$s['status'] === 'running' ? 1 : 0, $s['name']])->values()->all(),
+                    ->filter(fn ($s): bool => is_array($s) && is_string($s['key'] ?? null))
+                    ->map(fn ($s): array => ['key' => $s['key'], 'name' => $s['name'] ?? $s['key'], 'status' => $s['status'] ?? null])
+                    ->sortBy(fn ($s): array => [$s['status'] === 'running' ? 1 : 0, $s['name']])->values()->all(),
             ])->values(),
             'can' => [
                 'start' => $workspace->allows($user, WorkspacePermission::ManageMachines) && $workspace->hasAutomations(),
@@ -79,7 +79,7 @@ class FixController extends Controller
         $service = null;
         if (filled($data['service'] ?? null)) {
             $service = collect(is_array($machine->inventory['services'] ?? null) ? $machine->inventory['services'] : [])
-                ->first(fn ($s) => is_array($s) && ($s['key'] ?? null) === $data['service']);
+                ->first(fn ($s): bool => is_array($s) && ($s['key'] ?? null) === $data['service']);
             if ($service === null) {
                 throw ValidationException::withMessages(['service' => "That service isn’t on {$machine->name}."]);
             }

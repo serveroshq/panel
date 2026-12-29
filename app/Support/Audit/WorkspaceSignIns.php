@@ -47,7 +47,7 @@ final class WorkspaceSignIns
             'two_factor' => ($signIn->meta['two_factor'] ?? false) === true ?: null,
             'country' => $signIn->country,
             'at' => $signIn->created_at->toIso8601String(),
-        ], fn ($v) => $v !== null && $v !== ''));
+        ], fn ($v): bool => $v !== null && $v !== ''));
     }
 
     /** A new sign-in: every workspace hears of it again. */

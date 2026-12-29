@@ -35,7 +35,7 @@ function appearanceTurn(string $content = '', array $calls = []): array
     return ['model' => 'openai/gpt-oss-120b', 'choices' => [['message' => array_filter([
         'role' => 'assistant',
         'content' => $content,
-        'tool_calls' => array_map(fn (array $c, int $i) => ['id' => 'call_'.$c[0].$i, 'type' => 'function', 'function' => ['name' => $c[0], 'arguments' => json_encode((object) $c[1])]], $calls, array_keys($calls)) ?: null,
+        'tool_calls' => array_map(fn (array $c, int $i): array => ['id' => 'call_'.$c[0].$i, 'type' => 'function', 'function' => ['name' => $c[0], 'arguments' => json_encode((object) $c[1])]], $calls, array_keys($calls)) ?: null,
     ])]]];
 }
 
@@ -211,7 +211,7 @@ test('Ask AI asks before changing the appearance, and the open page reloads the 
     $this->actingAs($owner)->get($workspace->url().'/machines')
         ->assertInertia(fn (Assert $page) => $page->reloadOnly('auth', fn (Assert $reload) => $reload->where('auth.user.appearance', 'system')));
 
-    Http::assertSent(fn (Request $request) => str_contains($request['messages'][0]['content'], 'For light, dark or system mode, use set_appearance_mode. For colours and fonts, use update_dashboard_theme.'));
+    Http::assertSent(fn (Request $request): bool => str_contains($request['messages'][0]['content'], 'For light, dark or system mode, use set_appearance_mode. For colours and fonts, use update_dashboard_theme.'));
 });
 
 test('staff viewing as someone can’t change their saved mode with the switch, and their mode isn’t copied into the staff browser', function () {

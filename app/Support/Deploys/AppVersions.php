@@ -27,14 +27,14 @@ final class AppVersions
             ->with('user:id,name')
             ->orderByDesc('created_at')
             ->get()
-            ->filter(fn (DaemonJob $job) => AppDeploys::isApp($job->command['job'] ?? null) && filled($job->command['job']['commit'] ?? null))
+            ->filter(fn (DaemonJob $job): bool => AppDeploys::isApp($job->command['job'] ?? null) && filled($job->command['job']['commit'] ?? null))
             ->values();
         $live = AppReleases::live($machine)[$app] ?? null;
 
         $versions = [];
         foreach ($deploys as $index => $job) {
             $commit = (string) $job->command['job']['commit'];
-            if (collect($versions)->contains(fn (array $v) => $v['commit'] === $commit)) {
+            if (collect($versions)->contains(fn (array $v): bool => $v['commit'] === $commit)) {
                 continue;
             }
             if (count($versions) >= self::KEPT) {
@@ -68,8 +68,8 @@ final class AppVersions
         $also = (array) ($deploy->command['job']['snapshot_also'] ?? []);
         $snapshots = $deploy->result['pre_deploy_snapshots'] ?? [];
         $taken = collect(is_array($snapshots) ? $snapshots : [])
-            ->filter(fn ($s) => is_array($s) && is_string($s['service'] ?? null) && is_string($s['snapshot'] ?? null))
-            ->filter(fn (array $s) => str_ends_with((string) ($s['name'] ?? ''), '-'.substr($commit, 0, 12))
+            ->filter(fn ($s): bool => is_array($s) && is_string($s['service'] ?? null) && is_string($s['snapshot'] ?? null))
+            ->filter(fn (array $s): bool => str_ends_with((string) ($s['name'] ?? ''), '-'.substr($commit, 0, 12))
                 || in_array($s['service'], $also, true));
 
         $restore = [];
@@ -88,7 +88,7 @@ final class AppVersions
     /** @throws RuntimeException */
     public function rollback(Machine $machine, User $user, string $app, string $commit, bool $withData): DaemonJob
     {
-        $version = collect(self::for($machine, $app))->first(fn (array $v) => $v['commit'] === $commit);
+        $version = collect(self::for($machine, $app))->first(fn (array $v): bool => $v['commit'] === $commit);
 
         $reason = match (true) {
             $version === null => 'That version isn’t kept on '.$machine->name.' any more. It keeps the last '.self::KEPT.'.',

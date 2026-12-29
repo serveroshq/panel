@@ -139,8 +139,8 @@ test('two failures in a row take it down and alert; the next pass brings it back
     $monitor = runMonitor($monitor);
     expect($monitor->status)->toBe('down')
         ->and($monitor->openIncident->cause)->toBe('Returned 503.');
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Shop is down');
-    Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'hooks.slack.com') && $r['event'] === 'monitor.down' && str_contains($r['text'], 'Shop is down'));
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'Shop is down');
+    Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), 'hooks.slack.com') && $r['event'] === 'monitor.down' && str_contains($r['text'], 'Shop is down'));
 
     runMonitor($monitor);
     Notification::assertSentTimes(MonitorAlert::class, 1);
@@ -151,7 +151,7 @@ test('two failures in a row take it down and alert; the next pass brings it back
         ->and($monitor->openIncident)->toBeNull()
         ->and($monitor->incidents()->first()->resolved_at)->not->toBeNull()
         ->and($monitor->uptime(1))->toBe(25.0);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Shop is back up');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'Shop is back up');
     expect(MonitorCheck::query()->count())->toBe(4);
 });
 
@@ -276,7 +276,7 @@ test('alerts go to a webhook that can be tested first', function () {
 
     $this->actingAs($workspace->owner)->postJson(monitorsUrl($workspace, '/monitor-alerts/test'), ['webhook' => 'https://hooks.slack.com/services/T/B/x'])
         ->assertJson(['ok' => true]);
-    Http::assertSent(fn (HttpRequest $r) => $r['event'] === 'test');
+    Http::assertSent(fn (HttpRequest $r): bool => $r['event'] === 'test');
 });
 
 test('a server that stops reporting or fills its disk alerts once, then again when it is over', function () {
@@ -295,12 +295,12 @@ test('a server that stops reporting or fills its disk alerts once, then again wh
     $machine->forceFill(['last_seen_at' => now()->subMinutes(6)])->save();
     $this->artisan('machines:watch')->expectsOutput('Sent 1 alert.')->assertSuccessful();
     $this->artisan('machines:watch')->expectsOutput('Sent 0 alerts.')->assertSuccessful();
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'web-1 stopped reporting');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'web-1 stopped reporting');
 
     $machine->forceFill(['last_seen_at' => now(), 'disk_percent' => 93, 'disks' => [['mount' => '/', 'used' => 93 << 30, 'total' => 100 << 30]]])->save();
     $this->artisan('machines:watch')->expectsOutput('Sent 2 alerts.')->assertSuccessful();
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'web-1 is reporting again');
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'web-1’s disk is 93% full' && str_contains(implode(' ', $n->lines), '7 GB left'));
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'web-1 is reporting again');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'web-1’s disk is 93% full' && str_contains(implode(' ', $n->lines), '7 GB left'));
 
     $machine->forceFill(['disk_percent' => 88])->save();
     expect($watch())->toBe(0);
@@ -330,13 +330,13 @@ test('a service that stops or keeps restarting alerts, but not one stopped on pu
 
     $workspace = monitorWorkspace();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'environment' => 'production']);
-    $svc = fn ($key, $name, $status) => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => []];
+    $svc = fn ($key, $name, $status): array => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => []];
     $set = function (array $services, array $stats) use ($machine) {
         $machine->forceFill(['uid' => $machine->uid ?? (string) Str::uuid(), 'last_seen_at' => now(),
             'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => $services],
             'service_stats' => $stats])->save();
     };
-    $stat = fn (int $restarts = 0) => ['cpu' => 1, 'restarts' => $restarts, 'at' => now()->getTimestamp()];
+    $stat = fn (int $restarts = 0): array => ['cpu' => 1, 'restarts' => $restarts, 'at' => now()->getTimestamp()];
     $watch = fn () => app(MachineWatcher::class)->run();
 
     $set([$svc('docker:aaa', 'shop', 'running'), $svc('docker:bbb', 'worker', 'running'), $svc('docker:ccc', 'cron', 'running')],
@@ -346,25 +346,25 @@ test('a service that stops or keeps restarting alerts, but not one stopped on pu
     $set([$svc('docker:aaa', 'shop', 'running'), $svc('docker:bbb', 'worker', 'running'), $svc('docker:ccc', 'cron', 'running')],
         ['docker:bbb' => $stat(), 'docker:ccc' => $stat()]);
     expect($watch())->toBe(0);
-    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/commands') && $r['command']['job']['type'] === 'discover');
+    Http::assertSent(fn ($r): bool => str_ends_with($r->url(), '/commands') && $r['command']['job']['type'] === 'discover');
 
     DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id,
         'kind' => 'service_action', 'service' => 'docker:ccc', 'state' => 'succeeded', 'command' => ['job' => ['type' => 'service_action', 'action' => 'stop']], 'log' => []]);
     $set([$svc('docker:aaa', 'shop', 'failed'), $svc('docker:ddd', 'worker', 'running'), $svc('docker:ccc', 'cron', 'stopped')],
         ['docker:ddd' => $stat()]);
     expect($watch())->toBe(1)->and($watch())->toBe(0);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'shop stopped on web-1');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'shop stopped on web-1');
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/')
         ->assertInertia(fn ($page) => $page->where('issues.0.title', 'shop stopped on web-1')->where('issues.0.action', 'See its logs'));
 
     $set([$svc('docker:aaa', 'shop', 'running'), $svc('docker:ddd', 'worker', 'running')], ['docker:aaa' => $stat(), 'docker:ddd' => $stat(0)]);
     expect($watch())->toBe(1);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'shop is running again on web-1');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'shop is running again on web-1');
 
     $set([$svc('docker:aaa', 'shop', 'running'), $svc('docker:ddd', 'worker', 'running')], ['docker:aaa' => $stat(), 'docker:ddd' => $stat(4)]);
     expect($watch())->toBe(1)->and($watch())->toBe(0);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'worker keeps restarting on web-1');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'worker keeps restarting on web-1');
 
     expect(Activity::query()->pluck('action')->all())->toBe(['service.down', 'service.up', 'service.crash_loop']);
 });

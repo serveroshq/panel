@@ -182,7 +182,7 @@ final class GrafanaPush
     /** @param  list<string>  $hide */
     private static function hide(string $text, array $hide): string
     {
-        return str_replace(array_values(array_filter($hide, fn (string $secret) => $secret !== '')), '…', $text);
+        return str_replace(array_values(array_filter($hide, fn (string $secret): bool => $secret !== '')), '…', $text);
     }
 
     /** @param  array<string, string|int>  $replace */

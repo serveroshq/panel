@@ -37,6 +37,6 @@ class SendNtfy implements ShouldQueue
             'message' => $this->message,
             'click' => $this->url,
             'tags' => [$this->tag],
-        ], fn ($value) => $value !== null))->throw();
+        ], fn ($value): bool => $value !== null))->throw();
     }
 }

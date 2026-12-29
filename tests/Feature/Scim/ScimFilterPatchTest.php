@@ -60,7 +60,7 @@ test('filters match the way SCIM says', function (string $filter, bool $expected
 ]);
 
 test('bad filters say so', function (string $filter) {
-    expect(fn () => ScimFilter::parse($filter))->toThrow(fn (ScimException $e) => expect($e->scimType)->toBe('invalidFilter'));
+    expect(fn (): array => ScimFilter::parse($filter))->toThrow(fn (ScimException $e) => expect($e->scimType)->toBe('invalidFilter'));
 })->with([
     '',
     'userName',
@@ -88,8 +88,8 @@ test('paths parse, with schemas, sub-attributes and filters', function () {
         ->and([$filtered->attr, $filtered->filterSub, $filtered->filter['type']])->toBe(['emails', 'value', 'cmp'])
         ->and([$extension->schema, $extension->attr, $extension->sub])->toBe([Scim::ENTERPRISE_USER, 'manager', 'value'])
         ->and([$core->schema, $core->attr])->toBe([null, 'active'])
-        ->and(fn () => ScimPath::parse('emails[type eq "work"'))->toThrow(ScimException::class)
-        ->and(fn () => ScimPath::parse('bad name'))->toThrow(ScimException::class);
+        ->and(fn (): ScimPath => ScimPath::parse('emails[type eq "work"'))->toThrow(ScimException::class)
+        ->and(fn (): ScimPath => ScimPath::parse('bad name'))->toThrow(ScimException::class);
 });
 
 /** @param  array<string, mixed>  ...$operations */

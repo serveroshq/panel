@@ -52,7 +52,7 @@ final class FakeDigitalOcean
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['api.digitalocean.com/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['api.digitalocean.com/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -101,8 +101,8 @@ final class FakeDigitalOcean
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $method === null || $call['method'] === $method),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $method === null || $call['method'] === $method),
         ));
     }
 
@@ -110,8 +110,8 @@ final class FakeDigitalOcean
     public function actionsAsked(): array
     {
         return array_values(array_map(
-            fn (array $call) => (string) ($call['body']['type'] ?? ''),
-            array_filter($this->calls, fn (array $call) => $call['method'] === 'POST' && str_ends_with($call['path'], '/actions')),
+            fn (array $call): string => (string) ($call['body']['type'] ?? ''),
+            array_filter($this->calls, fn (array $call): bool => $call['method'] === 'POST' && str_ends_with($call['path'], '/actions')),
         ));
     }
 
@@ -170,11 +170,11 @@ final class FakeDigitalOcean
             $method === 'DELETE' && $parts[0] === 'droplets' && count($parts) === 2 => $this->deleteDroplet($id),
             $method === 'POST' && $parts[0] === 'droplets' && ($parts[2] ?? null) === 'actions' => $this->dropletAction($id, $body),
             $method === 'GET' && $parts[0] === 'droplets' && ($parts[2] ?? null) === 'actions' => $this->page('actions', array_values(array_reverse(array_map(
-                fn (int $actionId) => $this->actionBody($actionId),
-                array_keys(array_filter($this->actions, fn (array $a) => $a['droplet'] === $id)),
+                fn (int $actionId): array => $this->actionBody($actionId),
+                array_keys(array_filter($this->actions, fn (array $a): bool => $a['droplet'] === $id)),
             ))), $query),
             $method === 'GET' && $parts[0] === 'droplets' && ($parts[2] ?? null) === 'snapshots' => isset($this->droplets[$id])
-                ? $this->page('snapshots', array_values(array_filter($this->snapshots, fn (array $s) => ($s['droplet'] ?? null) === $id)), $query)
+                ? $this->page('snapshots', array_values(array_filter($this->snapshots, fn (array $s): bool => ($s['droplet'] ?? null) === $id)), $query)
                 : $this->notFound(),
             $method === 'GET' && $parts[0] === 'actions' => isset($this->actions[$id]) ? $this->pollAction($id) : $this->notFound(),
             $method === 'DELETE' && $parts[0] === 'snapshots' => $this->deleteSnapshot($id),
@@ -411,7 +411,7 @@ final class FakeDigitalOcean
     /** @return list<array<string, mixed>> */
     public static function distributionImages(): array
     {
-        $image = fn (int $id, string $slug, string $distribution, string $name) => [
+        $image = fn (int $id, string $slug, string $distribution, string $name): array => [
             'id' => $id, 'name' => $name, 'distribution' => $distribution, 'slug' => $slug, 'public' => true, 'regions' => ['ams3', 'fra1', 'nyc1'],
             'created_at' => '2026-01-01T00:00:00Z', 'type' => 'base', 'min_disk_size' => 7, 'size_gigabytes' => 2.4, 'description' => '', 'tags' => [], 'status' => 'available',
         ];

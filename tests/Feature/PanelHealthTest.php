@@ -28,7 +28,7 @@ beforeEach(function () {
     $this->freezeTime();
     config(['serveros.edition' => 'self-hosted', 'app.url' => 'https://panel.example.com', 'daemon.install_ready' => true, 'daemon.gateway_host' => 'panel.example.com:8443', 'daemon.gateway_probe_host' => null, 'serveros.tunnel' => null]);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
     Http::swap(new Factory);
     Http::preventStrayRequests();
@@ -168,8 +168,8 @@ test('a healthy certificate, Caddy’s short local one or none at all doesn’t 
     expect(PanelHealth::certificate()['status'])->toBe($status)
         ->and(Activity::query()->where('action', 'panel.certificate_expiring')->exists())->toBeFalse();
 })->with([
-    'valid for months' => [fn () => ['expiresAt' => now()->addDays(80)->getTimestamp(), 'issuer' => 'Let’s Encrypt'], 'ok'],
-    'local' => [fn () => ['expiresAt' => now()->addHours(11)->getTimestamp(), 'issuer' => 'Caddy Local Authority - ECC Intermediate'], 'local'],
+    'valid for months' => [fn (): array => ['expiresAt' => now()->addDays(80)->getTimestamp(), 'issuer' => 'Let’s Encrypt'], 'ok'],
+    'local' => [fn (): array => ['expiresAt' => now()->addHours(11)->getTimestamp(), 'issuer' => 'Caddy Local Authority - ECC Intermediate'], 'local'],
     'unreachable' => [null, 'unreachable'],
 ]);
 
@@ -205,7 +205,7 @@ test('a tunnel with no connections is down, and an unreachable cloudflared is un
     expect(PanelHealth::tunnel(fresh: true))->toMatchArray(['status' => 'down', 'connections' => 0]);
 
     Http::swap(new Factory);
-    Http::fake([TUNNEL_READY => fn () => throw new ConnectionException('Could not resolve host: cloudflared')]);
+    Http::fake([TUNNEL_READY => fn (): never => throw new ConnectionException('Could not resolve host: cloudflared')]);
     expect(PanelHealth::tunnel(fresh: true))->toMatchArray(['status' => 'unknown', 'connections' => null]);
 
     Http::swap(new Factory);
@@ -215,7 +215,7 @@ test('a tunnel with no connections is down, and an unreachable cloudflared is un
 
 test('the check runs every hour on self-hosted installs only', function () {
     $scheduled = fn () => collect(app(Schedule::class)->events())
-        ->filter(fn ($event) => str_contains((string) $event->command, 'panel:check-health'));
+        ->filter(fn ($event): bool => str_contains((string) $event->command, 'panel:check-health'));
 
     // The test app boots as ServerOS Cloud, so the schedule has no check yet.
     expect($scheduled())->toBeEmpty();

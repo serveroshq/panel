@@ -53,7 +53,7 @@ test('a new workspace gets the empty home, with the setup steps left to the setu
 
 test('the overview counts machines online, services running, monitor uptime and the CPU of those reporting', function () {
     $workspace = Workspace::factory()->create();
-    $service = fn (string $key, string $status) => ['key' => $key, 'name' => $key, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => []];
+    $service = fn (string $key, string $status): array => ['key' => $key, 'name' => $key, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => []];
     $machine = Machine::factory()->for($workspace)->create(['cpu_percent' => 30, 'services_count' => 3]);
     $machine->forceFill(['inventory' => ['scanned_at' => 1, 'complete' => true, 'services' => [$service('docker:a', 'running'), $service('docker:b', 'stopped'), $service('docker:c', 'running')], 'listeners' => []]])->save();
     Machine::factory()->for($workspace)->create(['cpu_percent' => null, 'services_count' => 0]);
@@ -93,7 +93,7 @@ test('the busiest five machines by CPU are shown, leaving out machines that went
     Machine::factory()->for($workspace)->create(['name' => 'new', 'cpu_percent' => null]);
 
     $this->actingAs($workspace->owner)->get(homeUrl($workspace))->assertInertia(fn (Assert $page) => $page
-        ->where('busiest', fn ($busiest) => collect($busiest)->map(fn ($m) => [$m['name'], $m['cpu']])->all() === [
+        ->where('busiest', fn ($busiest): bool => collect($busiest)->map(fn ($m): array => [$m['name'], $m['cpu']])->all() === [
             ['b', 86], ['c', 71], ['d', 34], ['e', 22], ['f', 18],
         ]));
 });
@@ -113,7 +113,7 @@ test('what needs a look is listed worst first, each with a short line about it',
     $this->actingAs($workspace->owner)
         ->get(homeUrl($workspace))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('issues', fn ($issues) => collect($issues)->pluck('title')->all() === [
+            ->where('issues', fn ($issues): bool => collect($issues)->pluck('title')->all() === [
                 'Shop is down',
                 'gone stopped reporting',
                 'full is 95% full',
@@ -122,7 +122,7 @@ test('what needs a look is listed worst first, each with a short line about it',
                 'Shop’s certificate expires in 4 days',
                 'filling hasn’t been backed up since 3 days ago',
             ])
-            ->where('issues', fn ($issues) => collect($issues)->pluck('brief')->all() === [
+            ->where('issues', fn ($issues): bool => collect($issues)->pluck('brief')->all() === [
                 'Returned 502. Down for 4 minutes.',
                 'Its daemon stopped answering 10 minutes ago.',
                 'Its main disk has 4 GB left.',
@@ -131,7 +131,7 @@ test('what needs a look is listed worst first, each with a short line about it',
                 'It expires on '.now()->addDays(5)->format('j M').'.',
                 'It’s set to back up daily, but no backup has finished.',
             ])
-            ->where('issues.2.detail', fn ($d) => str_contains($d, 'Its main disk has 4 GB left'))
+            ->where('issues.2.detail', fn ($d): bool => str_contains($d, 'Its main disk has 4 GB left'))
             ->where('issues.0.href', $workspace->url('/monitors/'.$monitor))
             ->where('issues.0.dismissible', true)
             ->where('overview.offline', ['gone']));
@@ -242,7 +242,7 @@ test('telemetry keeps real disks and how full the fullest one is', function () {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $machine = Machine::factory()->create();
     $machine->forceFill(['uid' => (string) Str::uuid()])->save();
-    $disk = fn ($mount, $used, $free) => ['mount' => $mount, 'used_bytes' => $used, 'free_bytes' => $free, 'inodes_used' => 0, 'inodes_free' => 0, 'read_bytes' => 0, 'write_bytes' => 0];
+    $disk = fn ($mount, $used, $free): array => ['mount' => $mount, 'used_bytes' => $used, 'free_bytes' => $free, 'inodes_used' => 0, 'inodes_free' => 0, 'read_bytes' => 0, 'write_bytes' => 0];
 
     $this->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', ['envelopes' => [['v' => 1, 'kind' => 'telemetry', 'payload' => ['samples' => [[
         'ts' => time(), 'cpu_percent' => 5, 'mem_used' => 1 << 30,

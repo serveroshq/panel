@@ -65,7 +65,7 @@ test('the services page sends the values its table sorts on: name, status, ports
             // CPU, Memory and Uptime come from the live stat; offline machines have none.
             ->where('services.0.stat.cpu', 12.5)
             ->where('services.0.stat.memUsed', 1024)
-            ->where('services.0.stat.startedAt', fn ($at) => is_int($at) && $at > 0)
+            ->where('services.0.stat.startedAt', fn ($at): bool => is_int($at) && $at > 0)
             ->where('services.1.stat', null)
             // Groups and machines are what keep stacks together and blank values last.
             ->where('groups.0.name', 'Shop')
@@ -115,7 +115,7 @@ test('a machine’s services tab sends the values its table sorts on: shown name
             // CPU, Memory and Uptime come from the live stat; a service without one has nulls.
             ->where('machine.serviceStats.docker:aaa111111111.cpu', 12.5)
             ->where('machine.serviceStats.docker:aaa111111111.memUsed', 1024)
-            ->where('machine.serviceStats', fn ($stats) => ($stats['systemd:nginx.service']['cpu'] ?? null) === null
+            ->where('machine.serviceStats', fn ($stats): bool => ($stats['systemd:nginx.service']['cpu'] ?? null) === null
                 && ($stats['systemd:nginx.service']['memUsed'] ?? null) === null
                 && ($stats['systemd:nginx.service']['startedAt'] ?? null) === null)
             ->where('machine.connection', 'online')

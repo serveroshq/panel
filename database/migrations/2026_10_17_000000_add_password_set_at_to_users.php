@@ -17,7 +17,7 @@ return new class extends Migration
         $socialSignups = DB::table('users')
             ->join('social_accounts', 'social_accounts.user_id', '=', 'users.id')
             ->get(['users.id', 'users.created_at as user_created', 'social_accounts.created_at as linked_at'])
-            ->filter(fn ($row) => abs(strtotime((string) $row->linked_at) - strtotime((string) $row->user_created)) <= 60)
+            ->filter(fn ($row): bool => abs(strtotime((string) $row->linked_at) - strtotime((string) $row->user_created)) <= 60)
             ->pluck('id')
             ->unique();
         if ($socialSignups->isNotEmpty()) {

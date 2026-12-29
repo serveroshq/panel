@@ -41,7 +41,7 @@ class ImpersonationSession extends Model
                 throw new LogicException('View as sessions are never edited.');
             }
         });
-        static::deleting(fn () => throw new LogicException('View as sessions are only pruned.'));
+        static::deleting(fn (): never => throw new LogicException('View as sessions are only pruned.'));
     }
 
     /** @return array<string, string> */

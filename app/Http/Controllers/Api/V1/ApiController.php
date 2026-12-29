@@ -46,14 +46,14 @@ class ApiController extends Controller
         $context = $this->context($request);
         $routes = collect(ApiRoutes::all())->groupBy('tool');
 
-        return response()->json(['data' => array_values(array_map(fn ($tool) => [
+        return response()->json(['data' => array_values(array_map(fn ($tool): array => [
             'name' => $tool->name(),
             'title' => $tool->title(),
             'description' => $tool->description(),
             'scope' => $tool->scope(),
             'destructive' => $tool->destructive(),
             'allowed' => $this->tools->denial($tool, $context) === null,
-            'routes' => ($routes[$tool->name()] ?? collect())->map(fn ($r) => "{$r['method']} /v1/{$r['path']}")->values(),
+            'routes' => ($routes[$tool->name()] ?? collect())->map(fn ($r): string => "{$r['method']} /v1/{$r['path']}")->values(),
             'inputSchema' => $tool->inputSchema(),
         ], array_filter($this->tools->all(), fn ($tool) => $tool->enabled())))], 200, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }

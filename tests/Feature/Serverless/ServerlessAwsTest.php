@@ -76,7 +76,7 @@ function slaAwsError(string $code, int $status = 404, bool $json = false): Promi
 /** @return list<HttpRequest> */
 function slaSent(string $contains): array
 {
-    return collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn (HttpRequest $r) => str_contains($r->url(), $contains))->values()->all();
+    return collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn (HttpRequest $r): bool => str_contains($r->url(), $contains))->values()->all();
 }
 
 test('a static site’s first deploy makes the CloudFront distribution, reading only this app’s bucket', function () {
@@ -104,7 +104,7 @@ test('a static site’s first deploy makes the CloudFront distribution, reading 
         ->and($distribution->header('Authorization')[0])->toStartWith('AWS4-HMAC-SHA256 Credential='.SLA_KEY.'/')
         ->and($distribution->header('Authorization')[0])->toContain('/us-east-1/cloudfront/aws4_request');
 
-    $policy = collect(slaSent('serveros-shop-abc123.s3'))->first(fn (HttpRequest $r) => str_contains($r->url(), '?policy'));
+    $policy = collect(slaSent('serveros-shop-abc123.s3'))->first(fn (HttpRequest $r): bool => str_contains($r->url(), '?policy'));
     $statement = json_decode($policy->body(), true)['Statement'][0];
     expect($statement['Principal'])->toBe(['Service' => 'cloudfront.amazonaws.com'])
         ->and($statement['Resource'])->toBe('arn:aws:s3:::serveros-shop-abc123/*')
@@ -126,7 +126,7 @@ test('later static deploys and rollbacks only point CloudFront at another folder
 
     app(ServerlessDeploys::class)->activate($second);
 
-    $put = collect(slaSent('/EDIST1/config'))->first(fn (HttpRequest $r) => $r->method() === 'PUT');
+    $put = collect(slaSent('/EDIST1/config'))->first(fn (HttpRequest $r): bool => $r->method() === 'PUT');
     expect($put->header('If-Match')[0])->toBe('ETAG-A')
         ->and(CloudFrontConfig::originPath($put->body()))->toBe('/releases/2/site')
         ->and(slaSent('/EDIST1/invalidation'))->toHaveCount(1)
@@ -135,7 +135,7 @@ test('later static deploys and rollbacks only point CloudFront at another folder
 
     $back = app(ServerlessDeploys::class)->rollback($app, $first, $workspace->owner);
 
-    $puts = collect(slaSent('/EDIST1/config'))->filter(fn (HttpRequest $r) => $r->method() === 'PUT')->values();
+    $puts = collect(slaSent('/EDIST1/config'))->filter(fn (HttpRequest $r): bool => $r->method() === 'PUT')->values();
     expect(CloudFrontConfig::originPath($puts->last()->body()))->toBe('/releases/1/site')
         ->and(slaSent('/EDIST1/invalidation'))->toHaveCount(2)
         ->and($app->refresh()->live_deployment_id)->toBe($back->id);
@@ -201,7 +201,7 @@ test('Next.js on Lambda: the first deploy makes the function, its live alias and
         ->and($app->refresh()->url)->toBe('https://d222.cloudfront.net')
         ->and($app->resource('function_url'))->toBe('https://abc123xyz.lambda-url.eu-west-2.on.aws/');
 
-    $create = collect(slaSent('lambda.eu-west-2.amazonaws.com/2015-03-31/functions'))->first(fn (HttpRequest $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/functions'));
+    $create = collect(slaSent('lambda.eu-west-2.amazonaws.com/2015-03-31/functions'))->first(fn (HttpRequest $r): bool => $r->method() === 'POST' && str_ends_with($r->url(), '/functions'));
     expect($create['Code'])->toBe(['S3Bucket' => 'serveros-shop-abc123', 'S3Key' => 'releases/1/server.zip'])
         ->and($create['Handler'])->toBe('serveros-lambda.handler')
         ->and($create['Runtime'])->toBe('nodejs22.x')
@@ -209,7 +209,7 @@ test('Next.js on Lambda: the first deploy makes the function, its live alias and
         ->and($create['Role'])->toBe('arn:aws:iam::123456789012:role/serveros-serverless-lambda')
         ->and($create['Environment']['Variables'])->toBe(['API_URL' => 'https://api.example.com', 'NODE_ENV' => 'production']);
 
-    $alias = collect(slaSent('/aliases'))->first(fn (HttpRequest $r) => $r->method() === 'POST');
+    $alias = collect(slaSent('/aliases'))->first(fn (HttpRequest $r): bool => $r->method() === 'POST');
     expect($alias['FunctionVersion'])->toBe('1');
     $distribution = collect(slaSent('cloudfront.amazonaws.com/2020-05-31/distribution'))->first()->body();
     expect($distribution)->toContain('<DomainName>abc123xyz.lambda-url.eu-west-2.on.aws</DomainName>')
@@ -228,7 +228,7 @@ test('rolling back Next.js on Lambda moves only the live alias', function () {
     app(ServerlessDeploys::class)->rollback($app, $old, $workspace->owner);
 
     Http::assertSentCount(1);
-    Http::assertSent(fn (HttpRequest $r) => $r->method() === 'PUT' && $r['FunctionVersion'] === '1');
+    Http::assertSent(fn (HttpRequest $r): bool => $r->method() === 'PUT' && $r['FunctionVersion'] === '1');
     expect($app->refresh()->liveDeployment->rollback_of)->toBe($old->id);
 });
 
@@ -267,7 +267,7 @@ test('a domain on AWS waits for its certificate, then goes on the distribution w
     $status = 'ISSUED';
     CheckServerlessDomains::dispatchSync();
 
-    $put = collect(slaSent('/EDIST1/config'))->first(fn (HttpRequest $r) => $r->method() === 'PUT');
+    $put = collect(slaSent('/EDIST1/config'))->first(fn (HttpRequest $r): bool => $r->method() === 'PUT');
     expect(CloudFrontConfig::aliases($put->body()))->toBe(['shop.example.com'])
         ->and($put->body())->toContain('<ACMCertificateArn>arn:aws:acm:us-east-1:123456789012:certificate/c1</ACMCertificateArn>')
         ->and($domain->refresh()->state)->toBe(ServerlessDomain::ACTIVE)
@@ -293,7 +293,7 @@ test('a domain on Cloudflare goes on the Worker in its zone straight away', func
 
     $this->actingAs($workspace->owner)->post($workspace->url().'/serverless/'.$app->id.'/domains', ['hostname' => 'www.example.org'])->assertSessionHasNoErrors();
 
-    Http::assertSent(fn (HttpRequest $r) => $r->method() === 'PUT' && $r['zone_id'] === 'zone-1' && $r['service'] === 'site' && $r['hostname'] === 'www.example.org');
+    Http::assertSent(fn (HttpRequest $r): bool => $r->method() === 'PUT' && $r['zone_id'] === 'zone-1' && $r['service'] === 'site' && $r['hostname'] === 'www.example.org');
     expect(ServerlessDomain::query()->sole()->only(['state', 'external_id']))->toBe(['state' => 'active', 'external_id' => 'wd-1']);
 });
 

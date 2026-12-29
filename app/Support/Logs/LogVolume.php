@@ -34,12 +34,12 @@ final class LogVolume
             : [$sum('log_counts', 'minute', $since, null)];
 
         $byService = collect($parts)->flatten(1)
-            ->groupBy(fn ($row) => $row->workspace_id.'|'.$row->service)
-            ->map(fn ($rows) => (object) ['workspace_id' => $rows->first()->workspace_id, 'service' => $rows->first()->service, 'line_count' => $rows->sum('line_count')])
+            ->groupBy(fn ($row): string => $row->workspace_id.'|'.$row->service)
+            ->map(fn ($rows): stdClass => (object) ['workspace_id' => $rows->first()->workspace_id, 'service' => $rows->first()->service, 'line_count' => $rows->sum('line_count')])
             ->values()
             ->groupBy('workspace_id');
 
-        $totals = $byService->map(fn ($services) => (int) $services->sum('line_count'))->sortDesc()->take($limit);
+        $totals = $byService->map(fn ($services): int => (int) $services->sum('line_count'))->sortDesc()->take($limit);
         $workspaces = Workspace::query()->whereIn('id', $totals->keys())->get()->keyBy('id');
 
         $rows = [];
@@ -48,7 +48,7 @@ final class LogVolume
             if ($workspace === null) {
                 continue;
             }
-            $top = $byService->get($id)->sortByDesc(fn ($service) => (int) $service->line_count)->first();
+            $top = $byService->get($id)->sortByDesc(fn ($service): int => (int) $service->line_count)->first();
             $today = LogQuota::today($workspace);
             $rows[] = [
                 'id' => $workspace->id,

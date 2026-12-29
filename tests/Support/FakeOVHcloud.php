@@ -90,7 +90,7 @@ final class FakeOVHcloud
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(array_fill_keys(array_map(fn (string $host) => $host.'/*', self::HOSTS), fn (Request $request) => $fake->handle($request)));
+        Http::fake(array_fill_keys(array_map(fn (string $host): string => $host.'/*', self::HOSTS), fn (Request $request): PromiseInterface => $fake->handle($request)));
 
         return $fake;
     }
@@ -180,8 +180,8 @@ final class FakeOVHcloud
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => ($method === null || $call['method'] === $method) && $call['path'] !== 'auth/time'),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => ($method === null || $call['method'] === $method) && $call['path'] !== 'auth/time'),
         ));
     }
 
@@ -307,11 +307,11 @@ final class FakeOVHcloud
             $what === 'flavor' && $method === 'GET' => Http::response(self::flavors(isset($query['region']) ? (string) $query['region'] : null)),
             $what === 'image' && $method === 'GET' => Http::response(self::images(isset($query['region']) ? (string) $query['region'] : null, (string) ($query['osType'] ?? ''))),
             $what === 'sshkey' && $method === 'GET' => Http::response(self::keys()),
-            $what === 'snapshot' && $method === 'GET' && $id === '' => Http::response(array_values(array_map(fn (array $s) => array_diff_key($s, ['instance' => true]),
-                array_filter($this->snapshots, fn (array $s) => ! isset($query['instanceId']) || $s['instance'] === $query['instanceId'])))),
+            $what === 'snapshot' && $method === 'GET' && $id === '' => Http::response(array_values(array_map(fn (array $s): array => array_diff_key($s, ['instance' => true]),
+                array_filter($this->snapshots, fn (array $s): bool => ! isset($query['instanceId']) || $s['instance'] === $query['instanceId'])))),
             $what === 'snapshot' && $method === 'DELETE' => $this->deleteSnapshot($id),
             $what !== 'instance' => $this->notFound(),
-            $method === 'GET' && $id === '' => Http::response(array_values(array_map(fn (string $i) => $this->read($i, detail: false), array_keys($this->instances)))),
+            $method === 'GET' && $id === '' => Http::response(array_values(array_map(fn (string $i): array => $this->read($i, detail: false), array_keys($this->instances)))),
             $method === 'POST' && $id === '' => $this->create($body),
             ! isset($this->instances[$id]) => $this->error(404, 'NOT_FOUND', "The requested object (instanceId = {$id}) does not exist"),
             $method === 'GET' && $verb === null => Http::response($this->read($id, detail: true)),

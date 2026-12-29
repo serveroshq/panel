@@ -72,7 +72,7 @@ function agentProfile(): SetupProfile
         label: 'My agent',
         description: 'Installs my agent.',
         fields: [new SetupField('password', 'Its password.', ['min:4']), new SetupField('note', 'A note.', required: false)],
-        lines: fn (array $values) => ['curl -fsSL https://example.com/agent.sh -o /root/agent.sh', "bash /root/agent.sh {$values['password']}".(isset($values['note']) ? " {$values['note']}" : '')],
+        lines: fn (array $values): array => ['curl -fsSL https://example.com/agent.sh -o /root/agent.sh', "bash /root/agent.sh {$values['password']}".(isset($values['note']) ? " {$values['note']}" : '')],
     );
     app(Extensions::class)->addSetupProfile($profile);
 

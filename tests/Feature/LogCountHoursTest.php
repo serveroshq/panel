@@ -11,13 +11,13 @@ function hourLines(Machine $machine, int $hoursAgo, int $count, string $level = 
 {
     $at = now()->subHours($hoursAgo)->getTimestampMs();
 
-    return array_map(fn (int $i) => ['machine_id' => $machine->id, 'service' => $service, 'logged_at' => $at + $i, 'level' => $level], range(1, $count));
+    return array_map(fn (int $i): array => ['machine_id' => $machine->id, 'service' => $service, 'logged_at' => $at + $i, 'level' => $level], range(1, $count));
 }
 
 /** @return array<int, int> lines per bar, keyed by the bar's start */
 function weekChart(Machine $machine): array
 {
-    return collect(LogCounts::histogram([$machine->id], 7 * 1440)['buckets'])->filter(fn ($b) => $b['lines'] > 0)->mapWithKeys(fn ($b) => [$b['at'] => $b['lines']])->all();
+    return collect(LogCounts::histogram([$machine->id], 7 * 1440)['buckets'])->filter(fn ($b): bool => $b['lines'] > 0)->mapWithKeys(fn ($b): array => [$b['at'] => $b['lines']])->all();
 }
 
 beforeEach(function () {
@@ -82,7 +82,7 @@ test('a workspace’s own log database charts from its minutes', function () {
 test('the admin’s last-day log volume is the same from hourly sums as from minutes', function () {
     LogCounts::add([
         ...hourLines($this->machine, 30, 9),
-        ...array_map(fn (array $row) => [...$row, 'logged_at' => now()->subDay()->addMinutes(5)->getTimestampMs()], hourLines($this->machine, 0, 2)),
+        ...array_map(fn (array $row): array => [...$row, 'logged_at' => now()->subDay()->addMinutes(5)->getTimestampMs()], hourLines($this->machine, 0, 2)),
         ...hourLines($this->machine, 20, 3, 'info', 'docker:db'),
         ...hourLines($this->machine, 0, 4),
     ]);

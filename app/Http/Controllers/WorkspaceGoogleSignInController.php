@@ -40,7 +40,7 @@ class WorkspaceGoogleSignInController extends Controller
             'hasStaffRoles' => $workspace->hasStaffRoles(),
             'hasCustomRoles' => $workspace->hasCustomRoles(),
             'customRoles' => $workspace->hasCustomRoles()
-                ? $workspace->customRoles->map(fn ($role) => ['id' => $role->id, 'name' => $role->name])->values()->all()
+                ? $workspace->customRoles->map(fn ($role): array => ['id' => $role->id, 'name' => $role->name])->values()->all()
                 : [],
         ];
     }

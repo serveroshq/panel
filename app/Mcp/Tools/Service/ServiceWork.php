@@ -55,7 +55,7 @@ final class ServiceWork
         }
 
         try {
-            return $context->within(fn () => $this->queue->queue($machine, $context->user, $kind, $job, $service, $timeoutSecs, $then));
+            return $context->within(fn (): DaemonJob => $this->queue->queue($machine, $context->user, $kind, $job, $service, $timeoutSecs, $then));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }
@@ -64,7 +64,7 @@ final class ServiceWork
     public function retry(McpContext $context, DaemonJob $job): DaemonJob
     {
         try {
-            return $context->within(fn () => $this->queue->retry($job, $context->user));
+            return $context->within(fn (): DaemonJob => $this->queue->retry($job, $context->user));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }

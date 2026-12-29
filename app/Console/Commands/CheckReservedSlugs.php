@@ -23,7 +23,7 @@ class CheckReservedSlugs extends Command
         }
 
         $this->error('These workspaces can’t open at '.Dashboard::host().'/<slug> until their slug changes:');
-        $this->table(['ID', 'Slug', 'Name'], $clashing->map(fn (Workspace $workspace) => [$workspace->id, $workspace->slug, $workspace->name])->all());
+        $this->table(['ID', 'Slug', 'Name'], $clashing->map(fn (Workspace $workspace): array => [$workspace->id, $workspace->slug, $workspace->name])->all());
 
         return self::FAILURE;
     }

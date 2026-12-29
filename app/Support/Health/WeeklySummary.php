@@ -50,7 +50,7 @@ class WeeklySummary
         ]));
         $sections[] = ['title' => 'This week', 'lines' => $work];
 
-        $issues = array_values(array_filter($this->health->issues($workspace, $machines), fn ($i) => $i['severity'] !== WorkspaceHealth::NOTICE));
+        $issues = array_values(array_filter($this->health->issues($workspace, $machines), fn ($i): bool => $i['severity'] !== WorkspaceHealth::NOTICE));
         $sections[] = [
             'title' => 'Needs attention',
             'lines' => $issues === [] ? ['Nothing right now.'] : array_map(fn ($i) => $i['title'], array_slice($issues, 0, 6)),

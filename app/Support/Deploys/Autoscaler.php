@@ -115,7 +115,7 @@ final class Autoscaler
         $sums = array_fill_keys($times, 0.0);
         foreach ($byCopy as $buckets) {
             ksort($buckets);
-            $means = array_map(fn (array $v) => array_sum($v) / count($v), $buckets);
+            $means = array_map(fn (array $v): int|float => array_sum($v) / count($v), $buckets);
             $last = reset($means);
             foreach ($times as $at) {
                 $last = $means[$at] ?? $last;
@@ -123,7 +123,7 @@ final class Autoscaler
             }
         }
 
-        return array_map(fn (float $sum) => $sum / count($byCopy), $sums);
+        return array_map(fn (float $sum): float => $sum / count($byCopy), $sums);
     }
 
     /**
@@ -210,7 +210,7 @@ final class Autoscaler
         $sums = array_fill_keys($times, 0.0);
         foreach ($byCopy as $buckets) {
             ksort($buckets);
-            $means = array_map(fn (array $v) => array_sum($v) / count($v), $buckets);
+            $means = array_map(fn (array $v): int|float => array_sum($v) / count($v), $buckets);
             $last = reset($means);
             foreach ($times as $at) {
                 $last = $means[$at] ?? $last;
@@ -218,7 +218,7 @@ final class Autoscaler
             }
         }
 
-        return array_map(fn (float $sum) => $sum / count($byCopy), $sums);
+        return array_map(fn (float $sum): float => $sum / count($byCopy), $sums);
     }
 
     /**
@@ -338,7 +338,7 @@ final class Autoscaler
     public function decide(Machine $machine, string $app, ?int $now = null): ?array
     {
         // Deciding changes nothing: the copies elsewhere are read once.
-        return AppNodes::remembering(fn () => $this->decideNow($machine, $app, $now ?? now()->getTimestamp()));
+        return AppNodes::remembering(fn (): ?array => $this->decideNow($machine, $app, $now ?? now()->getTimestamp()));
     }
 
     /** @return array{action: string, from: int, to: int, reason: ScalingReason, metrics: array<string, mixed>|null}|null */
@@ -352,7 +352,7 @@ final class Autoscaler
             return null;
         }
         $from = AppScaling::total($machine, $app);
-        $hold = fn (ScalingReason $reason, ?array $metrics = null) => ['action' => 'hold', 'from' => $from, 'to' => $from, 'reason' => $reason, 'metrics' => $metrics];
+        $hold = fn (ScalingReason $reason, ?array $metrics = null): array => ['action' => 'hold', 'from' => $from, 'to' => $from, 'reason' => $reason, 'metrics' => $metrics];
 
         if (($reason = AppScaling::unavailableReason($machine, $app, AppDeploys::spec($machine, $app))) !== null) {
             return ['action' => 'refused', 'from' => $from, 'to' => $from, 'reason' => $reason, 'metrics' => null];
@@ -404,7 +404,7 @@ final class Autoscaler
         if (($repair = $this->nodeRepair($machine, $app, $setting, $cpuWanted)) !== null) {
             return $repair;
         }
-        $seen = array_sum(array_map(fn (array $group) => count($group[1]), $groups));
+        $seen = array_sum(array_map(fn (array $group): int => count($group[1]), $groups));
         if ($seen < $from) {
             return $hold($from === 1
                 ? ScalingReason::of('Holding steady: usage is missing for 1 of 1 copy.')
@@ -458,7 +458,7 @@ final class Autoscaler
             'p95' => $traffic['p95'],
             'p95Peak' => $traffic['p95Peak'],
             'p95Target' => $p95Target,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
 
         // Evaluate all enabled scale-up triggers (OR: scale up on whichever is hottest).
         $hotWanted = null;
@@ -532,7 +532,7 @@ final class Autoscaler
             foreach ($groups as [$host, $hostKeys]) {
                 $minutes = $minutes->concat($hostKeys === [] ? [] : ServiceSample::query()->where('machine_id', $host->id)->whereIn('service', $hostKeys)
                     ->where('ts', '>', $now - $downWindow)->whereNotNull('cpu')->get(['service', 'ts'])
-                    ->groupBy('service')->map(fn ($rows) => $rows->map(fn (ServiceSample $s) => intdiv($now - $s->ts, 60))->unique()->count())->values());
+                    ->groupBy('service')->map(fn ($rows) => $rows->map(fn (ServiceSample $s): int => intdiv($now - $s->ts, 60))->unique()->count())->values());
             }
             $wanted = max(1, intdiv($downWindow, 60) - 1);
             if ($minutes->count() < $seen || $minutes->min() < $wanted) {
@@ -621,7 +621,7 @@ final class Autoscaler
     {
         return AppScalingEvent::query()->where('machine_id', $machine->id)->where('service', $app)->where('action', 'up')
             ->where('created_at', '>=', now()->subMinutes(30))->get(['metrics'])
-            ->filter(fn (AppScalingEvent $e) => (($e->metrics['restart'] ?? false) === true && ($e->metrics['node'] ?? null) === $node)
+            ->filter(fn (AppScalingEvent $e): bool => (($e->metrics['restart'] ?? false) === true && ($e->metrics['node'] ?? null) === $node)
                 || ($node !== null && in_array($node, (array) ($e->metrics['retried'] ?? []), true)))->count();
     }
 
@@ -817,7 +817,7 @@ final class Autoscaler
         $until = null;
         foreach ($ups as $event) {
             $at = $event->created_at?->getTimestamp() ?? 0;
-            $since = $elsewhere->filter(fn (CarbonImmutable $when) => $when->getTimestamp() >= $at && ($until === null || $when->getTimestamp() < $until))->max();
+            $since = $elsewhere->filter(fn (CarbonImmutable $when): bool => $when->getTimestamp() >= $at && ($until === null || $when->getTimestamp() < $until))->max();
             $until = $at;
             if (in_array($event->job?->state, ['failed', 'timed_out', 'refused', 'cancelled'], true)) {
                 $lastAt ??= ($event->job->finished_at ?? $event->created_at)?->getTimestamp();
@@ -855,7 +855,7 @@ final class Autoscaler
         // time on a machine, so two never size into the same memory.
         $other = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'scale')->where('service', '!=', $app)
             ->whereIn('state', ['queued', 'running'])->where('created_at', '>=', now()->subMinutes(30))->get()
-            ->first(fn (DaemonJob $job) => ! $job->isStale());
+            ->first(fn (DaemonJob $job): bool => ! $job->isStale());
         if ($other !== null) {
             return ['action' => 'hold', 'from' => $from, 'to' => $from, 'reason' => $reason->then('Holding steady: :app is being scaled on :machine.', ['app' => $other->service, 'machine' => $machine->name]), 'metrics' => $metrics];
         }
@@ -924,7 +924,7 @@ final class Autoscaler
                 try {
                     /** @var mixed $settings as stored, whatever it holds */
                     $settings = $machine->app_settings;
-                    $apps = array_keys(array_filter(is_array($settings) ? $settings : [], fn (mixed $s) => is_array($s) && is_array($s['scaling'] ?? null)
+                    $apps = array_keys(array_filter(is_array($settings) ? $settings : [], fn (mixed $s): bool => is_array($s) && is_array($s['scaling'] ?? null)
                         && in_array($s['scaling']['mode'] ?? null, ['auto', 'manual'], true)));
                 } catch (Throwable $e) {
                     report($e);

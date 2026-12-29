@@ -14,7 +14,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  */
 function zfsMachineDf(): array
 {
-    $bytes = fn (string $size) => $size === '0' ? 0.0 : (float) substr($size, 0, -1) * 1024 ** strpos('KMGTPE', substr($size, -1)) * 1024;
+    $bytes = fn (string $size): float => $size === '0' ? 0.0 : (float) substr($size, 0, -1) * 1024 ** strpos('KMGTPE', substr($size, -1)) * 1024;
     $facts = $samples = [];
     foreach (file(__DIR__.'/../Fixtures/disks/zfs-pools.df.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
         if (str_starts_with($line, '#') || str_starts_with($line, 'Filesystem')) {
@@ -75,7 +75,7 @@ test('the datasets of a ZFS pool count once as the pool, and a FUSE mount report
 
 test('readings stored before pools were grouped are grouped when shown', function () {
     $df = zfsMachineDf();
-    $stored = array_map(fn (array $s) => ['mount' => $s['mount'], 'used' => (int) $s['used_bytes'], 'total' => (int) min($s['used_bytes'] + $s['free_bytes'], PHP_INT_MAX)], $df['samples']);
+    $stored = array_map(fn (array $s): array => ['mount' => $s['mount'], 'used' => (int) $s['used_bytes'], 'total' => (int) min($s['used_bytes'] + $s['free_bytes'], PHP_INT_MAX)], $df['samples']);
 
     $once = MachineDisks::clean($stored, ['disks' => $df['facts']]);
 

@@ -51,7 +51,7 @@ class ServiceWatcher
 
         $this->askForScanIfMissing($machine, $inventory, $stats, $state, $now);
 
-        $running = array_keys(array_filter($inventory, fn (array $s) => in_array($s['status'] ?? null, ['running', 'restarting'], true)));
+        $running = array_keys(array_filter($inventory, fn (array $s): bool => in_array($s['status'] ?? null, ['running', 'restarting'], true)));
         $previous = $state['running'] ?? null;
         $state['down'] ??= [];
 

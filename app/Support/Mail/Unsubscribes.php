@@ -18,7 +18,7 @@ class Unsubscribes
             'email' => self::normalise($email),
             'list' => $list,
             'workspace' => $workspace,
-        ], fn ($value) => $value !== null));
+        ], fn ($value): bool => $value !== null));
     }
 
     public static function attach(MailMessage $mail, string $url, string $label = 'Unsubscribe'): MailMessage

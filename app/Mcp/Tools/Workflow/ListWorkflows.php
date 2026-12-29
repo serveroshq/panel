@@ -54,7 +54,7 @@ final class ListWorkflows extends Tool
             ->when(isset($data['trigger']), fn ($c) => $c->where('trigger', $data['trigger']));
 
         return [
-            'workflows' => $shown->map(fn ($w) => WorkflowView::row($w, $runs[$w->id] ?? collect(), $words, $context))->values()->all(),
+            'workflows' => $shown->map(fn ($w): array => WorkflowView::row($w, $runs[$w->id] ?? collect(), $words, $context))->values()->all(),
             'count' => $shown->count(),
             'total' => $workflows->count(),
             'limit' => Workflows::LIMIT,

@@ -84,7 +84,7 @@ class CloudflareTunnel
             ->whereIn('state', ['queued', 'running'])
             ->latest()
             ->get()
-            ->first(fn (DaemonJob $job) => ! $job->isStale());
+            ->first(fn (DaemonJob $job): bool => ! $job->isStale());
     }
 
     /**

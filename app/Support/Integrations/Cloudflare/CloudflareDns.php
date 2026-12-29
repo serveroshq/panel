@@ -124,7 +124,7 @@ final class CloudflareDns
         foreach (self::hostnames($domains) as $hostname) {
             $match = $this->zoneFor($machine->workspace_id, $hostname);
             if ($match !== null) {
-                $rows[] = $this->locked($match['integration'], $hostname, fn () => $this->pointOne($machine, $service, $hostname, $match, $proxied, $user));
+                $rows[] = $this->locked($match['integration'], $hostname, fn (): IntegrationDnsRecord => $this->pointOne($machine, $service, $hostname, $match, $proxied, $user));
             }
         }
 
@@ -140,7 +140,7 @@ final class CloudflareDns
     {
         $keep = self::hostnames($keep);
         $this->rowsOf($machine, $service)
-            ->reject(fn (IntegrationDnsRecord $row) => in_array($row->hostname, $keep, true))
+            ->reject(fn (IntegrationDnsRecord $row): bool => in_array($row->hostname, $keep, true))
             ->each(fn (IntegrationDnsRecord $row) => $this->remove($row));
     }
 
@@ -198,7 +198,7 @@ final class CloudflareDns
         $apps = IntegrationDnsRecord::query()->where('machine_id', $machine->id)->distinct()->pluck('service');
         foreach ($apps as $app) {
             $deploying = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $app)
-                ->whereIn('state', ['queued', 'running'])->get()->contains(fn (DaemonJob $job) => ! $job->isStale());
+                ->whereIn('state', ['queued', 'running'])->get()->contains(fn (DaemonJob $job): bool => ! $job->isStale());
             if (! $deploying && Placement::containers($machine, $app) === []) {
                 $this->forget($machine, $app);
             }
@@ -344,7 +344,7 @@ final class CloudflareDns
 
         return [
             'domains' => $out,
-            'canPurge' => collect($out)->contains(fn (array $d) => $d['zone'] !== null && ! str_starts_with($d['hostname'], '*.')),
+            'canPurge' => collect($out)->contains(fn (array $d): bool => $d['zone'] !== null && ! str_starts_with($d['hostname'], '*.')),
             'purgeAfterDeploy' => self::purgesAfterDeploy($machine, $service),
             'lastPurge' => self::lastPurge($machine, $service),
             'canPoint' => $target !== null,
@@ -372,13 +372,13 @@ final class CloudflareDns
         $counts = $rows->countBy('zone_id');
 
         return [
-            'zones' => array_map(fn (array $zone) => [
+            'zones' => array_map(fn (array $zone): array => [
                 'id' => $zone['id'],
                 'name' => $zone['name'],
                 'status' => $zone['status'],
                 'managed' => (int) ($counts[$zone['id']] ?? 0),
             ], $zones),
-            'records' => array_values($rows->map(fn (IntegrationDnsRecord $row) => self::props($row))->all()),
+            'records' => array_values($rows->map(fn (IntegrationDnsRecord $row): array => self::props($row))->all()),
             'error' => $error,
         ];
     }
@@ -447,7 +447,7 @@ final class CloudflareDns
             $client = $this->client($integration);
             $records = array_values(array_filter(
                 $client->all('zones/'.rawurlencode($zone['id']).'/dns_records', ['name.exact' => $hostname]),
-                fn (array $r) => in_array($r['type'] ?? null, self::KINDS, true) && strtolower((string) ($r['name'] ?? '')) === $hostname,
+                fn (array $r): bool => in_array($r['type'] ?? null, self::KINDS, true) && strtolower((string) ($r['name'] ?? '')) === $hostname,
             ));
             $changed = $this->upsert($client, $row, $records, $type, $content, $choice);
             $row->forceFill([
@@ -492,7 +492,7 @@ final class CloudflareDns
                 throw new IntegrationFailed(self::t('The :type record for :host at Cloudflare needs to be a :want record now. Delete it there, then try again.', ['type' => (string) $ours['type'], 'host' => $row->hostname, 'want' => $type]), IntegrationFailed::CONFLICT);
             }
             $client->delete($this->recordPath($row->zone_id, (string) $ours['id']));
-            $records = array_values(array_filter($records, fn (array $r) => ($r['id'] ?? null) !== $ours['id']));
+            $records = array_values(array_filter($records, fn (array $r): bool => ($r['id'] ?? null) !== $ours['id']));
             $ours = null;
             $row->record_id = null;
         }
@@ -510,12 +510,12 @@ final class CloudflareDns
             return 'updated';
         }
 
-        $clash = array_values(array_filter($records, fn (array $r) => $type === 'CNAME' ? $r['type'] !== 'CNAME' : $r['type'] === 'CNAME'));
+        $clash = array_values(array_filter($records, fn (array $r): bool => $type === 'CNAME' ? $r['type'] !== 'CNAME' : $r['type'] === 'CNAME'));
         if ($clash !== []) {
             throw new IntegrationFailed(self::t('There’s already a :type record for :host at Cloudflare. Delete it there, then try again.', ['type' => (string) $clash[0]['type'], 'host' => $row->hostname]), IntegrationFailed::CONFLICT);
         }
 
-        $same = array_values(array_filter($records, fn (array $r) => $r['type'] === $type));
+        $same = array_values(array_filter($records, fn (array $r): bool => $r['type'] === $type));
         if ($same === []) {
             $proxied = $choice ?? ($row->exists ? $row->proxied : false);
             $made = (array) ($client->post('zones/'.rawurlencode($row->zone_id).'/dns_records', [
@@ -617,7 +617,7 @@ final class CloudflareDns
             return null;
         }
         $other = $type === 'A' ? 'AAAA' : 'A';
-        $stray = collect($records)->first(fn (array $r) => $r['type'] === $other && ($r['id'] ?? null) !== $row->record_id);
+        $stray = collect($records)->first(fn (array $r): bool => $r['type'] === $other && ($r['id'] ?? null) !== $row->record_id);
 
         return $stray === null ? null : self::t('An :type record for :host still points to :address. Delete it at Cloudflare unless that’s this machine too.', ['type' => $other, 'host' => $hostname, 'address' => (string) ($stray['content'] ?? '')]);
     }
@@ -689,7 +689,7 @@ final class CloudflareDns
      */
     private static function hostnames(array $domains): array
     {
-        return array_values(array_unique(array_map(fn (string $d) => strtolower(trim($d)), array_filter($domains, fn ($d) => is_string($d) && trim($d) !== ''))));
+        return array_values(array_unique(array_map(fn (string $d): string => strtolower(trim($d)), array_filter($domains, fn ($d): bool => is_string($d) && trim($d) !== ''))));
     }
 
     private static function bare(string $hostname): string

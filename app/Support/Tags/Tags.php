@@ -131,7 +131,7 @@ final class Tags
                 $reference instanceof Tag => $reference->name,
                 is_int($reference), is_string($reference) => self::find($workspace, $reference)->name ?? (is_string($reference) ? self::clean($reference) : null),
                 default => null,
-            })->filter()->unique(fn (string $name) => self::key($name)), $errorKey);
+            })->filter()->unique(fn (string $name): string => self::key($name)), $errorKey);
         }
         $tags = collect();
         foreach ($references as $reference) {
@@ -168,7 +168,7 @@ final class Tags
      */
     public static function change(Workspace $workspace, string $type, iterable $ids, ?Collection $set = null, ?Collection $add = null, ?Collection $remove = null, string $errorKey = 'tags'): int
     {
-        $ids = array_values(collect($ids)->map(fn ($id) => (int) $id)->unique()->all());
+        $ids = array_values(collect($ids)->map(fn ($id): int => (int) $id)->unique()->all());
         $add ??= collect();
         $remove ??= collect();
         if ($set !== null) {
@@ -189,15 +189,15 @@ final class Tags
                     foreach ($add as $tag) {
                         $scope = $tag->scope();
                         if ($scope !== null) {
-                            $after = $after->reject(fn (Tag $other) => $other->id !== $tag->id && $other->scope() !== null && mb_strtolower((string) $other->scope()) === mb_strtolower($scope));
+                            $after = $after->reject(fn (Tag $other): bool => $other->id !== $tag->id && $other->scope() !== null && mb_strtolower((string) $other->scope()) === mb_strtolower($scope));
                         }
                         $after->put($tag->id, $tag);
                     }
                     if ($after->count() > self::MAX_PER_RESOURCE) {
                         throw ValidationException::withMessages([$errorKey => __('Something can have up to :max tags.', ['max' => self::MAX_PER_RESOURCE])]);
                     }
-                    $wanted = $after->keys()->map(fn ($id) => (int) $id)->sort()->values()->all();
-                    $had = $before->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+                    $wanted = $after->keys()->map(fn ($id): int => (int) $id)->sort()->values()->all();
+                    $had = $before->pluck('id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
                     if ($wanted !== $had) {
                         $model->tags()->sync($wanted);
                         $model->unsetRelation('tags');
@@ -253,13 +253,13 @@ final class Tags
         $workspace = $from->workspace;
         // Repointed rules change the policy of machines that only had $into, too.
         $machines = DB::table('taggables')->whereIn('tag_id', [$from->id, $into->id])->where('taggable_type', 'machine')
-            ->pluck('taggable_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+            ->pluck('taggable_id')->map(fn ($id): int => (int) $id)->unique()->values()->all();
 
         MachinePolicies::whileChanging($workspace, $machines, fn () => DB::transaction(function () use ($from, $into) {
             // Like adding a scoped tag: $into takes the place of the one in its scope.
             $sameScope = $into->scope() === null ? [] : Tag::query()->where('workspace_id', $into->workspace_id)
                 ->whereKeyNot([$from->id, $into->id])->get()
-                ->filter(fn (Tag $tag) => $tag->scope() !== null && mb_strtolower((string) $tag->scope()) === mb_strtolower((string) $into->scope()))
+                ->filter(fn (Tag $tag): bool => $tag->scope() !== null && mb_strtolower((string) $tag->scope()) === mb_strtolower((string) $into->scope()))
                 ->pluck('id')->all();
             foreach (DB::table('taggables')->where('tag_id', $from->id)->get() as $row) {
                 if ($sameScope !== []) {
@@ -276,7 +276,7 @@ final class Tags
     public static function delete(Tag $tag): void
     {
         $workspace = $tag->workspace;
-        $machines = $tag->machines()->pluck('machines.id')->map(fn ($id) => (int) $id)->all();
+        $machines = $tag->machines()->pluck('machines.id')->map(fn ($id): int => (int) $id)->all();
 
         MachinePolicies::whileChanging($workspace, $machines, fn () => DB::transaction(function () use ($tag) {
             self::repoint($tag, null);
@@ -309,7 +309,7 @@ final class Tags
     /** @return list<array{id: int, name: string, color: string, description: string|null, scope: string|null}> */
     public static function forPage(Workspace $workspace): array
     {
-        return array_values($workspace->tags()->get()->map(fn (Tag $tag) => $tag->toPageProps())->all());
+        return array_values($workspace->tags()->get()->map(fn (Tag $tag): array => $tag->toPageProps())->all());
     }
 
     /**
@@ -354,7 +354,7 @@ final class Tags
             return;
         }
         $siblings = Tag::query()->where('workspace_id', $tag->workspace_id)->whereKeyNot($ignore)->get()
-            ->filter(fn (Tag $other) => $other->scope() !== null && mb_strtolower((string) $other->scope()) === mb_strtolower($scope));
+            ->filter(fn (Tag $other): bool => $other->scope() !== null && mb_strtolower((string) $other->scope()) === mb_strtolower($scope));
         if ($siblings->isEmpty()) {
             return;
         }
@@ -429,6 +429,6 @@ final class Tags
         /** @var EloquentCollection<int, Tag> $tags */
         $tags = $model->getRelationValue('tags') ?? new EloquentCollection;
 
-        return array_values($tags->map(fn (Tag $tag) => $tag->toPageProps())->all());
+        return array_values($tags->map(fn (Tag $tag): array => $tag->toPageProps())->all());
     }
 }

@@ -56,14 +56,14 @@ class WorkspaceMcpController extends Controller
             'twoFactor' => $user->hasEnabledTwoFactorAuthentication(),
             'consoleUnlocked' => $console->isUnlocked($user),
             'ai' => WorkspaceAiController::props($workspace, Gate::allows('manageSettings', $workspace)),
-            'aiModels' => Inertia::defer(fn () => AiFeatures::props($workspace)),
+            'aiModels' => Inertia::defer(fn (): array => AiFeatures::props($workspace)),
             'canChange' => $workspace->allows($user, WorkspacePermission::ManageMachines),
             'seesAll' => $seesAll,
             'scopes' => Scopes::describe(),
             'mcpCalls' => McpUsage::summary($workspace),
             'billingUrl' => app(Extensions::class)->upgradeUrl($workspace),
             'canManageBilling' => Gate::allows('manageBilling', $workspace),
-            'connections' => $tokens->map(fn (McpToken $t) => [
+            'connections' => $tokens->map(fn (McpToken $t): array => [
                 'id' => $t->id,
                 'kind' => $t->kind,
                 'name' => $t->label(),
@@ -74,7 +74,7 @@ class WorkspaceMcpController extends Controller
                 'lastUsedAt' => $t->last_used_at?->toIso8601String(),
                 'createdAt' => $t->created_at?->toIso8601String(),
             ])->values(),
-            'calls' => $calls->map(fn (McpToolCall $c) => [
+            'calls' => $calls->map(fn (McpToolCall $c): array => [
                 'id' => $c->id,
                 'tool' => $c->tool,
                 'ok' => $c->ok,

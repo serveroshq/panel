@@ -50,7 +50,7 @@ final class CloudflareClient extends ProviderClient
 
     protected function failure(Response $response): ?IntegrationFailed
     {
-        $codes = array_map(fn ($error) => is_array($error) ? (int) ($error['code'] ?? 0) : 0, (array) $response->json('errors', []));
+        $codes = array_map(fn ($error): int => is_array($error) ? (int) ($error['code'] ?? 0) : 0, (array) $response->json('errors', []));
         $said = $this->providerMessage($response);
 
         return match (true) {
@@ -69,7 +69,7 @@ final class CloudflareClient extends ProviderClient
     {
         $body = parent::send($method, $path, $options);
         if (($body['success'] ?? true) === false) {
-            $said = implode(' ', array_filter(array_map(fn ($e) => is_array($e) ? (string) ($e['message'] ?? '') : '', (array) ($body['errors'] ?? []))));
+            $said = implode(' ', array_filter(array_map(fn ($e): string => is_array($e) ? (string) ($e['message'] ?? '') : '', (array) ($body['errors'] ?? []))));
 
             throw new IntegrationFailed($said !== '' ? $said : $this->t(':provider turned the request down.'));
         }

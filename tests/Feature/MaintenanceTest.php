@@ -52,12 +52,12 @@ test('maintenance holds alerts and workflows, and what is still wrong afterwards
 
     $this->actingAs($workspace->owner)->get(on($workspace, '/'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('issues', fn ($issues) => collect($issues)->contains(fn ($i) => str_starts_with($i['title'], 'web-1 is in maintenance until')))
-            ->where('issues', fn ($issues) => collect($issues)->every(fn ($i) => $i['severity'] === 'notice')));
+            ->where('issues', fn ($issues) => collect($issues)->contains(fn ($i): bool => str_starts_with($i['title'], 'web-1 is in maintenance until')))
+            ->where('issues', fn ($issues) => collect($issues)->every(fn ($i): bool => $i['severity'] === 'notice')));
 
     $this->travel(61)->minutes();
     expect(app(MachineWatcher::class)->run())->toBe(1);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'web-1 stopped reporting');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'web-1 stopped reporting');
 
     expect(Activity::query()->pluck('action')->all())->toContain('machine.maintenance', 'machine.offline');
 });
@@ -103,8 +103,8 @@ test('each person chooses which alert emails they get', function () {
     $machine->forceFill(['last_seen_at' => now()])->save();
     app(MachineWatcher::class)->run();
 
-    Notification::assertSentTo($admin, MonitorAlert::class, fn ($n) => $n->subject === 'web-1 stopped reporting');
-    Notification::assertNotSentTo($admin, MonitorAlert::class, fn ($n) => $n->subject === 'web-1 is reporting again');
+    Notification::assertSentTo($admin, MonitorAlert::class, fn ($n): bool => $n->subject === 'web-1 stopped reporting');
+    Notification::assertNotSentTo($admin, MonitorAlert::class, fn ($n): bool => $n->subject === 'web-1 is reporting again');
     Notification::assertNotSentTo($workspace->owner, MonitorAlert::class);
 
     $this->actingAs($admin)->get(on($workspace, '/settings/profile'))
@@ -118,7 +118,7 @@ test('the weekly summary goes once a week to those who want it', function () {
     $workspace->monitors()->create(['name' => 'Shop', 'type' => 'http', 'url' => 'https://shop.example.com', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);
 
     $this->artisan('summaries:send')->expectsOutput('Sent 1 summary.')->assertSuccessful();
-    Notification::assertSentTo($workspace->owner, WeeklySummaryMail::class, fn (WeeklySummaryMail $n) => $n->summary['headline'] === 'No downtime this week'
+    Notification::assertSentTo($workspace->owner, WeeklySummaryMail::class, fn (WeeklySummaryMail $n): bool => $n->summary['headline'] === 'No downtime this week'
         && collect($n->summary['sections'])->pluck('title')->all() === ['Uptime', 'This week', 'Needs attention']);
     Notification::assertNotSentTo($quiet, WeeklySummaryMail::class);
 
@@ -133,14 +133,14 @@ test('the weekly summary counts outages that have already recovered', function (
     $monitor->incidents()->create(['started_at' => now()->subDay(), 'resolved_at' => now()->subDay()->addMinutes(2), 'cause' => 'Returned 503.']);
 
     $this->artisan('summaries:send')->expectsOutput('Sent 1 summary.')->assertSuccessful();
-    Notification::assertSentTo($workspace->owner, WeeklySummaryMail::class, fn (WeeklySummaryMail $n) => $n->summary['headline'] === '2 outages this week');
+    Notification::assertSentTo($workspace->owner, WeeklySummaryMail::class, fn (WeeklySummaryMail $n): bool => $n->summary['headline'] === '2 outages this week');
 });
 
 test('the weekly summary says everything is running when nothing is watched', function () {
     [$workspace] = maintenanceMachine();
 
     $this->artisan('summaries:send')->expectsOutput('Sent 1 summary.')->assertSuccessful();
-    Notification::assertSentTo($workspace->owner, WeeklySummaryMail::class, fn (WeeklySummaryMail $n) => $n->summary['headline'] === 'Everything is running');
+    Notification::assertSentTo($workspace->owner, WeeklySummaryMail::class, fn (WeeklySummaryMail $n): bool => $n->summary['headline'] === 'Everything is running');
 });
 
 test('search finds machines, services, monitors and workflows in the workspace only', function () {

@@ -156,7 +156,7 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
 
         $healthyOrigins = array_values(array_filter(
             $origins,
-            fn (LoadBalancerOrigin $origin) => $origin->healthy && $origin->replicas > 0 && $origin->publicTarget() !== null,
+            fn (LoadBalancerOrigin $origin): bool => $origin->healthy && $origin->replicas > 0 && $origin->publicTarget() !== null,
         ));
         if ($healthyOrigins === []) {
             return new LoadBalancerSyncResult(
@@ -239,7 +239,7 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
         if ($zoneId !== null) {
             foreach ($dnsRecords as $recordId) {
                 if (is_string($recordId) && $recordId !== '') {
-                    $this->ignoreMissing(fn () => $client->delete('zones/'.rawurlencode($zoneId).'/dns_records/'.rawurlencode($recordId)));
+                    $this->ignoreMissing(fn (): array => $client->delete('zones/'.rawurlencode($zoneId).'/dns_records/'.rawurlencode($recordId)));
                 }
             }
         }
@@ -291,7 +291,7 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
             ? (string) $spec['health']['expected_status']
             : '2xx';
         $tlsMode = is_string($config['tls_mode'] ?? null) && in_array($config['tls_mode'], self::TLS_MODES, true) ? $config['tls_mode'] : 'dns01';
-        $allTunnels = collect($origins)->every(fn (LoadBalancerOrigin $o) => $o->tunnelTarget !== null);
+        $allTunnels = collect($origins)->every(fn (LoadBalancerOrigin $o): bool => $o->tunnelTarget !== null);
 
         // 1. Upsert Account Monitor
         $monitorPayload = [
@@ -326,7 +326,7 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
         }
 
         // 2. Upsert Account Origin Pool (weights proportional to replicas on each machine)
-        $poolOrigins = array_map(fn (LoadBalancerOrigin $origin) => [
+        $poolOrigins = array_map(fn (LoadBalancerOrigin $origin): array => [
             'name' => preg_replace('/[^A-Za-z0-9_-]/', '-', $origin->machineName) ?: 'machine-'.$origin->machineId,
             'address' => (string) $origin->publicTarget(),
             'enabled' => true,
@@ -409,7 +409,7 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
         $kept = $activeIds;
         foreach ($existingIds as $oldHost => $oldId) {
             if (! isset($activeIds[$oldHost]) && is_string($oldId) && $oldId !== ''
-                && ! $this->deleted(fn () => $client->delete('zones/'.rawurlencode($zone['id']).'/load_balancers/'.rawurlencode($oldId)))) {
+                && ! $this->deleted(fn (): array => $client->delete('zones/'.rawurlencode($zone['id']).'/load_balancers/'.rawurlencode($oldId)))) {
                 $kept[$oldHost] = $oldId;
             }
         }
@@ -479,8 +479,8 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
                     $want[$type.'|'.$target] = ['type' => $type, 'content' => $target];
                 }
                 // CNAME cannot coexist with multiple records on the same hostname: keep first tunnel if mixed.
-                if (collect($want)->contains(fn (array $w) => $w['type'] === 'CNAME')) {
-                    $firstCname = collect($want)->first(fn (array $w) => $w['type'] === 'CNAME');
+                if (collect($want)->contains(fn (array $w): bool => $w['type'] === 'CNAME')) {
+                    $firstCname = collect($want)->first(fn (array $w): bool => $w['type'] === 'CNAME');
                     $want = $firstCname !== null ? ['CNAME|'.$firstCname['content'] => $firstCname] : [];
                 }
 
@@ -539,7 +539,7 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
             mode: self::MODE_DNS,
             integrationId: $integration->id,
             hostname: $domains[0],
-            address: implode(', ', array_values(array_unique(array_filter(array_map(fn (LoadBalancerOrigin $o) => $o->publicTarget(), $origins))))),
+            address: implode(', ', array_values(array_unique(array_filter(array_map(fn (LoadBalancerOrigin $o): ?string => $o->publicTarget(), $origins))))),
             config: [
                 ...$config,
                 'zone_id' => $zone['id'],
@@ -597,15 +597,15 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
         ], 'is_string')));
         if ($zoneId !== null) {
             foreach ($lbIds as $id) {
-                $this->ignoreMissing(fn () => $client->delete('zones/'.rawurlencode($zoneId).'/load_balancers/'.rawurlencode($id)));
+                $this->ignoreMissing(fn (): array => $client->delete('zones/'.rawurlencode($zoneId).'/load_balancers/'.rawurlencode($id)));
             }
         }
         if ($accountId !== null) {
             if (is_string($lb->pool_id) && $lb->pool_id !== '') {
-                $this->ignoreMissing(fn () => $client->delete('accounts/'.rawurlencode($accountId).'/load_balancers/pools/'.rawurlencode($lb->pool_id)));
+                $this->ignoreMissing(fn (): array => $client->delete('accounts/'.rawurlencode($accountId).'/load_balancers/pools/'.rawurlencode($lb->pool_id)));
             }
             if (is_string($lb->monitor_id) && $lb->monitor_id !== '') {
-                $this->ignoreMissing(fn () => $client->delete('accounts/'.rawurlencode($accountId).'/load_balancers/monitors/'.rawurlencode($lb->monitor_id)));
+                $this->ignoreMissing(fn (): array => $client->delete('accounts/'.rawurlencode($accountId).'/load_balancers/monitors/'.rawurlencode($lb->monitor_id)));
             }
         }
         // All of it is gone (any failure above was thrown): forget it.
@@ -661,7 +661,7 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
         $left = [];
         foreach ((array) ($config['dns_records'] ?? []) as $recordId) {
             if (is_string($recordId) && $recordId !== ''
-                && ! $this->deleted(fn () => $client->delete('zones/'.rawurlencode($zoneId).'/dns_records/'.rawurlencode($recordId)))) {
+                && ! $this->deleted(fn (): array => $client->delete('zones/'.rawurlencode($zoneId).'/dns_records/'.rawurlencode($recordId)))) {
                 $left[] = $recordId;
             }
         }
@@ -682,7 +682,7 @@ final class CloudflareLoadBalancerDriver extends LoadBalancerDriver
         // Kept (and tried again next sync) while Cloudflare won't delete it;
         // the zone load balancer takes precedence over it meanwhile.
         if ($row->created_record && $row->record_id !== null
-            && ! $this->deleted(fn () => $client->delete('zones/'.rawurlencode($row->zone_id).'/dns_records/'.rawurlencode($row->record_id)))) {
+            && ! $this->deleted(fn (): array => $client->delete('zones/'.rawurlencode($row->zone_id).'/dns_records/'.rawurlencode($row->record_id)))) {
             return;
         }
         $row->delete();

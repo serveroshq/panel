@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\AgentTask;
+use App\Models\DaemonJob;
 use App\Models\Machine;
+use App\Models\ProjectEnvironment;
 use App\Models\WorkflowRun;
 use App\Models\Workspace;
 use App\Support\Agents\AgentContext;
@@ -39,11 +41,11 @@ class AgentTaskController extends Controller
         return Inertia::render('workspace/Agents', [
             'workspace' => $workspace->toPageProps(),
             'tasks' => $tasks->rows($list),
-            'boxes' => fn () => AgentTasks::machines($workspace),
+            'boxes' => fn (): array => AgentTasks::machines($workspace),
             // The sidebar's AI keys dialog, as on Settings › AI and MCP.
-            'aiKeys' => fn () => WorkspaceAiController::props($workspace, Gate::allows('manageSettings', $workspace)),
+            'aiKeys' => fn (): array => WorkspaceAiController::props($workspace, Gate::allows('manageSettings', $workspace)),
             // Somewhere to run agents without a machine of their own, when a package offers it.
-            'hosting' => fn () => Gate::allows('manageMachines', $workspace) ? $hosting->offer($workspace, $request->user()) : null,
+            'hosting' => fn (): ?array => Gate::allows('manageMachines', $workspace) ? $hosting->offer($workspace, $request->user()) : null,
             'context' => $context === null ? null : [
                 'ref' => $context['ref'],
                 'kind' => $context['kind'],
@@ -70,13 +72,13 @@ class AgentTaskController extends Controller
             'workspace' => $workspace->toPageProps(),
             'task' => $tasks->detail($task, full: Gate::allows('manageMachines', $workspace)),
             // The rail of other tasks, like a chat app's history.
-            'tasks' => fn () => $tasks->rows(AgentTask::query()->where('workspace_id', $workspace->id)->with(['machine:id,name', 'user:id,name'])->latest('updated_at')->limit(60)->get()),
+            'tasks' => fn (): array => $tasks->rows(AgentTask::query()->where('workspace_id', $workspace->id)->with(['machine:id,name', 'user:id,name'])->latest('updated_at')->limit(60)->get()),
             'canManage' => Gate::allows('manageMachines', $workspace),
             'twoFactor' => $request->user()->hasEnabledTwoFactorAuthentication(),
             'maxAgents' => AgentTask::MAX_AGENTS,
-            'aiKeys' => fn () => WorkspaceAiController::props($workspace, Gate::allows('manageSettings', $workspace)),
+            'aiKeys' => fn (): array => WorkspaceAiController::props($workspace, Gate::allows('manageSettings', $workspace)),
             // A package's machine still being made for it: the setup screen.
-            'setup' => fn () => $hosting->progress($task),
+            'setup' => fn (): ?array => $hosting->progress($task),
         ]);
     }
 
@@ -222,13 +224,13 @@ class AgentTaskController extends Controller
     #[Audited]
     public function deploy(Request $request, Workspace $workspace, AgentTask $task, int $run, AgentTasks $tasks): RedirectResponse
     {
-        return $this->act($request, $workspace, $task, $run, fn (WorkflowRun $found) => $tasks->deploy($task, $found, $request->user()));
+        return $this->act($request, $workspace, $task, $run, fn (WorkflowRun $found): DaemonJob => $tasks->deploy($task, $found, $request->user()));
     }
 
     #[Audited]
     public function preview(Request $request, Workspace $workspace, AgentTask $task, int $run, AgentTasks $tasks): RedirectResponse
     {
-        return $this->act($request, $workspace, $task, $run, fn (WorkflowRun $found) => $tasks->startPreview($task, $found));
+        return $this->act($request, $workspace, $task, $run, fn (WorkflowRun $found): ProjectEnvironment => $tasks->startPreview($task, $found));
     }
 
     /** The deploy dialog's templates for one machine, to set up a Coding agent from the Agents page. */

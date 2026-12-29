@@ -155,7 +155,7 @@ test('minutes roll into hours: counters add up, response times are weighted by r
 test('minutes go after two days, hours after 90 days, and everything goes with the machine', function () {
     [, $machine] = trafficApp();
     $now = now()->getTimestamp();
-    $row = fn (int $bucket, int $seconds) => ['machine_id' => $machine->id, 'site' => 'shop', 'bucket' => $bucket, 'seconds' => $seconds, 'requests' => 1, 'rolled' => true];
+    $row = fn (int $bucket, int $seconds): array => ['machine_id' => $machine->id, 'site' => 'shop', 'bucket' => $bucket, 'seconds' => $seconds, 'requests' => 1, 'rolled' => true];
     TrafficRollup::query()->insert([
         $row(intdiv($now, 60) * 60 - 3 * 86400, 60),
         $row(intdiv($now, 60) * 60 - 3600, 60),

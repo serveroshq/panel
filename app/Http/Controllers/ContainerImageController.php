@@ -61,7 +61,7 @@ class ContainerImageController extends Controller
     public function check(Workspace $workspace, ImageUpdates $updates): JsonResponse
     {
         Gate::authorize('manageMachines', $workspace);
-        $machines = ImageUpdates::due()->filter(fn (Machine $m) => $m->workspace_id === $workspace->id)->take(50);
+        $machines = ImageUpdates::due()->filter(fn (Machine $m): bool => $m->workspace_id === $workspace->id)->take(50);
         foreach ($machines as $machine) {
             try {
                 $updates->check($machine);

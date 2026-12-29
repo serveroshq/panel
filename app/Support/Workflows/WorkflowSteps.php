@@ -231,7 +231,7 @@ final class WorkflowSteps
                 'wait' => (int) ($rules['minutes'] ?? 0) >= 1 && (int) $rules['minutes'] <= 1440 ? null : 'Wait between 1 minute and a day.',
                 'branch' => match (true) {
                     ! in_array($rules['condition'] ?? null, self::CONDITIONS, true) => 'Choose what to check.',
-                    $rules['condition'] === 'n8n_field' && ! collect($graph['nodes'])->contains(fn (array $n) => $n['kind'] === 'n8n') => 'Add a Run an n8n workflow step before this check.',
+                    $rules['condition'] === 'n8n_field' && ! collect($graph['nodes'])->contains(fn (array $n): bool => $n['kind'] === 'n8n') => 'Add a Run an n8n workflow step before this check.',
                     default => null,
                 },
                 default => null,
@@ -262,9 +262,9 @@ final class WorkflowSteps
             $machine === null => 'Choose the machine the app runs on.',
             ($rules['service'] ?? '') === '' => 'Choose the service the app runs under, like PHP-FPM.',
             ! $managed((string) $rules['service']) => 'That service isn’t managed by ServerOS; adopt it first.',
-            collect([...ReleaseSpec::list($rules['reload'] ?? ''), ...ReleaseSpec::list($rules['restart'] ?? '')])->contains(fn (string $key) => ! $managed($key)) => 'A service to reload or restart isn’t managed by ServerOS; adopt it first.',
+            collect([...ReleaseSpec::list($rules['reload'] ?? ''), ...ReleaseSpec::list($rules['restart'] ?? '')])->contains(fn (string $key): bool => ! $managed($key)) => 'A service to reload or restart isn’t managed by ServerOS; adopt it first.',
             ! in_array($rules['mode'] ?? 'in_place', ReleaseSpec::MODES, true) => 'Choose how releases go live.',
-            ReleaseSpec::atomic($rules) && collect([...ReleaseSpec::list($rules['shared'] ?? ''), ...ReleaseSpec::list($rules['trim'] ?? '')])->contains(fn (string $path) => ! ReleaseSpec::validInside($path)) => 'Shared and trimmed paths are inside the app, like storage or .env.',
+            ReleaseSpec::atomic($rules) && collect([...ReleaseSpec::list($rules['shared'] ?? ''), ...ReleaseSpec::list($rules['trim'] ?? '')])->contains(fn (string $path): bool => ! ReleaseSpec::validInside($path)) => 'Shared and trimmed paths are inside the app, like storage or .env.',
             ! ReleaseSpec::validPath((string) ($rules['path'] ?? '')) => 'Enter the app’s folder, like /var/www/app.',
             ! ReleaseSpec::validUser((string) (($rules['user'] ?? '') ?: ReleaseSpec::DEFAULT_USER)) => 'Enter the user the app runs as. Never root.',
             ReleaseSpec::github((string) ($rules['repo'] ?? '')) === null => 'Enter the repository, as owner/name.',
@@ -279,7 +279,7 @@ final class WorkflowSteps
     public static function emails(mixed $value): ?array
     {
         $emails = array_values(array_unique(array_filter(array_map(
-            fn (string $e) => strtolower(trim($e)),
+            fn (string $e): string => strtolower(trim($e)),
             preg_split('/[,;\s]+/', (string) $value) ?: [],
         ))));
         if (count($emails) > self::MAX_EMAILS) {
@@ -299,7 +299,7 @@ final class WorkflowSteps
      */
     public static function hasCommand(array $graph): bool
     {
-        return collect($graph['nodes'])->contains(fn (array $n) => in_array($n['kind'], ['command', 'release', 'agent'], true));
+        return collect($graph['nodes'])->contains(fn (array $n): bool => in_array($n['kind'], ['command', 'release', 'agent'], true));
     }
 
     /**

@@ -34,7 +34,7 @@ class DaemonReleaseController extends Controller
     {
         $this->authorizeDeploy($request);
         abort_unless(preg_match(self::VERSION, $version) === 1, 422, 'That isn’t a version.');
-        $binary = collect(DaemonRelease::ARCHES)->contains(fn (string $arch) => $file === DaemonRelease::fileName($version, $arch));
+        $binary = collect(DaemonRelease::ARCHES)->contains(fn (string $arch): bool => $file === DaemonRelease::fileName($version, $arch));
         abort_unless($binary || $file === 'SHA256SUMS', 422, 'Upload serverosd-<version>-linux-<arch> or SHA256SUMS.');
 
         $body = $request->getContent();

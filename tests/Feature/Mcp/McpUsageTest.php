@@ -83,7 +83,7 @@ test('calls claimed at the same time never go past the limit', function () {
         $processes[] = proc_open([PHP_BINARY, '-r', $script, $file], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path());
         $outputs[] = $pipes[1];
     }
-    $results = array_map(fn ($pipe) => stream_get_contents($pipe), $outputs);
+    $results = array_map(fn ($pipe): string|false => stream_get_contents($pipe), $outputs);
     array_map('proc_close', $processes);
 
     $calls = (int) $pdo->query('SELECT calls FROM mcp_usage')->fetchColumn();

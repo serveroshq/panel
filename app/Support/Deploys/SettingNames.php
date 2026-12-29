@@ -71,7 +71,7 @@ final class SettingNames
         if (! is_array($map)) {
             return $map;
         }
-        $kept = array_filter($map, fn (string|int $name) => ! self::refused((string) $name), ARRAY_FILTER_USE_KEY);
+        $kept = array_filter($map, fn (string|int $name): bool => ! self::refused((string) $name), ARRAY_FILTER_USE_KEY);
 
         return $object ? (object) $kept : $kept;
     }

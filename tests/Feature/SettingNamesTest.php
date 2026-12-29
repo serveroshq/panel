@@ -47,9 +47,9 @@ function settingNamesApp(Workspace $workspace, Machine $machine, array $settings
 /** @return list<array<string, mixed>> the deploy jobs that went to the gateway */
 function settingNamesSent(): array
 {
-    return Http::recorded(fn (Request $request) => str_contains($request->url(), '127.0.0.1:8090'))
+    return Http::recorded(fn (Request $request): bool => str_contains($request->url(), '127.0.0.1:8090'))
         ->map(fn (array $pair) => $pair[0]->data()['job'] ?? $pair[0]->data()['command']['job'] ?? [])
-        ->filter(fn (mixed $job) => is_array($job) && ($job['type'] ?? null) === 'deploy')
+        ->filter(fn (mixed $job): bool => is_array($job) && ($job['type'] ?? null) === 'deploy')
         ->values()->all();
 }
 

@@ -59,7 +59,7 @@ final class BareWorkspacePaths
     {
         static $pattern = null;
 
-        return $pattern ??= '#([\'"`])/(?:'.implode('|', array_map(fn (string $segment) => preg_quote($segment, '#'), self::segments())).')(?=[/\'"`?\#$])#';
+        return $pattern ??= '#([\'"`])/(?:'.implode('|', array_map(fn (string $segment): string => preg_quote($segment, '#'), self::segments())).')(?=[/\'"`?\#$])#';
     }
 
     private static function literal(string $source, int $offset, string $quote): string
@@ -80,7 +80,7 @@ final class BareWorkspacePaths
                 continue;
             }
             $parts = explode('/', $route->uri());
-            if (count($parts) === count($segments) && array_filter($parts, fn (string $part, int $i) => ! str_starts_with($part, '{')
+            if (count($parts) === count($segments) && array_filter($parts, fn (string $part, int $i): bool => ! str_starts_with($part, '{')
                 && ($part !== $segments[$i] || str_contains($segments[$i], "\0")), ARRAY_FILTER_USE_BOTH) === []) {
                 return true;
             }

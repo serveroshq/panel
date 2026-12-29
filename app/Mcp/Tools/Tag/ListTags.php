@@ -36,7 +36,7 @@ final class ListTags extends Tool
         $members = (bool) ($arguments['with_members'] ?? false);
 
         return [
-            'tags' => $context->workspace->tags()->get()->map(fn (Tag $tag) => TagRefs::present($tag, $context, $members))->all(),
+            'tags' => $context->workspace->tags()->get()->map(fn (Tag $tag): array => TagRefs::present($tag, $context, $members))->all(),
             'url' => $context->url('/settings/tags'),
         ];
     }

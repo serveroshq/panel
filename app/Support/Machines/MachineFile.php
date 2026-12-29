@@ -42,8 +42,8 @@ final class MachineFile
             'version' => self::VERSION,
             'exported_at' => now()->toIso8601String(),
             'machine' => self::machine($machine),
-            'apps' => array_map(fn (array $app) => array_diff_key($app, ['services' => true]), $apps),
-            'copies' => array_map(fn (array $copy) => ['name' => $copy['name'], 'of_machine' => $copy['machine']], $copies),
+            'apps' => array_map(fn (array $app): array => array_diff_key($app, ['services' => true]), $apps),
+            'copies' => array_map(fn (array $copy): array => ['name' => $copy['name'], 'of_machine' => $copy['machine']], $copies),
             'not_moved' => self::notMoved($machine, $inApps),
             'scheduled' => self::scheduled($machine),
             'firewall' => ['opened' => self::openedPorts($machine)],
@@ -70,7 +70,7 @@ final class MachineFile
                 $rules[$rule] = $action;
             }
         }
-        $opened = array_keys(array_filter($rules, fn (string $action) => $action === 'open'));
+        $opened = array_keys(array_filter($rules, fn (string $action): bool => $action === 'open'));
         sort($opened);
 
         return $opened;
@@ -110,7 +110,7 @@ final class MachineFile
         $copies = [];
         foreach (self::found($machine) as $name => $services) {
             if (($of = AppNodes::copyOf($machine, (string) $name)) !== null) {
-                $copies[] = ['name' => (string) $name, 'machine' => $of['machine'], 'services' => array_map(fn (array $s) => (string) $s['key'], $services)];
+                $copies[] = ['name' => (string) $name, 'machine' => $of['machine'], 'services' => array_map(fn (array $s): string => (string) $s['key'], $services)];
             }
         }
 
@@ -182,7 +182,7 @@ final class MachineFile
             'https' => isset($spec['https']) ? (bool) $spec['https'] : null,
             'health' => $health === null ? null : array_intersect_key($health, array_flip(['path', 'expected_status', 'timeout_secs', 'retries'])),
             'data' => $data,
-            'services' => array_map(fn (array $s) => (string) $s['key'], $services),
+            'services' => array_map(fn (array $s): string => (string) $s['key'], $services),
         ];
     }
 
@@ -199,7 +199,7 @@ final class MachineFile
             $spec = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $name)
                 ->where('state', 'succeeded')->latest()->limit(50)->get()
                 ->map(fn (DaemonJob $job): array => (array) ($job->command['job'] ?? []))
-                ->first(fn (array $job) => AppDeploys::isImage($job) && str_starts_with((string) ($job['commit'] ?? ''), $live)) ?? $spec;
+                ->first(fn (array $job): bool => AppDeploys::isImage($job) && str_starts_with((string) ($job['commit'] ?? ''), $live)) ?? $spec;
         }
         if (($found = ImageDeploy::of($spec)) !== null) {
             return ['reference' => $found['reference']->display(), 'digest' => $found['digest']];
@@ -226,7 +226,7 @@ final class MachineFile
             'install_command' => $build->installCommand,
             'build_command' => $build->buildCommand,
             'start_command' => $build->startCommand,
-        ], fn (?string $value) => $value !== null);
+        ], fn (?string $value): bool => $value !== null);
     }
 
     /** @param  array<string, mixed>  $service */

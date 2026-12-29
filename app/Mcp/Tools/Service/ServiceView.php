@@ -54,7 +54,7 @@ final class ServiceView
             'configFiles' => $service['config_paths'] ?? null,
             'confidence' => $service['confidence'] ?? null,
             'warning' => $details['warning'] ?? null,
-        ], fn ($value) => $value !== null && $value !== '' && $value !== []);
+        ], fn ($value): bool => $value !== null && $value !== '' && $value !== []);
     }
 
     /** @return array<string, mixed> */
@@ -75,12 +75,12 @@ final class ServiceView
         $first = $rows->first();
         $last = $rows->last();
         $seconds = $last->ts - $first->ts;
-        $rate = fn (?int $from, ?int $to) => $seconds > 0 && $from !== null && $to !== null && $to >= $from ? round(($to - $from) / $seconds, 1) : null;
-        $cpu = $rows->pluck('cpu')->filter(fn ($v) => $v !== null);
-        $memory = $rows->pluck('mem_used')->filter(fn ($v) => $v !== null);
+        $rate = fn (?int $from, ?int $to): ?float => $seconds > 0 && $from !== null && $to !== null && $to >= $from ? round(($to - $from) / $seconds, 1) : null;
+        $cpu = $rows->pluck('cpu')->filter(fn ($v): bool => $v !== null);
+        $memory = $rows->pluck('mem_used')->filter(fn ($v): bool => $v !== null);
 
         $bucket = max(15, (int) ceil($window / self::TREND_POINTS));
-        $trend = $rows->groupBy(fn (ServiceSample $s) => intdiv($s->ts, $bucket))->map(fn (Collection $group) => [
+        $trend = $rows->groupBy(fn (ServiceSample $s): int => intdiv($s->ts, $bucket))->map(fn (Collection $group): array => [
             'at' => Carbon::createFromTimestamp((int) $group->last()->ts)->toIso8601String(),
             'cpuPercent' => $group->avg('cpu') === null ? null : round((float) $group->avg('cpu'), 1),
             'memoryBytes' => $group->avg('mem_used') === null ? null : (int) $group->avg('mem_used'),

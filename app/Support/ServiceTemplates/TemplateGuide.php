@@ -178,7 +178,7 @@ final class TemplateGuide
     private function settingsSentence(): string
     {
         $labels = array_column($this->template->env, 'label');
-        $secret = array_filter($this->template->env, fn (array $field) => (bool) preg_match('/^\{(random|base64):\d+\}$/', (string) ($field['default'] ?? '')));
+        $secret = array_filter($this->template->env, fn (array $field): bool => (bool) preg_match('/^\{(random|base64):\d+\}$/', (string) ($field['default'] ?? '')));
 
         if ($labels === []) {
             return 'There\'s nothing to fill in. Change the port if something else on the machine already uses it.';
@@ -374,7 +374,7 @@ final class TemplateGuide
 
         $volumes = $this->volumes();
         if ($volumes !== []) {
-            $list = implode(', ', array_map(fn (string $v) => "`{$v}`", $volumes));
+            $list = implode(', ', array_map(fn (string $v): string => "`{$v}`", $volumes));
             $faq[] = ["Where does {$name} keep its data?", 'In Docker volumes ('.$list.'), so it survives restarts, updates and the container being recreated. `docker volume ls` lists them. Removing the stack with `docker compose down -v` deletes them, so leave out `-v`.'];
         }
 

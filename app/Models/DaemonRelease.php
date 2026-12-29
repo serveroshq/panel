@@ -42,7 +42,7 @@ class DaemonRelease extends Model
             ->where('arch', $arch)
             ->whereIn('channel', $channels)
             ->get()
-            ->sort(fn (self $a, self $b) => self::compare($b->version, $a->version))
+            ->sort(fn (self $a, self $b): int => self::compare($b->version, $a->version))
             ->first();
     }
 

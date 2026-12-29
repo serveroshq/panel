@@ -200,7 +200,7 @@ final class ProxmoxClient extends ProviderClient
         }
         $errors = $response->json('errors');
         if (is_array($errors) && $errors !== []) {
-            return collect($errors)->map(fn ($line, $key) => is_string($line) ? (is_string($key) ? "{$key}: ".trim($line) : trim($line)) : null)->filter()->implode(' ');
+            return collect($errors)->map(fn ($line, $key): ?string => is_string($line) ? (is_string($key) ? "{$key}: ".trim($line) : trim($line)) : null)->filter()->implode(' ');
         }
         $reason = trim($response->reason());
         $standard = [500 => 'Internal Server Error', 400 => 'Bad Request', 403 => 'Forbidden', 401 => 'Unauthorized', 404 => 'Not Found'];

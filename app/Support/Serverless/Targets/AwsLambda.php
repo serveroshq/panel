@@ -98,7 +98,7 @@ JS;
         if ($current === null) {
             $role = $this->role($app, $api);
             $deployment->note(__('Making Lambda function :name', ['name' => $name]));
-            $this->retryWhileRoleSettles(fn () => $api->lambda($region, 'POST', '/2015-03-31/functions', [
+            $this->retryWhileRoleSettles(fn (): array => $api->lambda($region, 'POST', '/2015-03-31/functions', [
                 'FunctionName' => $name,
                 'Runtime' => $runtime,
                 'Handler' => 'serveros-lambda.handler',

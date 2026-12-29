@@ -128,7 +128,7 @@ final class StatusPages
     /** @return list<array<string, mixed>> */
     public static function inventory(Machine $machine): array
     {
-        return array_values(array_filter($machine->inventory['services'] ?? [], fn ($s) => is_array($s) && is_string($s['key'] ?? null)));
+        return array_values(array_filter($machine->inventory['services'] ?? [], fn ($s): bool => is_array($s) && is_string($s['key'] ?? null)));
     }
 
     /** @return array<string, array{id: int, name: string}> */
@@ -179,7 +179,7 @@ final class StatusPages
     {
         $config = $page->services ?? [];
 
-        return array_values($report->allMonitors()->map(fn (Monitor $monitor) => [
+        return array_values($report->allMonitors()->map(fn (Monitor $monitor): array => [
             'key' => 'monitor:'.$monitor->id,
             'id' => $monitor->id,
             'name' => $monitor->name,
@@ -199,12 +199,12 @@ final class StatusPages
         $shown = array_column($report->services(), 'key');
 
         return array_values($machine->serviceGroups
-            ->sort(fn (ServiceGroup $a, ServiceGroup $b) => $a->name <=> $b->name)
-            ->map(fn (ServiceGroup $group) => [
+            ->sort(fn (ServiceGroup $a, ServiceGroup $b): int => $a->name <=> $b->name)
+            ->map(fn (ServiceGroup $group): array => [
                 'id' => $group->id,
                 'name' => $group->name,
                 'services' => $group->services,
-                'onPage' => array_values(array_filter($shown, fn (string $key) => ($sections[$key]['id'] ?? null) === $group->id)),
+                'onPage' => array_values(array_filter($shown, fn (string $key): bool => ($sections[$key]['id'] ?? null) === $group->id)),
                 'iconUrl' => $group->icon_path === null ? null : Storage::disk('public')->url($group->icon_path),
             ])->all());
     }
@@ -216,7 +216,7 @@ final class StatusPages
     public static function preview(array $report, bool $days = false): array
     {
         $sections = $report['sections'] ?? [];
-        $folds = count($sections) > 2 && array_sum(array_map(fn ($s) => count($s['components']), $sections)) > 8;
+        $folds = count($sections) > 2 && array_sum(array_map(fn ($s): int => count($s['components']), $sections)) > 8;
 
         $preview = [
             'title' => $report['title'],
@@ -233,14 +233,14 @@ final class StatusPages
                     'name' => $section['name'],
                     'status' => $worst,
                     'startsFolded' => $folds && $worst === StatusReport::OPERATIONAL,
-                    'components' => array_map(fn (array $c) => array_filter([
+                    'components' => array_map(fn (array $c): array => array_filter([
                         'key' => $c['key'],
                         'label' => $c['label'],
                         'status' => $c['status'],
                         'uptimePercent' => $c['uptime']['percent'] ?? null,
                         'responseMs' => $c['responseMs'] ?? null,
                         'uptimeDays' => $days ? ($c['uptime']['days'] ?? null) : null,
-                    ], fn ($v) => $v !== null), $section['components']),
+                    ], fn ($v): bool => $v !== null), $section['components']),
                 ];
             }, $sections),
             'incidents' => $report['incidents'],
@@ -257,7 +257,7 @@ final class StatusPages
     /** @param  list<string>  $statuses */
     public static function worst(array $statuses): string
     {
-        return array_reduce($statuses, fn (string $acc, string $s) => (self::RANK[$s] ?? 0) > self::RANK[$acc] ? $s : $acc, StatusReport::OPERATIONAL);
+        return array_reduce($statuses, fn (string $acc, string $s): string => (self::RANK[$s] ?? 0) > self::RANK[$acc] ? $s : $acc, StatusReport::OPERATIONAL);
     }
 
     /** @return array{key: string, monitor: bool, name: string, aliases: list<string>} */
@@ -272,7 +272,7 @@ final class StatusPages
             if ($monitor === null && $which !== '') {
                 $named = (clone $monitors)->whereRaw('lower(name) = ?', [mb_strtolower($which)])->get();
                 if ($named->count() > 1) {
-                    throw new ToolError("Several monitors on {$machine->name} are called “{$which}”: ".$named->map(fn (Monitor $m) => 'monitor:'.$m->id)->implode(', ').'. Use the id.');
+                    throw new ToolError("Several monitors on {$machine->name} are called “{$which}”: ".$named->map(fn (Monitor $m): string => 'monitor:'.$m->id)->implode(', ').'. Use the id.');
                 }
                 $monitor = $named->first();
             }
@@ -302,7 +302,7 @@ final class StatusPages
         $machine = $page->machine;
         $current = [
             ...array_column(self::inventory($machine), 'key'),
-            ...Monitor::query()->where('machine_id', $machine->id)->pluck('id')->map(fn ($id) => 'monitor:'.$id)->all(),
+            ...Monitor::query()->where('machine_id', $machine->id)->pluck('id')->map(fn ($id): string => 'monitor:'.$id)->all(),
         ];
 
         $config = [];
@@ -400,7 +400,7 @@ final class StatusPages
         $page->machine_id = $machine->id;
 
         $after = self::snapshot($page);
-        $changed = array_keys(array_filter($after, fn ($value, $field) => $value !== $before[$field], ARRAY_FILTER_USE_BOTH));
+        $changed = array_keys(array_filter($after, fn ($value, $field): bool => $value !== $before[$field], ARRAY_FILTER_USE_BOTH));
         $created = ! $page->exists;
         if (! $created && $changed === []) {
             AuditContext::nothingChanged();
@@ -423,7 +423,7 @@ final class StatusPages
     private static function snapshot(StatusPage $page): array
     {
         $services = collect($page->services ?? [])
-            ->map(fn (array $entry) => ['shown' => (bool) ($entry['shown'] ?? false), 'label' => $entry['label'] ?? null, 'quiet' => (bool) ($entry['quiet'] ?? false), 'section' => $entry['section'] ?? null])
+            ->map(fn (array $entry): array => ['shown' => (bool) ($entry['shown'] ?? false), 'label' => $entry['label'] ?? null, 'quiet' => (bool) ($entry['quiet'] ?? false), 'section' => $entry['section'] ?? null])
             ->sortKeys()
             ->all();
 
@@ -459,7 +459,7 @@ final class StatusPages
             'notice' => $page->notice,
             'notice_kind' => $page->notice_kind,
             ...$changes,
-            'services' => array_map(fn (string $key, array $entry) => ['key' => $key, 'shown' => $entry['shown'], 'label' => $entry['label'], 'quiet' => $entry['quiet'] ?? false, 'section' => $entry['section'] ?? null], array_keys($config), array_values($config)),
+            'services' => array_map(fn (string $key, array $entry): array => ['key' => $key, 'shown' => $entry['shown'], 'label' => $entry['label'], 'quiet' => $entry['quiet'] ?? false, 'section' => $entry['section'] ?? null], array_keys($config), array_values($config)),
         ];
     }
 }

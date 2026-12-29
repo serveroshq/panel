@@ -286,7 +286,7 @@ class Previews
     {
         $keep = fn (mixed $values): array => array_filter(
             array_map('strval', is_object($values) ? (array) $values : (is_array($values) ? $values : [])),
-            fn (string $value, int|string $name) => ! self::secret((string) $name) && ! self::secretValue($value),
+            fn (string $value, int|string $name): bool => ! self::secret((string) $name) && ! self::secretValue($value),
             ARRAY_FILTER_USE_BOTH,
         );
         $spec['env'] = (object) $keep($spec['env'] ?? []);

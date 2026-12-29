@@ -54,7 +54,7 @@ final class ScimCeiling
             return array_diff(self::values(WorkspaceRole::Admin->permissions()), self::values($then)) === [] ? $then : [];
         }
 
-        return array_values(array_filter($then, fn (WorkspacePermission $p) => in_array($p, $now, true)));
+        return array_values(array_filter($then, fn (WorkspacePermission $p): bool => in_array($p, $now, true)));
     }
 
     /** @param  list<WorkspacePermission>  $permissions */
@@ -86,6 +86,6 @@ final class ScimCeiling
      */
     private static function values(array $permissions): array
     {
-        return array_map(fn (WorkspacePermission $p) => $p->value, $permissions);
+        return array_map(fn (WorkspacePermission $p): string => $p->value, $permissions);
     }
 }

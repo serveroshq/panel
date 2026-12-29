@@ -21,7 +21,7 @@ class ReleaseWaitingDeploys extends Command
             ->where('state', 'queued')
             ->with('machine')
             ->get()
-            ->unique(fn (DaemonJob $job) => $job->machine_id.'|'.$job->service)
+            ->unique(fn (DaemonJob $job): string => $job->machine_id.'|'.$job->service)
             ->each(function (DaemonJob $job) use ($pushes, &$sent) {
                 if (is_string($job->service) && $pushes->release($job->machine, $job->service) !== null) {
                     $sent++;

@@ -95,11 +95,11 @@ class ImportController extends Controller
         return Inertia::render('workspace/ImportShow', [
             'workspace' => $workspace->toPageProps(),
             'summary' => Imports::present($import),
-            'preview' => fn () => Imports::preview($import),
-            'moves' => fn () => Imports::moves($import),
+            'preview' => fn (): ?array => Imports::preview($import),
+            'moves' => fn (): array => Imports::moves($import),
             'canCopyData' => DokployData::enabled(),
             'machines' => $workspace->machines()->orderBy('name')->get(['id', 'name'])
-                ->map(fn (Machine $machine) => ['id' => $machine->id, 'name' => $machine->name])->values(),
+                ->map(fn (Machine $machine): array => ['id' => $machine->id, 'name' => $machine->name])->values(),
         ]);
     }
 

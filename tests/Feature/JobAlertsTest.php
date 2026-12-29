@@ -47,7 +47,7 @@ function deployFinishing(Machine $machine, string $state, ?string $error = null)
 /** @return list<string> */
 function alertSubjects(Workspace $workspace): array
 {
-    return Notification::sent($workspace->owner, MonitorAlert::class)->map(fn (MonitorAlert $n) => $n->subject)->all();
+    return Notification::sent($workspace->owner, MonitorAlert::class)->map(fn (MonitorAlert $n): string => $n->subject)->all();
 }
 
 test('a failing backup alerts once, not for every failure in a row, and again when it works', function () {
@@ -63,7 +63,7 @@ test('a failing backup alerts once, not for every failure in a row, and again wh
         'postgres on web-1 couldn’t be backed up',
         'postgres on web-1 is backing up again',
     ]);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => in_array('The bucket said 403 Forbidden.', $n->lines, true));
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => in_array('The bucket said 403 Forbidden.', $n->lines, true));
 });
 
 test('a failing deploy alerts once with why, and again when one works', function () {
@@ -79,7 +79,7 @@ test('a failing deploy alerts once with why, and again when one works', function
         'api on web-1 failed to deploy',
         'api on web-1 deployed',
     ]);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => in_array('npm run build exited with 1', $n->lines, true));
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => in_array('npm run build exited with 1', $n->lines, true));
 });
 
 test('the first deploy failing alerts, and a first success says nothing', function () {

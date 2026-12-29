@@ -47,21 +47,21 @@ final readonly class AdminNavItem
      */
     public static function arrange(array $items): array
     {
-        $keys = array_map(fn (self $item) => $item->key, $items);
+        $keys = array_map(fn (self $item): string => $item->key, $items);
         $anchor = fn (self $item): ?array => match (true) {
             $item->before !== null && in_array($item->before, $keys, true) => ['before', $item->before],
             $item->after !== null && in_array($item->after, $keys, true) => ['after', $item->after],
             default => null,
         };
 
-        $placed = array_values(array_filter($items, fn (self $item) => $anchor($item) === null));
-        $waiting = array_values(array_filter($items, fn (self $item) => $anchor($item) !== null));
+        $placed = array_values(array_filter($items, fn (self $item): bool => $anchor($item) === null));
+        $waiting = array_values(array_filter($items, fn (self $item): bool => $anchor($item) !== null));
 
         do {
             $progress = false;
             foreach ($waiting as $i => $item) {
                 [$side, $key] = $anchor($item);
-                $at = array_search($key, array_map(fn (self $p) => $p->key, $placed), true);
+                $at = array_search($key, array_map(fn (self $p): string => $p->key, $placed), true);
                 if ($at === false) {
                     continue;
                 }

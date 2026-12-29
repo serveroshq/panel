@@ -134,7 +134,7 @@ test('what the dialog sends for a scanned Laravel 10 app keeps its PHP, checks /
         ->assertJsonPath('appUrl', $workspace->url("/machines/{$machine->id}/services/app:shop"));
 
     $request = collect(Http::recorded())->map(fn (array $pair) => $pair[0])
-        ->filter(fn ($r) => str_ends_with($r->url(), '/commands'))->last();
+        ->filter(fn ($r): bool => str_ends_with($r->url(), '/commands'))->last();
     $job = json_decode($request->body(), true)['command']['job'];
 
     expect($job['health'])->toMatchArray(['path' => '/', 'expected_status' => 0, 'start_period_secs' => 120])

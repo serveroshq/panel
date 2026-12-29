@@ -208,9 +208,9 @@ test('a move onto a ready machine has no blockers, and says what won’t move', 
 
 test('scheduled tasks a stock Ubuntu install and its packages set up don’t count as ones that won’t move', function () {
     [$workspace, $from, $to, $url] = moveSetup();
-    $cron = fn (string $source, string $schedule, string $command, string $user = 'root') => compact('source', 'schedule', 'command', 'user');
+    $cron = fn (string $source, string $schedule, string $command, string $user = 'root'): array => compact('source', 'schedule', 'command', 'user');
     $periodic = fn (string $period, string $script) => $cron("/etc/cron.{$period}", "@{$period}", "/etc/cron.{$period}/{$script}");
-    $timer = fn (string $unit, string $schedule) => ['source' => 'systemd-timer', 'schedule' => $schedule, 'command' => str_replace('.timer', '.service', $unit), 'unit' => $unit, 'description' => null];
+    $timer = fn (string $unit, string $schedule): array => ['source' => 'systemd-timer', 'schedule' => $schedule, 'command' => str_replace('.timer', '.service', $unit), 'unit' => $unit, 'description' => null];
     // What the daemon reports for a fresh Ubuntu 24.04 server with sysstat and PHP, plus one job of the person's own.
     $from->forceFill(['inventory' => [...$from->inventory, 'scheduled' => [
         $cron('/etc/crontab', '17 * * * *', 'cd / && run-parts --report /etc/cron.hourly'),
@@ -478,7 +478,7 @@ test('a repository’s Compose file needs its port on the target, and code doesn
 test('apps with domains need ports 80 and 443 for the target’s proxy', function () {
     config()->set('daemon.external_proxy_since', '0.1.0');
     [$workspace, $from, $to, $url] = moveSetup();
-    $listen = fn (string $exe) => moveListeners($to, array_map(fn (int $port) => ['port' => $port, 'address' => '0.0.0.0', 'proto' => 'tcp', 'exe' => $exe], [80, 443]));
+    $listen = fn (string $exe) => moveListeners($to, array_map(fn (int $port): array => ['port' => $port, 'address' => '0.0.0.0', 'proto' => 'tcp', 'exe' => $exe], [80, 443]));
 
     $listen('/usr/bin/caddy');
     expect(moveCheck($workspace, $url, $to)['blocking'])->toBe([]);
@@ -527,7 +527,7 @@ test('a move warns when the target has backups off', function () {
 });
 
 test('what a move check says comes in the person’s language', function () {
-    $source = implode('', array_map(fn (string $file) => file_get_contents(app_path($file)), [
+    $source = implode('', array_map(fn (string $file): string|false => file_get_contents(app_path($file)), [
         'Support/Machines/MachineMoveCheck.php', 'Support/Machines/MachineMoves.php', 'Http/Controllers/MachineMoveController.php',
     ]));
     preg_match_all("/(?:self::say|trans_choice|__)\\('([^']+)'/u", $source, $found);
@@ -800,7 +800,7 @@ test('switching over stops the source’s writers, copies the data again and giv
     expect(moveJobs($from, 'backup_to'))->toHaveCount(4);
     copyEverything($from, $to, $move);
 
-    $withDomains = array_values(array_filter(moveJobs($to, 'deploy'), fn (DaemonJob $j) => ($j->command['job']['domains'] ?? []) !== []));
+    $withDomains = array_values(array_filter(moveJobs($to, 'deploy'), fn (DaemonJob $j): bool => ($j->command['job']['domains'] ?? []) !== []));
     expect($withDomains)->toHaveCount(1)
         ->and($withDomains[0]->command['job']['domains'])->toBe(['shop.example.com']);
 
@@ -835,11 +835,11 @@ test('rolling back starts the source’s apps again and takes the domains off th
 
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk()->assertJsonPath('state', 'rolling_back');
 
-    $starts = array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start'));
+    $starts = array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j): bool => $j->command['job']['action'] === 'start'));
     $redeploys = array_slice(moveJobs($to, 'deploy'), $deploysBefore);
     expect($starts)->toHaveCount(1)
         ->and($starts[0]->command['job']['service'])->toBe('docker:web')
-        ->and(array_map(fn (DaemonJob $j) => [$j->service, $j->command['job']['domains']], $redeploys))->toBe([['shop', []], ['shopdb', []]]);
+        ->and(array_map(fn (DaemonJob $j): array => [$j->service, $j->command['job']['domains']], $redeploys))->toBe([['shop', []], ['shopdb', []]]);
 
     // Rolled back once the source's apps have started and the destination's copies lost their domains.
     finishMoveJob($starts[0]);
@@ -924,7 +924,7 @@ test('cancelling takes the key back and removes what the move deployed on the de
     app(MachineMoves::class)->tick(CarbonImmutable::now());
 
     $removes = moveJobs($to, 'service_remove');
-    expect(array_map(fn (DaemonJob $j) => [$j->command['job']['service'], $j->command['job']['delete_data']], $removes))
+    expect(array_map(fn (DaemonJob $j): array => [$j->command['job']['service'], $j->command['job']['delete_data']], $removes))
         ->toBe([['docker:web2', true], ['docker:pg2', true]])
         ->and(moveJobs($from, 'service_remove'))->toBe([])
         ->and($move->refresh()->apps->pluck('state')->all())->toBe(['removing', 'removing']);
@@ -953,7 +953,7 @@ test('a removal the destination fails is tried again after its next scan, then l
         app(MachineMoves::class)->tick(CarbonImmutable::now());
     };
     $shop = fn () => MachineMoveApp::query()->where('name', 'shop')->sole();
-    $removesOf = fn () => array_values(array_filter(moveJobs($to, 'service_remove'), fn (DaemonJob $j) => $j->command['job']['service'] === 'docker:web2'));
+    $removesOf = fn (): array => array_values(array_filter(moveJobs($to, 'service_remove'), fn (DaemonJob $j): bool => $j->command['job']['service'] === 'docker:web2'));
     $scan();
 
     foreach (range(1, 3) as $try) {
@@ -1073,7 +1073,7 @@ test('a Cloudflare Tunnel moves at the switch-over with the token pasted then, a
     $leave = collect(moveJobs($to, 'tunnel'))->last();
     expect($leave->command['job'])->toBe(['type' => 'tunnel', 'action' => 'down'])
         ->and($move->refresh()->tunnel['state'])->toBe('leaving');
-    foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start') as $start) {
+    foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j): bool => $j->command['job']['action'] === 'start') as $start) {
         finishMoveJob($start);
     }
     expect($move->refresh()->state)->toBe('rolling_back');
@@ -1092,10 +1092,10 @@ test('a tunnel stop the destination fails is tried again, then reported, so the 
     foreach (MachineMoveApp::query()->where('state', 'removing_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
     }
-    foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start') as $start) {
+    foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j): bool => $j->command['job']['action'] === 'start') as $start) {
         finishMoveJob($start);
     }
-    $downs = fn () => array_values(array_filter(moveJobs($to, 'tunnel'), fn (DaemonJob $j) => $j->command['job']['action'] === 'down'));
+    $downs = fn (): array => array_values(array_filter(moveJobs($to, 'tunnel'), fn (DaemonJob $j): bool => $j->command['job']['action'] === 'down'));
 
     foreach (range(1, 3) as $try) {
         expect($downs())->toHaveCount($try)
@@ -1197,21 +1197,21 @@ test('a switch-over the source drops halfway through records every stop, fails, 
         $inventory['services'][] = ['key' => 'docker:worker', 'name' => 'serveros-shopdb-worker-1', 'kind' => 'app', 'status' => 'running', 'managed' => true, 'origin' => 'created', 'details' => ['managed' => 'true', 'compose_project' => 'serveros-shopdb']];
         $from->forceFill(['inventory' => $inventory])->save();
     });
-    refuseJobs(fn (array $job) => ($job['action'] ?? null) === 'stop' && ($job['service'] ?? null) === 'docker:worker');
+    refuseJobs(fn (array $job): bool => ($job['action'] ?? null) === 'stop' && ($job['service'] ?? null) === 'docker:worker');
 
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
 
     // The first stop went out; the second was refused. Both are on record, and the move stopped.
     $stops = moveJobs($from, 'service_action');
-    expect(array_map(fn (DaemonJob $j) => [$j->command['job']['service'], $j->state], $stops))->toBe([['docker:web', 'queued'], ['docker:worker', 'refused']])
+    expect(array_map(fn (DaemonJob $j): array => [$j->command['job']['service'], $j->state], $stops))->toBe([['docker:web', 'queued'], ['docker:worker', 'refused']])
         ->and($move->refresh()->state)->toBe('failed')
         ->and(array_column($move->stopped, 'key'))->toBe(['docker:web', 'docker:worker'])
         ->and($move->error)->toContain('couldn’t be stopped')
         ->and(MachineMoves::present($move)['can'])->toMatchArray(['rollBack' => true, 'retry' => true, 'switch' => false]);
 
-    refuseJobs(fn () => false);
+    refuseJobs(fn (): false => false);
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk()->assertJsonPath('state', 'rolling_back');
-    $starts = fn () => array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start'));
+    $starts = fn (): array => array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j): bool => $j->command['job']['action'] === 'start'));
     // The web stop is still on its way, so only the worker starts now.
     expect(array_map(fn (DaemonJob $j) => $j->command['job']['service'], $starts()))->toBe(['docker:worker']);
     finishMoveJob($stops[0]);
@@ -1239,7 +1239,7 @@ test('a switch-over that can’t record its stops sends none of them', function 
     expect($move->refresh()->state)->toBe('ready')
         ->and($move->stopped)->toBeNull()
         ->and(moveJobs($from, 'service_action'))->toBe([]);
-    Http::assertNotSent(fn ($request) => str_contains((string) $request->body(), '"action":"stop"'));
+    Http::assertNotSent(fn ($request): bool => str_contains((string) $request->body(), '"action":"stop"'));
 });
 
 test('a stop the source never answers fails the switch-over instead of waiting for ever', function () {
@@ -1262,7 +1262,7 @@ test('rolling back while the source is offline starts its apps once it’s back'
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk()
         ->assertJsonPath('state', 'rolling_back')
         ->assertJsonPath('error', 'old-box is offline. Its apps are started once it’s back.');
-    $starts = fn () => array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start'));
+    $starts = fn (): array => array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j): bool => $j->command['job']['action'] === 'start'));
     expect($starts())->toBe([]);
     foreach (MachineMoveApp::query()->where('state', 'removing_domains')->get() as $app) {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
@@ -1424,7 +1424,7 @@ test('a move with a tunnel goes over and back as the machines report to the gate
     stopDestinationCopies($move->to);
     expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull()
         ->and($move->tunnel_token)->toBeNull()
-        ->and(DaemonJob::query()->where('kind', 'tunnel')->get()->contains(fn (DaemonJob $j) => isset($j->command['job']['token'])))->toBeFalse();
+        ->and(DaemonJob::query()->where('kind', 'tunnel')->get()->contains(fn (DaemonJob $j): bool => isset($j->command['job']['token'])))->toBeFalse();
 });
 
 test('moves are off unless the panel turns them on, but the check, the file and a move under way still work', function () {
@@ -1514,7 +1514,7 @@ test('a copy whose container never shows up on the destination fails instead of 
 
 test('a key the destination didn’t take off stays on record and is taken off again', function () {
     [$workspace, $from, $to, $url, $move] = moveSwitched();
-    $revokes = fn () => array_values(array_filter(moveJobs($to, 'backup_receiver'), fn (DaemonJob $j) => $j->command['job']['public_keys'] === []));
+    $revokes = fn (): array => array_values(array_filter(moveJobs($to, 'backup_receiver'), fn (DaemonJob $j): bool => $j->command['job']['public_keys'] === []));
     expect($revokes())->toHaveCount(1);
 
     finishMoveJob($revokes()[0], 'failed', error: 'authorized_keys is read-only');
@@ -1659,7 +1659,7 @@ test('the destination gets the version the source runs, not a newer deploy it ro
 
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
 
-    $shop = collect(moveJobs($to, 'deploy'))->first(fn (DaemonJob $j) => $j->service === 'shop');
+    $shop = collect(moveJobs($to, 'deploy'))->first(fn (DaemonJob $j): bool => $j->service === 'shop');
     expect($shop->command['job']['commit'])->toBe(str_repeat('a', 40));
 });
 
@@ -1711,7 +1711,7 @@ test('a move that breaks while following a job never stops what else follows tha
     Queue::fake([PointCloudflareDomains::class]);
     [$workspace, $from] = moveSetup();
     moveCloudflare($workspace);
-    app()->bind(MachineMoves::class, fn () => new class
+    app()->bind(MachineMoves::class, fn (): object => new class
     {
         public function jobFinished(DaemonJob $job): void
         {
@@ -1723,8 +1723,8 @@ test('a move that breaks while following a job never stops what else follows tha
 
     finishThroughGateway($deploy);
 
-    Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'A move bug.');
-    Queue::assertPushed(PointCloudflareDomains::class, fn (PointCloudflareDomains $job) => $job->finishedJobId === $deploy->id);
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'A move bug.');
+    Queue::assertPushed(PointCloudflareDomains::class, fn (PointCloudflareDomains $job): bool => $job->finishedJobId === $deploy->id);
 });
 
 test('a machine a move is under way to or from can’t go to another workspace', function () {
@@ -1749,7 +1749,7 @@ test('rolling back during the switch-over starts an app only once its stop has f
     expect($stop->command['job'])->toMatchArray(['action' => 'stop', 'service' => 'docker:web'])->and($stop->state)->toBe('queued');
 
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk()->assertJsonPath('state', 'rolling_back');
-    $starts = fn () => array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start'));
+    $starts = fn (): array => array_values(array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j): bool => $j->command['job']['action'] === 'start'));
     app(MachineMoves::class)->tick(CarbonImmutable::now());
     expect($starts())->toBe([])->and($move->refresh()->state)->toBe('rolling_back');
 
@@ -1868,7 +1868,7 @@ test('a rolled back app is the source’s to scale again', function () {
         finishMoveJob(DaemonJob::query()->findOrFail($app->deploy_job_id));
     }
     expect(AppScaling::stoppedByHand($from->fresh(), 'shop'))->toBeTrue();
-    foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j) => $j->command['job']['action'] === 'start') as $start) {
+    foreach (array_filter(moveJobs($from, 'service_action'), fn (DaemonJob $j): bool => $j->command['job']['action'] === 'start') as $start) {
         finishMoveJob($start);
     }
     stopDestinationCopies($move->to);
@@ -1885,7 +1885,7 @@ test('the final copy restores the databases with nothing else of the moved apps 
 
     // The shop app on the destination uses the database: it stops. The database keeps running to be restored into.
     $quiet = moveJobs($to, 'service_action');
-    expect(array_map(fn (DaemonJob $j) => [$j->command['job']['service'], $j->command['job']['action']], $quiet))->toBe([['docker:web2', 'stop']])
+    expect(array_map(fn (DaemonJob $j): array => [$j->command['job']['service'], $j->command['job']['action']], $quiet))->toBe([['docker:web2', 'stop']])
         ->and($move->refresh()->destination_stopped)->toBe([['key' => 'docker:web2', 'job' => $quiet[0]->id]]);
 
     // Nothing is copied until it has stopped.
@@ -1899,9 +1899,9 @@ test('the final copy restores the databases with nothing else of the moved apps 
     }
 
     // The database first; the files, whose restore starts their container again, and the deploys only after.
-    $restores = fn () => array_slice(moveJobs($to, 'restore'), $roundOne);
+    $restores = fn (): array => array_slice(moveJobs($to, 'restore'), $roundOne);
     expect(array_map(fn (DaemonJob $j) => $j->command['job']['service'], $restores()))->toBe(['docker:pg2'])
-        ->and(array_filter(moveJobs($to, 'deploy'), fn (DaemonJob $j) => ($j->command['job']['domains'] ?? []) !== []))->toBe([]);
+        ->and(array_filter(moveJobs($to, 'deploy'), fn (DaemonJob $j): bool => ($j->command['job']['domains'] ?? []) !== []))->toBe([]);
     finishMoveJob($restores()[0]);
     expect(array_map(fn (DaemonJob $j) => $j->command['job']['service'], $restores()))->toBe(['docker:pg2', 'docker:web2']);
     finishMoveJob($restores()[1]);
@@ -1912,7 +1912,7 @@ test('the final copy restores the databases with nothing else of the moved apps 
 
 test('a destination stop that didn’t go through fails the switch-over, and is sent again on a retry', function () {
     [$workspace, $from, $to, $url, $move] = moveToReady();
-    refuseJobs(fn (array $job) => ($job['action'] ?? null) === 'stop' && ($job['service'] ?? null) === 'docker:web2');
+    refuseJobs(fn (array $job): bool => ($job['action'] ?? null) === 'stop' && ($job['service'] ?? null) === 'docker:web2');
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
     finishStops($from);
 
@@ -1920,7 +1920,7 @@ test('a destination stop that didn’t go through fails the switch-over, and is 
         ->error->toBe('Some of the apps on new-box couldn’t be stopped before the final copy restores their databases. Try again, or roll back.')
         ->and(count(moveJobs($from, 'backup_to')))->toBe(2);
 
-    refuseJobs(fn () => false);
+    refuseJobs(fn (): false => false);
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/retry')->assertOk()->assertJsonPath('state', 'switching');
     $stops = moveJobs($to, 'service_action');
     expect($stops)->toHaveCount(2)->and($stops[1]->command['job'])->toMatchArray(['service' => 'docker:web2', 'action' => 'stop']);
@@ -1930,7 +1930,7 @@ test('a destination stop that didn’t go through fails the switch-over, and is 
 
 test('a key the destination keeps turning down is tried less often each time, and the move says so', function () {
     [$workspace, $from, $to, $url, $move] = moveSwitched();
-    $revokes = fn () => array_values(array_filter(moveJobs($to, 'backup_receiver'), fn (DaemonJob $j) => $j->command['job']['public_keys'] === []));
+    $revokes = fn (): array => array_values(array_filter(moveJobs($to, 'backup_receiver'), fn (DaemonJob $j): bool => $j->command['job']['public_keys'] === []));
     $tick = function () use ($to) {
         $to->forceFill(['last_seen_at' => now()])->save();
         app(MachineMoves::class)->tick(CarbonImmutable::now());
@@ -1967,11 +1967,11 @@ test('a key the destination keeps turning down is tried less often each time, an
 /** @return list<DaemonJob> the machine's jobs of the kind that are still on their way */
 function queuedMoveJobs(Machine $machine, string $kind): array
 {
-    return array_values(array_filter(moveJobs($machine, $kind), fn (DaemonJob $j) => $j->refresh()->state === 'queued'));
+    return array_values(array_filter(moveJobs($machine, $kind), fn (DaemonJob $j): bool => $j->refresh()->state === 'queued'));
 }
 
 test('rolling back stops the copies on the destination once they’ve let go of the domains, keeps them, and closes the ports the move opened', function () {
-    [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '8080/tcp'], 30));
+    [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from): DaemonJob => pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '8080/tcp'], 30));
     finishMoveJob(queuedMoveJobs($to, 'firewall_rule')[0]);
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
     finishStops($from, $to);
@@ -2001,7 +2001,7 @@ test('rolling back stops the copies on the destination once they’ve let go of 
     $to->forceFill(['inventory_scanned_at' => now()->addSecond()])->save();
     app(MachineMoves::class)->tick(CarbonImmutable::now());
     $stops = array_slice(moveJobs($to, 'service_action'), $before);
-    expect(array_map(fn (DaemonJob $j) => [$j->command['job']['service'], $j->command['job']['action']], $stops))->toBe([['docker:web2', 'stop'], ['docker:pg2', 'stop']])
+    expect(array_map(fn (DaemonJob $j): array => [$j->command['job']['service'], $j->command['job']['action']], $stops))->toBe([['docker:web2', 'stop'], ['docker:pg2', 'stop']])
         ->and($move->refresh()->state)->toBe('rolling_back');
 
     foreach ($stops as $stop) {

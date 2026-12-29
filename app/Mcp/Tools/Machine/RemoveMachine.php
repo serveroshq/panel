@@ -65,7 +65,7 @@ final class RemoveMachine extends Tool
             ->orderBy('name')
             ->get();
         $warning = 'This can’t be undone.'.($destinations->isEmpty() ? '' : ' It also removes the backup destination '
-            .$destinations->map(fn (BackupDestination $d) => "“{$d->name}”")->implode(', ').' it receives backups for'
+            .$destinations->map(fn (BackupDestination $d): string => "“{$d->name}”")->implode(', ').' it receives backups for'
             .($senders->isEmpty() ? '.' : ', so '.$senders->pluck('name')->implode(', ').' will stop backing up until given another.'));
         ServerWork::confirm($data, $machine->name, 'machine', $warning);
 
@@ -76,8 +76,8 @@ final class RemoveMachine extends Tool
 
         return [
             'removed' => ['id' => $id, 'name' => $name],
-            'backupDestinationsRemoved' => $destinations->map(fn (BackupDestination $d) => ['id' => $d->id, 'name' => $d->name])->values()->all(),
-            'machinesWithoutBackupDestination' => $senders->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name])->values()->all(),
+            'backupDestinationsRemoved' => $destinations->map(fn (BackupDestination $d): array => ['id' => $d->id, 'name' => $d->name])->values()->all(),
+            'machinesWithoutBackupDestination' => $senders->map(fn (Machine $m): array => ['id' => $m->id, 'name' => $m->name])->values()->all(),
             'note' => "Removed {$name}. Nothing on the machine was changed.",
         ];
     }

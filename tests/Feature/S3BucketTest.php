@@ -64,7 +64,7 @@ test('objects go in, in parts, are listed and removed, under the destination’s
     expect($fake->objects)->toBe(['team/a/one.bin' => 'one', 'team/a/two.bin' => 'two'])
         ->and($bucket->keys('team/a/'))->toBe(['team/a/one.bin', 'team/a/two.bin'])
         ->and($fake->requests)->toContain('PUT /team/a/one.bin', 'POST /team/a/two.bin?uploads=', 'PUT /team/a/two.bin?partNumber=1&uploadId=upload-0', 'GET /?list-type=2&prefix=team%2Fa%2F');
-    Http::assertSent(fn (Request $r) => str_starts_with($r->url(), 'https://panel-test.storage.example.com/')
+    Http::assertSent(fn (Request $r): bool => str_starts_with($r->url(), 'https://panel-test.storage.example.com/')
         && str_contains($r->header('Authorization')[0] ?? '', 'Credential=test-access/'));
 
     $bucket->delete('team/a/one.bin');
@@ -172,6 +172,6 @@ test('listing follows continuation tokens, and stops if the storage sends one it
         null, 'B' => $page('<Contents><Key>team/x</Key></Contents>', 'A'),
         'A' => $page('<Contents><Key>team/y</Key></Contents>', 'B'),
     };
-    expect(fn () => $bucket->keys('team/'))->toThrow(RuntimeException::class, 'storage.example.com sent a page of the list it had already sent.')
+    expect(fn (): array => $bucket->keys('team/'))->toThrow(RuntimeException::class, 'storage.example.com sent a page of the list it had already sent.')
         ->and($fake->requests)->toHaveCount(3);
 });

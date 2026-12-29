@@ -84,7 +84,7 @@ final class AiAccounts
     {
         return array_values(array_map(
             fn (array $row) => $row['label'],
-            array_filter(AiFeatures::rows($workspace), fn (array $row) => self::runsOn($row, $workspace, $provider)),
+            array_filter(AiFeatures::rows($workspace), fn (array $row): bool => self::runsOn($row, $workspace, $provider)),
         ));
     }
 

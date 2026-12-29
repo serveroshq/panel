@@ -167,7 +167,7 @@ final readonly class ServiceTemplate
             'build' => $this->isImage() ? 'image' : ($this->railpack() ? 'railpack' : ($this->composeFromRepo() ? 'compose' : ($this->isApp() ? ($this->dockerfile === 'Dockerfile' ? 'dockerfile' : 'template') : null))),
             'needsUpdate' => $machine !== null && $this->needsDeployBuild() && ! DaemonJobQueue::canDeployBuild($machine),
             'notes' => $this->notesFor($machine),
-            'env' => array_map(fn (array $field) => [
+            'env' => array_map(fn (array $field): array => [
                 'key' => $field['key'],
                 'label' => $field['label'],
                 'hint' => $field['hint'] ?? null,

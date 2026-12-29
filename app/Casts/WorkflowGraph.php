@@ -28,7 +28,7 @@ final class WorkflowGraph implements CastsAttributes
             return null;
         }
 
-        return (string) json_encode(self::map($value, fn (string $v) => $v === '' ? $v : self::PREFIX.Crypt::encryptString($v)));
+        return (string) json_encode(self::map($value, fn (string $v): string => $v === '' ? $v : self::PREFIX.Crypt::encryptString($v)));
     }
 
     /**

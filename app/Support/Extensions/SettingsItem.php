@@ -44,7 +44,7 @@ final readonly class SettingsItem
             'group' => $this->group,
             'component' => $this->component,
             'keywords' => $this->keywords,
-            'sections' => array_map(fn (array $section) => [
+            'sections' => array_map(fn (array $section): array => [
                 'label' => __($section['label']),
                 'anchor' => $section['anchor'],
                 'keywords' => $section['keywords'] ?? '',

@@ -16,7 +16,7 @@ test('a key is sent as it is when it is one line, and as its type and body when 
     expect(SshAccess::oneLine(ONE_LINE_KEY.' sam@laptop'))->toBe(ONE_LINE_KEY.' sam@laptop')
         ->and(SshAccess::oneLine(ONE_LINE_KEY." sam\ncommand=\"id\" ssh-ed25519 AAAA other"))->toBe(ONE_LINE_KEY)
         ->and(SshAccess::oneLine(ONE_LINE_KEY."\tsam\r\nssh-rsa AAAA"))->toBe(ONE_LINE_KEY)
-        ->and(fn () => SshAccess::oneLine("\nssh-ed25519 AAAA"))->toThrow(RuntimeException::class);
+        ->and(fn (): string => SshAccess::oneLine("\nssh-ed25519 AAAA"))->toThrow(RuntimeException::class);
 });
 
 test('removing access whose stored key has a second line sends the machine one line', function () {

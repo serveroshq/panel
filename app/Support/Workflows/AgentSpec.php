@@ -254,10 +254,10 @@ final class AgentSpec
                     'repo' => "https://github.com/{$repo[0]}/{$repo[1]}.git",
                     'branch' => $env['SERVEROS_AGENT_BRANCH'],
                     'token' => $token,
-                ], fn ($v) => $v !== null),
+                ], fn ($v): bool => $v !== null),
                 'timeout_secs' => $minutes * 60,
                 'allow_hosts' => self::allowHosts($agent, $model, $own?->base_url, $rules),
-            ], fn ($v) => $v !== null);
+            ], fn ($v): bool => $v !== null);
         }
 
         return [
@@ -470,7 +470,7 @@ final class AgentSpec
             $line = rtrim($line);
             if ($job->kind === 'agent_run' && str_starts_with($line, self::BLOCKED)) {
                 // Only the daemon's own line, the last one: the agent's output can't add to it.
-                $blocked = array_slice(array_values(array_filter(preg_split('/\s+/', trim(substr($line, strlen(self::BLOCKED)))) ?: [], fn (string $h) => preg_match('/^[A-Za-z0-9.*:\[\]_-]{1,260}$/', $h) === 1)), 0, 50);
+                $blocked = array_slice(array_values(array_filter(preg_split('/\s+/', trim(substr($line, strlen(self::BLOCKED)))) ?: [], fn (string $h): bool => preg_match('/^[A-Za-z0-9.*:\[\]_-]{1,260}$/', $h) === 1)), 0, 50);
             } elseif (str_starts_with($line, self::PR) && preg_match('#(https://github\.com/\S+/pull/\d+)#', $line, $m)) {
                 $pr = $m[1];
             } elseif (str_starts_with($line, self::CHANGES)) {
@@ -487,7 +487,7 @@ final class AgentSpec
                 $summaryAt = $i;
             }
         }
-        $summary = $summaryAt === null ? '' : trim(implode("\n", array_filter(array_slice($log, $summaryAt + 1), fn (string $l) => ! str_starts_with($l, '::serveros-'))));
+        $summary = $summaryAt === null ? '' : trim(implode("\n", array_filter(array_slice($log, $summaryAt + 1), fn (string $l): bool => ! str_starts_with($l, '::serveros-'))));
 
         return ['summary' => mb_substr($summary, 0, 6000), 'pr' => $pr, 'error' => $error, 'note' => $note, 'model' => $model, 'stat' => $stat, 'changes' => $changes, 'blocked' => $blocked];
     }
@@ -570,7 +570,7 @@ final class AgentSpec
             filled($outcome['stat'] ?? null) ? ['Changes', $esc($outcome['stat'])] : null,
         ]);
         $summary = mb_substr(trim($outcome['summary']), 0, 50000);
-        $images = array_values(array_filter($shots, fn ($s) => is_array($s) && is_string($s['url'] ?? null) && str_starts_with($s['url'], 'https://')));
+        $images = array_values(array_filter($shots, fn ($s): bool => is_array($s) && is_string($s['url'] ?? null) && str_starts_with($s['url'], 'https://')));
 
         return implode("\n", [
             "<b>ServerOS</b> &nbsp;<code>coding agent</code> &nbsp;·&nbsp; {$esc($agent)} &nbsp;<code>{$esc($model)}</code>",
@@ -580,10 +580,10 @@ final class AgentSpec
             ...($images === [] ? [] : [
                 '<b>What it looks like</b>',
                 '',
-                implode("\n", array_map(fn (array $s) => '<img src="'.$esc($s['url']).'" alt="'.$esc((string) ($s['name'] ?? 'Screenshot')).'" width="640">', $images)),
+                implode("\n", array_map(fn (array $s): string => '<img src="'.$esc($s['url']).'" alt="'.$esc((string) ($s['name'] ?? 'Screenshot')).'" width="640">', $images)),
                 '',
             ]),
-            "<details><summary>Run details</summary>\n\n<table>".implode('', array_map(fn (array $r) => "<tr><td><b>{$r[0]}</b></td><td>{$r[1]}</td></tr>", $rows))."</table>\n\n"
+            "<details><summary>Run details</summary>\n\n<table>".implode('', array_map(fn (array $r): string => "<tr><td><b>{$r[0]}</b></td><td>{$r[1]}</td></tr>", $rows))."</table>\n\n"
                 .($ask !== '' ? "<b>What it was asked</b>\n\n~~~text\n".str_replace('~~~', '~ ~ ~', $ask)."\n~~~\n" : '')."\n</details>",
             '',
             '<sub>Made on your own machine by <a href="https://serveros.com">ServerOS</a>. Nothing is merged without you. · <a href="'.$esc($url).'">Open the run</a></sub>',

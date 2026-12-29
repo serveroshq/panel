@@ -10,7 +10,7 @@ function selfHostedFile(string $path): string
 test('the gateway can’t read Caddy’s data, where its private keys are', function () {
     $compose = Yaml::parse(selfHostedFile('docker/self-hosted/compose.yaml'));
 
-    expect(collect($compose['services']['gateway']['volumes'])->filter(fn (string $volume) => str_starts_with($volume, 'caddy-data:')))->toBeEmpty()
+    expect(collect($compose['services']['gateway']['volumes'])->filter(fn (string $volume): bool => str_starts_with($volume, 'caddy-data:')))->toBeEmpty()
         ->and(selfHostedFile('docs/self-hosting.md'))->not->toContain('GATEWAY_PANEL_CA=/data/');
 });
 

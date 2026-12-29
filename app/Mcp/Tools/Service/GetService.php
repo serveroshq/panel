@@ -69,7 +69,7 @@ final class GetService extends Tool
             'details' => ServiceView::details($service),
             'links' => collect(is_array($service['ports'] ?? null) ? $service['ports'] : [])->map(fn ($port) => $machine->localAddress((int) $port))->filter()->values()->all(),
             'usage' => ServiceView::usage($machine, $key, $data['range'] ?? '1h'),
-            'jobs' => $jobs->map(fn (DaemonJob $job) => ServiceView::job($context, $job, 5))->all(),
+            'jobs' => $jobs->map(fn (DaemonJob $job): array => ServiceView::job($context, $job, 5))->all(),
             'app' => ServiceView::app($machine, $service),
             'controls' => [
                 'managed' => $service['managed'],

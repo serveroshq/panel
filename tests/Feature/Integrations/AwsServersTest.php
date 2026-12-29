@@ -106,8 +106,8 @@ test('connecting AWS checks the key with STS and EC2, names the account after it
         ])
         ->and($rows['eu-west-2_'.FakeAws::instanceId(2)]->details)->toMatchArray(['status' => 'off', 'ipv4' => null, 'architecture' => 'arm', 'fixedIp' => null]);
     Http::assertSentCount(count(Http::recorded()));
-    Http::assertNotSent(fn (Request $request) => preg_match(AWS_SIGV4_SHAPE, (string) ($request->header('Authorization')[0] ?? '')) !== 1 || ! $request->hasHeader('X-Amz-Date'));
-    Http::assertNotSent(fn (Request $request) => str_contains($request->body(), FakeAws::SECRET) || str_contains(implode(' ', $request->header('Authorization')), FakeAws::SECRET));
+    Http::assertNotSent(fn (Request $request): bool => preg_match(AWS_SIGV4_SHAPE, (string) ($request->header('Authorization')[0] ?? '')) !== 1 || ! $request->hasHeader('X-Amz-Date'));
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->body(), FakeAws::SECRET) || str_contains(implode(' ', $request->header('Authorization')), FakeAws::SECRET));
     expect(ActivityLine::sentence(Activity::query()->where('action', 'integration.connect')->sole()))->toBe($workspace->owner->name.' connected AWS 123456789012 (AWS)')
         ->and(Activity::query()->get()->toJson())->not->toContain(FakeAws::SECRET);
 
@@ -212,7 +212,7 @@ test('making an instance resolves Ubuntu from SSM, opens a serveros security gro
         ->and($plans->json('types.1'))->toMatchArray(['name' => 't3.small', 'cores' => 2, 'memoryGb' => 2, 'diskGb' => 20, 'cpu' => 'shared', 'architecture' => 'x86', 'storage' => 'ebs', 'locations' => ['eu-west-2', 'us-east-1']])
         ->and($plans->json('types.1.prices.eu-west-2'))->toEqual(['monthly' => 15.18, 'hourly' => 0.0208])
         ->and($plans->json('types.6'))->toMatchArray(['name' => 'm7g.large', 'cpu' => 'dedicated', 'architecture' => 'arm'])
-        ->and(collect($plans->json('images'))->map(fn ($i) => [$i['id'], $i['architecture'], $i['recommended']])->all())->toBe([['ubuntu-24.04-x86', 'x86', true], ['ubuntu-24.04-arm', 'arm', true]])
+        ->and(collect($plans->json('images'))->map(fn ($i): array => [$i['id'], $i['architecture'], $i['recommended']])->all())->toBe([['ubuntu-24.04-x86', 'x86', true], ['ubuntu-24.04-arm', 'arm', true]])
         ->and(collect($plans->json('keys'))->pluck('id')->all())->toBe(['ci', 'sam@laptop'])
         ->and($plans->json('currency'))->toBe('USD')
         ->and($plans->json('rules.stopChangesIp'))->toBeTrue()
@@ -224,7 +224,7 @@ test('making an instance resolves Ubuntu from SSM, opens a serveros security gro
 
     expect($aws->paramsOf('GetParameter'))->toBe(['Name' => '/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id'])
         ->and($aws->paramsOf('CreateSecurityGroup'))->toMatchArray(['GroupName' => 'serveros', 'VpcId' => 'vpc-0'.substr(md5('eu-west-2'), 0, 12), 'TagSpecification.1.ResourceType' => 'security-group'])
-        ->and(collect($aws->securityGroups['eu-west-2'][0]['ipPermissions'])->map(fn ($p) => [$p['fromPort'], $p['ipRanges'][0]['cidrIp'], $p['ipv6Ranges'][0]['cidrIpv6']])->all())->toBe([[22, '0.0.0.0/0', '::/0'], [80, '0.0.0.0/0', '::/0'], [443, '0.0.0.0/0', '::/0']]);
+        ->and(collect($aws->securityGroups['eu-west-2'][0]['ipPermissions'])->map(fn ($p): array => [$p['fromPort'], $p['ipRanges'][0]['cidrIp'], $p['ipv6Ranges'][0]['cidrIpv6']])->all())->toBe([[22, '0.0.0.0/0', '::/0'], [80, '0.0.0.0/0', '::/0'], [443, '0.0.0.0/0', '::/0']]);
     $run = $aws->paramsOf('RunInstances');
     expect($run)->toMatchArray([
         'ImageId' => FakeAws::ami('eu-west-2', 'amd64'), 'InstanceType' => 't3.small', 'MinCount' => '1', 'MaxCount' => '1', 'KeyName' => 'sam@laptop',
@@ -327,7 +327,7 @@ test('resizing stops the instance, changes its type to one of the same architect
 
     $operation->refresh();
     expect($operation->state)->toBe('done')
-        ->and(collect($aws->called('ec2'))->filter(fn ($c) => ! str_contains($c, 'Describe'))->values()->all())->toBe(['eu-west-2 StopInstances', 'eu-west-2 ModifyInstanceAttribute', 'eu-west-2 StartInstances'])
+        ->and(collect($aws->called('ec2'))->filter(fn ($c): bool => ! str_contains($c, 'Describe'))->values()->all())->toBe(['eu-west-2 StopInstances', 'eu-west-2 ModifyInstanceAttribute', 'eu-west-2 StartInstances'])
         ->and($aws->paramsOf('StopInstances'))->toMatchArray(['InstanceId.1' => $instance])->not->toHaveKey('Force')
         ->and($aws->paramsOf('ModifyInstanceAttribute'))->toMatchArray(['InstanceId' => $instance, 'InstanceType.Value' => 'm7i.large'])
         ->and($aws->instances['eu-west-2'][$instance]['instanceType'])->toBe('m7i.large')
@@ -454,7 +454,7 @@ test('throttled AWS calls are tried again, reads are tried again when EC2 is dow
     $aws->failNext('DescribeInstances', 503, 'RequestLimitExceeded', 'Request limit exceeded.');
     $aws->failNext('DescribeInstances', 500, 'InternalError', 'An internal error has occurred.');
     expect(app(CloudServers::class)->sync($integration)->count())->toBe(1)
-        ->and(collect($aws->called('ec2'))->filter(fn ($c) => $c === 'eu-west-2 DescribeInstances')->count())->toBe(3);
+        ->and(collect($aws->called('ec2'))->filter(fn ($c): bool => $c === 'eu-west-2 DescribeInstances')->count())->toBe(3);
 
     $aws->calls = [];
     $aws->failNext('RebootInstances', 500, 'InternalError', 'An internal error has occurred.');

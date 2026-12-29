@@ -58,8 +58,8 @@ final class TagRefs
             'projectCount' => $tag->projects()->count(),
         ];
         if ($members) {
-            $out['machines'] = $tag->machines()->orderBy('name')->get()->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name])->all();
-            $out['projects'] = $tag->projects()->orderBy('name')->get()->map(fn (Project $p) => ['id' => $p->uid, 'name' => $p->name])->all();
+            $out['machines'] = $tag->machines()->orderBy('name')->get()->map(fn (Machine $m): array => ['id' => $m->id, 'name' => $m->name])->all();
+            $out['projects'] = $tag->projects()->orderBy('name')->get()->map(fn (Project $p): array => ['id' => $p->uid, 'name' => $p->name])->all();
         }
 
         return $out;

@@ -147,7 +147,7 @@ class DaemonGatewayController extends Controller
 
         $reported = array_filter(
             array_intersect_key($data['hello'], array_flip(['discovery', 'logs', 'log_ip_masking', 'security_watch', 'error_reports', 'updates_automatic'])),
-            fn ($value) => $value !== null,
+            fn ($value): bool => $value !== null,
         );
         if (array_key_exists('pinned_version', $request->input('hello', []))) {
             $reported['pinned_version'] = $data['hello']['pinned_version'] ?? null;
@@ -515,7 +515,7 @@ class DaemonGatewayController extends Controller
         $removed = collect($services)->firstWhere('key', $key);
         $project = is_array($removed) ? ($removed['details']['compose_project'] ?? null) : null;
 
-        $inventory['services'] = array_values(array_filter($services, fn (array $service) => ($service['key'] ?? null) !== $key
+        $inventory['services'] = array_values(array_filter($services, fn (array $service): bool => ($service['key'] ?? null) !== $key
             && ($project === null || ($service['details']['compose_project'] ?? null) !== $project)));
 
         return $inventory;
@@ -630,7 +630,7 @@ class DaemonGatewayController extends Controller
      */
     private static function otherProcesses(array $other): array
     {
-        $usage = fn (array $from) => [
+        $usage = fn (array $from): array => [
             'cpu' => is_numeric($from['cpu_percent'] ?? null) ? round(max(0, min(100, (float) $from['cpu_percent'])), 2) : 0.0,
             'memUsed' => is_numeric($from['mem_used'] ?? null) ? max(0, (int) $from['mem_used']) : 0,
             'processes' => is_numeric($from['processes'] ?? null) ? max(0, (int) $from['processes']) : 0,

@@ -94,7 +94,7 @@ test('redeploy_app builds from scratch on request, and deploy_new_version follow
 
     $latest = mcpCall($workspace, $key, 'deploy_new_version', ['machine' => 'web-1', 'app' => 'shop']);
     expect($latest['error'])->toBeFalse($latest['text'])->and($latest['data'])->toMatchArray(['ref' => 'release', 'commit' => str_repeat('c', 40)]);
-    Http::assertSent(fn ($request) => str_contains($request->url(), 'commits/release'));
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), 'commits/release'));
 });
 
 test('detect_repository falls back to Railpack and says what Railpack sees', function () {

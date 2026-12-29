@@ -212,5 +212,5 @@ test('merge_agent_pull_request only merges with confirm set to the pull request'
     expect($asked['error'])->toBeTrue()
         ->and($asked['text'])->toContain('https://github.com/acme/shop/pull/7')
         ->and(AgentSpec::pullRequestBranch($run, 'agent'))->not->toBe('');
-    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/merge'));
+    Http::assertNotSent(fn ($request): bool => str_ends_with($request->url(), '/merge'));
 });

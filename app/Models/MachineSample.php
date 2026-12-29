@@ -55,7 +55,7 @@ class MachineSample extends Model
             $peak = fn (int|float|null $current, int|float|null $next) => $current === null || $next === null
                 ? $current ?? $next
                 : max($current, $next);
-            $total = fn (?int $current, ?int $next) => $next === null ? $current : ($current ?? 0) + $next;
+            $total = fn (?int $current, ?int $next): ?int => $next === null ? $current : ($current ?? 0) + $next;
             $load = $reading['load'] ?? null;
 
             $sample->fill([
@@ -112,9 +112,9 @@ class MachineSample extends Model
             ->selectRaw('avg(cpu) as cpu, max(cpu_max) as cpu_max, avg(mem_used) as mem_used, max(mem_max) as mem_max, max(disk_percent) as disk_percent')
             ->groupBy('bucket')
             ->get()
-            ->keyBy(fn (self $row) => (int) $row->getAttribute('bucket'));
+            ->keyBy(fn (self $row): int => (int) $row->getAttribute('bucket'));
 
-        $number = fn (mixed $value, int $precision) => $value === null ? null : round((float) $value, $precision);
+        $number = fn (mixed $value, int $precision): ?float => $value === null ? null : round((float) $value, $precision);
 
         $points = [];
         for ($ts = $first; $ts <= $now; $ts += $bucket) {

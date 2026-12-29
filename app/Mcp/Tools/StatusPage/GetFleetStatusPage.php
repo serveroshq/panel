@@ -34,7 +34,7 @@ final class GetFleetStatusPage extends Tool
         $page = StatusPages::fleetPage($context);
 
         $machines = $workspace->machines()->whereNotNull('uid')->with('statusPage')->orderBy('name')->get()
-            ->map(fn (Machine $machine) => [
+            ->map(fn (Machine $machine): array => [
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'online' => $machine->isOnline(),
@@ -43,7 +43,7 @@ final class GetFleetStatusPage extends Tool
             ])->values()->all();
 
         $monitors = Monitor::query()->where('workspace_id', $workspace->id)->whereNull('machine_id')->orderBy('name')->get()
-            ->map(fn (Monitor $monitor) => [
+            ->map(fn (Monitor $monitor): array => [
                 'id' => $monitor->id,
                 'name' => $monitor->name,
                 'paused' => $monitor->paused,

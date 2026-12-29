@@ -101,7 +101,7 @@ final class CloudFrontConfig
     /** @param  list<string>  $paths */
     public static function invalidation(array $paths, string $reference): string
     {
-        $items = implode('', array_map(fn (string $p) => '<Path>'.AwsApi::x($p).'</Path>', $paths));
+        $items = implode('', array_map(fn (string $p): string => '<Path>'.AwsApi::x($p).'</Path>', $paths));
 
         return '<InvalidationBatch xmlns="'.self::NS.'"><Paths><Quantity>'.count($paths).'</Quantity><Items>'.$items.'</Items></Paths>'
             .'<CallerReference>'.AwsApi::x($reference).'</CallerReference></InvalidationBatch>';
@@ -134,7 +134,7 @@ final class CloudFrontConfig
     {
         $dom = self::load($config);
         $xp = self::xpath($dom);
-        $items = implode('', array_map(fn (string $a) => '<CNAME>'.AwsApi::x($a).'</CNAME>', $aliases));
+        $items = implode('', array_map(fn (string $a): string => '<CNAME>'.AwsApi::x($a).'</CNAME>', $aliases));
         self::replace($dom, $xp, 'Aliases', '<Aliases><Quantity>'.count($aliases).'</Quantity>'.($aliases === [] ? '' : '<Items>'.$items.'</Items>').'</Aliases>');
         self::replace($dom, $xp, 'ViewerCertificate', $aliases === [] || $certificateArn === null
             ? '<ViewerCertificate><CloudFrontDefaultCertificate>true</CloudFrontDefaultCertificate></ViewerCertificate>'
@@ -207,7 +207,7 @@ final class CloudFrontConfig
         if ($page === null) {
             return '<CustomErrorResponses><Quantity>0</Quantity></CustomErrorResponses>';
         }
-        $one = fn (string $code) => '<CustomErrorResponse><ErrorCode>'.$code.'</ErrorCode><ResponsePagePath>'.$page[0].'</ResponsePagePath><ResponseCode>'.$page[1].'</ResponseCode><ErrorCachingMinTTL>10</ErrorCachingMinTTL></CustomErrorResponse>';
+        $one = fn (string $code): string => '<CustomErrorResponse><ErrorCode>'.$code.'</ErrorCode><ResponsePagePath>'.$page[0].'</ResponsePagePath><ResponseCode>'.$page[1].'</ResponseCode><ErrorCachingMinTTL>10</ErrorCachingMinTTL></CustomErrorResponse>';
 
         return '<CustomErrorResponses><Quantity>2</Quantity><Items>'.$one('403').$one('404').'</Items></CustomErrorResponses>';
     }

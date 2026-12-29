@@ -51,7 +51,7 @@ final class SecretRotation
         }
         $entry = null;
         $from = null;
-        $references = array_filter((array) ($job->command['job']['env'] ?? []), fn (mixed $value) => is_string($value) && str_starts_with($value, SecretReferences::SCHEME));
+        $references = array_filter((array) ($job->command['job']['env'] ?? []), fn (mixed $value): bool => is_string($value) && str_starts_with($value, SecretReferences::SCHEME));
         if ($references !== []) {
             $read = Activity::query()->where('workspace_id', $workspace)->where('action', 'secret.read')->where('meta->job', $job->id)->latest('id')->first();
             // The read is written once the gateway took the job, so a quick deploy can report before it:
@@ -256,7 +256,7 @@ final class SecretRotation
             // isn't undone by this one: under the account's lock, and only when this check is applied.
             $missed = 'openbao:missed:'.$integration->id;
             $before = Cache::get($missed);
-            $twice = array_values(array_filter(array_keys($unknown), fn (string $path) => in_array($path, is_array($before) ? $before : [], true)));
+            $twice = array_values(array_filter(array_keys($unknown), fn (string $path): bool => in_array($path, is_array($before) ? $before : [], true)));
             Cache::put($missed, array_keys($unknown), now()->addWeek());
 
             return $apps;
@@ -400,7 +400,7 @@ final class SecretRotation
                     'created' => self::created($app['created'] ?? null),
                     'newer' => self::versions($app['newer'] ?? null),
                     'gone' => self::gone($app['gone'] ?? null),
-                ], fn (mixed $value, string $field) => ! in_array($field, ['created', 'gone'], true) || $value !== [], ARRAY_FILTER_USE_BOTH);
+                ], fn (mixed $value, string $field): bool => ! in_array($field, ['created', 'gone'], true) || $value !== [], ARRAY_FILTER_USE_BOTH);
             }
         }
 
@@ -444,6 +444,6 @@ final class SecretRotation
     /** @return array<string, string> secret path to when it was made, from whatever was kept */
     private static function created(mixed $kept): array
     {
-        return array_filter(is_array($kept) ? array_map(fn (mixed $time) => is_string($time) ? $time : '', $kept) : [], fn (string $time) => $time !== '');
+        return array_filter(is_array($kept) ? array_map(fn (mixed $time): string => is_string($time) ? $time : '', $kept) : [], fn (string $time): bool => $time !== '');
     }
 }

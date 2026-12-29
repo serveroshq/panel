@@ -39,6 +39,6 @@ final class ListServerlessApps extends Tool
         $last = ServerlessDeployment::query()->whereIn('id', ServerlessDeployment::query()->whereIn('serverless_app_id', $apps->pluck('id'))
             ->selectRaw('max(id) as id')->groupBy('serverless_app_id')->pluck('id'))->get()->keyBy('serverless_app_id');
 
-        return ['apps' => $apps->map(fn (ServerlessApp $app) => ServerlessAppRef::row($app, $last->get($app->id)))->values()->all()];
+        return ['apps' => $apps->map(fn (ServerlessApp $app): array => ServerlessAppRef::row($app, $last->get($app->id)))->values()->all()];
     }
 }

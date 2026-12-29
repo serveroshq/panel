@@ -80,7 +80,7 @@ final class MachineDataEraser
                 }
             }
         }
-        usort($matched, fn (array $a, array $b) => [$b['lines'], $a['service']] <=> [$a['lines'], $b['service']]);
+        usort($matched, fn (array $a, array $b): int => [$b['lines'], $a['service']] <=> [$a['lines'], $b['service']]);
 
         return $matched;
     }
@@ -243,7 +243,7 @@ final class MachineDataEraser
 
         if (is_array($inventory)) {
             $services = array_values(array_filter(is_array($inventory['services'] ?? null) ? $inventory['services'] : [], 'is_array'));
-            $kept = array_values(array_filter($services, fn (array $service) => self::setUp($machine, $service)));
+            $kept = array_values(array_filter($services, fn (array $service): bool => self::setUp($machine, $service)));
             $removed = count($services) - count($kept);
             $keys = array_filter(array_map(fn (array $service) => $service['key'] ?? null, $kept), 'is_string');
 
@@ -286,7 +286,7 @@ final class MachineDataEraser
         $samplesSince = collect([
             MachineSample::query()->where('machine_id', $machine->id)->min('ts'),
             ServiceSample::query()->where('machine_id', $machine->id)->min('ts'),
-        ])->filter(fn ($ts) => $ts !== null)->min();
+        ])->filter(fn ($ts): bool => $ts !== null)->min();
         $scannedAt = $machine->inventory['scanned_at'] ?? null;
         $discovered = count(self::discovered($machine));
         $services = is_array($machine->inventory['services'] ?? null) ? count($machine->inventory['services']) : 0;
@@ -326,7 +326,7 @@ final class MachineDataEraser
      */
     public static function activityMeta(array $counts, bool $queued): array
     {
-        return array_filter([...$counts, 'queued' => $queued ?: null], fn ($value) => $value !== null);
+        return array_filter([...$counts, 'queued' => $queued ?: null], fn ($value): bool => $value !== null);
     }
 
     /**
@@ -354,7 +354,7 @@ final class MachineDataEraser
     {
         $services = is_array($machine->inventory['services'] ?? null) ? $machine->inventory['services'] : [];
 
-        return array_values(array_filter($services, fn ($service) => is_array($service) && ! self::setUp($machine, $service)));
+        return array_values(array_filter($services, fn ($service): bool => is_array($service) && ! self::setUp($machine, $service)));
     }
 
     /** @return array{lines: int|null, since: string|null, unavailable: bool} */
@@ -385,8 +385,8 @@ final class MachineDataEraser
                 ->select('service')
                 ->selectRaw('sum(n) as total')
                 ->pluck('total', 'service')
-                ->map(fn ($total) => (int) $total)
-                ->filter(fn (int $total) => $total > 0)
+                ->map(fn ($total): int => (int) $total)
+                ->filter(fn (int $total): bool => $total > 0)
                 ->all();
         } catch (QueryException|PDOException) {
             return [];

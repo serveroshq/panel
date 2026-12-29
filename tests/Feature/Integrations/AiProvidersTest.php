@@ -246,7 +246,7 @@ test('model lists come live from the provider and are kept for an hour', functio
 /** A provider's model list, newest first: model-0 is the newest. */
 function aipList(int $count, bool $named = true): array
 {
-    return array_map(fn (int $i) => ['id' => "vendor/model-{$i}", 'name' => "Vendor: Model {$i}", 'created' => 1790000000 - $i], range(0, $count - 1));
+    return array_map(fn (int $i): array => ['id' => "vendor/model-{$i}", 'name' => "Vendor: Model {$i}", 'created' => 1790000000 - $i], range(0, $count - 1));
 }
 
 test('every model OpenRouter lists is kept up to a limit, so a search finds one past the first 200 and it can be picked', function () {
@@ -268,7 +268,7 @@ test('an OpenAI-compatible gateway keeps more than 30 models, and Ollama more th
     Cache::flush();
     Http::fake([
         'gateway.example.com/*' => Http::response(['data' => aipList(250)]),
-        'ollama.acme.dev/*' => Http::response(['models' => array_map(fn (int $i) => ['name' => "tiny-{$i}:latest", 'modified_at' => '2026-10-01T10:00:00Z'], range(0, 149))]),
+        'ollama.acme.dev/*' => Http::response(['models' => array_map(fn (int $i): array => ['name' => "tiny-{$i}:latest", 'modified_at' => '2026-10-01T10:00:00Z'], range(0, 149))]),
     ]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     aipKey($workspace, 'custom', 'gateway-key-for-tests', 'https://gateway.example.com/v1', 'vendor/model-0');

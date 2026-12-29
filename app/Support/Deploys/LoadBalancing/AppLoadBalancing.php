@@ -89,11 +89,11 @@ final class AppLoadBalancing
         $wgByMachine = $project === null
             ? collect()
             : ProjectMachine::query()->where('project_id', $project->id)->where('state', 'up')->with('project')->get()
-                ->mapWithKeys(fn (ProjectMachine $member) => [$member->machine_id => $member->address()]);
+                ->mapWithKeys(fn (ProjectMachine $member): array => [$member->machine_id => $member->address()]);
 
         $entryCopies = max(0, AppScaling::running($entry, $app));
         $remoteRows = AppNodes::rows($entry, $app)
-            ->filter(fn (AppRemote $row) => $row->replicas > 0 && ! in_array($row->state, ['failed', 'lost', 'removing', 'stopping', 'evicting'], true));
+            ->filter(fn (AppRemote $row): bool => $row->replicas > 0 && ! in_array($row->state, ['failed', 'lost', 'removing', 'stopping', 'evicting'], true));
 
         $totalReplicas = max(1, $entryCopies + (int) $remoteRows->sum('replicas'));
         $origins = [];
@@ -218,7 +218,7 @@ final class AppLoadBalancing
                     'force_dns_fallback' => array_key_exists('force_dns_fallback', $data)
                         ? (! empty($data['force_dns_fallback']) ? true : null)
                         : ($before['forceDnsFallback'] ? true : null),
-                ], fn ($v) => $v !== null);
+                ], fn ($v): bool => $v !== null);
 
                 AppScaling::changeSettings($entry, $app, function (array $settings) use ($lbSetting) {
                     $scaling = is_array($settings['scaling'] ?? null) ? $settings['scaling'] : [];
@@ -265,7 +265,7 @@ final class AppLoadBalancing
     {
         $lock = self::lock($entry, $app);
         try {
-            return $lock->block(20, fn () => $this->syncNow($entry, $app, $user));
+            return $lock->block(20, fn (): AppLoadBalancer => $this->syncNow($entry, $app, $user));
         } catch (LockTimeoutException) {
             return AppLoadBalancer::query()->firstOrNew(['machine_id' => $entry->id, 'service' => $app, 'driver' => self::setting($entry, $app)['driver']]);
         }
@@ -338,7 +338,7 @@ final class AppLoadBalancing
             // Edges dropped from the list keep routes, maybe to the old
             // version, until their update or clear job lands.
             ...array_filter((array) ($lb?->config['leaving_edge_nodes'] ?? []), 'is_int'),
-            ...AppRemote::query()->where('machine_id', $entry->id)->where('service', $app)->pluck('node_machine_id')->map(fn ($id) => (int) $id)->all(),
+            ...AppRemote::query()->where('machine_id', $entry->id)->where('service', $app)->pluck('node_machine_id')->map(fn ($id): int => (int) $id)->all(),
         ]), [$entry->id]));
         if ($machines === []) {
             return false;
@@ -346,7 +346,7 @@ final class AppLoadBalancing
 
         return DaemonJob::query()->where('service', $app)->where('kind', 'upstreams')->whereIn('machine_id', $machines)
             ->whereIn('state', ['queued', 'running'])->where('created_at', '>=', now()->subMinutes(30))->get()
-            ->contains(fn (DaemonJob $job) => ($job->command['job']['edge'] ?? false) === true && ! $job->isStale());
+            ->contains(fn (DaemonJob $job): bool => ($job->command['job']['edge'] ?? false) === true && ! $job->isStale());
     }
 
     /**
@@ -531,7 +531,7 @@ final class AppLoadBalancing
             'error' => $row?->error,
             'syncedAt' => $row?->synced_at?->toIso8601String(),
             'hasOriginCa' => $row?->hasOriginCa() ?? false,
-            'origins' => array_map(fn (LoadBalancerOrigin $o) => $o->toArray(), $origins),
+            'origins' => array_map(fn (LoadBalancerOrigin $o): array => $o->toArray(), $origins),
             'drivers' => $drivers,
             'details' => $extra,
         ];
@@ -634,7 +634,7 @@ final class AppLoadBalancing
             'region' => $keep($result->region, $row->region),
             'hostname' => $result->hostname,
             'address' => $keep($result->address, $row->address),
-            'origins' => array_map(fn (LoadBalancerOrigin $o) => $o->toArray(), $origins),
+            'origins' => array_map(fn (LoadBalancerOrigin $o): array => $o->toArray(), $origins),
             'config' => $result->config !== [] ? $result->config : $row->config,
             'state' => $result->state,
             'error' => $result->error !== null ? mb_substr($result->error, 0, 500) : null,
@@ -674,7 +674,7 @@ final class AppLoadBalancing
             if ($queue->unavailable($node, 'upstreams') !== null) {
                 continue;
             }
-            $localUpstreams = array_map(fn (int $port) => '127.0.0.1:'.$port, $remote->serving());
+            $localUpstreams = array_map(fn (int $port): string => '127.0.0.1:'.$port, $remote->serving());
             if ($localUpstreams === []) {
                 continue;
             }
@@ -714,10 +714,10 @@ final class AppLoadBalancing
         $scale = DaemonJob::query()->where('machine_id', $entry->id)->where('service', $app)->where('kind', 'scale')
             ->where('state', 'succeeded')->when($liveAt !== null, fn ($query) => $query->where('finished_at', '>=', $liveAt))
             ->orderByDesc('finished_at')->orderByDesc('created_at')->limit(20)->get()
-            ->first(fn (DaemonJob $job) => ! ($job->command['job']['elsewhere'] ?? false) && is_array($job->result));
+            ->first(fn (DaemonJob $job): bool => ! ($job->command['job']['elsewhere'] ?? false) && is_array($job->result));
         $result = is_array($scale?->result) ? $scale->result : (is_array($live->result) ? $live->result : []);
 
-        return array_values(array_unique(array_filter(AppNodes::portsOf($result), fn (int $port) => $port > 1023)));
+        return array_values(array_unique(array_filter(AppNodes::portsOf($result), fn (int $port): bool => $port > 1023)));
     }
 
     private function teardownRow(AppLoadBalancer $row, Machine $entry, string $app, ?User $user): bool

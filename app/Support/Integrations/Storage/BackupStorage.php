@@ -300,9 +300,9 @@ final class BackupStorage
         $price = $provider->price();
 
         return [
-            'buckets' => array_values($buckets->map(fn (IntegrationBucket $bucket) => $this->bucketProps($integration, $provider, $bucket, $machines, $price))->all()),
+            'buckets' => array_values($buckets->map(fn (IntegrationBucket $bucket): array => $this->bucketProps($integration, $provider, $bucket, $machines, $price))->all()),
             'suggestedName' => self::suggestedName($workspace),
-            'machines' => array_values($machines->map(fn (Machine $machine) => [
+            'machines' => array_values($machines->map(fn (Machine $machine): array => [
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'destinationId' => $machine->backup_destination_id,
@@ -336,7 +336,7 @@ final class BackupStorage
                 'name' => $provider->name(),
                 'logo' => (string) ($catalogue->get($key)['logo'] ?? $key),
                 'accounts' => array_values($workspace->integrations()->where('provider', $key)->where('status', Integration::CONNECTED)->orderBy('label')->get(['id', 'label'])
-                    ->map(fn (Integration $integration) => ['id' => $integration->id, 'label' => $integration->label, 'href' => '/integrations/'.$integration->id.'?setup'])->all()),
+                    ->map(fn (Integration $integration): array => ['id' => $integration->id, 'label' => $integration->label, 'href' => '/integrations/'.$integration->id.'?setup'])->all()),
                 'connect' => '/integrations?connect='.$key,
             ];
         }
@@ -357,7 +357,7 @@ final class BackupStorage
         }
 
         return IntegrationBucket::query()->whereIn('backup_destination_id', $destinations)->with('integration:id,label,provider')->get()
-            ->mapWithKeys(fn (IntegrationBucket $bucket) => [(int) $bucket->backup_destination_id => [
+            ->mapWithKeys(fn (IntegrationBucket $bucket): array => [(int) $bucket->backup_destination_id => [
                 'label' => $bucket->integration->label,
                 'provider' => $bucket->integration->provider()->name(),
                 'href' => '/integrations/'.$bucket->integration_id,
@@ -467,8 +467,8 @@ final class BackupStorage
             'keyMade' => $bucket->key_id !== null,
             'destination' => $bucket->destination === null ? null : ['id' => $bucket->destination->id, 'name' => $bucket->destination->name],
             'machines' => array_values($machines
-                ->filter(fn (Machine $m) => $bucket->backup_destination_id !== null && $m->backup_destination_id === $bucket->backup_destination_id)
-                ->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name, 'schedule' => $m->backup_schedule])
+                ->filter(fn (Machine $m): bool => $bucket->backup_destination_id !== null && $m->backup_destination_id === $bucket->backup_destination_id)
+                ->map(fn (Machine $m): array => ['id' => $m->id, 'name' => $m->name, 'schedule' => $m->backup_schedule])
                 ->values()->all()),
             'waiting' => count($bucket->pending['machines'] ?? []),
             'usage' => $bytes === null ? null : [

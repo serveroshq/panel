@@ -50,7 +50,7 @@ final class AppDeploys
     public static function current(Machine $machine, string $app): ?DaemonJob
     {
         return self::currentCandidates($machine, $app)->get()
-            ->first(fn (DaemonJob $job) => self::isApp($job->command['job'] ?? null));
+            ->first(fn (DaemonJob $job): bool => self::isApp($job->command['job'] ?? null));
     }
 
     /** @return Builder<DaemonJob> */
@@ -118,7 +118,7 @@ final class AppDeploys
 
             $last = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $app)->latest()->first();
             AppScalingEvent::query()->where('machine_id', $machine->id)->where('service', $app)->delete();
-            AppScaling::changeSettings($machine, $app, fn () => array_filter(['removed_after' => $last?->getRawOriginal('created_at')]));
+            AppScaling::changeSettings($machine, $app, fn (): array => array_filter(['removed_after' => $last?->getRawOriginal('created_at')]));
 
             return true;
         });
@@ -162,7 +162,7 @@ final class AppDeploys
             ->where('created_at', '>=', now()->subSeconds(DaemonJobQueue::DEPLOY_TIMEOUT_SECS * 3))
             ->latest()
             ->get()
-            ->first(fn (DaemonJob $job) => ! $job->isStale());
+            ->first(fn (DaemonJob $job): bool => ! $job->isStale());
     }
 
     /** The branch the app was deployed from, which its push deploys follow. */
@@ -206,8 +206,8 @@ final class AppDeploys
         }
         $full = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $app)
             ->where('state', 'succeeded')->latest()->limit(50)->get()
-            ->map(fn (DaemonJob $job) => strtolower((string) ($job->command['job']['commit'] ?? '')))
-            ->first(fn (string $candidate) => str_starts_with($candidate, $live));
+            ->map(fn (DaemonJob $job): string => strtolower((string) ($job->command['job']['commit'] ?? '')))
+            ->first(fn (string $candidate): bool => str_starts_with($candidate, $live));
 
         return $full ?? $commit;
     }

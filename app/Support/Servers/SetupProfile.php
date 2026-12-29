@@ -34,7 +34,7 @@ final readonly class SetupProfile
             'key' => $this->key,
             'label' => $this->label,
             'description' => $this->description,
-            'fields' => array_map(fn (SetupField $field) => $field->toArray(), $this->fields),
+            'fields' => array_map(fn (SetupField $field): array => $field->toArray(), $this->fields),
         ];
     }
 

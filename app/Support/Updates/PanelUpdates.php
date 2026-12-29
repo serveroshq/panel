@@ -150,7 +150,7 @@ final class PanelUpdates
         $index = array_search($current, $versions, true);
 
         return [
-            'upgrades' => array_values(array_filter($versions, fn (string $version) => DaemonUpdates::newer($version, $current))),
+            'upgrades' => array_values(array_filter($versions, fn (string $version): bool => DaemonUpdates::newer($version, $current))),
             'rollback' => $index === false ? null : ($versions[$index + 1] ?? null),
         ];
     }
@@ -186,7 +186,7 @@ final class PanelUpdates
     public static function request(Workspace $workspace, User $user, ?string $version = null, bool $confirmRollback = false, ?DateTimeInterface $runAt = null): PanelUpdate
     {
         return Cache::lock('panel-updates:request', 30)->get(
-            fn () => self::createRequest($workspace, $user, $version, $confirmRollback, $runAt)
+            fn (): PanelUpdate => self::createRequest($workspace, $user, $version, $confirmRollback, $runAt)
         ) ?: throw new RuntimeException(__('An update is already on its way.'));
     }
 

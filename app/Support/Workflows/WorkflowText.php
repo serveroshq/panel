@@ -104,7 +104,7 @@ final class WorkflowText
         $steps = collect($run->graph['nodes'] ?? [])->where('kind', 'n8n')->pluck('id')->all();
         $last = collect($run->steps ?? [])
             ->only($steps)
-            ->filter(fn (array $step) => isset($step['finishedAt']) && array_key_exists('response', $step))
+            ->filter(fn (array $step): bool => isset($step['finishedAt']) && array_key_exists('response', $step))
             ->sortBy('finishedAt')
             ->last();
 
@@ -118,7 +118,7 @@ final class WorkflowText
 
         return collect($run->steps ?? [])
             ->only($agents)
-            ->filter(fn (array $step) => isset($step['finishedAt']))
+            ->filter(fn (array $step): bool => isset($step['finishedAt']))
             ->sortBy('finishedAt')
             ->last() ?? [];
     }

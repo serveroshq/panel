@@ -24,7 +24,7 @@ function firewallMachine(array|false|null $firewall = null): array
 
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'db-1']);
-    $listener = fn (int $port, string $exe, string $address = '0.0.0.0') => ['proto' => 'tcp', 'address' => $address, 'port' => $port, 'pid' => 1, 'exe' => $exe, 'user' => 'root'];
+    $listener = fn (int $port, string $exe, string $address = '0.0.0.0'): array => ['proto' => 'tcp', 'address' => $address, 'port' => $port, 'pid' => 1, 'exe' => $exe, 'user' => 'root'];
     $inventory = [
         'scanned_at' => now()->getTimestamp(),
         'complete' => true,
@@ -69,7 +69,7 @@ function firewallMachine(array|false|null $firewall = null): array
 
 function firewallJobsSent(): array
 {
-    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r['command']['job'])->values()->all();
+    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r): bool => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r['command']['job'])->values()->all();
 }
 
 test('the machine page shows what the internet can reach', function () {
@@ -79,7 +79,7 @@ test('the machine page shows what the internet can reach', function () {
 
     expect($view['supported'])->toBeTrue()
         ->and($view['unavailable'])->toBeNull()
-        ->and(collect($view['ports'])->mapWithKeys(fn ($p) => [$p['port'] => $p['exposure']])->all())
+        ->and(collect($view['ports'])->mapWithKeys(fn ($p): array => [$p['port'] => $p['exposure']])->all())
         ->toBe([22 => 'open', 443 => 'open', 5432 => 'open', 6379 => 'blocked', 8080 => 'docker'])
         ->and(collect($view['ports'])->firstWhere('port', 5432)['what'])->toBe('PostgreSQL')
         ->and(collect($view['ports'])->firstWhere('port', 22)['ssh'])->toBeTrue()
@@ -264,7 +264,7 @@ test('a database Docker publishes only on its bridge isn’t raised as open to t
 
     expect(Firewall::view($machine)['ports'])->toBe([])
         ->and(Firewall::exposedDatabases($machine))->toBe([])
-        ->and(collect(app(WorkspaceHealth::class)->issues($workspace))->pluck('id')->filter(fn ($id) => str_contains($id, 'exposed')))->toBeEmpty();
+        ->and(collect(app(WorkspaceHealth::class)->issues($workspace))->pluck('id')->filter(fn ($id): bool => str_contains($id, 'exposed')))->toBeEmpty();
 });
 
 test('a database Docker publishes on another port is still recognised', function () {

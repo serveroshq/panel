@@ -23,8 +23,8 @@ function tracedRequest(): Transaction
 function aiSpans(Transaction $transaction): array
 {
     return collect($transaction->getSpanRecorder()?->getSpans() ?? [])
-        ->filter(fn (Span $span) => str_starts_with((string) $span->getOp(), 'gen_ai.'))
-        ->keyBy(fn (Span $span) => (string) $span->getOp())->all();
+        ->filter(fn (Span $span): bool => str_starts_with((string) $span->getOp(), 'gen_ai.'))
+        ->keyBy(fn (Span $span): string => (string) $span->getOp())->all();
 }
 
 function streamed(Response $response): string
@@ -76,7 +76,7 @@ test('an assistant answer is an invoke_agent span with a chat span, tokens and t
         ->and($data['gen_ai.input.messages'])->toContain('token=[filtered]')->not->toContain('abc123secret')
         ->and($data['gen_ai.output.messages'])->toContain('Mail [email].');
 
-    Http::assertSent(fn ($request) => $request['stream_options'] === ['include_usage' => true]);
+    Http::assertSent(fn ($request): bool => $request['stream_options'] === ['include_usage' => true]);
 });
 
 test('the panel assistant never sends its system prompt, and content can be turned off', function () {
@@ -111,7 +111,7 @@ test('a failed call ends the AI spans as failed, and nothing is traced without a
 
 test('assistant requests are always traced, the rest at the sample rate', function () {
     config()->set('sentry.traces_sample_rate', 0.05);
-    $rate = fn (string $name) => Scrub::tracesSampler(SamplingContext::getDefault(TransactionContext::make()->setName($name)));
+    $rate = fn (string $name): float => Scrub::tracesSampler(SamplingContext::getDefault(TransactionContext::make()->setName($name)));
 
     expect($rate('/assistant'))->toBe(1.0)->and($rate('/ask'))->toBe(1.0)->and($rate('/machines'))->toBe(0.05);
 });

@@ -35,7 +35,7 @@ class SecurityController extends Controller
                     ->select(['id', 'name', 'credential', 'created_at', 'last_used_at'])
                     ->latest()
                     ->get()
-                    ->map(fn ($passkey) => [
+                    ->map(fn ($passkey): array => [
                         'id' => $passkey->id,
                         'name' => $passkey->name,
                         'authenticator' => $passkey->authenticator,
@@ -68,7 +68,7 @@ class SecurityController extends Controller
         $accounts = $user->socialAccounts()->get()->keyBy('provider');
         $waysIn = $accounts->count() + ($user->password_set_at !== null ? 1 : 0);
 
-        return array_map(fn (string $provider) => [
+        return array_map(fn (string $provider): array => [
             'provider' => $provider,
             'label' => $provider === 'github' ? 'GitHub' : 'Google',
             'connected' => $accounts->has($provider),

@@ -50,7 +50,7 @@ function lastFileJob(): array
 {
     $request = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))
         ->last();
 
     return json_decode($request->body(), true)['command']['job'];
@@ -60,7 +60,7 @@ function unlockFiles(User $user, Workspace $workspace): void
 {
     $user->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
 
     test()->actingAs($user)->postJson($workspace->url().'/console/unlock', ['code' => '123456'])->assertOk();
@@ -115,7 +115,7 @@ test('listing a folder needs manage machines, but not the unlock', function () {
 
     expect(Activity::query()->count())->toBe(0);
     $this->actingAs($workspace->owner)->get($workspace->url()."/machines/{$machine->id}")
-        ->assertInertia(fn (Assert $page) => $page->where('jobs', fn ($jobs) => collect($jobs)->every(fn ($j) => ! str_starts_with($j['kind'], 'file_')))->etc());
+        ->assertInertia(fn (Assert $page) => $page->where('jobs', fn ($jobs) => collect($jobs)->every(fn ($j): bool => ! str_starts_with($j['kind'], 'file_')))->etc());
 });
 
 test('paths must be full, without . or .. in them', function () {
@@ -206,7 +206,7 @@ test('an offline machine can’t take file jobs', function () {
 test('containers ServerOS manages offer the folders mounted into them, and templates their compose files, never system folders', function () {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
-    $service = fn (array $s) => ['kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, ...$s];
+    $service = fn (array $s): array => ['kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, ...$s];
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'inventory' => ['services' => [
         $service(['key' => 'docker:bbb222', 'name' => '8f2c-wings', 'origin' => 'discovered', 'details' => ['managed' => 'true',
             'mounts' => '/var/lib/serveros/volumes/8f2c:/home/container, /run/wings/machine-id/8f2c:/etc/machine-id, /var/run/docker.sock:/var/run/docker.sock, /etc:/host-etc']]),
@@ -227,7 +227,7 @@ test('unlocking the console is recorded, and files staff open while viewing as s
     $owner = $workspace->owner;
     $owner->forceFill(['name' => 'Sam', 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
 
     $boss = User::factory()->admin()->create();

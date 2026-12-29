@@ -14,7 +14,7 @@ test('a push goes to the ntfy topic as JSON, with the token when there is one', 
 
     (new SendNtfy('Payment received', '£12.00 for a plan', 'https://serveros.test/admin/workspaces/1', 'moneybag'))->handle();
 
-    Http::assertSent(fn (Request $request) => $request->url() === 'https://ntfy.example.com'
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://ntfy.example.com'
         && $request->hasHeader('Authorization', 'Bearer tk_secret')
         && $request->data() === [
             'topic' => 'serveros-team',
@@ -48,6 +48,6 @@ test('a new signup is pushed to the team', function () {
         'password_confirmation' => 'password',
     ]);
 
-    Queue::assertPushed(SendNtfy::class, fn (SendNtfy $push) => $push->title === 'New signup'
+    Queue::assertPushed(SendNtfy::class, fn (SendNtfy $push): bool => $push->title === 'New signup'
         && $push->message === 'A new user signed up');
 });

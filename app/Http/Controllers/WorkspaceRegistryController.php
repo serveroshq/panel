@@ -63,7 +63,7 @@ class WorkspaceRegistryController extends Controller
     public static function props(Workspace $workspace): array
     {
         return array_values($workspace->containerRegistries()->orderBy('host')->get()
-            ->map(fn (ContainerRegistry $registry) => [
+            ->map(fn (ContainerRegistry $registry): array => [
                 'id' => $registry->id,
                 'host' => $registry->host,
                 'label' => $registry->label(),

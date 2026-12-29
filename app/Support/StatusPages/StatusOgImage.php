@@ -73,7 +73,7 @@ class StatusOgImage
         $label = $status === StatusReport::OPERATIONAL ? 'We’re fully operational' : (string) ($report['overall']['label'] ?? 'Not reporting');
         imagettftext($image, 26, 0, self::PAD + 64, $headEnd - 22, $text, $medium, $label);
 
-        $up = count(array_filter($components, fn (array $c) => $c['status'] === StatusReport::OPERATIONAL));
+        $up = count(array_filter($components, fn (array $c): bool => $c['status'] === StatusReport::OPERATIONAL));
         $summary = array_filter([
             count($components) > 0 ? "{$up} of ".count($components).' '.(count($components) === 1 ? 'service' : 'services').' up' : null,
             isset($report['uptimePercent']) ? self::percent((float) $report['uptimePercent']).' uptime over 90 days' : null,
@@ -81,7 +81,7 @@ class StatusOgImage
         imagettftext($image, 20, 0, self::PAD + 28, $bottom - 20, $muted, $medium, implode('  ·  ', $summary));
 
         $rank = [StatusReport::DOWN => 0, StatusReport::DEGRADED => 1, 'unknown' => 2, StatusReport::OPERATIONAL => 3];
-        usort($components, fn (array $a, array $b) => ($rank[$a['status']] ?? 2) <=> ($rank[$b['status']] ?? 2));
+        usort($components, fn (array $a, array $b): int => ($rank[$a['status']] ?? 2) <=> ($rank[$b['status']] ?? 2));
         $y = 286;
         foreach (array_slice($components, 0, self::ROWS) as $i => $component) {
             if ($i > 0) {
@@ -150,7 +150,7 @@ class StatusOgImage
                 $components[] = [
                     'status' => is_string($component['status'] ?? null) ? $component['status'] : 'unknown',
                     'label' => is_string($component['label'] ?? null) ? $component['label'] : '',
-                    'days' => array_values(array_map(fn ($v) => is_numeric($v) ? (float) $v : null, $days)),
+                    'days' => array_values(array_map(fn ($v): ?float => is_numeric($v) ? (float) $v : null, $days)),
                 ];
             }
         }
@@ -161,7 +161,7 @@ class StatusOgImage
     /** @param  list<float|null>  $days */
     private static function uptime(array $days): ?float
     {
-        $known = array_filter(array_slice($days, -self::DAYS), fn ($v) => $v !== null);
+        $known = array_filter(array_slice($days, -self::DAYS), fn ($v): bool => $v !== null);
 
         return $known === [] ? null : array_sum($known) / count($known);
     }

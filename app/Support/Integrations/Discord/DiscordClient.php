@@ -84,10 +84,10 @@ final class DiscordClient extends ProviderClient
     /** @return list<array{id: string, name: string}> the server's text and announcement channels, in Discord's order */
     public function channels(string $guild): array
     {
-        $channels = array_values(array_filter($this->get("guilds/{$guild}/channels"), fn ($c) => is_array($c) && in_array($c['type'] ?? null, [0, 5], true)));
-        usort($channels, fn (array $a, array $b) => ((int) ($a['position'] ?? 0)) <=> ((int) ($b['position'] ?? 0)));
+        $channels = array_values(array_filter($this->get("guilds/{$guild}/channels"), fn ($c): bool => is_array($c) && in_array($c['type'] ?? null, [0, 5], true)));
+        usort($channels, fn (array $a, array $b): int => ((int) ($a['position'] ?? 0)) <=> ((int) ($b['position'] ?? 0)));
 
-        return array_map(fn (array $c) => ['id' => (string) $c['id'], 'name' => (string) ($c['name'] ?? '')], $channels);
+        return array_map(fn (array $c): array => ['id' => (string) $c['id'], 'name' => (string) ($c['name'] ?? '')], $channels);
     }
 
     public function registerCommands(string $guild): int

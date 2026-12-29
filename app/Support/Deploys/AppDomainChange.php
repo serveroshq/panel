@@ -105,9 +105,9 @@ final class AppDomainChange
             ->where('state', 'succeeded')
             ->latest()
             ->get()
-            ->filter(fn (DaemonJob $job) => AppDeploys::isApp($job->command['job'] ?? null));
+            ->filter(fn (DaemonJob $job): bool => AppDeploys::isApp($job->command['job'] ?? null));
 
-        $isLive = fn (DaemonJob $job) => filled($live) && str_starts_with(strtolower((string) ($job->command['job']['commit'] ?? '')), strtolower($live));
+        $isLive = fn (DaemonJob $job): bool => filled($live) && str_starts_with(strtolower((string) ($job->command['job']['commit'] ?? '')), strtolower($live));
 
         return $deploys->first($isLive) ?? $deploys->first();
     }

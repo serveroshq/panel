@@ -51,7 +51,7 @@ final class ListProjects extends Tool
 
         return [
             'projects' => $query->get()
-                ->map(fn (Project $project) => [
+                ->map(fn (Project $project): array => [
                     'id' => $project->uid,
                     'name' => $project->name,
                     'tags' => $project->tags->pluck('name')->all(),

@@ -80,7 +80,7 @@ final class MergeAgentPullRequest extends Tool
         }
 
         try {
-            $sha = $context->within(fn () => $this->tasks->merge($task, $run, $context->user));
+            $sha = $context->within(fn (): string => $this->tasks->merge($task, $run, $context->user));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }

@@ -55,8 +55,8 @@ final class Connections
     {
         $names = [];
         foreach (array_keys(self::TEMPLATES) as $template) {
-            $settings = $this->settings($template, fn (string $key, string $default = '') => $default, fn () => "\0url", '', '');
-            array_push($names, ...array_keys(array_filter($settings, fn (?string $value) => $value === "\0url")));
+            $settings = $this->settings($template, fn (string $key, string $default = ''): string => $default, fn (): string => "\0url", '', '');
+            array_push($names, ...array_keys(array_filter($settings, fn (?string $value): bool => $value === "\0url")));
         }
 
         return array_values(array_unique($names));
@@ -97,12 +97,12 @@ final class Connections
         };
 
         $settings = $this->settings($template, $get, $url, $host, $port);
-        $given = array_filter($settings, fn (?string $value) => $value !== null);
+        $given = array_filter($settings, fn (?string $value): bool => $value !== null);
         $leftOut = array_keys(array_diff_key($settings, $given));
-        $uncovered = array_filter($leftOut, fn (string $name) => ! SecretReferences::isReference($app[$name] ?? null));
+        $uncovered = array_filter($leftOut, fn (string $name): bool => ! SecretReferences::isReference($app[$name] ?? null));
         if ($uncovered !== [] && array_filter($given, SecretReferences::isReference(...)) === []) {
             // In English, like the link's other errors: it's stored on the link.
-            $names = implode(', ', array_keys(array_filter($env, fn (string $value) => in_array($value, $references, true))));
+            $names = implode(', ', array_keys(array_filter($env, fn (string $value): bool => in_array($value, $references, true))));
             $urls = implode(', ', $uncovered);
             throw new RuntimeException("The database’s login ({$names}) is kept in OpenBao, which ServerOS never reads, so it can’t build {$urls} for the app. Store the whole {$urls} in OpenBao and give the app a reference to it, or give the database a plain login.");
         }

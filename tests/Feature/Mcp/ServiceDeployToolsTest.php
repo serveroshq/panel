@@ -112,7 +112,7 @@ test('the deploy catalog and history read without changing anything', function (
 
 test('removing an adopted container keeps its data unless both delete flags are set', function () {
     [$workspace, , $key] = serviceToolsSetup();
-    $remove = fn (array $extra) => mcpCall($workspace, $key, 'remove_service', ['machine' => 'web-1', 'service' => 'docker:aaa', 'confirm' => 'shop', ...$extra]);
+    $remove = fn (array $extra): array => mcpCall($workspace, $key, 'remove_service', ['machine' => 'web-1', 'service' => 'docker:aaa', 'confirm' => 'shop', ...$extra]);
     $sent = fn () => json_decode(collect(Http::recorded())->last()[0]->body(), true)['command']['job'];
 
     $kept = $remove([]);
@@ -206,7 +206,7 @@ test('a redeploy sends empty files and settings as maps, which the daemon can re
     $result = mcpCall($workspace, $key, 'redeploy_app', ['machine' => 'web-1', 'app' => 'shop']);
 
     expect($result['error'])->toBeFalse($result['text']);
-    Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/commands')
+    Http::assertSent(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/commands')
         && str_contains($r->body(), '"files":{}')
         && str_contains($r->body(), '"env":{}')
         && str_contains($r->body(), '"domains":[]'));

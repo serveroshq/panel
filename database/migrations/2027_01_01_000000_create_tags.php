@@ -162,7 +162,7 @@ return new class extends Migration
             $tag = $this->tag((int) $group->workspace_id, (string) $group->name);
             $groupTags[(int) $group->id] = $tag;
 
-            $machineIds = DB::table('machines')->where('machine_group_id', $group->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $machineIds = DB::table('machines')->where('machine_group_id', $group->id)->pluck('id')->map(fn ($id): int => (int) $id)->all();
             $machineIds = array_values($machineIds);
             $this->attach($tag, $machineIds);
 
@@ -208,8 +208,8 @@ return new class extends Migration
         // A group's policy used to win over policies matched by a rule, so
         // those policies go first.
         foreach (DB::table('machine_policies')->distinct()->pluck('workspace_id') as $workspaceId) {
-            $ids = DB::table('machine_policies')->where('workspace_id', $workspaceId)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id);
-            $ordered = [...$ids->filter(fn (int $id) => isset($grouped[$id]))->values(), ...$ids->reject(fn (int $id) => isset($grouped[$id]))->values()];
+            $ids = DB::table('machine_policies')->where('workspace_id', $workspaceId)->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id);
+            $ordered = [...$ids->filter(fn (int $id): bool => isset($grouped[$id]))->values(), ...$ids->reject(fn (int $id): bool => isset($grouped[$id]))->values()];
             foreach ($ordered as $position => $id) {
                 DB::table('machine_policies')->where('id', $id)->update(['position' => $position + 1]);
             }

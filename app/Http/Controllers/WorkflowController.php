@@ -109,7 +109,7 @@ class WorkflowController extends Controller
         $canManage = Gate::allows('manageMachines', $workspace);
         $runId = $request->integer('run') ?: null;
         $run = $runId ? $workflow->runs()->find($runId) : null;
-        $runProps = fn (WorkflowRun $r) => [...$r->toPageProps($canManage), 'graph' => $canManage ? $r->graph : WorkflowSteps::withoutSecrets($r->graph)];
+        $runProps = fn (WorkflowRun $r): array => [...$r->toPageProps($canManage), 'graph' => $canManage ? $r->graph : WorkflowSteps::withoutSecrets($r->graph)];
 
         return Inertia::render('workspace/WorkflowEditor', [
             'workspace' => $workspace->toPageProps(),
@@ -120,7 +120,7 @@ class WorkflowController extends Controller
                 'enabled' => $workflow->enabled,
                 'agentAccess' => AgentAccess::of($workflow),
                 'agentCeiling' => AgentAccess::ceiling($workflow->graph),
-                'destructive' => array_map(fn (string $kind) => WorkflowText::kindLabel($kind), AgentAccess::destructiveKinds($workflow->graph)),
+                'destructive' => array_map(fn (string $kind): string => WorkflowText::kindLabel($kind), AgentAccess::destructiveKinds($workflow->graph)),
                 'trigger' => $workflow->trigger,
                 'graph' => $canManage ? $workflow->graph : WorkflowSteps::withoutSecrets($workflow->graph),
                 'webhookUrl' => $canManage ? $workflow->webhookUrl() : null,
@@ -131,7 +131,7 @@ class WorkflowController extends Controller
             'problems' => (object) WorkflowSteps::problems(WorkflowSteps::clean($workflow->graph), $workspace),
             'options' => $this->options($workspace),
             'runs' => fn () => $workflow->runs()->with('user:id,name')->latest('id')->limit(30)->get()
-                ->map(fn (WorkflowRun $r) => [
+                ->map(fn (WorkflowRun $r): array => [
                     'id' => $r->id,
                     'state' => $r->state,
                     'agent' => AgentRuns::of($r)['name'] ?? null,
@@ -141,8 +141,8 @@ class WorkflowController extends Controller
                     'startedAt' => $r->started_at->toIso8601String(),
                     'seconds' => (int) $r->started_at->diffInSeconds($r->finished_at ?? now()),
                 ])->values(),
-            'run' => fn () => $run ? $runProps($run) : null,
-            'lastRun' => fn () => ($last = $workflow->runs()->latest('id')->first()) ? $runProps($last) : null,
+            'run' => fn (): ?array => $run ? $runProps($run) : null,
+            'lastRun' => fn (): ?array => ($last = $workflow->runs()->latest('id')->first()) ? $runProps($last) : null,
             'waiting' => fn () => $workflow->runs()->where('state', AgentRuns::STATE)->latest('id')->pluck('id')->all(),
             'canManage' => $canManage,
             'planAllows' => $workspace->hasAutomations(),
@@ -412,7 +412,7 @@ class WorkflowController extends Controller
         $machines = $workspace->machines()->get()->keyBy('id');
         $monitors = $workspace->monitors()->get()->keyBy('id');
 
-        $options['monitors'] = array_map(fn (array $m) => [
+        $options['monitors'] = array_map(fn (array $m): array => [
             ...$m,
             'target' => ($monitor = $monitors->get($m['id'])) === null ? null
                 : ($monitor->type === 'tcp' ? $monitor->target() : (parse_url((string) $monitor->url, PHP_URL_HOST) ?: $monitor->target())),
@@ -458,7 +458,7 @@ class WorkflowController extends Controller
             ->latest('id')
             ->limit(50)
             ->get()
-            ->map(fn (WorkflowRun $r) => [
+            ->map(fn (WorkflowRun $r): array => [
                 'id' => $r->id,
                 'workflowId' => $r->workflow_id,
                 'workflow' => $r->workflow->name,

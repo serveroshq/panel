@@ -40,9 +40,9 @@ final class FakeDockerHub
             Http::preventStrayRequests();
         }
         Http::fake([
-            'hub.docker.com/v2/*' => fn (Request $request) => $fake->hub($request),
-            'auth.docker.io/token*' => fn (Request $request) => $fake->registryToken($request),
-            'registry-1.docker.io/v2/*' => fn (Request $request) => $fake->registry($request),
+            'hub.docker.com/v2/*' => fn (Request $request): PromiseInterface => $fake->hub($request),
+            'auth.docker.io/token*' => fn (Request $request): PromiseInterface => $fake->registryToken($request),
+            'registry-1.docker.io/v2/*' => fn (Request $request): PromiseInterface => $fake->registry($request),
         ]);
 
         return $fake;
@@ -98,8 +98,8 @@ final class FakeDockerHub
     public function called(?string $host = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $host === null || $call['host'] === $host),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $host === null || $call['host'] === $host),
         ));
     }
 
@@ -134,9 +134,9 @@ final class FakeDockerHub
             if (! in_array($m[1], $sees, true)) {
                 return Http::response(['message' => 'not found', 'errinfo' => null], 404);
             }
-            $rows = array_values(array_filter($this->repositories, fn (array $repo) => $repo['namespace'] === $m[1]));
+            $rows = array_values(array_filter($this->repositories, fn (array $repo): bool => $repo['namespace'] === $m[1]));
 
-            return $this->page($request, array_map(fn (array $repo) => array_diff_key($repo, ['_tags' => 1, '_port' => 1]), $rows));
+            return $this->page($request, array_map(fn (array $repo): array => array_diff_key($repo, ['_tags' => 1, '_port' => 1]), $rows));
         }
         if (preg_match('#^namespaces/([^/]+)/repositories/([^/]+)/tags(?:/([^/]+))?$#', $path, $m)) {
             $repo = $this->repositories[$m[1].'/'.$m[2]] ?? null;

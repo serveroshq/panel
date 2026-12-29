@@ -47,7 +47,7 @@ function failedApp(string $version = '0.1.1-pre.51', array $spec = []): array
 function lastAppDeploy(): array
 {
     $request = collect(Http::recorded())->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))->last();
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))->last();
 
     return json_decode($request->body(), true)['command']['job'];
 }
@@ -224,7 +224,7 @@ test('a read-only volume is refused when the build settings are saved, saying wh
     // One does, but not this machine's.
     config()->set('daemon.read_only_volumes_since', '0.1.1-pre.99');
     $save()->assertUnprocessable()
-        ->assertJsonPath('errors.volumes.0', fn (string $m) => str_contains($m, 'daemon can’t mount a volume read-only yet') && str_contains($m, 'serverosd update'));
+        ->assertJsonPath('errors.volumes.0', fn (string $m): bool => str_contains($m, 'daemon can’t mount a volume read-only yet') && str_contains($m, 'serverosd update'));
     expect(DaemonJob::query()->where('machine_id', $machine->id)->where('state', 'queued')->exists())->toBeFalse();
 
     // This machine's does.

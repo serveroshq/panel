@@ -59,7 +59,7 @@ class DeployKeyController extends Controller
 
         // Only asks the repository which commit a branch is at.
         AuditContext::nothingChanged();
-        $job = array_filter(['type' => 'resolve_ref', 'service' => $data['service'], 'repo' => $data['repo'], 'ref' => $data['ref'] ?? null], fn ($v) => $v !== null && $v !== '');
+        $job = array_filter(['type' => 'resolve_ref', 'service' => $data['service'], 'repo' => $data['repo'], 'ref' => $data['ref'] ?? null], fn ($v): bool => $v !== null && $v !== '');
 
         return $this->run($request, $machine, $queue, 'resolve_ref', $job, $data['service']);
     }
@@ -102,7 +102,7 @@ class DeployKeyController extends Controller
             'repo' => $repo,
             'ref' => $ref,
             'base_dir' => $baseDir,
-        ], fn ($v) => $v !== null && $v !== '');
+        ], fn ($v): bool => $v !== null && $v !== '');
 
         return $this->run($request, $machine, $queue, 'repo_inspect', $job, $data['service'] ?? null, 180);
     }

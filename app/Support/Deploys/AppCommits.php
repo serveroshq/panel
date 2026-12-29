@@ -49,7 +49,7 @@ final class AppCommits
         if (($reason = $this->queue->unavailable($machine, 'deploy')) !== null) {
             throw new RuntimeException($reason);
         }
-        $job = $this->queue->queue($machine, $user, 'resolve_ref', array_filter(['type' => 'resolve_ref', 'service' => $app, 'repo' => $repo, 'ref' => $ref], fn ($v) => $v !== null), $app, 60);
+        $job = $this->queue->queue($machine, $user, 'resolve_ref', array_filter(['type' => 'resolve_ref', 'service' => $app, 'repo' => $repo, 'ref' => $ref], fn ($v): bool => $v !== null), $app, 60);
 
         $deadline = microtime(true) + (int) config('daemon.short_job_wait_secs', 20);
         while (in_array($job->state, ['queued', 'running'], true) && microtime(true) < $deadline) {

@@ -363,7 +363,7 @@ test('the token endpoint wants the redirect_uri back when the app sent one to au
     $workspace = Workspace::factory()->create();
     $client = oauthClient();
     [$verifier, $challenge] = pkce();
-    $exchange = fn (string $code) => ['grant_type' => 'authorization_code', 'code' => $code, 'client_id' => $client->client_id, 'code_verifier' => $verifier];
+    $exchange = fn (string $code): array => ['grant_type' => 'authorization_code', 'code' => $code, 'client_id' => $client->client_id, 'code_verifier' => $verifier];
 
     $sent = approve($workspace->owner, authorizeRequest($workspace->owner, $client, $challenge, ['resource' => OAuth::resource($workspace)]));
     $this->postJson('/oauth/token', $exchange($sent))->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
@@ -383,10 +383,10 @@ test('a workspace that needs Google sign-in can’t be connected from a password
     $own->members()->syncWithoutDetaching([$sam->id => ['role' => WorkspaceRole::Owner->value]]);
     $client = oauthClient();
     [, $challenge] = pkce();
-    $query = fn (array $extra = []) => '/oauth/authorize?'.http_build_query(['client_id' => $client->client_id, 'response_type' => 'code', 'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'state' => 'xyz', ...$extra]);
+    $query = fn (array $extra = []): string => '/oauth/authorize?'.http_build_query(['client_id' => $client->client_id, 'response_type' => 'code', 'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'state' => 'xyz', ...$extra]);
 
     $this->actingAs($sam)->withSession([GoogleTeamAccess::VIA => 'password'])->get($query(['resource' => OAuth::resource($workspace)]))
-        ->assertOk()->assertInertia(fn (Assert $page) => $page->where('problem', fn (string $problem) => str_contains($problem, 'sign in with Google')));
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->where('problem', fn (string $problem): bool => str_contains($problem, 'sign in with Google')));
 
     $nonce = null;
     $this->actingAs($sam)->withSession([GoogleTeamAccess::VIA => 'password'])->get($query())
@@ -428,7 +428,7 @@ test('allowing an app to run commands needs a fresh two-factor code', function (
     $owner = $workspace->owner;
     $owner->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
     $client = oauthClient();
     [, $challenge] = pkce();

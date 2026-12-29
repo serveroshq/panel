@@ -41,7 +41,7 @@ class WorkspaceThemeController extends Controller
             'images' => $this->theme->images($workspace),
             'maxImages' => DashboardTheme::MAX_IMAGES,
             'shares' => ThemeShare::query()->where('workspace_id', $workspace->id)->latest()->get()
-                ->map(fn (ThemeShare $share) => [
+                ->map(fn (ThemeShare $share): array => [
                     'id' => $share->id,
                     'name' => $share->name,
                     'url' => $share->url(),

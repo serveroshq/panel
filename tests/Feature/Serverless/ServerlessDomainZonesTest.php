@@ -64,7 +64,7 @@ test('a Worker’s domains tab lists the live zones in its own Cloudflare accoun
                 'error' => null,
             ])));
 
-    Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->header('Authorization')[0] ?? '', 'cf-token-other'));
+    Http::assertNotSent(fn (HttpRequest $r): bool => str_contains($r->header('Authorization')[0] ?? '', 'cf-token-other'));
 });
 
 test('an app on AWS lists the zones of every connected Cloudflare account, and none when there isn’t one', function () {
@@ -100,5 +100,5 @@ test('a token that can’t list zones says why, so a domain can still be typed i
     $this->actingAs($workspace->owner)->get($workspace->url().'/serverless/'.$app->id)
         ->assertInertia(fn (Assert $page) => $page->reloadOnly('zones', fn (Assert $reload) => $reload
             ->where('zones.zones', [])
-            ->where('zones.error', fn ($error) => is_string($error) && $error !== '')));
+            ->where('zones.error', fn ($error): bool => is_string($error) && $error !== '')));
 });

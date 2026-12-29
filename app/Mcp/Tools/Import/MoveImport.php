@@ -76,7 +76,7 @@ final class MoveImport extends Tool
         // A Compose file can control the machine in ways a check of its text can't rule out, so moving one takes what
         // running commands does. On the import page it's the person's own file going onto their own machine.
         $moves = Imports::moves($import);
-        $compose = collect(Imports::preview($import)['rows'] ?? [])->contains(fn (array $row) => $row['kind'] === 'compose'
+        $compose = collect(Imports::preview($import)['rows'] ?? [])->contains(fn (array $row): bool => $row['kind'] === 'compose'
             && $row['state'] === DokployPreview::READY && ! in_array($moves[$row['key']]['state'] ?? null, [ImportItem::DEPLOYING, ImportItem::DONE], true));
         if ($compose && ! $context->allows(Scopes::COMMANDS)) {
             throw new ToolError($context->via === 'assistant'

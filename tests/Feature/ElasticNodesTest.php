@@ -585,7 +585,7 @@ test('a pending worker cleanup keeps the server when another app was deployed th
 /** Servers the fake Hetzner was asked to create. */
 function elasticServersCreated(FakeHetzner $hetzner): int
 {
-    return count(array_filter($hetzner->called('POST'), fn (string $c) => $c === 'POST servers'));
+    return count(array_filter($hetzner->called('POST'), fn (string $c): bool => $c === 'POST servers'));
 }
 
 test('review 203-1: no cloud worker is made while cloud workers or the daemon gates are off, and one that never joins is still deleted', function () {
@@ -626,7 +626,7 @@ test('review 203-1: no cloud worker is made while cloud workers or the daemon ga
     });
     config()->set('daemon.scaling_since', null);
     config()->set('daemon.multi_server_since', null);
-    $provision()->assertUnprocessable()->assertJsonPath('errors.elastic.0', fn (string $m) => str_contains($m, 'can’t run copies on cloud workers yet'));
+    $provision()->assertUnprocessable()->assertJsonPath('errors.elastic.0', fn (string $m): bool => str_contains($m, 'can’t run copies on cloud workers yet'));
     expect(elasticServersCreated($hetzner))->toBe(0)
         ->and(AppElasticNode::query()->count())->toBe(0);
 
@@ -679,7 +679,7 @@ test('review 203-2: a worker that never comes up is counted, so the backoff paus
     expect(elasticServersCreated($hetzner))->toBe(3)
         ->and($rows->where('state', AppElasticNode::TERMINATED))->toHaveCount(3)
         ->and($rows->whereNotNull('failed_at'))->toHaveCount(3)
-        ->and($rows->every(fn (AppElasticNode $r) => str_contains((string) $r->error, 'Timed out')))->toBeTrue();
+        ->and($rows->every(fn (AppElasticNode $r): bool => str_contains((string) $r->error, 'Timed out')))->toBeTrue();
     $paused = app(ElasticNodes::class)->provision($entry->fresh(), 'api', $workspace->owner, 'min_nodes');
     expect($paused['created'])->toBeFalse()
         ->and($paused['reason'])->toContain('the last 3 failed to come up');

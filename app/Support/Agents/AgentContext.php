@@ -79,7 +79,7 @@ final class AgentContext
         }
         // The Logs page filters by a service's name; links elsewhere use its key.
         $found = filled($serviceKey) ? collect((array) ($machine->inventory['services'] ?? []))
-            ->first(fn ($s) => is_array($s) && in_array($serviceKey, [$s['key'] ?? null, $s['name'] ?? null], true)) : null;
+            ->first(fn ($s): bool => is_array($s) && in_array($serviceKey, [$s['key'] ?? null, $s['name'] ?? null], true)) : null;
         $serviceKey = is_array($found) ? (string) ($found['key'] ?? $serviceKey) : (filled($serviceKey) ? $serviceKey : null);
         $evidence = FixEvidence::gather($machine, $serviceKey);
         $service = is_array($found) ? (string) ($found['name'] ?? $serviceKey) : $serviceKey;

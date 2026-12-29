@@ -33,7 +33,7 @@ function communityLicenseInstall(string $edition, bool $packageLicensePage = fal
             component: 'workspace/settings/License',
         ));
         $extensions->routes(Extensions::WORKSPACE, function () {
-            Route::get('settings/license', fn (Workspace $workspace) => 'the package’s page')->name('workspace.settings.license');
+            Route::get('settings/license', fn (Workspace $workspace): string => 'the package’s page')->name('workspace.settings.license');
         });
     }
 

@@ -367,10 +367,10 @@ final class DeployFailure
     public static function keyLine(array $lines): ?string
     {
         $clean = array_values(array_filter(
-            array_map(fn ($line) => is_string($line) ? trim((string) preg_replace('/\x1b\[[0-9;]*[A-Za-z]/', '', $line)) : '', $lines),
-            fn (string $line) => $line !== '' && preg_match('/^(W: |warning\b)/i', $line) !== 1,
+            array_map(fn ($line): string => is_string($line) ? trim((string) preg_replace('/\x1b\[[0-9;]*[A-Za-z]/', '', $line)) : '', $lines),
+            fn (string $line): bool => $line !== '' && preg_match('/^(W: |warning\b)/i', $line) !== 1,
         ));
-        $telling = array_values(array_filter($clean, fn (string $line) => preg_match('/^E: |\b(error|errors|fail|failed|failure|fatal|denied|not found|unable|cannot|can[\'’]t|couldn[\'’]?t|invalid|refused|no such|missing|timed out|killed)\b/i', $line) === 1));
+        $telling = array_values(array_filter($clean, fn (string $line): bool => preg_match('/^E: |\b(error|errors|fail|failed|failure|fatal|denied|not found|unable|cannot|can[\'’]t|couldn[\'’]?t|invalid|refused|no such|missing|timed out|killed)\b/i', $line) === 1));
         $line = $telling !== [] ? end($telling) : end($clean);
 
         return $line === false ? null : Str::limit($line, 300);

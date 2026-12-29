@@ -70,7 +70,7 @@ class StatusSubscriptionController extends Controller
             'pageUrl' => $pageUrl,
             'feedUrl' => route('status.feed', $slug),
             'notices' => $report['notices'],
-            'updated' => collect($report['notices'])->flatMap(fn ($n) => array_column($n['updates'], 'at'))->max() ?? now()->toIso8601String(),
+            'updated' => collect($report['notices'])->flatMap(fn ($n): array => array_column($n['updates'], 'at'))->max() ?? now()->toIso8601String(),
         ], 200, [
             'Content-Type' => 'application/atom+xml; charset=utf-8',
             'Cache-Control' => 'public, max-age=60',

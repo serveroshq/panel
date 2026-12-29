@@ -111,7 +111,7 @@ final class SavedViews
         $asked = filter_var($request->query('view'), FILTER_VALIDATE_INT);
 
         return [
-            'savedViews' => array_values($views->map(fn (SavedView $view) => [
+            'savedViews' => array_values($views->map(fn (SavedView $view): array => [
                 'id' => $view->id,
                 'name' => $view->name,
                 'filters' => self::normalize($page, $view->filters),
@@ -126,7 +126,7 @@ final class SavedViews
      */
     private static function strings(mixed $value, ?array $allowed): array
     {
-        $strings = array_filter(is_array($value) ? $value : [], fn (mixed $item) => is_string($item) && $item !== '' && ($allowed === null || in_array($item, $allowed, true)));
+        $strings = array_filter(is_array($value) ? $value : [], fn (mixed $item): bool => is_string($item) && $item !== '' && ($allowed === null || in_array($item, $allowed, true)));
         $strings = array_values(array_unique($strings));
         sort($strings, SORT_STRING);
 

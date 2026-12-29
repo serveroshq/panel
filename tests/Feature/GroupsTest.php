@@ -63,7 +63,7 @@ test('machines can be tagged and moved between tags', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->where('tags', [['id' => $eu->id, 'name' => 'Europe', 'color' => $eu->color, 'description' => null, 'scope' => null]])
             ->where('machines', function ($machines) use ($a, $b, $c) {
-                $tags = collect($machines)->mapWithKeys(fn ($m) => [$m['id'] => collect($m['tags'])->pluck('name')->all()])->sortKeys()->all();
+                $tags = collect($machines)->mapWithKeys(fn ($m): array => [$m['id'] => collect($m['tags'])->pluck('name')->all()])->sortKeys()->all();
 
                 return $tags === collect([$a->id => [], $b->id => ['Europe'], $c->id => ['Europe']])->sortKeys()->all();
             }));

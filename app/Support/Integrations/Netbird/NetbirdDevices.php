@@ -97,8 +97,8 @@ final class NetbirdDevices
         // which of them is a machine behind it, so no peer that shares one is
         // matched by it, whether it already has a machine or not.
         $sharedConnections = array_filter(
-            array_count_values($rows->map(fn (NetbirdPeer $row) => strtolower((string) $row->connection_ip))->filter()->all()),
-            fn (int $peers) => $peers > 1,
+            array_count_values($rows->map(fn (NetbirdPeer $row): string => strtolower((string) $row->connection_ip))->filter()->all()),
+            fn (int $peers): bool => $peers > 1,
         );
         $byOwnConnection = fn (NetbirdPeer $row, Machine $machine): bool => ! isset($sharedConnections[strtolower((string) $row->connection_ip)])
             && self::byConnection($row, $machine);
@@ -111,7 +111,7 @@ final class NetbirdDevices
         foreach ([NetbirdPeer::ADDRESS => self::byAddress(...), NetbirdPeer::CONNECTION => $byOwnConnection, NetbirdPeer::HOSTNAME => self::byHostname(...)] as $how => $test) {
             $pairs = [];
             $claims = [];
-            foreach ($rows->reject(fn (NetbirdPeer $row) => isset($matched[$row->id])) as $row) {
+            foreach ($rows->reject(fn (NetbirdPeer $row): bool => isset($matched[$row->id])) as $row) {
                 foreach ($free as $machine) {
                     if ($test($row, $machine)) {
                         $pairs[$row->id][] = $machine->id;
@@ -125,7 +125,7 @@ final class NetbirdDevices
                     continue;
                 }
                 $matched[$rowId] = ['machine_id' => $machineIds[0], 'linked_by' => $how];
-                $free = $free->reject(fn (Machine $machine) => $machine->id === $machineIds[0])->values();
+                $free = $free->reject(fn (Machine $machine): bool => $machine->id === $machineIds[0])->values();
             }
         }
 
@@ -177,7 +177,7 @@ final class NetbirdDevices
         }
 
         return [
-            'peers' => array_values($rows->map(fn (NetbirdPeer $row) => [
+            'peers' => array_values($rows->map(fn (NetbirdPeer $row): array => [
                 ...self::peerProps($row),
                 'machine' => $row->machine === null ? null : [
                     'id' => $row->machine->id,
@@ -238,7 +238,7 @@ final class NetbirdDevices
         }
 
         return array_values(array_filter(array_map(
-            fn ($group) => is_array($group) ? self::text($group['id'] ?? null, 64) : self::text($group, 64),
+            fn ($group): ?string => is_array($group) ? self::text($group['id'] ?? null, 64) : self::text($group, 64),
             $values,
         )));
     }

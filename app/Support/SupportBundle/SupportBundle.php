@@ -92,7 +92,7 @@ final class SupportBundle
             array_shift($all); // the first line was cut in half
         }
 
-        $tail = array_map(fn (string $line) => mb_strimwidth($line, 0, self::LINE_CHARS, '…'), array_slice($all, -$lines));
+        $tail = array_map(fn (string $line): string => mb_strimwidth($line, 0, self::LINE_CHARS, '…'), array_slice($all, -$lines));
 
         // Redact the tail as one text, so a secret spread over lines (a private key) goes whole.
         return explode("\n", $this->redactor->text(implode("\n", $tail)));
@@ -142,7 +142,7 @@ final class SupportBundle
             return [
                 'ok' => true,
                 'driver' => DB::connection()->getDriverName(),
-                'server' => rescue(fn () => (string) $pdo->getAttribute(\PDO::ATTR_SERVER_VERSION), null, false),
+                'server' => rescue(fn (): string => (string) $pdo->getAttribute(\PDO::ATTR_SERVER_VERSION), null, false),
                 'ms' => round((hrtime(true) - $started) / 1e6, 1),
             ];
         } catch (Throwable $e) {

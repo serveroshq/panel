@@ -131,7 +131,7 @@ class DaemonEnrolController extends Controller
             $machine->save();
             // One tag per scope, even if a tag was renamed or merged into a scope since the command was made.
             $tags = $workspace->tags()->whereIn('id', $enrolment->metadata['tags'] ?? [])->get()
-                ->unique(fn (Tag $tag) => $tag->scope() === null ? 'id:'.$tag->id : 'scope:'.mb_strtolower($tag->scope()))
+                ->unique(fn (Tag $tag): string => $tag->scope() === null ? 'id:'.$tag->id : 'scope:'.mb_strtolower($tag->scope()))
                 ->pluck('id')->all();
             if ($tags !== []) {
                 $machine->tags()->syncWithoutDetaching($tags);

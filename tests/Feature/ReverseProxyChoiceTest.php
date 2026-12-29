@@ -36,7 +36,7 @@ function proxyMachine(string $version = '0.1.1-pre.40', ?string $proxy = 'caddy'
 function queuedDeploy(): ?array
 {
     return collect(Http::recorded())
-        ->filter(fn (array $pair) => str_ends_with($pair[0]->url(), '/commands'))
+        ->filter(fn (array $pair): bool => str_ends_with($pair[0]->url(), '/commands'))
         ->map(fn (array $pair) => json_decode($pair[0]->body(), true)['command']['job'])
         ->last();
 }

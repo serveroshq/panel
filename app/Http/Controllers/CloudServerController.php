@@ -115,7 +115,7 @@ class CloudServerController extends Controller
         ]);
 
         $keys = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) ($data['ssh_keys'] ?? '')) ?: [])));
-        $badKey = collect($keys)->first(fn (string $key) => preg_match('/^(?:ssh-(?:rsa|ed25519|dss)|ecdsa-sha2-nistp\d+|sk-[a-z0-9-]+@openssh\.com) [A-Za-z0-9+\/=]+(?: .*)?$/', $key) !== 1);
+        $badKey = collect($keys)->first(fn (string $key): bool => preg_match('/^(?:ssh-(?:rsa|ed25519|dss)|ecdsa-sha2-nistp\d+|sk-[a-z0-9-]+@openssh\.com) [A-Za-z0-9+\/=]+(?: .*)?$/', $key) !== 1);
         $address = $data['address'] ?? null;
         $prefix = $address === null ? null : (int) explode('/', $address)[1];
 
@@ -186,7 +186,7 @@ class CloudServerController extends Controller
         $data = $request->validate(['regions' => ['required', 'array', 'min:1', 'max:50'], 'regions.*' => ['string', 'max:40']]);
 
         try {
-            $available = array_map(fn (ServerLocation $region) => $region->name, $provider->regions($integration));
+            $available = array_map(fn (ServerLocation $region): string => $region->name, $provider->regions($integration));
         } catch (IntegrationFailed $e) {
             throw ValidationException::withMessages(['regions' => $e->getMessage()]);
         }

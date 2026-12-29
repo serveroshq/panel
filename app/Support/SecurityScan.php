@@ -20,7 +20,7 @@ class SecurityScan
         ];
 
         return [
-            'finished' => collect($checks)->every(fn (array $c) => $c['state'] !== 'scanning'),
+            'finished' => collect($checks)->every(fn (array $c): bool => $c['state'] !== 'scanning'),
             'checks' => $checks,
         ];
     }
@@ -107,7 +107,7 @@ class SecurityScan
                 ? ($upgradable === 0 ? 'Fully up to date' : "No security updates · {$upgradable} other")
                 : count($security).' security update'.(count($security) === 1 ? '' : 's').' waiting',
             'items' => array_map(
-                fn (string $line) => ['text' => strtok($line, ' ') ?: $line, 'tone' => 'warn'],
+                fn (string $line): array => ['text' => strtok($line, ' ') ?: $line, 'tone' => 'warn'],
                 array_slice($security, 0, 5),
             ),
         ];
@@ -132,7 +132,7 @@ class SecurityScan
             }
         }
 
-        $running = count(array_filter($services, fn (array $s) => ($s['status'] ?? null) === 'running'));
+        $running = count(array_filter($services, fn (array $s): bool => ($s['status'] ?? null) === 'running'));
         $failed = collect($items)->contains('tone', 'issue');
 
         return [

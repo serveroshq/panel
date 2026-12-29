@@ -76,8 +76,8 @@ final class InstallPing
             ->groupBy('template')
             ->orderBy('template')
             ->pluck('installs', 'template')
-            ->filter(fn (mixed $installs, string $template) => array_key_exists($template, $catalog))
-            ->map(fn (mixed $installs) => (int) $installs)
+            ->filter(fn (mixed $installs, string $template): bool => array_key_exists($template, $catalog))
+            ->map(fn (mixed $installs): int => (int) $installs)
             ->all();
     }
 

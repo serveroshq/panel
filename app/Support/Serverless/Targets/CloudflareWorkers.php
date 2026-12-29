@@ -91,7 +91,7 @@ final class CloudflareWorkers implements Target
         if ($to->version === null) {
             throw new ServerlessFailed(__('Deploy #:number has no Worker version to go back to.', ['number' => $to->number]));
         }
-        $this->call(fn () => $this->client($integration)->post($this->scriptPath($app, $integration).'/deployments', [
+        $this->call(fn (): array => $this->client($integration)->post($this->scriptPath($app, $integration).'/deployments', [
             'strategy' => 'percentage',
             'versions' => [['version_id' => $to->version, 'percentage' => 100]],
             'annotations' => ['workers/message' => 'ServerOS: back to deploy #'.$to->number],
@@ -107,7 +107,7 @@ final class CloudflareWorkers implements Target
 
             return;
         }
-        $made = $this->call(fn () => $this->client($integration)->put('accounts/'.$this->accountId($integration).'/workers/domains', [
+        $made = $this->call(fn (): array => $this->client($integration)->put('accounts/'.$this->accountId($integration).'/workers/domains', [
             'environment' => 'production',
             'hostname' => $domain->hostname,
             'service' => $app->slug,
@@ -167,7 +167,7 @@ final class CloudflareWorkers implements Target
     public function versions(ServerlessApp $app): array
     {
         $integration = $this->integration($app);
-        $body = $this->call(fn () => $this->client($integration)->get($this->scriptPath($app, $integration).'/versions'));
+        $body = $this->call(fn (): array => $this->client($integration)->get($this->scriptPath($app, $integration).'/versions'));
         $out = [];
         foreach ((array) ($body['result']['items'] ?? $body['result'] ?? []) as $version) {
             if (is_array($version) && is_string($version['id'] ?? null)) {
@@ -230,7 +230,7 @@ final class CloudflareWorkers implements Target
         $labels = explode('.', strtolower($hostname));
         for ($i = 0; $i < count($labels) - 1; $i++) {
             $name = implode('.', array_slice($labels, $i));
-            $zones = $this->call(fn () => $this->client($integration)->get('zones', ['name' => $name]))['result'] ?? [];
+            $zones = $this->call(fn (): array => $this->client($integration)->get('zones', ['name' => $name]))['result'] ?? [];
             foreach ((array) $zones as $zone) {
                 if (is_array($zone) && is_string($zone['id'] ?? null) && strtolower((string) ($zone['name'] ?? '')) === $name) {
                     return $zone['id'];

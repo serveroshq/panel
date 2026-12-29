@@ -194,7 +194,7 @@ final class SlackRequests
 
             return;
         }
-        $say = fn (string $text) => SlackClient::respond($url, SlackBlocks::ephemeral(SlackBlocks::escape($text)));
+        $say = fn (string $text): bool => SlackClient::respond($url, SlackBlocks::ephemeral(SlackBlocks::escape($text)));
         if (preg_match('/^(\S+)(?:\s+on\s+(\S+))?$/i', $rest, $m) !== 1) {
             $say('Say which app: '.SlackApp::COMMAND.' deploy <app>, or '.SlackApp::COMMAND.' deploy <app> on <machine>.');
 
@@ -202,7 +202,7 @@ final class SlackRequests
         }
         $app = $m[1];
         $on = isset($m[2]) ? mb_strtolower($m[2]) : null;
-        $found = $this->appsCalled($workspace, $app)->filter(fn (array $f) => $on === null || mb_strtolower($f['machine']->name) === $on)->values();
+        $found = $this->appsCalled($workspace, $app)->filter(fn (array $f): bool => $on === null || mb_strtolower($f['machine']->name) === $on)->values();
         if ($found->isEmpty()) {
             $say($on === null ? "No app called {$app} was deployed from code in {$workspace->name}." : "No app called {$app} was deployed from code on {$m[2]}.");
 
@@ -259,7 +259,7 @@ final class SlackRequests
             return;
         }
         $workspace = $integration->workspace;
-        $say = fn (string $text) => SlackClient::respond($url, SlackBlocks::ephemeral(SlackBlocks::escape($text), replace: true));
+        $say = fn (string $text): bool => SlackClient::respond($url, SlackBlocks::ephemeral(SlackBlocks::escape($text), replace: true));
         if (! ChatCommands::allowed($workspace, $user)) {
             $say(ChatCommands::refusal($workspace, $user));
 
@@ -278,7 +278,7 @@ final class SlackRequests
             return;
         }
         try {
-            $job = AuditContext::within(['via' => SlackChat::CHAT, 'client' => 'Slack'], fn () => $this->queue->deploy($machine, $user, [...$last->command['job'], 'commit' => $value['commit']]));
+            $job = AuditContext::within(['via' => SlackChat::CHAT, 'client' => 'Slack'], fn (): DaemonJob => $this->queue->deploy($machine, $user, [...$last->command['job'], 'commit' => $value['commit']]));
         } catch (RuntimeException $e) {
             $say($e->getMessage());
 
@@ -303,7 +303,7 @@ final class SlackRequests
             return;
         }
         try {
-            $job = AuditContext::within(['via' => SlackChat::CHAT, 'client' => 'Slack'], fn () => $this->versions->rollback($machine, $user, $app, $commit, false));
+            $job = AuditContext::within(['via' => SlackChat::CHAT, 'client' => 'Slack'], fn (): DaemonJob => $this->versions->rollback($machine, $user, $app, $commit, false));
         } catch (RuntimeException $e) {
             SlackClient::respond($url, SlackBlocks::ephemeral(SlackBlocks::escape('Can’t roll back: '.$e->getMessage())));
 
@@ -345,14 +345,14 @@ final class SlackRequests
             return [null, $text, 'This Slack isn’t connected to a ServerOS workspace.'];
         }
         $first = mb_strtolower((string) Str::before($text.' ', ' '));
-        $named = $accounts->first(fn (Integration $i) => $i->workspace->slug === $first);
+        $named = $accounts->first(fn (Integration $i): bool => $i->workspace->slug === $first);
         if ($named instanceof Integration) {
             return [$named, trim(Str::after($text, ' ')) === $text ? '' : trim(Str::after($text, ' ')), null];
         }
         if ($accounts->count() === 1) {
             return [$accounts->first(), $text, null];
         }
-        $here = $accounts->filter(fn (Integration $i) => in_array($channel, array_filter([SlackProvider::channel($i, 'alerts')['id'] ?? null, SlackProvider::channel($i, 'deploys')['id'] ?? null]), true));
+        $here = $accounts->filter(fn (Integration $i): bool => in_array($channel, array_filter([SlackProvider::channel($i, 'alerts')['id'] ?? null, SlackProvider::channel($i, 'deploys')['id'] ?? null]), true));
         if ($here->count() === 1) {
             return [$here->first(), $text, null];
         }
@@ -365,8 +365,8 @@ final class SlackRequests
     private function appsCalled(Workspace $workspace, string $app): Collection
     {
         return $workspace->machines()->whereNotNull('uid')->orderBy('name')->get()
-            ->map(fn (Machine $machine) => ['machine' => $machine, 'last' => AppVersionController::lastDeployOf($machine, $app)])
-            ->filter(fn (array $f) => $f['last'] !== null)
+            ->map(fn (Machine $machine): array => ['machine' => $machine, 'last' => AppVersionController::lastDeployOf($machine, $app)])
+            ->filter(fn (array $f): bool => $f['last'] !== null)
             ->values();
     }
 
@@ -387,7 +387,7 @@ final class SlackRequests
 
     private function slowDown(string $slackUser, string $url): bool
     {
-        if (RateLimiter::attempt('slack-user:'.$slackUser, self::PER_MINUTE, fn () => true)) {
+        if (RateLimiter::attempt('slack-user:'.$slackUser, self::PER_MINUTE, fn (): true => true)) {
             return true;
         }
         SlackClient::respond($url, SlackBlocks::ephemeral('That’s a lot in a minute. Try again shortly.'));

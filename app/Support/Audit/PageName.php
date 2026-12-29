@@ -10,7 +10,7 @@ final class PageName
     {
         $parts = array_filter(
             explode('.', (string) preg_replace('/^workspace\./', '', $route)),
-            fn (string $part) => ! in_array($part, ['index', 'show'], true),
+            fn (string $part): bool => ! in_array($part, ['index', 'show'], true),
         );
 
         return implode(' › ', array_map(fn (string $part) => match ($part) {

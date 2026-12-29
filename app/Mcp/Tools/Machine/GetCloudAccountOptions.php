@@ -65,17 +65,17 @@ final class GetCloudAccountOptions extends Tool
         }
 
         return [
-            'locations' => array_map(fn (ServerLocation $location) => ['id' => $location->name, 'name' => $location->city, 'country' => $location->country], $plans->locations),
-            'types' => array_map(fn (ServerType $type) => self::type($type, $plans->currency), $plans->types),
-            'images' => array_map(fn (ServerImage $image) => ['id' => $image->id, 'name' => $image->label, 'architecture' => $image->architecture], $plans->images),
-            'sshKeys' => array_map(fn (SshKey $key) => ['id' => $key->id, 'name' => $key->name], $plans->keys),
+            'locations' => array_map(fn (ServerLocation $location): array => ['id' => $location->name, 'name' => $location->city, 'country' => $location->country], $plans->locations),
+            'types' => array_map(fn (ServerType $type): array => self::type($type, $plans->currency), $plans->types),
+            'images' => array_map(fn (ServerImage $image): array => ['id' => $image->id, 'name' => $image->label, 'architecture' => $image->architecture], $plans->images),
+            'sshKeys' => array_map(fn (SshKey $key): array => ['id' => $key->id, 'name' => $key->name], $plans->keys),
         ];
     }
 
     /** @return array<string, mixed> */
     private static function type(ServerType $type, string $currency): array
     {
-        $prices = array_map(fn (array $price) => [...$price, 'currency' => $currency], array_intersect_key($type->prices, array_flip($type->locations)));
+        $prices = array_map(fn (array $price): array => [...$price, 'currency' => $currency], array_intersect_key($type->prices, array_flip($type->locations)));
 
         return [
             'id' => $type->name,

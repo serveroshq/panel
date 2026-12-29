@@ -39,7 +39,7 @@ class Posture
             self::autoUpdates($facts),
             self::reboot($machine),
         ];
-        usort($checks, fn (array $a, array $b) => [self::rank($a['status']), -self::WEIGHTS[$a['severity']]]
+        usort($checks, fn (array $a, array $b): int => [self::rank($a['status']), -self::WEIGHTS[$a['severity']]]
             <=> [self::rank($b['status']), -self::WEIGHTS[$b['severity']]]);
 
         $state = self::state($machine, $checks, $watching);
@@ -89,13 +89,13 @@ class Posture
     /** @param list<Check> $checks */
     private static function state(Machine $machine, array $checks, bool $watching): string
     {
-        $known = array_filter($checks, fn (array $c) => $c['status'] !== 'unknown');
+        $known = array_filter($checks, fn (array $c): bool => $c['status'] !== 'unknown');
 
         return match (true) {
             $known === [] => 'waiting',
             $machine->last_seen_at === null || $machine->last_seen_at->lt(now()->subHours(self::STALE_AFTER_HOURS)) => 'stale',
             ! $watching => 'watch_off',
-            collect($checks)->contains(fn (array $c) => $c['status'] === 'unknown' && self::WEIGHTS[$c['severity']] >= self::WEIGHTS['high']) => 'incomplete',
+            collect($checks)->contains(fn (array $c): bool => $c['status'] === 'unknown' && self::WEIGHTS[$c['severity']] >= self::WEIGHTS['high']) => 'incomplete',
             default => 'scored',
         };
     }
@@ -142,7 +142,7 @@ class Posture
         if ($view === null) {
             return self::check('exposed', 'high', null);
         }
-        $exposed = array_map(fn (array $p) => "{$p['what']} ({$p['port']}/{$p['proto']})", Firewall::exposedDatabases($machine, $view));
+        $exposed = array_map(fn (array $p): string => "{$p['what']} ({$p['port']}/{$p['proto']})", Firewall::exposedDatabases($machine, $view));
 
         return self::check('exposed', 'high', $exposed === [], ['services' => implode(', ', $exposed)]);
     }

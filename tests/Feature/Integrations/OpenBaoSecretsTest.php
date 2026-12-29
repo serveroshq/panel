@@ -14,6 +14,7 @@ use App\Support\Deploys\AppNodes;
 use App\Support\Deploys\BuildSettings;
 use App\Support\Deploys\DeployHooks;
 use App\Support\Deploys\DeployOnPush;
+use App\Support\Integrations\ConnectedAccount;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\OpenBao\OpenBaoClient;
 use App\Support\Integrations\OpenBao\OpenBaoProvider;
@@ -106,7 +107,7 @@ function secretsSent(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (HttpRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->filter(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/commands'))
         ->map(fn (HttpRequest $request) => json_decode($request->body(), true)['command']['job'])
         ->values()
         ->all();
@@ -226,7 +227,7 @@ test('a read says what started the deploy: a push held until the one before it f
     $machine->forceFill(['app_settings' => ['shop' => ['deploy_on_push' => true]]])->save();
     $pushes = app(DeployOnPush::class);
     // As GitLab's webhook asks, with its own test for the repository: the deploy before it is still running, so it waits.
-    expect($pushes->handle([$workspace->id], 'acme/shop', 'main', str_repeat('c', 40), fn (?string $url) => $url === 'https://example.com/acme/shop.git'))->toBe(['started' => 1, 'skipped' => 0]);
+    expect($pushes->handle([$workspace->id], 'acme/shop', 'main', str_repeat('c', 40), fn (?string $url): bool => $url === 'https://example.com/acme/shop.git'))->toBe(['started' => 1, 'skipped' => 0]);
     $held = DaemonJob::query()->where('held', true)->sole();
     expect(Activity::query()->where('action', 'secret.read')->count())->toBe(1);
     $first->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
@@ -238,8 +239,8 @@ test('a read says what started the deploy: a push held until the one before it f
 
     $reads = Activity::query()->where('action', 'secret.read')->orderBy('id')->get();
     expect($reads)->toHaveCount(4)
-        ->and($reads->every(fn (Activity $read) => $read->user_id === $workspace->owner->id))->toBeTrue()
-        ->and($reads->map(fn (Activity $read) => array_intersect_key($read->meta, array_flip(['trigger', 'held', 'retry'])))->all())->toBe([
+        ->and($reads->every(fn (Activity $read): bool => $read->user_id === $workspace->owner->id))->toBeTrue()
+        ->and($reads->map(fn (Activity $read): array => array_intersect_key($read->meta, array_flip(['trigger', 'held', 'retry'])))->all())->toBe([
             [],
             ['held' => true, 'trigger' => 'push'],
             ['trigger' => 'hook:gitlab'],
@@ -266,14 +267,14 @@ test('the hand-off is newer than the deploy’s own line, sent now, again or by 
     $job = secretsDeploy($machine, $env);
     app(DaemonJobQueue::class)->retry($job->refresh(), $workspace->owner);
     // Sent once a transaction commits, as a request's own deploys are.
-    DaemonJobQueue::afterCommit(fn () => secretsDeploy($machine, $env));
+    DaemonJobQueue::afterCommit(fn (): DaemonJob => secretsDeploy($machine, $env));
 
     $actions = Activity::query()->whereIn('action', ['service.deploy', 'secret.read'])->orderBy('id')->pluck('action')->all();
     expect($actions)->toBe(['service.deploy', 'secret.read', 'service.deploy', 'secret.read', 'service.deploy', 'secret.read']);
 });
 
 test('a line names a few settings and secrets, then how many more, in the log and in its export', function () {
-    $names = array_map(fn (int $n) => "SETTING_{$n}", range(1, 12));
+    $names = array_map(fn (int $n): string => "SETTING_{$n}", range(1, 12));
     $read = (new Activity)->forceFill(['action' => 'secret.read', 'subject' => 'shop', 'meta' => ['account' => 'bao.example.com', 'secrets' => ['secret/a', 'secret/b'], 'settings' => $names]]);
     $few = (new Activity)->forceFill(['action' => 'secret.read', 'subject' => 'shop', 'meta' => ['secrets' => ['secret/a'], 'settings' => array_slice($names, 0, 5)]]);
     $token = fn (string $action, array $meta = []) => (new Activity)->forceFill(['action' => $action, 'subject' => 'shop', 'meta' => ['host' => 'bao.example.com', 'settings' => $names, ...$meta]]);
@@ -295,7 +296,7 @@ test('a held push released by someone else’s cancel is recorded apart from tha
     $machine = secretsMachine($workspace);
     $machine->forceFill(['app_settings' => ['shop' => ['deploy_on_push' => true]]])->save();
     $first = secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD'], ['commit' => str_repeat('b', 40)]);
-    app(DeployOnPush::class)->handle([$workspace->id], 'acme/shop', 'main', str_repeat('c', 40), fn (?string $url) => $url === 'https://example.com/acme/shop.git');
+    app(DeployOnPush::class)->handle([$workspace->id], 'acme/shop', 'main', str_repeat('c', 40), fn (?string $url): bool => $url === 'https://example.com/acme/shop.git');
     $held = DaemonJob::query()->where('held', true)->sole();
     Activity::query()->where('action', 'secret.read')->delete();
 
@@ -530,7 +531,7 @@ test('a deploy whose request couldn’t go out is still refused, since the machi
     secretsAccount($workspace);
     $machine = secretsMachine($workspace);
 
-    expect(fn () => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, 'The daemon gateway is unreachable.')
+    expect(fn (): DaemonJob => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, 'The daemon gateway is unreachable.')
         ->and(DaemonJob::query()->sole()->state)->toBe('refused')
         ->and(Activity::query()->where('action', 'secret.read')->exists())->toBeFalse();
 })->with([
@@ -552,8 +553,8 @@ test('a gateway that redirects the job is never followed, and the job is refused
     secretsAccount($workspace);
     $machine = secretsMachine($workspace);
 
-    expect(fn () => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, 'The gateway could not queue the deploy job.')
-        ->and(collect(Http::recorded())->filter(fn (array $pair) => str_ends_with($pair[0]->url(), '/moved')))->toBeEmpty()
+    expect(fn (): DaemonJob => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, 'The gateway could not queue the deploy job.')
+        ->and(collect(Http::recorded())->filter(fn (array $pair): bool => str_ends_with($pair[0]->url(), '/moved')))->toBeEmpty()
         ->and(DaemonJob::query()->sole()->state)->toBe('refused');
 });
 
@@ -566,13 +567,13 @@ test('a deploy whose versions can’t be kept is still reported as finished, and
     $job = secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']);
 
     // Keeping the versions fails, like a lock that timed out.
-    Integration::retrieved(fn () => throw new RuntimeException('Lock wait timeout exceeded.'));
+    Integration::retrieved(fn (): never => throw new RuntimeException('Lock wait timeout exceeded.'));
     $this->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', ['envelopes' => [['v' => 1, 'kind' => 'job_update', 'payload' => [
         'job_id' => $job->id, 'state' => 'succeeded', 'result' => ['pre_deploy_snapshots' => [['service' => 'shop', 'snapshot' => 'snap-1']]],
     ]]]], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
     Integration::flushEventListeners();
 
-    Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'Lock wait timeout exceeded.');
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'Lock wait timeout exceeded.');
     expect($job->refresh()->state)->toBe('succeeded')
         ->and($machine->backups()->where('daemon_job_id', $job->id)->sole()->snapshot)->toBe('snap-1')
         ->and($account->refresh()->setting('apps'))->toBeEmpty();
@@ -685,11 +686,11 @@ test('a secret whose newest version can’t be read is said once, saying why, no
     expect($account->refresh()->setting('apps')[$machine->id.':shop'])->not->toHaveKey('gone')
         ->and(Activity::query()->whereIn('action', ['secret.unreadable', 'secret.changed'])->count())->toBe(1);
 })->with([
-    'deleted' => [fn (FakeOpenBao $bao) => $bao->deleted['secret/metadata/shop'] = '2026-12-01T10:00:00Z', fn (FakeOpenBao $bao) => $bao->deleted = [], 'deleted', 'Its newest version was deleted, so deploying it again fails until there is one to read.'],
-    'destroyed' => [fn (FakeOpenBao $bao) => $bao->destroyed = ['secret/metadata/shop'], fn (FakeOpenBao $bao) => $bao->destroyed = [], 'destroyed', 'Its newest version was destroyed, so deploying it again fails until there is a newer one.'],
-    'deleted, then destroyed' => [fn (FakeOpenBao $bao) => [$bao->deleted['secret/metadata/shop'], $bao->destroyed] = ['2026-12-01T10:00:00Z', ['secret/metadata/shop']], fn (FakeOpenBao $bao) => [$bao->deleted, $bao->destroyed] = [[], []], 'destroyed', 'Its newest version was destroyed, so deploying it again fails until there is a newer one.'],
-    'no such secret' => [fn (FakeOpenBao $bao) => $bao->versions = [], fn (FakeOpenBao $bao) => $bao->versions = ['secret/metadata/shop' => 3], 'missing', 'The secret no longer exists, so deploying it again fails until it’s made again.'],
-    'metadata with no version' => [fn (FakeOpenBao $bao) => $bao->versions['secret/metadata/shop'] = 0, fn (FakeOpenBao $bao) => $bao->versions['secret/metadata/shop'] = 3, 'missing', 'The secret no longer exists, so deploying it again fails until it’s made again.'],
+    'deleted' => [fn (FakeOpenBao $bao): string => $bao->deleted['secret/metadata/shop'] = '2026-12-01T10:00:00Z', fn (FakeOpenBao $bao): array => $bao->deleted = [], 'deleted', 'Its newest version was deleted, so deploying it again fails until there is one to read.'],
+    'destroyed' => [fn (FakeOpenBao $bao): array => $bao->destroyed = ['secret/metadata/shop'], fn (FakeOpenBao $bao): array => $bao->destroyed = [], 'destroyed', 'Its newest version was destroyed, so deploying it again fails until there is a newer one.'],
+    'deleted, then destroyed' => [fn (FakeOpenBao $bao): array => [$bao->deleted['secret/metadata/shop'], $bao->destroyed] = ['2026-12-01T10:00:00Z', ['secret/metadata/shop']], fn (FakeOpenBao $bao): array => [$bao->deleted, $bao->destroyed] = [[], []], 'destroyed', 'Its newest version was destroyed, so deploying it again fails until there is a newer one.'],
+    'no such secret' => [fn (FakeOpenBao $bao): array => $bao->versions = [], fn (FakeOpenBao $bao): array => $bao->versions = ['secret/metadata/shop' => 3], 'missing', 'The secret no longer exists, so deploying it again fails until it’s made again.'],
+    'metadata with no version' => [fn (FakeOpenBao $bao): int => $bao->versions['secret/metadata/shop'] = 0, fn (FakeOpenBao $bao): int => $bao->versions['secret/metadata/shop'] = 3, 'missing', 'The secret no longer exists, so deploying it again fails until it’s made again.'],
 ]);
 
 test('an entry from before it said why reads as a deleted version', function () {
@@ -713,7 +714,7 @@ test('secrets of one app that can’t be read for different reasons get an entry
     unset($bao->versions['secret/metadata/mail']);
     $this->artisan('secrets:check')->assertSuccessful();
 
-    expect(Activity::query()->where('action', 'secret.unreadable')->orderBy('id')->get()->map(fn (Activity $said) => [$said->meta['reason'], $said->meta['secrets']])->all())
+    expect(Activity::query()->where('action', 'secret.unreadable')->orderBy('id')->get()->map(fn (Activity $said): array => [$said->meta['reason'], $said->meta['secrets']])->all())
         ->toBe([['destroyed', ['secret/shop']], ['missing', ['secret/mail']]]);
 });
 
@@ -726,7 +727,7 @@ test('a version said as deleted that is then destroyed gets a second entry, sayi
     $job = secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']);
     $job->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
     SecretRotation::deployed($job);
-    $said = fn () => Activity::query()->where('action', 'secret.unreadable')->orderBy('id')->get()->map(fn (Activity $entry) => [$entry->meta['reason'], $entry->meta['secrets']])->all();
+    $said = fn () => Activity::query()->where('action', 'secret.unreadable')->orderBy('id')->get()->map(fn (Activity $entry): array => [$entry->meta['reason'], $entry->meta['secrets']])->all();
 
     $bao->deleted['secret/metadata/shop'] = '2026-12-01T10:00:00Z';
     $this->artisan('secrets:check')->assertSuccessful();
@@ -784,7 +785,7 @@ test('metadata the sign-in can’t read, or a deletion set for later, says nothi
     expect($account->refresh()->setting('apps'))->toBe($kept)
         ->and(Activity::query()->whereIn('action', ['secret.unreadable', 'secret.changed'])->exists())->toBeFalse();
 })->with([
-    'no read on the metadata' => [fn (FakeOpenBao $bao) => $bao->unreadable = ['secret/metadata/shop']],
+    'no read on the metadata' => [fn (FakeOpenBao $bao): array => $bao->unreadable = ['secret/metadata/shop']],
     'deleted later' => [fn (FakeOpenBao $bao) => $bao->deleted['secret/metadata/shop'] = now()->addDay()->toRfc3339String()],
 ]);
 
@@ -812,8 +813,8 @@ test('a secret deployed apps read that can’t be checked any more is said once 
     $this->artisan('secrets:check')->assertSuccessful();
     expect(Activity::query()->where('action', 'secret.unchecked')->count())->toBe(2);
 })->with([
-    'no read on the metadata any more' => [fn (FakeOpenBao $bao) => $bao->unreadable = ['secret/metadata/shop']],
-    'OpenBao not answering' => [fn (FakeOpenBao $bao) => $bao->hanging = ['secret/metadata/shop']],
+    'no read on the metadata any more' => [fn (FakeOpenBao $bao): array => $bao->unreadable = ['secret/metadata/shop']],
+    'OpenBao not answering' => [fn (FakeOpenBao $bao): array => $bao->hanging = ['secret/metadata/shop']],
 ]);
 
 test('a secret.unchecked waits for two checks in a row that couldn’t read the secret, and a read in between starts over', function () {
@@ -1151,7 +1152,7 @@ test('a deploy that is refused leaves no read in the activity log', function () 
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
 
-    expect(fn () => secretsDeploy(secretsMachine($workspace), ['API_KEY' => 'bao://secret/missing#key']))->toThrow(RuntimeException::class);
+    expect(fn (): DaemonJob => secretsDeploy(secretsMachine($workspace), ['API_KEY' => 'bao://secret/missing#key']))->toThrow(RuntimeException::class);
 
     expect(Activity::query()->where('action', 'secret.read')->exists())->toBeFalse();
 });
@@ -1162,7 +1163,7 @@ test('a deploy the gateway turns down leaves no read in the activity log', funct
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
 
-    expect(fn () => secretsDeploy(secretsMachine($workspace), ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, 'The gateway could not queue the deploy job.');
+    expect(fn (): DaemonJob => secretsDeploy(secretsMachine($workspace), ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, 'The gateway could not queue the deploy job.');
 
     expect(DaemonJob::query()->sole()->state)->toBe('refused')
         ->and(Activity::query()->where('action', 'secret.read')->exists())->toBeFalse();
@@ -1209,7 +1210,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
 
     // A build that is given SITE_KEY, as a Dockerfile app's build is when the setting's Build switch is on.
     $build = ['build' => ['method' => 'dockerfile', 'args' => ['SITE_KEY' => 'bao://secret/shop#site']]];
-    expect(fn () => secretsDeploy($machine, $env, isset($env['APP_ENV']) ? $build : []))->toThrow(RuntimeException::class, $message);
+    expect(fn (): DaemonJob => secretsDeploy($machine, $env, isset($env['APP_ENV']) ? $build : []))->toThrow(RuntimeException::class, $message);
 
     $job = DaemonJob::query()->sole();
     expect($job->state)->toBe('refused')
@@ -1226,52 +1227,52 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
         'This machine’s daemon, or the gateway between it and ServerOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.',
     ],
     'a reference outside the connected mount' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['DB_PASSWORD' => 'bao://kv/shop#DB_PASSWORD'],
         'DB_PASSWORD points at kv/shop, which isn’t in the mount of a connected OpenBao. Start it with the mount, like bao://secret/shop#KEY.',
     ],
     'a reference that isn’t one' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['DB_PASSWORD' => 'bao://secret/shop'],
         'DB_PASSWORD isn’t a secret reference ServerOS can read. Write it like bao://secret/shop#DB_PASSWORD: the mount, the secret, then the key.',
     ],
     'a reference with a newline at the end' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['DB_PASSWORD' => "bao://secret/shop#DB_PASSWORD\n"],
         'DB_PASSWORD has spaces or quotes around a secret reference. Take them out, so it reads like bao://secret/shop#DB_PASSWORD.',
     ],
     'a reference with a newline before its key' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['DB_PASSWORD' => "bao://secret/shop\n#DB_PASSWORD"],
         'DB_PASSWORD isn’t a secret reference ServerOS can read. Write it like bao://secret/shop#DB_PASSWORD: the mount, the secret, then the key.',
     ],
     'a reference pasted with a space in front' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['DB_PASSWORD' => ' bao://secret/shop#DB_PASSWORD'],
         'DB_PASSWORD has spaces or quotes around a secret reference. Take them out, so it reads like bao://secret/shop#DB_PASSWORD.',
     ],
     'a reference pasted in quotes' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['DB_PASSWORD' => '"bao://secret/shop#DB_PASSWORD"'],
         'DB_PASSWORD has spaces or quotes around a secret reference. Take them out, so it reads like bao://secret/shop#DB_PASSWORD.',
     ],
     'a key longer than machines take' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['DB_PASSWORD' => 'bao://secret/shop#'.str_repeat('k', 129)],
         'DB_PASSWORD isn’t a secret reference ServerOS can read. Write it like bao://secret/shop#DB_PASSWORD: the mount, the secret, then the key.',
     ],
     'a path longer than machines take' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['DB_PASSWORD' => 'bao://secret/'.str_repeat('p', 501).'#DB_PASSWORD'],
         'DB_PASSWORD points at a secret path longer than 507 characters, which machines can’t take. Use a shorter path.',
     ],
     'a reference only the build would get' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['APP_ENV' => 'production'],
         'SITE_KEY points at a secret in OpenBao, and only the running app gets those, not its build. Tick Runtime for it, or give the build a plain value.',
     ],
     'a secret OpenBao doesn’t have' => [
-        fn (Workspace $w) => secretsAccount($w),
+        fn (Workspace $w): Integration => secretsAccount($w),
         ['API_KEY' => 'bao://secret/missing#key'],
         'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com). It has no secret at secret/data/missing, which API_KEY points at.',
     ],
@@ -1308,12 +1309,12 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
         'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com). Its sign-in can’t read the secret for DB_PASSWORD. Give its policy read on secret/data/shop.',
     ],
     'an OpenBao address with a newline at the end' => [
-        fn (Workspace $w) => secretsAccount($w, ['url' => "https://bao.example.com:8200\n"]),
+        fn (Workspace $w): Integration => secretsAccount($w, ['url' => "https://bao.example.com:8200\n"]),
         ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD'],
         "Machines fetch secrets from OpenBao over https at its own address, and https://bao.example.com:8200\n isn’t one. Connect it at an address like https://bao.example.com:8200.",
     ],
     'an OpenBao machines can’t reach over https' => [
-        fn (Workspace $w) => secretsAccount($w, ['url' => 'https://bao.example.com:8200/bao']),
+        fn (Workspace $w): Integration => secretsAccount($w, ['url' => 'https://bao.example.com:8200/bao']),
         ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD'],
         'Machines fetch secrets from OpenBao over https at its own address, and https://bao.example.com:8200/bao isn’t one. Connect it at an address like https://bao.example.com:8200.',
     ],
@@ -1341,7 +1342,7 @@ test('each token says when it runs out, from OpenBao’s creation time and ttl, 
 
     secretsDeploy(secretsMachine($workspace), ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']);
 
-    expect(secretsSent()[0]['secrets']['wraps'])->toBe([array_filter(['token' => 's.wrap-1', 'expires_at' => $expires, 'env' => ['DB_PASSWORD' => 'DB_PASSWORD']], fn (mixed $value) => $value !== null)]);
+    expect(secretsSent()[0]['secrets']['wraps'])->toBe([array_filter(['token' => 's.wrap-1', 'expires_at' => $expires, 'env' => ['DB_PASSWORD' => 'DB_PASSWORD']], fn (mixed $value): bool => $value !== null)]);
 })->with([
     'nanoseconds, in UTC' => ['2026-12-06T09:00:00.123456789Z', SECRETS_EXPIRE],
     'another offset' => ['2026-12-06T10:00:00+01:00', SECRETS_EXPIRE],
@@ -1369,7 +1370,7 @@ test('a daemon says in its hello whether deploys can carry secrets, and one that
     // The same machine on an older daemon again: nothing in its hello, so the next deploy is refused.
     $hello([]);
     expect($machine->refresh()->deploy_secrets)->toBeFalse()
-        ->and(fn () => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))
+        ->and(fn (): DaemonJob => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))
         ->toThrow(RuntimeException::class, 'This machine’s daemon, or the gateway between it and ServerOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.')
         ->and(secretsSent())->toHaveCount(1);
 });
@@ -1391,7 +1392,7 @@ test('a daemon that says in its hello it checks where a token was made is sent e
     $hello([]);
     expect($machine->refresh()->deploy_secrets_path)->toBeFalse();
     secretsDeploy($machine, $env);
-    expect(array_map(fn (array $wrap) => array_key_exists('path', $wrap), secretsSent()[0]['secrets']['wraps']))->toBe([false, false]);
+    expect(array_map(fn (array $wrap): bool => array_key_exists('path', $wrap), secretsSent()[0]['secrets']['wraps']))->toBe([false, false]);
 
     // One that checks it: each token with the API path it was made by reading, the same as OpenBao's creation_path.
     $hello(['deploy_secrets_path' => true]);
@@ -1410,7 +1411,7 @@ test('a daemon that says in its hello it checks where a token was made is sent e
     $hello([]);
     expect($machine->refresh()->deploy_secrets_path)->toBeFalse();
     secretsDeploy($machine, $env);
-    expect(array_map(fn (array $wrap) => array_key_exists('path', $wrap), secretsSent()[3]['secrets']['wraps']))->toBe([false, false]);
+    expect(array_map(fn (array $wrap): bool => array_key_exists('path', $wrap), secretsSent()[3]['secrets']['wraps']))->toBe([false, false]);
 });
 
 test('a machine that isn’t sent secrets is told which side to update, once the first daemon release that says so is known', function (?string $since, string $version, string $message) {
@@ -1421,7 +1422,7 @@ test('a machine that isn’t sent secrets is told which side to update, once the
     $machine = secretsMachine($workspace, deploySecrets: false);
     $machine->forceFill(['daemon_version' => $version])->save();
 
-    expect(fn () => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, $message)
+    expect(fn (): DaemonJob => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, $message)
         ->and(DaemonJob::query()->sole()->error['message'])->toBe($message)
         ->and(secretsSent())->toBe([]);
 })->with([
@@ -1441,7 +1442,7 @@ test('unless told otherwise, the panel takes v0.1.1-pre.59 as the first daemon r
     $machine = secretsMachine($workspace, deploySecrets: false);
     $machine->forceFill(['daemon_version' => $version])->save();
 
-    expect(fn () => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, $message);
+    expect(fn (): DaemonJob => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, $message);
 })->with([
     'the release before' => ['v0.1.1-pre.58', 'This machine’s daemon can’t fetch secrets from OpenBao yet. Update it, then deploy again.'],
     'that release' => ['v0.1.1-pre.59', 'This machine’s daemon can fetch secrets from OpenBao, but the gateway between it and ServerOS is older and leaves that out. Update the gateway, then deploy again.'],
@@ -1450,7 +1451,7 @@ test('unless told otherwise, the panel takes v0.1.1-pre.59 as the first daemon r
 test('a token turned down with time left is in the activity log by app, machine and setting, never said to be used, and other events are left alone', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = secretsMachine($workspace);
-    $event = fn (string $kind) => ['v' => 1, 'kind' => 'event', 'payload' => [
+    $event = fn (string $kind): array => ['v' => 1, 'kind' => 'event', 'payload' => [
         'kind' => $kind, 'severity' => 'warning', 'summary' => 'A one-time OpenBao token for API_KEY, DB_PASSWORD was already used before this machine could unwrap it',
         'detail' => 'OpenBao at bao.example.com:8200 turned the token down before it ran out.', 'service' => 'shop',
         'data' => ['host' => 'bao.example.com:8200', 'settings' => 'API_KEY,DB_PASSWORD'],
@@ -1641,11 +1642,11 @@ test('a build is never given a reference, only the running app its value', funct
 
     // A build that held nothing else is sent an empty list, never none, as BuildSettings sends one.
     secretsDeploy(secretsMachine($workspace), ['SITE' => 'bao://secret/shop#site'], ['build' => ['method' => 'dockerfile', 'args' => ['SITE' => 'bao://secret/shop#site']]]);
-    expect(json_decode(collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn (HttpRequest $request) => str_ends_with($request->url(), '/commands'))->last()->body())->command->job->build->args)->toEqual((object) []);
+    expect(json_decode(collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/commands'))->last()->body())->command->job->build->args)->toEqual((object) []);
 });
 
 test('a namespace longer than machines take is refused when connecting', function () {
-    expect(fn () => (new OpenBaoProvider)->verify(['url' => 'https://bao.example.com:8200', 'secret' => FakeOpenBao::TOKEN, 'namespace' => str_repeat('a', 257)]))
+    expect(fn (): ConnectedAccount => (new OpenBaoProvider)->verify(['url' => 'https://bao.example.com:8200', 'secret' => FakeOpenBao::TOKEN, 'namespace' => str_repeat('a', 257)]))
         ->toThrow(fn (IntegrationFailed $e) => expect($e->field)->toBe('namespace'));
 });
 
@@ -1667,7 +1668,7 @@ test('an OpenBao that never answers holds a deploy for one short try, then it is
         };
     });
 
-    expect(fn () => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, 'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com).');
+    expect(fn (): DaemonJob => secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))->toThrow(RuntimeException::class, 'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com).');
 
     expect(collect($bao->calls)->where('path', $hangs)->count())->toBe(1)
         ->and(array_unique($timeouts))->toBe([OpenBaoClient::QUICK_TIMEOUT])
@@ -1707,7 +1708,7 @@ test('a deploy whose settings are all references still sends its settings as a m
 
     secretsDeploy(secretsMachine($workspace), ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']);
 
-    $body = collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn (HttpRequest $request) => str_ends_with($request->url(), '/commands'))->sole()->body();
+    $body = collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/commands'))->sole()->body();
     expect($body)->toContain('"env":{}');
 });
 
@@ -1746,7 +1747,7 @@ test('a proxy that drops the wrap header gets the deploy refused, and the plain 
     });
     Exceptions::fake();
 
-    expect(fn () => secretsDeploy(secretsMachine($workspace), ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))
+    expect(fn (): DaemonJob => secretsDeploy(secretsMachine($workspace), ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))
         ->toThrow(RuntimeException::class, 'OpenBao answered without a one-time token for the secret. Check nothing between ServerOS and OpenBao drops the X-Vault-Wrap-TTL header.');
 
     // OpenBao did answer with the value: the panel read it and threw it away.
@@ -1781,7 +1782,7 @@ test('a deploy reading many secrets from a slow OpenBao waits 20 seconds in all,
     });
     $this->freezeTime();
 
-    expect(fn () => secretsDeploy($machine, $env))->toThrow(RuntimeException::class, 'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com). OpenBao took longer than 20 seconds in all to answer for this deploy. Check it’s answering quickly, then deploy again.');
+    expect(fn (): DaemonJob => secretsDeploy($machine, $env))->toThrow(RuntimeException::class, 'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com). OpenBao took longer than 20 seconds in all to answer for this deploy. Check it’s answering quickly, then deploy again.');
 
     // Five calls of 4 seconds fill the 20: the last is given only what was left, and nothing is asked after it, not even to give the token back.
     expect($timeouts)->toBe([5, 5, 5, 5, 4.0])
@@ -1835,7 +1836,7 @@ test('a build argument that is a reference pasted in quotes is refused, not give
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
 
-    expect(fn () => secretsDeploy(secretsMachine($workspace), ['APP_ENV' => 'production'], ['build' => ['method' => 'dockerfile', 'args' => ['SITE_KEY' => "'bao://secret/shop#site'"]]]))
+    expect(fn (): DaemonJob => secretsDeploy(secretsMachine($workspace), ['APP_ENV' => 'production'], ['build' => ['method' => 'dockerfile', 'args' => ['SITE_KEY' => "'bao://secret/shop#site'"]]]))
         ->toThrow(RuntimeException::class, 'SITE_KEY has spaces or quotes around a secret reference. Take them out, so it reads like bao://secret/shop#DB_PASSWORD.');
     expect(secretsSent())->toBe([]);
 });
@@ -1890,7 +1891,7 @@ test('a lookup of OpenBao’s host that ends after the deadline refuses the depl
     secretsAccount($workspace);
     $this->freezeTime();
 
-    expect(fn () => secretsDeploy(secretsMachine($workspace), ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))
+    expect(fn (): DaemonJob => secretsDeploy(secretsMachine($workspace), ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']))
         ->toThrow(RuntimeException::class, 'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com). OpenBao took longer than 20 seconds in all to answer for this deploy. Check it’s answering quickly, then deploy again.');
 
     expect($resolver->lookups)->toBe(1)
@@ -1903,7 +1904,7 @@ test('no lookup of OpenBao’s host is started once the deadline has passed', fu
     $bao = secretsBao();
     $resolver = countingResolver();
 
-    expect(fn () => (new OpenBaoClient('https://bao.example.com:8200', FakeOpenBao::TOKEN))->quick(within: 0)->wrapped('secret/data/shop', SecretReferences::WRAP_TTL))
+    expect(fn (): array => (new OpenBaoClient('https://bao.example.com:8200', FakeOpenBao::TOKEN))->quick(within: 0)->wrapped('secret/data/shop', SecretReferences::WRAP_TTL))
         ->toThrow(IntegrationFailed::class, 'OpenBao took longer than 20 seconds in all to answer for this deploy.');
 
     expect($resolver->lookups)->toBe(0)
@@ -1942,9 +1943,9 @@ test('the app’s page says which secret changed', function () {
 
     // Its newest version deleted or destroyed, or the secret gone: each said on the page too, by the one row for all three.
     foreach ([
-        'deleted' => [fn () => $bao->deleted['secret/metadata/shop'] = '2026-12-07T09:00:00Z', fn () => $bao->deleted = []],
-        'destroyed' => [fn () => $bao->destroyed = ['secret/metadata/shop'], fn () => $bao->destroyed = []],
-        'missing' => [fn () => $bao->versions = [], fn () => $bao->versions = ['secret/metadata/shop' => 4]],
+        'deleted' => [fn (): string => $bao->deleted['secret/metadata/shop'] = '2026-12-07T09:00:00Z', fn (): array => $bao->deleted = []],
+        'destroyed' => [fn (): array => $bao->destroyed = ['secret/metadata/shop'], fn (): array => $bao->destroyed = []],
+        'missing' => [fn (): array => $bao->versions = [], fn (): array => $bao->versions = ['secret/metadata/shop' => 4]],
     ] as $reason => [$break, $mend]) {
         $break();
         $this->artisan('secrets:check')->assertSuccessful();
@@ -1994,7 +1995,7 @@ test('the app’s page doesn’t look up the live release when the workspace has
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
 
-        return count(array_filter($queries, fn (array $q) => str_contains($q['query'], 'limit 20') && $q['bindings'] === [$machine->id, 'shop', 'deploy', 'rollback', 'succeeded']));
+        return count(array_filter($queries, fn (array $q): bool => str_contains($q['query'], 'limit 20') && $q['bindings'] === [$machine->id, 'shop', 'deploy', 'rollback', 'succeeded']));
     };
 
     $without = $lookups();

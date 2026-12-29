@@ -67,7 +67,7 @@ final class MachinePolicies
     public static function ruled(int $workspaceId): Collection
     {
         return MachinePolicy::query()->where('workspace_id', $workspaceId)->whereNotNull('applies_to')->orderBy('position')->orderBy('id')->get()
-            ->filter(fn (MachinePolicy $policy) => ($policy->applies_to ?? []) !== [])->values();
+            ->filter(fn (MachinePolicy $policy): bool => ($policy->applies_to ?? []) !== [])->values();
     }
 
     /**
@@ -115,7 +115,7 @@ final class MachinePolicies
     public static function following(MachinePolicy $policy): Builder
     {
         $workspace = $policy->workspace;
-        $ids = array_keys(array_filter(self::effective($workspace, null), fn (int $id) => $id === $policy->id));
+        $ids = array_keys(array_filter(self::effective($workspace, null), fn (int $id): bool => $id === $policy->id));
 
         return Machine::query()->where('workspace_id', $policy->workspace_id)->whereIn('id', $ids);
     }
@@ -143,7 +143,7 @@ final class MachinePolicies
      */
     public static function whileChanging(Workspace $workspace, iterable $machineIds, callable $change): mixed
     {
-        $ids = array_values(collect($machineIds)->map(fn ($id) => (int) $id)->unique()->all());
+        $ids = array_values(collect($machineIds)->map(fn ($id): int => (int) $id)->unique()->all());
         // A change made inside another (tags saved with a machine's details)
         // leaves the sending to the outer one, so a machine gets its policy once.
         $outer = self::$changed === null;
@@ -180,7 +180,7 @@ final class MachinePolicies
 
         return $workspace->machines()->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))
             ->with(['policy', 'tags'])->get()
-            ->mapWithKeys(fn (Machine $machine) => [$machine->id => self::resolve($machine, $ruled, $default)['policy']->id])
+            ->mapWithKeys(fn (Machine $machine): array => [$machine->id => self::resolve($machine, $ruled, $default)['policy']->id])
             ->all();
     }
 
@@ -190,7 +190,7 @@ final class MachinePolicies
         $policy = self::for($machine);
         $wanted = $policy->toDaemon();
         if ($reported !== null) {
-            $wanted = array_filter($wanted, fn ($value, $key) => array_key_exists($key, $reported) && $reported[$key] !== $value, ARRAY_FILTER_USE_BOTH);
+            $wanted = array_filter($wanted, fn ($value, $key): bool => array_key_exists($key, $reported) && $reported[$key] !== $value, ARRAY_FILTER_USE_BOTH);
         }
 
         $machine->forceFill(['log_ip_masking' => $policy->log_ip_masking]);

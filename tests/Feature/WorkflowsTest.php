@@ -92,7 +92,7 @@ test('templates make a workflow that is off until its steps are filled in', func
         ->assertInertia(fn (Assert $page) => $page
             ->component('workspace/WorkflowEditor')
             ->where('workflow.name', 'Deploy when CI passes')
-            ->where('problems', fn ($p) => count($p) >= 1)
+            ->where('problems', fn ($p): bool => count($p) >= 1)
             ->has('options.machines.0.services', 1));
 
     $this->actingAs($workspace->owner)->put(flowUrl($workspace, "/{$workflow->id}"), [
@@ -124,7 +124,7 @@ test('a run restarts a service, waits for the server, and follows the outcome', 
     expect($run->state)->toBe('succeeded')
         ->and($run->steps['ok']['state'])->toBe('succeeded')
         ->and($run->steps)->not->toHaveKey('bad');
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Restarted Test flow');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'Restarted Test flow');
 
     expect(Activity::query()->pluck('action')->all())->toContain('workflow.run', 'service.restart');
 });
@@ -155,7 +155,7 @@ test('a failure goes down the failed path, or fails the run when there is none',
     Notification::assertSentTimes(MonitorAlert::class, 1);
 
     app(WorkflowEngine::class)->start($unhandled, 'schedule', 'On schedule', limited: false);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Test flow failed');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'Test flow failed');
 });
 
 test('waits are picked up by the tick, and branches choose a side', function () {
@@ -193,7 +193,7 @@ test('the webhook starts an enabled workflow with its JSON as data', function ()
     $workflow->save();
 
     $this->postJson('/api/hooks/workflows/'.$token, ['ref' => 'refs/heads/main'])->assertStatus(202);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Pushed refs/heads/main');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'Pushed refs/heads/main');
 
     $this->postJson('/api/hooks/workflows/wh_'.str_repeat('x', 40))->assertNotFound();
     $workflow->update(['enabled' => false]);
@@ -302,7 +302,7 @@ test('an HTTP step’s URL and body are stored encrypted and hidden from people 
     app(WorkflowEngine::class)->start($workflow->fresh(), 'manual', 'Run by hand', [], $workspace->owner);
     $run = WorkflowRun::query()->sole();
     expect((string) DB::table('workflow_runs')->where('id', $run->id)->value('graph'))->not->toContain('SECRET');
-    Http::assertSent(fn ($r) => $r->url() === 'https://hooks.slack.com/services/T1/B2/SECRET' && $r->body() === '{"routing_key":"RK123"}');
+    Http::assertSent(fn ($r): bool => $r->url() === 'https://hooks.slack.com/services/T1/B2/SECRET' && $r->body() === '{"routing_key":"RK123"}');
 
     $this->actingAs($viewer)->get(flowUrl($workspace, "/{$workflow->id}?run={$run->id}"))
         ->assertOk()

@@ -116,7 +116,7 @@ final class RunBackup extends Tool
         }
 
         if ($done === []) {
-            throw new ToolError('No machine could be backed up. '.collect($skipped)->map(fn (array $s) => "{$s['name']}: {$s['reason']}")->implode(' '));
+            throw new ToolError('No machine could be backed up. '.collect($skipped)->map(fn (array $s): string => "{$s['name']}: {$s['reason']}")->implode(' '));
         }
 
         $backups = $this->settle(
@@ -143,7 +143,7 @@ final class RunBackup extends Tool
         $jobs = DaemonJob::query()->whereIn('id', $ids)->orderBy('created_at')->get();
 
         $deadline = microtime(true) + max(0, min(McpContext::MAX_WAIT_SECONDS, $wait));
-        while ($jobs->contains(fn (DaemonJob $job) => ! in_array($job->state, McpContext::FINISHED, true)) && microtime(true) < $deadline) {
+        while ($jobs->contains(fn (DaemonJob $job): bool => ! in_array($job->state, McpContext::FINISHED, true)) && microtime(true) < $deadline) {
             usleep(500_000);
             $jobs = DaemonJob::query()->whereIn('id', $ids)->orderBy('created_at')->get();
         }
@@ -151,9 +151,9 @@ final class RunBackup extends Tool
         $backups = Backup::query()->whereKey($backups->modelKeys())->with(['machine:id,name', 'destination:id,name'])->orderBy('id')->get();
 
         return [
-            'backups' => array_values($backups->map(fn (Backup $b) => BackupView::backup($b))->all()),
-            'jobs' => array_values($jobs->map(fn (DaemonJob $job) => Present::job($job, 10))->all()),
-            'finished' => $backups->every(fn (Backup $b) => ! in_array($b->state, ['queued', 'running'], true)),
+            'backups' => array_values($backups->map(fn (Backup $b): array => BackupView::backup($b))->all()),
+            'jobs' => array_values($jobs->map(fn (DaemonJob $job): array => Present::job($job, 10))->all()),
+            'finished' => $backups->every(fn (Backup $b): bool => ! in_array($b->state, ['queued', 'running'], true)),
         ];
     }
 }

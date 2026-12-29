@@ -3,7 +3,7 @@
 require_once __DIR__.'/../../scripts/lang.php';
 
 test('the translation files are in order, so pull requests that add strings rarely conflict', function () {
-    $unsorted = array_map(fn (string $file) => 'lang/'.basename($file), lang_unsorted(dirname(__DIR__, 2)));
+    $unsorted = array_map(fn (string $file): string => 'lang/'.basename($file), lang_unsorted(dirname(__DIR__, 2)));
 
     expect($unsorted)->toBe([], 'Out of order: '.implode(', ', $unsorted).'. Run: composer lang:sort');
 });

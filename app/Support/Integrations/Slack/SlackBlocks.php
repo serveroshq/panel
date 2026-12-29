@@ -39,7 +39,7 @@ final class SlackBlocks
             'url' => $alert->url,
             'open' => $alert->actionLabel,
             'bad' => $alert->bad,
-            'actions' => array_map(fn (ChatAction $action) => ['action' => $action->value, 'label' => $alert->label($action)], $alert->actions()),
+            'actions' => array_map(fn (ChatAction $action): array => ['action' => $action->value, 'label' => $alert->label($action)], $alert->actions()),
         ];
     }
 
@@ -70,7 +70,7 @@ final class SlackBlocks
             'trigger' => $job->trigger,
         ];
         if ($job->state === 'succeeded' && $commit !== '') {
-            $before = collect(AppVersions::for($job->machine, $job->service))->first(fn (array $v) => $v['commit'] !== $commit);
+            $before = collect(AppVersions::for($job->machine, $job->service))->first(fn (array $v): bool => $v['commit'] !== $commit);
             if ($before !== null) {
                 $payload['previous'] = [
                     'commit' => $before['commit'],
@@ -104,7 +104,7 @@ final class SlackBlocks
         $lines = array_map('strval', (array) ($p['lines'] ?? []));
         $text = $mark.' *'.self::escape($subject).($resolved !== null ? ' (fixed)' : '').'*';
         if ($lines !== []) {
-            $text .= "\n".implode("\n", array_map(fn (string $line) => self::escape($line), $lines));
+            $text .= "\n".implode("\n", array_map(fn (string $line): string => self::escape($line), $lines));
         }
         $blocks = [self::section($text)];
 
@@ -179,7 +179,7 @@ final class SlackBlocks
                 'confirm' => ['type' => 'plain_text', 'text' => mb_strimwidth($confirm['confirm'], 0, 30, '…')],
                 'deny' => ['type' => 'plain_text', 'text' => 'Cancel'],
             ],
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 
     /** @return array<string, mixed> a button that opens a page; Slack still sends its press, which is only acknowledged */

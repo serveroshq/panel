@@ -32,7 +32,7 @@ final class Schema
             'description' => $description,
             'enum' => $enum,
             'maxLength' => $maxLength,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 
     /** @return array<string, mixed> */
@@ -43,7 +43,7 @@ final class Schema
             'description' => $description,
             'minimum' => $minimum,
             'maximum' => $maximum,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 
     /** @return array<string, mixed> */
@@ -58,7 +58,7 @@ final class Schema
      */
     public static function array(array $items, string $description, ?int $maxItems = null): array
     {
-        return array_filter(['type' => 'array', 'items' => $items, 'description' => $description, 'maxItems' => $maxItems], fn ($v) => $v !== null);
+        return array_filter(['type' => 'array', 'items' => $items, 'description' => $description, 'maxItems' => $maxItems], fn ($v): bool => $v !== null);
     }
 
     /** @return array<string, mixed> */

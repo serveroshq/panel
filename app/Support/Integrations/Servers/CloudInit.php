@@ -13,7 +13,7 @@ final class CloudInit
     {
         // The script holds the machine's join token, so it deletes itself however the install ends,
         // not only when every step worked.
-        $script = implode("\n", array_map(fn (string $line) => '      '.$line, [
+        $script = implode("\n", array_map(fn (string $line): string => '      '.$line, [
             '#!/bin/bash',
             "trap 'rm -f /root/serveros-install.sh' EXIT",
             'set -e',
@@ -71,11 +71,11 @@ final class CloudInit
      */
     public static function withKeys(string $userData, array $publicKeys): string
     {
-        $keys = array_values(array_filter(array_map(fn (string $key) => trim((string) preg_replace('/\s+/', ' ', $key)), $publicKeys), fn (string $key) => preg_match('/^[a-z0-9@.-]+ [A-Za-z0-9+\/=]+( .*)?$/', $key) === 1));
+        $keys = array_values(array_filter(array_map(fn (string $key): string => trim((string) preg_replace('/\s+/', ' ', $key)), $publicKeys), fn (string $key): bool => preg_match('/^[a-z0-9@.-]+ [A-Za-z0-9+\/=]+( .*)?$/', $key) === 1));
         if ($keys === [] || ! str_starts_with($userData, "#cloud-config\n")) {
             return $userData;
         }
-        $lines = array_map(fn (string $key) => '  - '.json_encode($key, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $keys);
+        $lines = array_map(fn (string $key): string => '  - '.json_encode($key, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $keys);
 
         return "#cloud-config\nssh_authorized_keys:\n".implode("\n", $lines)."\n".substr($userData, strlen("#cloud-config\n"));
     }

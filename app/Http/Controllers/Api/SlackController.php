@@ -32,7 +32,7 @@ class SlackController extends Controller
     public function commands(Request $request): Response|JsonResponse
     {
         $this->verify($request);
-        $fields = array_map(fn ($v) => is_scalar($v) ? (string) $v : '', $request->only(['team_id', 'channel_id', 'user_id', 'user_name', 'command', 'text', 'response_url']));
+        $fields = array_map(fn ($v): string => is_scalar($v) ? (string) $v : '', $request->only(['team_id', 'channel_id', 'user_id', 'user_name', 'command', 'text', 'response_url']));
         if (in_array(mb_strtolower(trim($fields['text'] ?? '')), ['', 'help'], true)) {
             return response()->json(SlackRequests::help());
         }

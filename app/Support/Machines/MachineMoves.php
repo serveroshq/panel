@@ -122,7 +122,7 @@ final class MachineMoves
         $moves = MachineMove::query()->whereIn('state', MachineMove::ACTIVE)
             ->where(fn ($q) => $q->whereIn('from_machine_id', [$from->id, $to->id])->orWhereIn('to_machine_id', [$from->id, $to->id]))
             ->with(['from:id,name', 'to:id,name'])->orderBy('id')->get();
-        if ($moves->contains(fn (MachineMove $m) => $m->from_machine_id === $from->id)) {
+        if ($moves->contains(fn (MachineMove $m): bool => $m->from_machine_id === $from->id)) {
             return self::say('A move from :from is already under way.', ['from' => $from->name]);
         }
         $move = $moves->first();
@@ -314,7 +314,7 @@ final class MachineMoves
                 if (Firewall::report($to) !== null) {
                     // A port already open there is left as it is, now and when the move is undone.
                     $open = MachineFile::openedPorts($to);
-                    $move->forceFill(['firewall' => array_map(fn (string $rule) => [
+                    $move->forceFill(['firewall' => array_map(fn (string $rule): array => [
                         'rule' => $rule, 'state' => in_array($rule, $open, true) || self::allowedOn($to, $rule) ? 'opened' : 'waiting', 'job' => null, 'error' => null,
                     ], MachineFile::openedPorts($from))])->save();
                 }
@@ -374,7 +374,7 @@ final class MachineMoves
             // again after its writers stopped; new ones are refused from here.
             $deploying = DaemonJob::query()->where('machine_id', $locked->from_machine_id)->where('kind', 'deploy')
                 ->whereIn('service', $locked->apps->pluck('name'))->whereIn('state', ['queued', 'running'])->get()
-                ->first(fn (DaemonJob $job) => ! $job->isStale());
+                ->first(fn (DaemonJob $job): bool => ! $job->isStale());
             if ($deploying !== null) {
                 throw new RuntimeException(self::say(':app is being deployed on :from. Switch over once that has finished.', ['app' => (string) $deploying->service, 'from' => $locked->from->name]));
             }
@@ -476,7 +476,7 @@ final class MachineMoves
             $locked->forceFill([
                 'state' => 'rolling_back',
                 'error' => null,
-                'stopped' => array_map(fn (array $s) => ['key' => $s['key'], 'job' => $s['job'], 'start' => null, 'error' => null], $locked->stopped ?? []),
+                'stopped' => array_map(fn (array $s): array => ['key' => $s['key'], 'job' => $s['job'], 'start' => null, 'error' => null], $locked->stopped ?? []),
                 // The destination's copies stop again at the end of the rollback.
                 'destination_stopped' => null,
                 'firewall' => self::unopened($locked->firewall),
@@ -582,7 +582,7 @@ final class MachineMoves
                 if ($deployed) {
                     $app->forceFill(['state' => $locked->round === 1 ? 'deployed' : 'ready', 'error' => null])->save();
                 } else {
-                    $this->deploy($locked, $app, $user, $locked->round === 2 && $app->copies->every(fn (MachineMoveCopy $c) => $c->state === 'copied'));
+                    $this->deploy($locked, $app, $user, $locked->round === 2 && $app->copies->every(fn (MachineMoveCopy $c): bool => $c->state === 'copied'));
                 }
             }
             Activity::record($locked->workspace_id, 'machine.move_retry', $locked->from->name, $locked->from, $user, ['to' => $locked->to->name]);
@@ -755,7 +755,7 @@ final class MachineMoves
             'to' => ['id' => $move->to->id, 'name' => $move->to->name, 'address' => $move->to->ip_address],
             'domains' => array_values(array_unique($domains)),
             'stopped' => count($move->stopped ?? []),
-            'firewall' => array_map(fn (array $e) => ['rule' => $e['rule'], 'state' => $e['state'], 'error' => $e['error']], $move->firewall ?? []),
+            'firewall' => array_map(fn (array $e): array => ['rule' => $e['rule'], 'state' => $e['state'], 'error' => $e['error']], $move->firewall ?? []),
             'tunnel' => $move->tunnel['state'] ?? null,
             // The switch-over moves the source's tunnel, with a token pasted for it.
             'asksTunnelToken' => $whole === null && $move->state === 'ready' && CloudflareTunnel::active($move->from),
@@ -764,11 +764,11 @@ final class MachineMoves
             'startedAt' => $move->created_at?->toIso8601String(),
             'switchedAt' => $move->switched_at?->toIso8601String(),
             'finishedAt' => $move->finished_at?->toIso8601String(),
-            'apps' => $move->apps->map(fn (MachineMoveApp $app) => [
+            'apps' => $move->apps->map(fn (MachineMoveApp $app): array => [
                 'name' => $app->name,
                 'state' => $app->state,
                 'error' => $app->error,
-                'copies' => $app->copies->map(fn (MachineMoveCopy $copy) => [
+                'copies' => $app->copies->map(fn (MachineMoveCopy $copy): array => [
                     'container' => $copy->container,
                     'method' => $copy->method,
                     'state' => $copy->state,
@@ -972,7 +972,7 @@ final class MachineMoves
         foreach ($app->copies as $copy) {
             $this->advanceCopy($move, $copy, $user);
         }
-        if ($app->copies->every(fn (MachineMoveCopy $c) => $c->state === 'copied')) {
+        if ($app->copies->every(fn (MachineMoveCopy $c): bool => $c->state === 'copied')) {
             if ($move->round === 1) {
                 $app->forceFill(['state' => 'ready'])->save();
             } elseif (self::databasesBack($move)) {
@@ -985,7 +985,7 @@ final class MachineMoves
     /** Whether the final copy has restored every database the move copies. */
     private static function databasesBack(MachineMove $move): bool
     {
-        return $move->apps->flatMap->copies->every(fn (MachineMoveCopy $c) => ! in_array($c->method, MachineMoveCopy::DUMPS, true) || $c->state === 'copied');
+        return $move->apps->flatMap->copies->every(fn (MachineMoveCopy $c): bool => ! in_array($c->method, MachineMoveCopy::DUMPS, true) || $c->state === 'copied');
     }
 
     private function advanceCopy(MachineMove $move, MachineMoveCopy $copy, User $user): void
@@ -1042,8 +1042,8 @@ final class MachineMoves
     private function settle(MachineMove $move, User $user): void
     {
         $move->load('apps.copies');
-        $failed = $move->apps->first(fn (MachineMoveApp $a) => $a->state === 'failed')
-            ?? $move->apps->flatMap->copies->first(fn (MachineMoveCopy $c) => $c->state === 'failed');
+        $failed = $move->apps->first(fn (MachineMoveApp $a): bool => $a->state === 'failed')
+            ?? $move->apps->flatMap->copies->first(fn (MachineMoveCopy $c): bool => $c->state === 'failed');
         if ($failed !== null) {
             $name = $failed instanceof MachineMoveApp ? $failed->name : $failed->container;
             $move->forceFill(['state' => 'failed', 'error' => self::say(':name: :error', ['name' => $name, 'error' => (string) $failed->error])])->save();
@@ -1051,12 +1051,12 @@ final class MachineMoves
             return;
         }
 
-        $opening = collect($move->firewall ?? [])->contains(fn (array $e) => in_array($e['state'], ['waiting', 'opening'], true));
-        if ($move->round === 1 && ! $opening && $move->apps->every(fn (MachineMoveApp $a) => $a->state === 'ready')) {
+        $opening = collect($move->firewall ?? [])->contains(fn (array $e): bool => in_array($e['state'], ['waiting', 'opening'], true));
+        if ($move->round === 1 && ! $opening && $move->apps->every(fn (MachineMoveApp $a): bool => $a->state === 'ready')) {
             // Ready once the destination says every app's containers are running.
             foreach ($move->apps as $app) {
                 $running = self::containers($move->to, $app->name);
-                if ($running === [] || collect($running)->contains(fn (array $s) => ($s['status'] ?? null) !== 'running')) {
+                if ($running === [] || collect($running)->contains(fn (array $s): bool => ($s['status'] ?? null) !== 'running')) {
                     $this->queue->rescan($move->to, $user);
 
                     return;
@@ -1065,7 +1065,7 @@ final class MachineMoves
             $move->forceFill(['state' => 'ready'])->save();
         }
 
-        if ($move->round === 2 && $move->apps->every(fn (MachineMoveApp $a) => $a->state === 'switched')) {
+        if ($move->round === 2 && $move->apps->every(fn (MachineMoveApp $a): bool => $a->state === 'switched')) {
             if (! $this->advanceTunnel($move, $user)) {
                 return;
             }
@@ -1132,7 +1132,7 @@ final class MachineMoves
             }
         }
         // Then the copies on the destination stop, and the ports the move opened there close.
-        $settled = ! $move->apps->contains(fn (MachineMoveApp $a) => in_array($a->state, ['deploying_domains', 'removing_domains'], true));
+        $settled = ! $move->apps->contains(fn (MachineMoveApp $a): bool => in_array($a->state, ['deploying_domains', 'removing_domains'], true));
         if (! $settled || ! $this->stopCopies($move, $user, $problems)) {
             $done = false;
         }
@@ -1143,7 +1143,7 @@ final class MachineMoves
         if ($offline !== null && ! $done) {
             $problems[] = self::say(':from is offline. Its apps are started once it’s back.', ['from' => $move->from->name]);
         }
-        $failed = array_values(array_filter(array_map(fn (array $s) => ($s['error'] ?? null) === null ? null : $s['key'].': '.$s['error'], $stopped)));
+        $failed = array_values(array_filter(array_map(fn (array $s): ?string => ($s['error'] ?? null) === null ? null : $s['key'].': '.$s['error'], $stopped)));
         if ($failed !== []) {
             $problems[] = self::say('These didn’t start on :from, so start them from their pages: :list', ['from' => $move->from->name, 'list' => implode('; ', $failed)]);
         }
@@ -1318,15 +1318,15 @@ final class MachineMoves
                 $removals = $app->removals;
                 if ($removals !== null) {
                     $sent = DaemonJob::query()->whereKey($removals['jobs'])->get();
-                    if ($sent->contains(fn (DaemonJob $j) => $j->isActive() && ! $j->isStale())) {
+                    if ($sent->contains(fn (DaemonJob $j): bool => $j->isActive() && ! $j->isStale())) {
                         continue;
                     }
-                    if ($removals['complete'] && $sent->count() === count($removals['jobs']) && $sent->every(fn (DaemonJob $j) => $j->state === 'succeeded')) {
+                    if ($removals['complete'] && $sent->count() === count($removals['jobs']) && $sent->every(fn (DaemonJob $j): bool => $j->state === 'succeeded')) {
                         $app->forceFill(['state' => 'removed', 'removals' => null, 'error' => null])->save();
 
                         continue;
                     }
-                    $why = (string) ($sent->first(fn (DaemonJob $j) => $j->state !== 'succeeded')?->error['message'] ?? $app->error ?? self::say('The job didn’t finish.'));
+                    $why = (string) ($sent->first(fn (DaemonJob $j): bool => $j->state !== 'succeeded')?->error['message'] ?? $app->error ?? self::say('The job didn’t finish.'));
                     if ($removals['tries'] >= self::TRIES) {
                         $app->forceFill(['state' => 'failed', 'error' => self::say(':app couldn’t be removed from :to: :error Remove it from :to’s page.', ['app' => $app->name, 'to' => $to->name, 'error' => $why])])->save();
 
@@ -1348,13 +1348,13 @@ final class MachineMoves
                     continue;
                 }
 
-                $containers = array_values(array_filter(Placement::containers($to, $app->name), fn (array $s) => is_string($s['key'] ?? null) && ($s['details']['managed'] ?? null) === 'true'));
+                $containers = array_values(array_filter(Placement::containers($to, $app->name), fn (array $s): bool => is_string($s['key'] ?? null) && ($s['details']['managed'] ?? null) === 'true'));
                 if ($containers === []) {
                     $app->forceFill(['state' => 'removed', 'removals' => null, 'error' => null])->save();
 
                     continue;
                 }
-                usort($containers, fn (array $a, array $b) => AppReleases::retired($to, $b) <=> AppReleases::retired($to, $a));
+                usort($containers, fn (array $a, array $b): int => AppReleases::retired($to, $b) <=> AppReleases::retired($to, $a));
                 $ids = [];
                 $complete = true;
                 try {
@@ -1504,7 +1504,7 @@ final class MachineMoves
      */
     private static function unopened(?array $entries): ?array
     {
-        return $entries === null ? null : array_values(array_filter($entries, fn (array $e) => $e['state'] !== 'waiting'));
+        return $entries === null ? null : array_values(array_filter($entries, fn (array $e): bool => $e['state'] !== 'waiting'));
     }
 
     /** Whether the machine's firewall already lets the port in, by a rule of any kind. */
@@ -1812,7 +1812,7 @@ final class MachineMoves
     /** @return list<array<string, mixed>> the app's live containers */
     private static function containers(Machine $machine, string $app): array
     {
-        return array_values(array_filter(Placement::containers($machine, $app), fn (array $s) => is_string($s['key'] ?? null) && ! AppReleases::retired($machine, $s)));
+        return array_values(array_filter(Placement::containers($machine, $app), fn (array $s): bool => is_string($s['key'] ?? null) && ! AppReleases::retired($machine, $s)));
     }
 
     /** @return list<array{service: string, container: string, method: string}> */

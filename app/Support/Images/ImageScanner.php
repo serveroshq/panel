@@ -164,7 +164,7 @@ class ImageScanner
         $new = 0;
         DB::transaction(function () use ($machineId, $imageId, $image, $findings, $now, &$new) {
             $existing = ImageVulnerability::query()->where('machine_id', $machineId)->where('image_id', $imageId)->get()
-                ->keyBy(fn (ImageVulnerability $f) => $f->vulnerability_id.'|'.$f->source);
+                ->keyBy(fn (ImageVulnerability $f): string => $f->vulnerability_id.'|'.$f->source);
             $keep = [];
             foreach ($findings as $key => $finding) {
                 $values = ['image' => mb_substr($image, 0, 512), 'installed' => mb_substr($finding['installed'], 0, 128), 'fixed_in' => mb_substr($finding['fixed_in'], 0, 128), 'resolved_at' => null];
@@ -206,8 +206,8 @@ class ImageScanner
             ->whereNull('resolved_at')
             ->with('vulnerability')
             ->get()
-            ->sortBy([fn ($a, $b) => $a->vulnerability->rank() <=> $b->vulnerability->rank(), fn ($a, $b) => strcmp($a->vulnerability->cve, $b->vulnerability->cve)])
-            ->map(fn (ImageVulnerability $f) => [
+            ->sortBy([fn ($a, $b): int => $a->vulnerability->rank() <=> $b->vulnerability->rank(), fn ($a, $b): int => strcmp($a->vulnerability->cve, $b->vulnerability->cve)])
+            ->map(fn (ImageVulnerability $f): array => [
                 'cve' => $f->vulnerability->cve,
                 'title' => $f->vulnerability->title,
                 'severity' => $f->vulnerability->severity,

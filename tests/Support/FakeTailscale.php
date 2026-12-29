@@ -48,7 +48,7 @@ final class FakeTailscale
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['api.tailscale.com/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['api.tailscale.com/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -85,7 +85,7 @@ final class FakeTailscale
     /** What the machine does with the key it was given: it turns up as a new device. */
     public function joinWith(string $key, string $hostname, string $address = '100.101.102.103'): string
     {
-        $found = collect($this->keys)->first(fn (array $k) => $k['key'] === $key && ! $k['deleted']);
+        $found = collect($this->keys)->first(fn (array $k): bool => $k['key'] === $key && ! $k['deleted']);
         if ($found === null) {
             throw new \RuntimeException('No such key, or it was revoked.');
         }
@@ -111,15 +111,15 @@ final class FakeTailscale
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $method === null || $call['method'] === $method),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $method === null || $call['method'] === $method),
         ));
     }
 
     /** @return list<string> */
     public function writes(): array
     {
-        return array_values(array_filter($this->called(), fn (string $call) => ! str_starts_with($call, 'GET ')));
+        return array_values(array_filter($this->called(), fn (string $call): bool => ! str_starts_with($call, 'GET ')));
     }
 
     /** @return array<string, mixed>|null */
@@ -228,7 +228,7 @@ final class FakeTailscale
 
     private function deleteDevice(string $id): PromiseInterface
     {
-        $found = collect($this->devices)->first(fn (array $d) => $d['nodeId'] === $id || $d['id'] === $id);
+        $found = collect($this->devices)->first(fn (array $d): bool => $d['nodeId'] === $id || $d['id'] === $id);
         if ($found === null) {
             return Http::response(['message' => 'not found'], 404);
         }

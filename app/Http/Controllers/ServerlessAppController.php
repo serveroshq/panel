@@ -52,7 +52,7 @@ class ServerlessAppController extends Controller
 
         return Inertia::render('workspace/Serverless', [
             'workspace' => $workspace->toPageProps(),
-            'apps' => $apps->map(fn (ServerlessApp $app) => ServerlessProps::row($app, $last->get($app->id)))->values(),
+            'apps' => $apps->map(fn (ServerlessApp $app): array => ServerlessProps::row($app, $last->get($app->id)))->values(),
             'canManage' => Gate::allows('manageMachines', $workspace),
             ...ServerlessProps::choices($workspace),
         ]);
@@ -70,10 +70,10 @@ class ServerlessAppController extends Controller
             'workspace' => $workspace->toPageProps(),
             'app' => ServerlessProps::app($app, $canManage),
             'deployments' => $app->deployments()->with('user:id,name')->latest('id')->limit(30)->get()
-                ->map(fn (ServerlessDeployment $d) => ServerlessProps::deployment($d, $app))->values(),
-            'domains' => $app->domains()->orderBy('id')->get()->map(fn (ServerlessDomain $d) => ServerlessProps::domain($d))->values(),
+                ->map(fn (ServerlessDeployment $d): array => ServerlessProps::deployment($d, $app))->values(),
+            'domains' => $app->domains()->orderBy('id')->get()->map(fn (ServerlessDomain $d): array => ServerlessProps::domain($d))->values(),
             // Asked for by the Domains tab: listing the zones calls Cloudflare.
-            'zones' => Inertia::optional(fn () => $canManage ? ServerlessProps::zones($app) : null),
+            'zones' => Inertia::optional(fn (): ?array => $canManage ? ServerlessProps::zones($app) : null),
             'canManage' => $canManage,
             ...ServerlessProps::choices($workspace),
         ]);
@@ -361,7 +361,7 @@ class ServerlessAppController extends Controller
      */
     private function attributes(array $data): array
     {
-        $blank = fn (?string $value) => $value === null || trim($value) === '' ? null : trim($value);
+        $blank = fn (?string $value): ?string => $value === null || trim($value) === '' ? null : trim($value);
         $env = [];
         foreach ((array) ($data['env'] ?? []) as $row) {
             $env[] = ['key' => (string) $row['key'], 'value' => (string) ($row['value'] ?? '')];

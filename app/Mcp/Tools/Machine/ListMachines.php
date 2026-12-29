@@ -38,7 +38,7 @@ final class ListMachines extends Tool
     public function inputSchema(): array
     {
         return Schema::object([
-            'environment' => Schema::string('Only machines in this environment.', array_map(fn (MachineEnvironment $e) => $e->value, MachineEnvironment::cases())),
+            'environment' => Schema::string('Only machines in this environment.', array_map(fn (MachineEnvironment $e): string => $e->value, MachineEnvironment::cases())),
             'status' => Schema::string('Only machines with this status; "maintenance" for those in a maintenance window now.', self::STATUSES),
             'tags' => Schema::array(Schema::string('A tag: its id or name, or "none".', maxLength: 100), 'Only machines with these tags.', 30),
             'match' => Schema::string('With tags: any (the default) or all of them.', ['any', 'all']),
@@ -76,7 +76,7 @@ final class ListMachines extends Tool
         if (filled($data['environment'] ?? null)) {
             $query->where('environment', $data['environment']);
         }
-        $tags = array_values(array_filter(array_map(fn ($tag) => trim((string) $tag), [...($data['tags'] ?? []), ...(filled($data['group'] ?? null) ? [$data['group']] : [])]), fn (string $tag) => $tag !== ''));
+        $tags = array_values(array_filter(array_map(fn ($tag): string => trim((string) $tag), [...($data['tags'] ?? []), ...(filled($data['group'] ?? null) ? [$data['group']] : [])]), fn (string $tag): bool => $tag !== ''));
         if (in_array('none', array_map('mb_strtolower', $tags), true)) {
             $query->whereDoesntHave('tags');
         } elseif ($tags !== []) {
@@ -94,14 +94,14 @@ final class ListMachines extends Tool
         $provider = mb_strtolower(trim((string) ($data['provider'] ?? '')));
         $search = mb_strtolower(trim((string) ($data['query'] ?? '')));
         $machines = $query->get()
-            ->filter(fn (Machine $m) => match ($status) {
+            ->filter(fn (Machine $m): bool => match ($status) {
                 null => true,
                 'maintenance' => $m->inMaintenance(),
                 default => Present::connection($m) === $status,
             })
-            ->filter(fn (Machine $m) => $provider === '' || mb_strtolower(trim((string) $m->provider)) === $provider)
-            ->filter(fn (Machine $m) => ! filled($data['region'] ?? null) || MachineMetadata::matches($m, 'region', (string) $data['region']))
-            ->filter(fn (Machine $m) => ! filled($data['tier'] ?? null) || MachineMetadata::matches($m, 'tier', (string) $data['tier']))
+            ->filter(fn (Machine $m): bool => $provider === '' || mb_strtolower(trim((string) $m->provider)) === $provider)
+            ->filter(fn (Machine $m): bool => ! filled($data['region'] ?? null) || MachineMetadata::matches($m, 'region', (string) $data['region']))
+            ->filter(fn (Machine $m): bool => ! filled($data['tier'] ?? null) || MachineMetadata::matches($m, 'tier', (string) $data['tier']))
             ->filter(function (Machine $m) use ($data) {
                 if (! filled($data['label'] ?? null)) {
                     return true;
@@ -109,18 +109,18 @@ final class ListMachines extends Tool
                 [$key, $value] = array_pad(explode('=', (string) $data['label'], 2), 2, null);
                 $key = mb_strtolower(trim($key));
 
-                return $m->tags->contains(fn ($tag) => $value === null
+                return $m->tags->contains(fn ($tag): bool => $value === null
                     ? mb_strtolower((string) $tag->scope()) === $key
                     : $tag->key === Tags::key($key.':'.trim($value)));
             })
-            ->filter(fn (Machine $m) => $search === '' || collect([$m->name, $m->ip_address, $m->provider])
-                ->contains(fn ($value) => str_contains(mb_strtolower((string) $value), $search)));
+            ->filter(fn (Machine $m): bool => $search === '' || collect([$m->name, $m->ip_address, $m->provider])
+                ->contains(fn ($value): bool => str_contains(mb_strtolower((string) $value), $search)));
 
         $machines = match ($data['sort'] ?? 'name') {
             'cpu' => $machines->sortByDesc(fn (Machine $m) => $m->isReporting() ? $m->cpu_percent ?? -1 : -1),
             'memory' => $machines->sortByDesc(fn (Machine $m) => $m->isReporting() ? $m->memory_used_mb ?? -1 : -1),
-            'disk' => $machines->sortByDesc(fn (Machine $m) => $m->isReporting() ? $m->fullestDisk() ?? -1 : -1),
-            default => $machines->sortBy(fn (Machine $m) => mb_strtolower($m->name), SORT_NATURAL),
+            'disk' => $machines->sortByDesc(fn (Machine $m): int => $m->isReporting() ? $m->fullestDisk() ?? -1 : -1),
+            default => $machines->sortBy(fn (Machine $m): string => mb_strtolower($m->name), SORT_NATURAL),
         };
 
         $total = $machines->count();
@@ -132,7 +132,7 @@ final class ListMachines extends Tool
             'count' => $page->count(),
             'offset' => $offset,
             'more' => $offset + $page->count() < $total,
-            'machines' => $page->map(fn (Machine $m) => MachineView::row($m, $context))->all(),
+            'machines' => $page->map(fn (Machine $m): array => MachineView::row($m, $context))->all(),
             'url' => $context->url('/machines'),
         ];
     }

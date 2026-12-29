@@ -16,7 +16,7 @@ class PushIntegrationMetrics extends Command
     {
         $sent = 0;
         Integration::query()->where('provider', 'grafana')->whereNotNull('settings')->get()
-            ->filter(fn (Integration $integration) => is_array($integration->setting('push')) && ! ($integration->setting('push')['failing'] ?? false))
+            ->filter(fn (Integration $integration): bool => is_array($integration->setting('push')) && ! ($integration->setting('push')['failing'] ?? false))
             ->each(function (Integration $integration) use (&$sent): void {
                 PushGrafanaMetrics::dispatch($integration->id);
                 $sent++;

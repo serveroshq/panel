@@ -72,6 +72,6 @@ final class TagResources extends Tool
             $context->record('tags.assign', null, meta: ['type' => $type, 'count' => $changed, 'added' => $tags->pluck('name')->implode(', ')]);
         }
 
-        return ['changed' => $changed, 'tags' => $tags->map(fn ($tag) => TagRefs::present($tag, $context))->values()->all()];
+        return ['changed' => $changed, 'tags' => $tags->map(fn ($tag): array => TagRefs::present($tag, $context))->values()->all()];
     }
 }

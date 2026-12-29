@@ -35,7 +35,7 @@ final class ServerlessDns
     /** Puts the domain's records in its Cloudflare zone, and takes out ones ServerOS made that it no longer needs. */
     public function sync(ServerlessDomain $domain, int $workspaceId): void
     {
-        $before = collect($domain->dns ?? [])->keyBy(fn (array $entry) => self::key($entry['type'], $entry['name']));
+        $before = collect($domain->dns ?? [])->keyBy(fn (array $entry): string => self::key($entry['type'], $entry['name']));
         $after = [];
         foreach ($domain->records ?? [] as $record) {
             $key = self::key($record['type'], $record['name']);
@@ -87,7 +87,7 @@ final class ServerlessDns
             $client = $this->provider->client($integration);
             $there = array_values(array_filter(
                 $client->all('zones/'.rawurlencode($zoneId).'/dns_records', ['name.exact' => $entry['name']]),
-                fn (array $r) => in_array($r['type'] ?? null, self::KINDS, true) && strtolower((string) ($r['name'] ?? '')) === $entry['name'],
+                fn (array $r): bool => in_array($r['type'] ?? null, self::KINDS, true) && strtolower((string) ($r['name'] ?? '')) === $entry['name'],
             ));
 
             foreach ($there as $existing) {

@@ -80,7 +80,7 @@ final class OidcClient
             'code_challenge' => self::challenge($verifier),
             'code_challenge_method' => 'S256',
             'login_hint' => $loginHint,
-        ], fn ($value) => $value !== null && $value !== ''), '', '&', PHP_QUERY_RFC3986);
+        ], fn ($value): bool => $value !== null && $value !== ''), '', '&', PHP_QUERY_RFC3986);
 
         return $endpoint.(str_contains($endpoint, '?') ? '&' : '?').$query;
     }
@@ -96,7 +96,7 @@ final class OidcClient
             'client_id' => $connection->client_id,
             'post_logout_redirect_uri' => WorkspaceSsoConnection::postLogoutRedirectUri(),
             'state' => $state,
-        ], fn ($value) => is_string($value) && $value !== ''), '', '&', PHP_QUERY_RFC3986);
+        ], fn ($value): bool => is_string($value) && $value !== ''), '', '&', PHP_QUERY_RFC3986);
 
         return $endpoint.(str_contains($endpoint, '?') ? '&' : '?').$query;
     }
@@ -402,7 +402,7 @@ final class OidcClient
     /** @param  array<string, mixed>  $jwks */
     private function decode(string $idToken, array $jwks, string $alg, ?string $kid): stdClass
     {
-        $usable = array_values(array_filter($jwks['keys'] ?? [], fn ($key) => is_array($key)
+        $usable = array_values(array_filter($jwks['keys'] ?? [], fn ($key): bool => is_array($key)
             && ($key['use'] ?? 'sig') === 'sig'
             && (! isset($key['alg']) || $key['alg'] === $alg)));
 

@@ -36,7 +36,7 @@ test('without a plan, deploys and the console are refused but starting and stopp
 
     $this->actingAs($owner)->postJson($url.'/deploy', ['template' => 'postgres', 'service' => 'db'])
         ->assertStatus(409)
-        ->assertJsonPath('error', fn (string $e) => str_contains($e, 'Deploys need a plan'));
+        ->assertJsonPath('error', fn (string $e): bool => str_contains($e, 'Deploys need a plan'));
 
     $this->actingAs($owner)->postJson($url.'/services/docker:aaa111aaa111/actions', ['action' => 'restart'])->assertAccepted();
 

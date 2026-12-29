@@ -246,7 +246,7 @@ test('trusting a new IdP certificate unlinks the accounts that have their own wa
     $made = User::factory()->withoutPassword()->create(['email' => 'ada@acme.com']);
     $connection->identities()->create(['user_id' => $made->id, 'subject' => 'ada@acme.com', 'email' => 'ada@acme.com']);
 
-    $pem = fn (array $pairs) => implode("\n", array_map(fn ($pair) => $pair['cert'], $pairs));
+    $pem = fn (array $pairs): string => implode("\n", array_map(fn ($pair) => $pair['cert'], $pairs));
     $this->actingAs($owner)->put(ssoHost($workspace, "/settings/sso/{$connection->uid}"), ['idp_certificates' => $pem([ssoSamlKeys()])])->assertSessionHasNoErrors();
     expect($connection->identities()->count())->toBe(2);
 
@@ -304,7 +304,7 @@ test('a certificate taken out and put back later is new trust again', function (
     $owner = linkOwner($workspace);
     $connection = ssoConnection($workspace);
     $url = ssoHost($workspace, "/settings/sso/{$connection->uid}");
-    $pem = fn (string ...$names) => implode("\n", array_map(fn (string $name) => ssoSamlKeys($name)['cert'], $names));
+    $pem = fn (string ...$names): string => implode("\n", array_map(fn (string $name) => ssoSamlKeys($name)['cert'], $names));
     $this->actingAs($owner);
 
     $this->put($url, ['idp_certificates' => $pem('idp', 'old')])->assertSessionHasNoErrors();

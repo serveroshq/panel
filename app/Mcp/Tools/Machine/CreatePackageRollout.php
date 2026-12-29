@@ -8,6 +8,7 @@ use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Mcp\ToolError;
 use App\Models\Machine;
+use App\Models\PackageRollout;
 use App\Support\Machines\PackageRollouts;
 use Illuminate\Validation\ValidationException;
 
@@ -79,14 +80,14 @@ final class CreatePackageRollout extends Tool
         $count = $machines->count().($machines->count() === 1 ? ' machine' : ' machines');
         $given = is_string($arguments['confirm'] ?? null) ? trim($arguments['confirm']) : '';
         if ($given !== $count) {
-            $what = ($arguments['all'] ?? false) ? 'every waiting update' : implode(', ', array_map(fn (array $p) => trim($p['name'].' '.($p['version'] ?? '')), $packages));
+            $what = ($arguments['all'] ?? false) ? 'every waiting update' : implode(', ', array_map(fn (array $p): string => trim($p['name'].' '.($p['version'] ?? '')), $packages));
             $on = $machines->take(20)->map(fn (Machine $m) => $m->name)->implode(', ').($machines->count() > 20 ? ' and '.($machines->count() - 20).' more' : '');
             throw new ToolError(($given === '' ? '' : 'confirm doesn’t match. ')."This installs {$what} on {$count}: {$on}. Package upgrades can restart the services they belong to. Check with the person first, then call again with confirm set to “{$count}”. Nothing was changed.");
         }
         ServerWork::throttle($context, 'package-rollout', 10);
 
         try {
-            $rollout = $context->within(fn () => $this->rollouts->create($context->workspace, $context->user, $input));
+            $rollout = $context->within(fn (): PackageRollout => $this->rollouts->create($context->workspace, $context->user, $input));
         } catch (ValidationException $e) {
             throw new ToolError(implode(' ', $e->validator->errors()->all()));
         }

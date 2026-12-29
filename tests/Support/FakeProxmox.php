@@ -119,7 +119,7 @@ final class FakeProxmox
         $this->guests[$vmid]['agent']['interfaces'] = [
             ['name' => 'lo', 'ip-addresses' => [['ip-address' => '127.0.0.1', 'ip-address-type' => 'ipv4', 'prefix' => 8]]],
             ['name' => 'docker0', 'ip-addresses' => [['ip-address' => '172.17.0.1', 'ip-address-type' => 'ipv4', 'prefix' => 16]]],
-            ['name' => $interface, 'hardware-address' => 'bc:24:11:00:00:01', 'ip-addresses' => array_map(fn (string $ip) => [
+            ['name' => $interface, 'hardware-address' => 'bc:24:11:00:00:01', 'ip-addresses' => array_map(fn (string $ip): array => [
                 'ip-address' => explode('/', $ip)[0], 'ip-address-type' => str_contains($ip, ':') ? 'ipv6' : 'ipv4', 'prefix' => (int) (explode('/', $ip)[1] ?? 24),
             ], $addresses)],
         ];
@@ -162,8 +162,8 @@ final class FakeProxmox
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $method === null || $call['method'] === $method),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $method === null || $call['method'] === $method),
         ));
     }
 
@@ -238,14 +238,14 @@ final class FakeProxmox
         if ($method === 'GET' && $path === 'cluster/status') {
             return $this->ok([
                 ...($this->cluster === null ? [] : [['type' => 'cluster', 'id' => 'cluster', 'name' => $this->cluster, 'nodes' => count($this->nodes), 'quorate' => 1, 'version' => 4]]),
-                ...array_map(fn (array $n) => ['type' => 'node', 'id' => 'node/'.$n['node'], 'name' => $n['node'], 'online' => 1, 'local' => 0], array_values($this->nodes)),
+                ...array_map(fn (array $n): array => ['type' => 'node', 'id' => 'node/'.$n['node'], 'name' => $n['node'], 'online' => 1, 'local' => 0], array_values($this->nodes)),
             ]);
         }
         if ($method === 'GET' && $path === 'access/permissions') {
             return $this->ok($this->permissions);
         }
         if ($method === 'GET' && $path === 'cluster/resources') {
-            return $this->ok(array_values(array_map(fn (int $vmid) => $this->resource($vmid), array_keys($this->guests))));
+            return $this->ok(array_values(array_map(fn (int $vmid): array => $this->resource($vmid), array_keys($this->guests))));
         }
         if ($method === 'GET' && $path === 'cluster/nextid') {
             return $this->ok((string) $this->nextId);

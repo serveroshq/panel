@@ -160,7 +160,7 @@ final class WorkspaceMetrics
      */
     public static function otlp(Workspace $workspace, array $series, int $at): array
     {
-        $attribute = fn (string $key, string $value) => ['key' => $key, 'value' => ['stringValue' => $value]];
+        $attribute = fn (string $key, string $value): array => ['key' => $key, 'value' => ['stringValue' => $value]];
         $time = (string) $at.'000000000';
 
         return ['resourceMetrics' => [[
@@ -171,12 +171,12 @@ final class WorkspaceMetrics
             ]],
             'scopeMetrics' => [[
                 'scope' => ['name' => 'serveros', 'version' => '1'],
-                'metrics' => array_map(fn (array $one) => [
+                'metrics' => array_map(fn (array $one): array => [
                     'name' => $one['name'],
                     'description' => $one['help'],
                     'unit' => $one['unit'],
-                    'gauge' => ['dataPoints' => array_map(fn (array $point) => [
-                        'attributes' => array_map(fn (string $key) => $attribute($key, $point['labels'][$key]), array_keys($point['labels'])),
+                    'gauge' => ['dataPoints' => array_map(fn (array $point): array => [
+                        'attributes' => array_map(fn (string $key): array => $attribute($key, $point['labels'][$key]), array_keys($point['labels'])),
                         'timeUnixNano' => $time,
                         ...(is_int($point['value']) ? ['asInt' => (string) $point['value']] : ['asDouble' => $point['value']]),
                     ], $one['points'])],
@@ -188,7 +188,7 @@ final class WorkspaceMetrics
     /** @param  list<Series>  $series */
     public static function count(array $series): int
     {
-        return array_sum(array_map(fn (array $one) => count($one['points']), $series));
+        return array_sum(array_map(fn (array $one): int => count($one['points']), $series));
     }
 
     private static function number(int|float $value): string

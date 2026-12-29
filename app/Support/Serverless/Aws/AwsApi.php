@@ -210,7 +210,7 @@ final class AwsApi
     {
         $base = self::override('aws') ?? 'https://iam.amazonaws.com';
         $fields = AwsClient::flatten(['Action' => $action, 'Version' => '2010-05-08', ...$params]);
-        $body = implode('&', array_map(fn (string $k, string $v) => AwsSigner::encode($k).'='.AwsSigner::encode($v), array_keys($fields), $fields));
+        $body = implode('&', array_map(fn (string $k, string $v): string => AwsSigner::encode($k).'='.AwsSigner::encode($v), array_keys($fields), $fields));
         $response = $this->send('iam', self::CERT_REGION, 'POST', $base.'/', [], $body, ['Content-Type' => 'application/x-www-form-urlencoded; charset=utf-8']);
 
         return AwsClient::xml($response->body());
@@ -264,7 +264,7 @@ final class AwsApi
             $authorization = (new AwsSigner($this->keyId, $this->secret))->authorization($method, $path === '' ? '/' : $path, $queryString, $signed, $body, $region, $service, $at);
             // The content type goes once, with the body: sent twice, it no longer matches what was signed.
             $type = $signed['content-type'] ?? null;
-            $send = array_filter([...$headers, ...$signed, 'Authorization' => $authorization], fn (string $name) => ! in_array(strtolower($name), ['host', 'content-type'], true), ARRAY_FILTER_USE_KEY);
+            $send = array_filter([...$headers, ...$signed, 'Authorization' => $authorization], fn (string $name): bool => ! in_array(strtolower($name), ['host', 'content-type'], true), ARRAY_FILTER_USE_KEY);
 
             try {
                 $request = Http::withHeaders($send)->timeout(self::TIMEOUT)->connectTimeout(10);

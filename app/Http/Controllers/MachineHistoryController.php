@@ -60,7 +60,7 @@ class MachineHistoryController extends Controller
         $details = Gate::allows('manageMachines', $workspace);
 
         return response()->json([
-            'entries' => $entries->take(self::PAGE)->map(fn (Activity $a) => [
+            'entries' => $entries->take(self::PAGE)->map(fn (Activity $a): array => [
                 'id' => $a->id,
                 'at' => $a->created_at->toIso8601String(),
                 'user' => ($actor = ActivityLine::actor($a)) === null ? null : ['name' => $actor['name'], 'avatar' => $actor['avatar'], 'support' => $actor['support']],

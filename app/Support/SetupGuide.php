@@ -31,7 +31,7 @@ final class SetupGuide
         $guide = self::buildFromSummary($workspace, $user, $summary);
         $left = count(array_filter(
             array_merge(...array_column($guide['groups'], 'steps')),
-            fn (array $step) => ! $step['done'],
+            fn (array $step): bool => ! $step['done'],
         ));
 
         return [

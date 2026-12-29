@@ -35,7 +35,7 @@ final class OAuth
         }
         $workspace = Workspace::query()->where('slug', $slug)->first();
         $named = fn (Workspace $workspace) => collect([self::resource($workspace), self::resource($workspace, true)])
-            ->contains(fn (string $url) => rtrim($resource, '/') === rtrim($url, '/'));
+            ->contains(fn (string $url): bool => rtrim($resource, '/') === rtrim($url, '/'));
 
         return $workspace !== null && $named($workspace) ? $workspace : null;
     }
@@ -98,7 +98,7 @@ final class OAuth
             'code_challenge_methods_supported' => ['S256'],
             'token_endpoint_auth_methods_supported' => ['none'],
             'revocation_endpoint_auth_methods_supported' => ['none'],
-            'scopes_supported' => array_merge(...array_values(array_map(fn (OAuthAudience $audience) => $audience->scopes(), app(Extensions::class)->oauthAudiences()))),
+            'scopes_supported' => array_merge(...array_values(array_map(fn (OAuthAudience $audience): array => $audience->scopes(), app(Extensions::class)->oauthAudiences()))),
             'authorization_response_iss_parameter_supported' => true,
             'service_documentation' => 'https://docs.'.config('app.domain').'/',
         ];

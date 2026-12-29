@@ -126,9 +126,9 @@ final class DashboardTheme
         foreach ($disk->files(self::imageFolder($workspace)) as $path) {
             $images[] = ['name' => basename($path), 'url' => self::imageUrl($path), 'size' => $disk->size($path), 'at' => $disk->lastModified($path)];
         }
-        usort($images, fn (array $a, array $b) => $b['at'] <=> $a['at']);
+        usort($images, fn (array $a, array $b): int => $b['at'] <=> $a['at']);
 
-        return array_map(fn (array $image) => ['name' => $image['name'], 'url' => $image['url'], 'size' => $image['size']], $images);
+        return array_map(fn (array $image): array => ['name' => $image['name'], 'url' => $image['url'], 'size' => $image['size']], $images);
     }
 
     /**

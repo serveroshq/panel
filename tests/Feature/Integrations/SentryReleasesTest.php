@@ -46,7 +46,7 @@ function snShop(): array
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'environment' => 'production']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()])->save();
-    $svc = fn ($key, $name) => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true']];
+    $svc = fn ($key, $name): array => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true']];
     $machine->forceFill(['inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
         $svc('docker:222222222222', '/serveros-shop-'.substr(SN_NEW, 0, 12)),
     ]], 'service_stats' => []])->save();
@@ -200,7 +200,7 @@ test('a release that fails half way is tried again without making anything twice
     $this->travel(2)->minutes();
     app(IncidentRouter::class)->sweep();
     expect($event->fresh()->state)->toBe('sent')
-        ->and(collect($sentry->called())->filter(fn ($c) => str_starts_with($c, 'POST'))->count())->toBe(2)
+        ->and(collect($sentry->called())->filter(fn ($c): bool => str_starts_with($c, 'POST'))->count())->toBe(2)
         ->and($sentry->releases[SN_NEW]['deploys'])->toHaveCount(1)
         ->and($sentry->releases[SN_NEW]['dateReleased'])->not->toBeNull();
 });

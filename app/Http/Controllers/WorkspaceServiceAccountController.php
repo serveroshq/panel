@@ -41,7 +41,7 @@ class WorkspaceServiceAccountController extends Controller
             ->groupBy('user_id')->select('user_id', DB::raw('count(*) as n'), DB::raw('max(last_used_at) as used'))
             ->get()->keyBy('user_id');
 
-        return array_values($accounts->map(fn (User $account) => [
+        return array_values($accounts->map(fn (User $account): array => [
             'id' => $account->id,
             'name' => $account->name,
             'role' => (string) $account->getRelation('pivot')->getAttribute('role'),

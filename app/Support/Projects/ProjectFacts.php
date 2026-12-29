@@ -48,9 +48,9 @@ final class ProjectFacts
      */
     public function summary(Collection $nodes, array $facts): array
     {
-        $main = $nodes->sortBy(fn (ProjectNode $node) => [$node->isApp() ? 0 : 1, $node->id])->first();
-        $rest = $main === null ? [] : $nodes->reject(fn (ProjectNode $node) => $node->id === $main->id)
-            ->sortBy(fn (ProjectNode $node) => [$node->isApp() ? 1 : 0, $node->id])
+        $main = $nodes->sortBy(fn (ProjectNode $node): array => [$node->isApp() ? 0 : 1, $node->id])->first();
+        $rest = $main === null ? [] : $nodes->reject(fn (ProjectNode $node): bool => $node->id === $main->id)
+            ->sortBy(fn (ProjectNode $node): array => [$node->isApp() ? 1 : 0, $node->id])
             ->values()->all();
 
         $states = [];
@@ -76,7 +76,7 @@ final class ProjectFacts
         }
 
         return [
-            'state' => $states === [] ? null : collect(self::ORDER)->first(fn (string $state) => in_array($state, $states, true)),
+            'state' => $states === [] ? null : collect(self::ORDER)->first(fn (string $state): bool => in_array($state, $states, true)),
             'app' => $main?->id,
             'kind' => $fact['kind'] ?? null,
             'image' => $fact['image'] ?? null,
@@ -132,10 +132,10 @@ final class ProjectFacts
     {
         $containers = Placement::containers($node->machine, $node->name);
         $running = $containers === [] ? null
-            : (collect($containers)->contains(fn (array $c) => ($c['status'] ?? null) === 'running') ? 'running' : 'stopped');
+            : (collect($containers)->contains(fn (array $c): bool => ($c['status'] ?? null) === 'running') ? 'running' : 'stopped');
         $latest = $jobs->first();
         $spec = $jobs->whereIn('state', ['queued', 'running', 'succeeded'])
-            ->first(fn (DaemonJob $job) => AppDeploys::isApp($job->command['job'] ?? null))
+            ->first(fn (DaemonJob $job): bool => AppDeploys::isApp($job->command['job'] ?? null))
             ?? $jobs->firstWhere('state', 'succeeded')
             ?? $jobs->first();
         $failed = $running === null && $latest?->state === 'failed';
@@ -148,7 +148,7 @@ final class ProjectFacts
             $live = $jobs->firstWhere('state', 'succeeded')?->command['job'] ?? [];
             $published = $live['port'] ?? null;
             if (filled($live['compose_file'] ?? null) && is_int($published) && $published > 0) {
-                $web = collect($containers)->first(fn (array $c) => ($c['details']['compose_project'] ?? null) === "serveros-{$node->name}"
+                $web = collect($containers)->first(fn (array $c): bool => ($c['details']['compose_project'] ?? null) === "serveros-{$node->name}"
                     && in_array($published, (array) ($c['ports'] ?? []), true));
             }
         }
@@ -158,7 +158,7 @@ final class ProjectFacts
             $iconSource = ['key' => "app:{$node->name}"];
         }
         $image = $web === null
-            ? collect($containers)->map(fn (array $c) => $c['details']['image'] ?? null)->first(fn ($image) => is_string($image) && $image !== '')
+            ? collect($containers)->map(fn (array $c) => $c['details']['image'] ?? null)->first(fn ($image): bool => is_string($image) && $image !== '')
             : ($web['details']['image'] ?? null);
         $domains = DeployRequest::plainDomains(array_values((array) ($job['domains'] ?? [])));
 
@@ -219,8 +219,8 @@ final class ProjectFacts
     private function serviceCommits(): array
     {
         return $this->serviceCommits ??= collect($this->catalog->all())
-            ->reject(fn (ServiceTemplate $template) => $template->isApp())
-            ->mapWithKeys(fn (ServiceTemplate $template) => [sha1($template->slug."\n".json_encode($template->files)) => $template->slug])
+            ->reject(fn (ServiceTemplate $template): bool => $template->isApp())
+            ->mapWithKeys(fn (ServiceTemplate $template): array => [sha1($template->slug."\n".json_encode($template->files)) => $template->slug])
             ->all();
     }
 

@@ -44,9 +44,9 @@ final class ReadmeMarkdown
         }
         $apps = collect($wiring['apps'])->keyBy('id');
         foreach ($apps as $id => $app) {
-            $deps = array_filter($wiring['deps'], fn (array $d) => in_array($id, $d['from'], true));
+            $deps = array_filter($wiring['deps'], fn (array $d): bool => in_array($id, $d['from'], true));
             if ($deps !== []) {
-                $lines[] = '- '.self::chip($app).' → '.implode(', ', array_map(fn (array $d) => self::chip($d).($d['machine'] !== null
+                $lines[] = '- '.self::chip($app).' → '.implode(', ', array_map(fn (array $d): string => self::chip($d).($d['machine'] !== null
                     ? ' '.($d['private'] ? $t('on :machine, over the private network', ['machine' => $d['machine']['name']]) : $t('on :machine', ['machine' => $d['machine']['name']]))
                     : ''), $deps));
             }
@@ -62,7 +62,7 @@ final class ReadmeMarkdown
         foreach ($facts['services'] as $service) {
             $how = str_starts_with($service['how'], 'site:') ? substr($service['how'], 5) : $t(self::HOW[$service['how']] ?? 'Other');
             $lines[] = '| '.self::cell($service['name']).' | '.self::cell(self::text($words['services'][$service['id']] ?? '')).' | '.$how.' | '
-                .($service['ports'] === [] ? '' : implode(' ', array_map(fn (int $p) => '`:'.$p.'`', $service['ports']))).' |';
+                .($service['ports'] === [] ? '' : implode(' ', array_map(fn (int $p): string => '`:'.$p.'`', $service['ports']))).' |';
         }
         $lines[] = '';
 

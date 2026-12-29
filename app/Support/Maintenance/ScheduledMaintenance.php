@@ -199,7 +199,7 @@ class ScheduledMaintenance
             $key = $at->dayOfWeekIso.'-'.$at->hour;
             $buckets[$key][] = (float) $row->cpu;
         }
-        $averages = array_map(fn (array $cpus) => array_sum($cpus) / count($cpus), $buckets);
+        $averages = array_map(fn (array $cpus): int|float => array_sum($cpus) / count($cpus), $buckets);
         asort($averages);
 
         $soonest = now()->utc()->addHour()->startOfHour();

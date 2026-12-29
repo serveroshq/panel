@@ -119,15 +119,15 @@ test('a Dokploy export opens with its passphrase and is turned down without it',
     expect(DokployBundle::looksLikeOne(dokployFixture()))->toBeTrue()
         ->and(DokployBundle::looksLikeOne('{"format":"something-else"}'))->toBeFalse();
 
-    expect(fn () => DokployBundle::open(dokployFixture(), 'not the passphrase'))
+    expect(fn (): array => DokployBundle::open(dokployFixture(), 'not the passphrase'))
         ->toThrow(ImportFailed::class, 'The passphrase is wrong, or the file was changed after it was exported.');
 
     $broken = json_decode(dokployFixture(), true);
     $broken['tag'] = base64_encode('short');
-    expect(fn () => DokployBundle::open((string) json_encode($broken), 'correct horse battery'))
+    expect(fn (): array => DokployBundle::open((string) json_encode($broken), 'correct horse battery'))
         ->toThrow(ImportFailed::class, 'That Dokploy export is damaged. Export the project again.');
     $broken['formatVersion'] = 2;
-    expect(fn () => DokployBundle::open((string) json_encode($broken), 'correct horse battery'))
+    expect(fn (): array => DokployBundle::open((string) json_encode($broken), 'correct horse battery'))
         ->toThrow(ImportFailed::class, 'That export comes from a newer Dokploy than ServerOS can read yet.');
 });
 
@@ -196,7 +196,7 @@ test('an export file is read in the background into a preview of every service, 
         // Two Storefronts: the second one gets a number.
         ->and($rows['application:app_store_stg'])->toMatchArray(['environment' => 'staging', 'target' => 'storefront-2', 'state' => 'input']);
 
-    expect(Activity::query()->get()->map(fn (Activity $a) => ActivityLine::sentence($a))->all())
+    expect(Activity::query()->get()->map(fn (Activity $a): string => ActivityLine::sentence($a))->all())
         ->toBe(["{$owner->name} started an import from the Dokploy export shop-2026-12-01.dokploy"]);
 });
 
@@ -253,9 +253,9 @@ test('Dokploy is read through its API, service by service, and the key isn’t k
         // project.all leaves environments' env out; a service's row carries it.
         ->and($import->snapshot['projects'][0]['environments'][0]['env'])->toBe('ENV_LEVEL=prod');
 
-    Http::assertSent(fn ($request) => $request->url() === 'https://dokploy.example.com/api/application.one?applicationId=app_store'
+    Http::assertSent(fn ($request): bool => $request->url() === 'https://dokploy.example.com/api/application.one?applicationId=app_store'
         && $request->method() === 'GET' && $request->header('x-api-key') === ['dk_good']);
-    Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn ($request): bool => $request->method() !== 'GET');
 
     $rows = collect((new DokployPreview($import->snapshot, $workspace, $machine))->build()['rows'])->keyBy('key');
     expect($rows['application:app_store'])->toMatchArray(['state' => 'input', 'from' => 'acme/storefront @ main'])
@@ -296,7 +296,7 @@ test('reading happens in the background, and the page waits for it', function ()
     $this->actingAs($workspace->owner)->post(importsUrl($workspace), ['source' => 'api', 'url' => 'https://dokploy.example.com', 'api_key' => 'dk_good']);
 
     $import = Import::query()->sole();
-    Queue::assertPushed(ReadImport::class, fn (ReadImport $job) => $job->importId === $import->id);
+    Queue::assertPushed(ReadImport::class, fn (ReadImport $job): bool => $job->importId === $import->id);
     $this->actingAs($workspace->owner)->get(importsUrl($workspace, '/'.$import->id))
         ->assertInertia(fn (Assert $p) => $p->where('summary.status', 'reading')->where('preview', null));
 });
@@ -370,7 +370,7 @@ test('two services in one import with the same domain, and a GitHub app limited 
 function dokployDomainRows(array $apps, ?Machine $machine = null)
 {
     $snapshot = DokploySnapshot::make([['project' => ['projectId' => 'p', 'name' => 'Mods'], 'environments' => [['environmentId' => 'env', 'name' => 'production']], 'services' => array_map(
-        fn (string $name) => ['kind' => 'application', 'applicationId' => $name, 'environmentId' => 'env', 'name' => $name, 'appName' => $name.'-x1', 'sourceType' => 'docker', 'dockerImage' => "acme/{$name}:1", 'domains' => $apps[$name]],
+        fn (string $name): array => ['kind' => 'application', 'applicationId' => $name, 'environmentId' => 'env', 'name' => $name, 'appName' => $name.'-x1', 'sourceType' => 'docker', 'dockerImage' => "acme/{$name}:1", 'domains' => $apps[$name]],
         array_keys($apps),
     )]]);
 
@@ -471,7 +471,7 @@ test('an import can change where it moves to, and be discarded', function () {
     $this->actingAs($owner)->patch(importsUrl($workspace, '/'.$import->id), ['machine' => null])->assertSessionHasNoErrors();
     $this->actingAs($owner)->delete(importsUrl($workspace, '/'.$import->id))->assertRedirect($workspace->url().'/projects');
     expect(Import::query()->count())->toBe(0)
-        ->and(Activity::query()->orderBy('id')->get()->map(fn (Activity $a) => ActivityLine::sentence($a))->all())->toBe([
+        ->and(Activity::query()->orderBy('id')->get()->map(fn (Activity $a): string => ActivityLine::sentence($a))->all())->toBe([
             "{$owner->name} chose the machine for the import from https://dokploy.example.com (web-1)",
             "{$owner->name} cleared the machine for the import from https://dokploy.example.com",
             "{$owner->name} discarded the import from https://dokploy.example.com",
@@ -555,7 +555,7 @@ test('reads that stopped without saying so fail and drop what they were read wit
 test('a read that’s too large is turned down: an export that opens up too far, an answer, or what it would keep', function () {
     // An export that opens up to more than ServerOS reads: anyone can make one, since they pick the passphrase.
     $bundle = sealDokployBundle(json_encode(['project' => ['name' => str_repeat('a', DokployBundle::MAX_BYTES)], 'environments' => [], 'services' => []]), 'a passphrase that is long');
-    expect(fn () => DokployBundle::open($bundle, 'a passphrase that is long'))
+    expect(fn (): array => DokployBundle::open($bundle, 'a passphrase that is long'))
         ->toThrow(ImportFailed::class, 'That export opens up to more than ServerOS reads. Export one project at a time.');
 
     // An answer from Dokploy larger than any it gives.
@@ -613,7 +613,7 @@ test('an import is read again with a new key, showing what changed in Dokploy, a
         ->and(json_encode($import->fresh()->snapshot))->toContain('CHANGED_IN_DOKPLOY')
         ->and(Import::query()->count())->toBe(1)
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'import.read')->sole()))->toContain('read the import again from Dokploy at https://dokploy.example.com');
-    Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://dokploy.example.com/api/') && $request->header('x-api-key') === ['dk_good']);
+    Http::assertSent(fn ($request): bool => str_starts_with($request->url(), 'https://dokploy.example.com/api/') && $request->header('x-api-key') === ['dk_good']);
 });
 
 test('a read again that fails keeps what it read before, and says why', function () {
@@ -627,7 +627,7 @@ test('a read again that fails keeps what it read before, and says why', function
     expect($import->fresh())->status->toBe(Import::READY)->snapshot->toBe($before)->credentials->toBeNull()
         ->error_field->toBe('api_key')->error->toContain('Dokploy turned down that API key.');
     $this->actingAs($workspace->owner)->get(importsUrl($workspace, '/'.$import->id))
-        ->assertInertia(fn (Assert $p) => $p->where('summary.status', 'ready')->where('summary.error', fn ($e) => str_contains((string) $e, 'Dokploy turned down that API key.'))->whereNot('preview', null));
+        ->assertInertia(fn (Assert $p) => $p->where('summary.status', 'ready')->where('summary.error', fn ($e): bool => str_contains((string) $e, 'Dokploy turned down that API key.'))->whereNot('preview', null));
 
     // A good key reads it, and the note goes.
     $this->actingAs($workspace->owner)->post(importsUrl($workspace, "/{$import->id}/read"), ['api_key' => 'dk_good']);

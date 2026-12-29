@@ -39,7 +39,7 @@ test('a key is checked with its provider, kept encrypted, and never sent back', 
         ->and($key->hint)->toBe('…WXYZ')
         ->and($key->model)->toBe('claude-opus-5-5')
         ->and(DB::table('workspace_ai_keys')->value('key'))->not->toContain('sk-ant');
-    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'api.anthropic.com/v1/models') && $r->header('x-api-key')[0] === $key->key);
+    Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'api.anthropic.com/v1/models') && $r->header('x-api-key')[0] === $key->key);
 
     $this->actingAs($workspace->owner)->get(aiUrl($workspace, '/settings/mcp'))
         ->assertInertia(fn (Assert $page) => $page
@@ -100,8 +100,8 @@ test('with its own Anthropic key, server fixes run on it', function () {
     (new DiagnoseFix($fix->id))->handle(app(FixDiagnoser::class));
 
     expect($fix->refresh()->only(['state', 'title', 'model']))->toBe(['state' => 'needs_approval', 'title' => 'shop stopped', 'model' => 'claude-sonnet-5-5']);
-    Http::assertSent(fn (Request $r) => $r->url() === 'https://api.anthropic.com/v1/messages' && $r->header('x-api-key')[0] === 'sk-ant-theirs' && $r['model'] === 'claude-sonnet-5-5');
-    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'groq.com'));
+    Http::assertSent(fn (Request $r): bool => $r->url() === 'https://api.anthropic.com/v1/messages' && $r->header('x-api-key')[0] === 'sk-ant-theirs' && $r['model'] === 'claude-sonnet-5-5');
+    Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), 'groq.com'));
 });
 
 test('a refused key says where to fix it', function () {

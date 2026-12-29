@@ -97,7 +97,7 @@ function fakeAwsAndCloudflare(array $records = [], string $host = 'shop.example.
 function dnsWrites(): array
 {
     return collect(Http::recorded())->map(fn (array $pair) => $pair[0])
-        ->filter(fn (HttpRequest $r) => str_contains($r->url(), '/dns_records') && $r->method() !== 'GET')
+        ->filter(fn (HttpRequest $r): bool => str_contains($r->url(), '/dns_records') && $r->method() !== 'GET')
         ->values()->all();
 }
 
@@ -107,12 +107,12 @@ test('a domain on AWS in a connected Cloudflare zone gets its validation and tra
 
     $this->actingAs($workspace->owner)->post($workspace->url().'/serverless/'.$app->id.'/domains', ['hostname' => 'shop.example.com'])->assertSessionHasNoErrors();
 
-    $posts = collect(dnsWrites())->filter(fn (HttpRequest $r) => $r->method() === 'POST');
-    expect($posts->map(fn (HttpRequest $r) => [$r['type'], $r['name'], $r['content'], $r['proxied'], $r['comment']])->values()->all())->toBe([
+    $posts = collect(dnsWrites())->filter(fn (HttpRequest $r): bool => $r->method() === 'POST');
+    expect($posts->map(fn (HttpRequest $r): array => [$r['type'], $r['name'], $r['content'], $r['proxied'], $r['comment']])->values()->all())->toBe([
         ['CNAME', '_abc.shop.example.com', '_def.acm-validations.aws', false, CloudflareDns::COMMENT],
         ['CNAME', 'shop.example.com', 'd111.cloudfront.net', false, CloudflareDns::COMMENT],
     ]);
-    expect(collect(ServerlessDomain::query()->sole()->dns)->map(fn (array $e) => [$e['name'], $e['status'], $e['created']])->all())->toBe([
+    expect(collect(ServerlessDomain::query()->sole()->dns)->map(fn (array $e): array => [$e['name'], $e['status'], $e['created']])->all())->toBe([
         ['_abc.shop.example.com', 'set', true],
         ['shop.example.com', 'set', true],
     ]);
@@ -149,7 +149,7 @@ test('removing the domain deletes only the records ServerOS made', function () {
 
     $this->actingAs($workspace->owner)->delete($workspace->url().'/serverless/'.$app->id.'/domains/'.$domain->id)->assertSessionHasNoErrors();
 
-    $deletes = collect(dnsWrites())->filter(fn (HttpRequest $r) => $r->method() === 'DELETE')->map(fn (HttpRequest $r) => basename($r->url()))->values()->all();
+    $deletes = collect(dnsWrites())->filter(fn (HttpRequest $r): bool => $r->method() === 'DELETE')->map(fn (HttpRequest $r): string => basename($r->url()))->values()->all();
     expect($deletes)->toBe([$made])
         ->and(ServerlessDomain::query()->count())->toBe(0);
 });

@@ -43,7 +43,7 @@ class ServiceGroupController extends Controller
             Activity::record($workspace, 'service_group.update', $group->name, $machine, meta: array_filter([
                 'from' => $renamed ? $before['name'] : null,
                 'services' => $moved ? count($data['services']) : null,
-            ], fn ($v) => $v !== null));
+            ], fn ($v): bool => $v !== null));
         } else {
             AuditContext::nothingChanged();
         }

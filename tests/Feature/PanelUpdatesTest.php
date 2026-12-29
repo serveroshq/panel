@@ -43,7 +43,7 @@ function selfHostedPanel(): void
 {
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 }
 
@@ -53,7 +53,7 @@ function panelReleases(string $tag, bool $reachable = true): void
     Http::fake([
         PANEL_RELEASES => $reachable
             ? Http::response(['tag_name' => $tag, 'html_url' => "https://github.com/serveroshq/panel/releases/tag/{$tag}", 'published_at' => '2026-11-13T09:00:00Z', 'draft' => false, 'prerelease' => false])
-            : fn () => throw new ConnectionException('unreachable'),
+            : fn (): never => throw new ConnectionException('unreachable'),
         '127.0.0.1:8090/*' => Http::response(['ok' => true]),
         'serveros.com/api/daemon/*' => Http::response(['message' => 'Not found'], 404),
     ]);
@@ -130,7 +130,7 @@ test('checking finds a newer release on GitHub, and an unreachable GitHub keeps 
             ->where('panelUpdate.latest', null)
             ->where('panelUpdate.available', false)
             ->where('panelUpdate.checkedAt', null));
-    Http::assertNotSent(fn (Request $request) => $request->url() === PANEL_RELEASES);
+    Http::assertNotSent(fn (Request $request): bool => $request->url() === PANEL_RELEASES);
 
     $this->actingAs($workspace->owner)->post(panelSettingsUrl($workspace, 'panel-update/check'))->assertRedirect();
     $this->actingAs($workspace->owner)->get(panelSettingsUrl($workspace, 'general'))
@@ -196,7 +196,7 @@ test('releases named for their day come after the numbered ones, and a second on
 
 test('the release check runs every hour on self-hosted installs only', function () {
     $scheduled = fn () => collect(app(Schedule::class)->events())
-        ->contains(fn ($event) => str_contains((string) $event->command, 'panel:check-updates'));
+        ->contains(fn ($event): bool => str_contains((string) $event->command, 'panel:check-updates'));
 
     expect($scheduled())->toBeFalse();
 });
@@ -265,7 +265,7 @@ test('the updater claims the update, and once the panel is back on it the worksp
 
     expect($update->fresh())->status->toBe('done')->finished_at->not->toBeNull();
     $sent = collect(Http::recorded())->map(fn ($pair) => $pair[0])
-        ->filter(fn (Request $r) => str_ends_with($r->url(), '/control') && ($r->data()['control']['type'] ?? null) === 'self_update');
+        ->filter(fn (Request $r): bool => str_ends_with($r->url(), '/control') && ($r->data()['control']['type'] ?? null) === 'self_update');
     expect($sent)->toHaveCount(1)
         ->and(str_contains($sent->first()->url(), $machine->uid))->toBeTrue()
         ->and($sent->first()->data()['control'])->toMatchArray(['version' => 'v0.1.1-pre.37', 'approved' => true])
@@ -466,7 +466,7 @@ test('only one install-wide request can be submitted and validation releases the
     PanelUpdates::check();
     updaterRuns();
 
-    $submit = fn () => PanelUpdates::request($other, $other->owner);
+    $submit = fn (): PanelUpdate => PanelUpdates::request($other, $other->owner);
     PanelUpdate::creating(function (PanelUpdate $pending) use ($submit, $workspace) {
         if ($pending->workspace_id !== $workspace->id) {
             return;

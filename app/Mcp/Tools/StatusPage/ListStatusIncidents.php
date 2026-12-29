@@ -44,7 +44,7 @@ final class ListStatusIncidents extends Tool
             ->get();
 
         return [
-            'incidents' => array_values($incidents->map(fn (StatusIncident $i) => [...$i->toReport(withMachine: true), 'machineId' => $i->machine_id])->all()),
+            'incidents' => array_values($incidents->map(fn (StatusIncident $i): array => [...$i->toReport(withMachine: true), 'machineId' => $i->machine_id])->all()),
             'settingsUrl' => $context->url('/settings/status-page'),
         ];
     }

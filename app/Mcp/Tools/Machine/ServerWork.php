@@ -25,7 +25,7 @@ final class ServerWork
         }
 
         try {
-            return $context->within(fn () => $this->queue->queue($machine, $context->user, $kind, $job, null, $timeout));
+            return $context->within(fn (): DaemonJob => $this->queue->queue($machine, $context->user, $kind, $job, null, $timeout));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }

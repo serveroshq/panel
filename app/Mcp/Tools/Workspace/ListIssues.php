@@ -58,13 +58,13 @@ final class ListIssues extends Tool
         $shown = $all;
         if (isset($data['severity'])) {
             $worst = array_slice(Issues::SEVERITIES, 0, array_search($data['severity'], Issues::SEVERITIES, true) + 1);
-            $shown = array_values(array_filter($shown, fn (array $issue) => in_array($issue['severity'], $worst, true)));
+            $shown = array_values(array_filter($shown, fn (array $issue): bool => in_array($issue['severity'], $worst, true)));
         }
 
         if ($machine !== null) {
             $presented = array_values(array_filter(
                 $this->issues->present($context, $shown),
-                fn (array $issue) => ($issue['machine']['id'] ?? null) === $machine->id,
+                fn (array $issue): bool => ($issue['machine']['id'] ?? null) === $machine->id,
             ));
             $matching = count($presented);
             $presented = array_slice($presented, 0, $limit);

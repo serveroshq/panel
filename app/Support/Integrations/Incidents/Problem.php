@@ -86,7 +86,7 @@ final readonly class Problem
             $machines->count() <= 3 => $machines->slice(0, -1)->implode(', ').' and '.$machines->last(),
             default => $machines->first().' and '.($machines->count() - 1).' more machines',
         };
-        $fix = $findings->map(fn (MachineVulnerability $f) => $f->fixed_by === null ? null : "{$f->source} {$f->fixed_by}")->filter()->unique()->values();
+        $fix = $findings->map(fn (MachineVulnerability $f): ?string => $f->fixed_by === null ? null : "{$f->source} {$f->fixed_by}")->filter()->unique()->values();
 
         return new self(
             workspace: $workspace,

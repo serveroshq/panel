@@ -156,14 +156,14 @@ final class N8nStep
         $machine = isset($data['machine_id']) ? Machine::query()->where('workspace_id', $workspace->id)->find((int) $data['machine_id']) : null;
         $service = null;
         if (is_string($data['service_key'] ?? null) && $machine !== null) {
-            $found = collect((array) ($machine->inventory['services'] ?? []))->first(fn ($s) => is_array($s) && ($s['key'] ?? null) === $data['service_key']);
+            $found = collect((array) ($machine->inventory['services'] ?? []))->first(fn ($s): bool => is_array($s) && ($s['key'] ?? null) === $data['service_key']);
             $service = is_array($found) ? array_filter([
                 'key' => $found['key'],
                 'name' => (string) ($found['name'] ?? $found['key']),
                 'status' => is_string($found['status'] ?? null) ? $found['status'] : null,
                 'kind' => is_string($found['kind'] ?? null) ? $found['kind'] : null,
                 'managed' => ($found['details']['managed'] ?? null) === 'true',
-            ], fn ($v) => $v !== null) : null;
+            ], fn ($v): bool => $v !== null) : null;
         }
         if ($service === null && is_string($data['service'] ?? null)) {
             $service = ['name' => $data['service']];
@@ -213,7 +213,7 @@ final class N8nStep
             ],
             'input' => $rendered === null ? null : (is_array($decoded) ? $decoded : $rendered),
             'callback_url' => $callback,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 
     /**

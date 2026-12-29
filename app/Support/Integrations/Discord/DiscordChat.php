@@ -83,7 +83,7 @@ final class DiscordChat extends ThreadedChat
      */
     public static function message(ChatAlert $alert, ChatPost $post, array $actions, ?string $footer = null): array
     {
-        $buttons = array_map(fn (ChatAction $action) => [
+        $buttons = array_map(fn (ChatAction $action): array => [
             'type' => 2,
             'style' => $action === ChatAction::CheckNow ? 1 : 2,
             'label' => mb_substr($alert->label($action), 0, 80),
@@ -101,7 +101,7 @@ final class DiscordChat extends ThreadedChat
                 'url' => preg_match('#^https?://#i', $alert->url) === 1 ? $alert->url : null,
                 'color' => $alert->bad ? self::RED : self::GREEN,
                 'timestamp' => now()->toIso8601String(),
-            ], fn ($v) => $v !== null)],
+            ], fn ($v): bool => $v !== null)],
             'components' => $buttons === [] ? [] : [['type' => 1, 'components' => array_slice($buttons, 0, 5)]],
             'allowed_mentions' => ['parse' => []],
         ];
@@ -137,14 +137,14 @@ final class DiscordChat extends ThreadedChat
             'commands' => (int) ($integration->meta['commands'] ?? 0) > 0,
             'members' => ChatIdentity::query()->where('workspace_id', $integration->workspace_id)->where('chat', 'discord')->ofMembers()
                 ->with('user:id,name,email')->orderBy('created_at')->get()
-                ->map(fn (ChatIdentity $identity) => [
+                ->map(fn (ChatIdentity $identity): array => [
                     'id' => $identity->id,
                     'name' => $identity->user->name,
                     'discord' => $identity->external_name,
                     'linkedAt' => $identity->created_at?->toIso8601String(),
                 ])->all(),
             'posts' => ChatPost::query()->where('integration_id', $integration->id)->latest('id')->limit(8)->get()
-                ->map(fn (ChatPost $post) => [
+                ->map(fn (ChatPost $post): array => [
                     'id' => $post->id,
                     'subject' => $post->subject,
                     'state' => $post->state,

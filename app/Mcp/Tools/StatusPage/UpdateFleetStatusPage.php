@@ -44,7 +44,7 @@ final class UpdateFleetStatusPage extends Tool
 
     public function inputSchema(): array
     {
-        $machines = fn (string $what) => Schema::array(Schema::machine('A machine: its id or name.'), $what, 500);
+        $machines = fn (string $what): array => Schema::array(Schema::machine('A machine: its id or name.'), $what, 500);
 
         return Schema::object([
             'enabled' => Schema::boolean('Publish the page (true; needs Scale) or take it down (false).'),
@@ -208,7 +208,7 @@ final class UpdateFleetStatusPage extends Tool
             $page->new_machines = $args['new_machines'];
         }
         if (array_key_exists('tags', $args)) {
-            $tags = array_map(fn ($ref) => $this->tag($context, (string) $ref), $args['tags']);
+            $tags = array_map(fn ($ref): int => $this->tag($context, (string) $ref), $args['tags']);
             $page->tags = $tags === [] ? null : array_values(array_unique($tags));
         }
         if (array_key_exists('layout', $args)) {
@@ -216,7 +216,7 @@ final class UpdateFleetStatusPage extends Tool
         }
         $page->workspace_id = $workspace->id;
         $after = $this->snapshot($page);
-        $changed = array_keys(array_filter($after, fn ($value, $field) => $value !== $before[$field], ARRAY_FILTER_USE_BOTH));
+        $changed = array_keys(array_filter($after, fn ($value, $field): bool => $value !== $before[$field], ARRAY_FILTER_USE_BOTH));
         $created = ! $page->exists;
 
         if ($created || $changed !== []) {

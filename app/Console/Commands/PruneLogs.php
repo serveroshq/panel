@@ -70,7 +70,7 @@ class PruneLogs extends Command
 
         $activity = 0;
         Workspace::query()->select(['id', 'plan'])->chunkById(200, function ($workspaces) use (&$activity): void {
-            foreach ($workspaces->groupBy(fn (Workspace $w) => $w->activityRetentionDays()) as $days => $group) {
+            foreach ($workspaces->groupBy(fn (Workspace $w): int => $w->activityRetentionDays()) as $days => $group) {
                 $activity += Activity::query()
                     ->whereIn('workspace_id', $group->modelKeys())
                     ->where('created_at', '<', now()->subDays((int) $days))

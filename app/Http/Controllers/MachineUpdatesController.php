@@ -65,7 +65,7 @@ class MachineUpdatesController extends Controller
 
         // By hand, an update that may restart a protected service still
         // installs, once the person has said yes to that service by name.
-        $installing = array_values(array_filter($stored, fn (array $p) => $packages !== null ? in_array($p['name'], $packages, true) : (! $data['security_only'] || $p['security'])));
+        $installing = array_values(array_filter($stored, fn (array $p): bool => $packages !== null ? in_array($p['name'], $packages, true) : (! $data['security_only'] || $p['security'])));
         $held = UpdateRestarts::heldBack($installing, UpdateRestarts::protected($machine));
         if ($held !== [] && ! ($data['confirm_protected'] ?? false)) {
             $units = array_values(array_unique(array_merge(...array_column($held, 'units'))));
@@ -86,7 +86,7 @@ class MachineUpdatesController extends Controller
                 'security_only' => $data['security_only'],
                 'packages' => $packages !== null ? count($packages) : null,
                 'protected' => $held !== [] ? array_values(array_unique(array_merge(...array_column($held, 'units')))) : null,
-            ], fn ($v) => $v !== null));
+            ], fn ($v): bool => $v !== null));
         }
 
         return $response;
@@ -115,7 +115,7 @@ class MachineUpdatesController extends Controller
 
         $rollout = $rollouts->create($workspace, $request->user(), [
             'all' => $packages === null,
-            'packages' => $packages === null ? [] : array_map(fn (string $name) => ['name' => $name], $packages),
+            'packages' => $packages === null ? [] : array_map(fn (string $name): array => ['name' => $name], $packages),
             'mode' => 'latest',
             'machines' => [$machine->id],
             'reboot' => 'never',
@@ -186,7 +186,7 @@ class MachineUpdatesController extends Controller
         $response = $this->queue($queue, $machine, $request, StaleServices::KIND, $job, StaleServices::TIMEOUT);
         if ($response->status() === 202) {
             Activity::record($workspace, 'machine.restart_services', $machine->name, $machine, meta: [
-                'services' => array_slice(array_map(fn (string $u) => preg_replace('/\.service$/', '', $u), $job['units']), 0, 20),
+                'services' => array_slice(array_map(fn (string $u): ?string => preg_replace('/\.service$/', '', $u), $job['units']), 0, 20),
             ]);
         }
 
@@ -220,8 +220,8 @@ class MachineUpdatesController extends Controller
             'report' => in_array($job->kind, ['package_updates', ...PackageUpdates::INSTALL_KINDS], true) && $result !== [] ? self::report($result) : null,
             'restarts' => $job->kind === StaleServices::KIND && $result !== [] ? [
                 'failed' => array_values(array_map(
-                    fn (array $r) => ['unit' => (string) $r['unit'], 'message' => is_string($r['message'] ?? null) ? mb_substr($r['message'], 0, 300) : null],
-                    array_filter(is_array($result['restarted'] ?? null) ? $result['restarted'] : [], fn ($r) => is_array($r) && is_string($r['unit'] ?? null) && ! ($r['ok'] ?? false)),
+                    fn (array $r): array => ['unit' => (string) $r['unit'], 'message' => is_string($r['message'] ?? null) ? mb_substr($r['message'], 0, 300) : null],
+                    array_filter(is_array($result['restarted'] ?? null) ? $result['restarted'] : [], fn ($r): bool => is_array($r) && is_string($r['unit'] ?? null) && ! ($r['ok'] ?? false)),
                 )),
                 'after' => StaleServices::fromResult($result),
             ] : null,
@@ -261,7 +261,7 @@ class MachineUpdatesController extends Controller
 
         $parts = preg_split('/\s+/', trim($line)) ?: [];
         $name = preg_replace('/\.(x86_64|aarch64|noarch|i686)$/', '', $parts[0] ?? $line);
-        $isSecurity = $isSecurity || collect($security)->contains(fn ($s) => str_contains((string) $s, (string) $name));
+        $isSecurity = $isSecurity || collect($security)->contains(fn ($s): bool => str_contains((string) $s, (string) $name));
 
         return ['name' => (string) $name, 'from' => null, 'to' => $parts[1] ?? null, 'security' => $isSecurity];
     }

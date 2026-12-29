@@ -29,7 +29,7 @@ final class FakePagerDuty
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['events.pagerduty.com/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['events.pagerduty.com/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -47,7 +47,7 @@ final class FakePagerDuty
     /** @return list<string> like "trigger serveros:1:monitor:2" */
     public function sent(): array
     {
-        return array_map(fn (array $e) => $e['event_action'].' '.$e['dedup_key'], $this->events);
+        return array_map(fn (array $e): string => $e['event_action'].' '.$e['dedup_key'], $this->events);
     }
 
     public function handle(Request $request): PromiseInterface

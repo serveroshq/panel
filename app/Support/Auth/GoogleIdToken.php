@@ -73,7 +73,7 @@ class GoogleIdToken
      */
     private function has(array $keys, string $keyId): bool
     {
-        return array_any($keys, fn (array $key) => ($key['kid'] ?? null) === $keyId);
+        return array_any($keys, fn (array $key): bool => ($key['kid'] ?? null) === $keyId);
     }
 
     /** @return list<array<string, mixed>> */

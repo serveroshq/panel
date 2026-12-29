@@ -119,7 +119,7 @@ function wholeFinish(DaemonJob $job, string $state = 'succeeded', array $result 
     test()->withHeaders(['X-Gateway-Secret' => 'test-gateway-secret'])
         ->postJson('/api/gateway/machines/'.$job->machine->uid.'/ingest', ['envelopes' => [['v' => 1, 'kind' => 'job_update', 'payload' => array_filter([
             'job_id' => $job->id, 'state' => $state, 'result' => $result, 'error' => $error === null ? null : ['message' => $error],
-        ], fn ($v) => $v !== null)]]])->assertOk();
+        ], fn ($v): bool => $v !== null)]]])->assertOk();
 }
 
 /** @param  array<string, mixed>  $facts */
@@ -183,8 +183,8 @@ function wholeSwitched(?Closure $before = null): array
 function wholeControls(string $type): array
 {
     return collect(Http::recorded())->map(fn ($pair) => $pair[0])
-        ->filter(fn (Request $r) => str_ends_with($r->url(), '/control') && ($r->data()['control']['type'] ?? null) === $type)
-        ->map(fn (Request $r) => ['uid' => Str::between($r->url(), '/machines/', '/control'), ...$r->data()['control']])
+        ->filter(fn (Request $r): bool => str_ends_with($r->url(), '/control') && ($r->data()['control']['type'] ?? null) === $type)
+        ->map(fn (Request $r): array => ['uid' => Str::between($r->url(), '/machines/', '/control'), ...$r->data()['control']])
         ->values()->all();
 }
 
@@ -406,7 +406,7 @@ test('after the swap each daemon finds its own row: the source keeps its name, a
     // A job sent to the source now goes to the new hardware's daemon.
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     app(DaemonJobQueue::class)->queue($from, $workspace->owner, 'discover', ['type' => 'discover'], null);
-    Http::assertSent(fn (Request $r) => str_contains($r->url(), '/machines/'.$uids['b']) && ($r->data()['command']['job']['type'] ?? null) === 'discover');
+    Http::assertSent(fn (Request $r): bool => str_contains($r->url(), '/machines/'.$uids['b']) && ($r->data()['command']['job']['type'] ?? null) === 'discover');
 });
 
 test('Cloudflare records of the source point at its new address after the swap, and back on a rollback', function () {
@@ -536,7 +536,7 @@ test('rolling back after the swap swaps back, starts the old machine and stops t
     wholeFinish($start, result: ['started' => ['docker.service', 'nginx.service', 'cron.service'], 'failed' => []]);
     wholeFinish($stop, result: ['stopped' => ['docker.service', 'nginx.service']]);
     wholeFinish(wholeJobs($to, 'clone_cleanup')[0], result: ['removed' => true]);
-    expect(collect(Http::recorded())->map(fn ($pair) => $pair[0]->url())->filter(fn (string $u) => str_contains($u, '/machines/'.$uids['a']))->isNotEmpty())->toBeTrue()
+    expect(collect(Http::recorded())->map(fn ($pair) => $pair[0]->url())->filter(fn (string $u): bool => str_contains($u, '/machines/'.$uids['a']))->isNotEmpty())->toBeTrue()
         ->and($move->refresh())->state->toBe('rolled_back')->error->toBeNull();
 });
 
@@ -687,7 +687,7 @@ test('the copy is sent as the account the receiver names, and a receiver that na
 });
 
 test('what a whole-machine move says comes in the person’s language', function () {
-    $source = implode('', array_map(fn (string $file) => file_get_contents(app_path($file)), [
+    $source = implode('', array_map(fn (string $file): string|false => file_get_contents(app_path($file)), [
         'Support/Machines/MachineCloneCheck.php', 'Support/Machines/MachineClones.php', 'Support/Machines/MachineMoves.php',
     ]));
     preg_match_all("/(?:self::say|trans_choice|__)\\('([^']+)'/u", $source, $found);

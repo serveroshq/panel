@@ -58,7 +58,7 @@ final class Scim
             'status' => (string) $status,
             'scimType' => $scimType,
             'detail' => $detail,
-        ], fn ($v) => $v !== null), $status, $headers);
+        ], fn ($v): bool => $v !== null), $status, $headers);
     }
 
     public static function renderException(Throwable $e, Request $request): ?JsonResponse

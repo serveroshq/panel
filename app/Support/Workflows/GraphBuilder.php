@@ -18,7 +18,7 @@ final class GraphBuilder
     public function node(string $kind, int $x, int $y, string $title, string $description, array $rules, ?string $from = null, string $port = 'out'): string
     {
         $id = Str::lower(Str::random(12));
-        $this->nodes[] = ['id' => $id, 'kind' => $kind, 'x' => $x - 200, 'y' => $y, 'title' => $title, 'description' => $description, 'rules' => array_filter($rules, fn ($v) => $v !== null)];
+        $this->nodes[] = ['id' => $id, 'kind' => $kind, 'x' => $x - 200, 'y' => $y, 'title' => $title, 'description' => $description, 'rules' => array_filter($rules, fn ($v): bool => $v !== null)];
         if ($from !== null) {
             $this->edges[] = ['id' => Str::lower(Str::random(12)), 'source' => $from, 'port' => $port, 'target' => $id];
         }

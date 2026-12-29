@@ -30,7 +30,7 @@ class N8nController extends Controller
             return response()->json(['workflows' => [], 'error' => $e->getMessage()]);
         }
 
-        return response()->json(['workflows' => array_map(fn (array $w) => [
+        return response()->json(['workflows' => array_map(fn (array $w): array => [
             ...$w,
             'webhook' => $w['webhook'] === null ? null : [
                 'node' => $w['webhook']['node'],

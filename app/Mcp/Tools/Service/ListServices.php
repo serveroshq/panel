@@ -72,7 +72,7 @@ final class ListServices extends Tool
             ? collect([$context->machine($data['machine'])])
             : $context->workspace->machines()->orderBy('name')->get();
 
-        $groups = $machines->mapWithKeys(fn (Machine $m) => [$m->id => ServiceGroups::of($m)]);
+        $groups = $machines->mapWithKeys(fn (Machine $m): array => [$m->id => ServiceGroups::of($m)]);
         $wantedGroups = isset($data['group']) ? $this->groups($machines, $groups, (string) $data['group']) : null;
 
         $all = $machines->flatMap(fn (Machine $machine) => $context->services($machine)->map(function (array $service) use ($context, $machine, $groups) {
@@ -110,8 +110,8 @@ final class ListServices extends Tool
         });
 
         $wantHidden = (bool) ($data['hidden'] ?? false);
-        $hidden = $matching->filter(fn (array $row) => (bool) ($row['service']['hidden'] ?? false))->count();
-        $matching = $matching->filter(fn (array $row) => (bool) ($row['service']['hidden'] ?? false) === $wantHidden);
+        $hidden = $matching->filter(fn (array $row): bool => (bool) ($row['service']['hidden'] ?? false))->count();
+        $matching = $matching->filter(fn (array $row): bool => (bool) ($row['service']['hidden'] ?? false) === $wantHidden);
 
         $counts = ['running' => 0, 'stopped' => 0, 'problems' => 0];
         foreach ($matching as $row) {
@@ -120,7 +120,7 @@ final class ListServices extends Tool
 
         if (isset($data['status']) && trim($data['status']) !== '') {
             $status = mb_strtolower(trim($data['status']));
-            $matching = $matching->filter(fn (array $row) => in_array($status, ['running', 'stopped', 'problems'], true)
+            $matching = $matching->filter(fn (array $row): bool => in_array($status, ['running', 'stopped', 'problems'], true)
                 ? self::statusGroup($row['service']) === $status
                 : mb_strtolower((string) ($row['service']['status'] ?? '')) === $status);
         }
@@ -136,8 +136,8 @@ final class ListServices extends Tool
             'limit' => $limit,
             'counts' => $counts,
             'hidden' => $hidden,
-            'services' => $page->map(fn (array $row) => ServiceView::row($context, $row['machine'], $row['service'], $row['group']))->all(),
-            'stale' => $machines->filter(fn (Machine $m) => $m->inventory === null || Present::connection($m) !== 'online')->map(fn (Machine $m) => [
+            'services' => $page->map(fn (array $row): array => ServiceView::row($context, $row['machine'], $row['service'], $row['group']))->all(),
+            'stale' => $machines->filter(fn (Machine $m): bool => $m->inventory === null || Present::connection($m) !== 'online')->map(fn (Machine $m): array => [
                 'machine' => ['id' => $m->id, 'name' => $m->name],
                 'status' => Present::connection($m),
                 'lastScannedAt' => is_int($m->inventory['scanned_at'] ?? null) ? Carbon::createFromTimestamp($m->inventory['scanned_at'])->toIso8601String() : null,
@@ -168,8 +168,8 @@ final class ListServices extends Tool
         }
 
         $reference = trim($reference);
-        $ids = array_values($groups->flatMap(fn (Collection $list) => $list)
-            ->filter(fn (ServiceGroup $g) => (ctype_digit($reference) && $g->id === (int) $reference) || mb_strtolower($g->name) === mb_strtolower($reference))
+        $ids = array_values($groups->flatMap(fn (Collection $list): Collection => $list)
+            ->filter(fn (ServiceGroup $g): bool => (ctype_digit($reference) && $g->id === (int) $reference) || mb_strtolower($g->name) === mb_strtolower($reference))
             ->map(fn (ServiceGroup $g) => $g->id)->all());
         if ($ids === []) {
             throw new ToolError("No service group “{$reference}” on any machine. list_service_groups shows a machine’s groups.");
@@ -185,7 +185,7 @@ final class ListServices extends Tool
     private function sort(Collection $rows, string $sort): Collection
     {
         if ($sort === 'name') {
-            return $rows->sortBy(fn (array $row) => mb_strtolower($row['service']['display']).' '.$row['machine']->name)->values();
+            return $rows->sortBy(fn (array $row): string => mb_strtolower($row['service']['display']).' '.$row['machine']->name)->values();
         }
 
         $now = now()->getTimestamp();

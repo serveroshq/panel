@@ -180,7 +180,7 @@ final class SecretReferences
         $files = is_object($job['files'] ?? null) ? (array) $job['files'] : (is_array($job['files'] ?? null) ? $job['files'] : null);
         $file = BuildSettings::BUILD_ENV_FILE;
         if ($files !== null && is_string($files[$file] ?? null)) {
-            $all = array_filter(explode("\n", $files[$file]), fn (string $line) => trim($line) !== '');
+            $all = array_filter(explode("\n", $files[$file]), fn (string $line): bool => trim($line) !== '');
             $lines = array_filter($all, function (string $line) use ($isReference): bool {
                 [, $value] = [...explode('=', $line, 2), ''];
 
@@ -269,7 +269,7 @@ final class SecretReferences
                         $created[self::secretPath($mount, $kv, $path)] = $metadata['created'];
                     }
                     $wrap = $this->wrap($client, $path, array_keys($settings), $version);
-                    $wraps[] = array_filter(['token' => $wrap['token'], 'expires_at' => $wrap['expires_at'], 'path' => $withPath ? $path : null, 'env' => $settings], fn (mixed $value) => $value !== null);
+                    $wraps[] = array_filter(['token' => $wrap['token'], 'expires_at' => $wrap['expires_at'], 'path' => $withPath ? $path : null, 'env' => $settings], fn (mixed $value): bool => $value !== null);
                 }
             } finally {
                 // A wrapping token doesn't hang off the one that asked for it, so giving that back keeps them.
@@ -283,11 +283,11 @@ final class SecretReferences
 
         return [
             'env' => array_diff_key($env, $references),
-            'secrets' => array_filter(['address' => $address, 'namespace' => $namespace, 'kv' => $kv, 'wraps' => $wraps], fn (mixed $value) => $value !== null),
+            'secrets' => array_filter(['address' => $address, 'namespace' => $namespace, 'kv' => $kv, 'wraps' => $wraps], fn (mixed $value): bool => $value !== null),
             'read' => [
                 'integration' => $integration->id,
                 'account' => $integration->label,
-                'secrets' => array_values(array_unique(array_map(fn (string $path) => self::secretPath($mount, $kv, $path), array_keys($bySecret)))),
+                'secrets' => array_values(array_unique(array_map(fn (string $path): string => self::secretPath($mount, $kv, $path), array_keys($bySecret)))),
                 'settings' => array_keys($references),
                 'versions' => $versions,
                 'created' => $created,
@@ -410,7 +410,7 @@ final class SecretReferences
      */
     public static function stalePaths(Integration $account): array
     {
-        return array_values(array_filter(self::allowedPaths($account), fn (string $path) => self::allowedPath($account, $path) === null));
+        return array_values(array_filter(self::allowedPaths($account), fn (string $path): bool => self::allowedPath($account, $path) === null));
     }
 
     /** A typed path without spaces around it, a slash at either end or empty segments. */
@@ -531,7 +531,7 @@ final class SecretReferences
             // The panel's own API path, as it sent it. Anything that isn't one is dropped, not stored.
             'path' => is_string($path) && strlen($path) <= self::MAX_PATH + 5 && preg_match(self::PATH, $path) === 1 ? $path : null,
             'reason' => in_array($reason, self::MISMATCH_REASONS, true) ? $reason : null,
-        ], fn (?string $value) => $value !== null));
+        ], fn (?string $value): bool => $value !== null));
     }
 
     /**
@@ -570,8 +570,8 @@ final class SecretReferences
         }
         $data = is_array($event['data'] ?? null) ? $event['data'] : [];
         $settings = array_values(array_filter(
-            array_map(fn (string $name) => mb_substr(trim($name), 0, 100), explode(',', is_string($data['settings'] ?? null) ? $data['settings'] : '')),
-            fn (string $name) => $name !== '',
+            array_map(fn (string $name): string => mb_substr(trim($name), 0, 100), explode(',', is_string($data['settings'] ?? null) ? $data['settings'] : '')),
+            fn (string $name): bool => $name !== '',
         ));
         Activity::system($machine->workspace_id, 'secret.token_'.$kind, $app ?? $named, $machine, [
             'host' => is_string($data['host'] ?? null) ? mb_substr($data['host'], 0, 255) : null,
@@ -666,7 +666,7 @@ final class SecretReferences
     /** @param  array<string, string>  $replace */
     private static function say(string $text, array $replace): string
     {
-        return strtr($text, array_combine(array_map(fn (string $key) => ':'.$key, array_keys($replace)), array_values($replace)));
+        return strtr($text, array_combine(array_map(fn (string $key): string => ':'.$key, array_keys($replace)), array_values($replace)));
     }
 
     /**

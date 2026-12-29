@@ -137,7 +137,7 @@ class Machine extends Model
      */
     protected function name(): Attribute
     {
-        return Attribute::make(set: fn (mixed $value) => MachineName::clean($value));
+        return Attribute::make(set: fn (mixed $value): string => MachineName::clean($value));
     }
 
     /** @return array<string, string> */
@@ -309,7 +309,7 @@ class Machine extends Model
         $stats = $this->service_stats ?? [];
 
         return $this->isReporting() ? $stats : array_map(
-            fn (array $stat) => [...$stat, 'cpu' => null, 'memUsed' => null, 'pids' => null, 'netRx' => null, 'netTx' => null],
+            fn (array $stat): array => [...$stat, 'cpu' => null, 'memUsed' => null, 'pids' => null, 'netRx' => null, 'netTx' => null],
             $stats,
         );
     }
@@ -368,7 +368,7 @@ class Machine extends Model
         return array_values(array_filter(
             $this->inventory['services'] ?? [],
 
-            fn ($service) => is_array($service) && isset($service['key']) && ($service['details']['managed'] ?? null) === 'true'
+            fn ($service): bool => is_array($service) && isset($service['key']) && ($service['details']['managed'] ?? null) === 'true'
                 && ($service['details']['backup'] ?? null) !== 'none',
         ));
     }

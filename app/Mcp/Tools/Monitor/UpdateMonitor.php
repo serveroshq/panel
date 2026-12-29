@@ -65,7 +65,7 @@ final class UpdateMonitor extends Tool
         $changedTarget = MonitorSettings::update($monitor, $data);
         $monitor->load('machine');
         $after = Monitors::detail($monitor, $context)['settings'] + ['name' => $monitor->name];
-        $changed = array_keys(array_filter($after, fn ($value, $key) => $before[$key] !== $value, ARRAY_FILTER_USE_BOTH));
+        $changed = array_keys(array_filter($after, fn ($value, $key): bool => $before[$key] !== $value, ARRAY_FILTER_USE_BOTH));
 
         if ($changed === []) {
             AuditContext::nothingChanged();

@@ -448,7 +448,7 @@ class Workspace extends Model
     {
         $access = ['role' => $role, 'custom' => $custom];
 
-        return array_values(array_filter(WorkspacePermission::cases(), fn (WorkspacePermission $p) => self::grants($access, $p)));
+        return array_values(array_filter(WorkspacePermission::cases(), fn (WorkspacePermission $p): bool => self::grants($access, $p)));
     }
 
     /** @return list<WorkspacePermission> */

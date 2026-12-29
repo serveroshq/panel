@@ -200,6 +200,6 @@ final class RegionPlaces
         $first = explode('-dc', $clean)[0];
         $parts = [$clean, preg_split('/[\s\/]/', $clean)[0] ?? $clean, $first, (string) preg_replace('/[a-z]$/', '', $first), (string) preg_replace('/\d+$/', '', $first)];
 
-        return array_values(array_unique(array_filter($parts, fn (string $part) => $part !== '')));
+        return array_values(array_unique(array_filter($parts, fn (string $part): bool => $part !== '')));
     }
 }

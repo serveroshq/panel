@@ -364,6 +364,6 @@ class InstallChecks
         $statuses = array_column($lines, 0);
         $status = in_array('fail', $statuses, true) ? 'fail' : (in_array('warn', $statuses, true) ? 'warn' : 'ok');
 
-        return ['status' => $status, 'lines' => array_map(fn (array $line) => ['status' => $line[0], 'text' => $line[1]], $lines)];
+        return ['status' => $status, 'lines' => array_map(fn (array $line): array => ['status' => $line[0], 'text' => $line[1]], $lines)];
     }
 }

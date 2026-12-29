@@ -76,7 +76,7 @@ class DevNode extends Command
             self::IMAGE,
         ], "Could not start {$container}.");
 
-        $this->waitFor('systemd to boot', 60, fn () => in_array(
+        $this->waitFor('systemd to boot', 60, fn (): bool => in_array(
             trim(Process::run(['docker', 'exec', $container, 'systemctl', 'is-system-running'])->output()),
             ['running', 'degraded'],
             true,
@@ -116,7 +116,7 @@ class DevNode extends Command
         $install = 'set -o pipefail; '.CreateJoinCommand::command($token);
         $this->stream(['docker', 'exec', $container, 'bash', '-lc', $install], 'The daemon install failed.');
 
-        $this->waitFor('the server to connect', 60, fn () => $enrolment->refresh()->machine_id !== null);
+        $this->waitFor('the server to connect', 60, fn (): bool => $enrolment->refresh()->machine_id !== null);
         $this->components->info("Connected to {$workspace->name}: {$workspace->url()}/machines");
     }
 

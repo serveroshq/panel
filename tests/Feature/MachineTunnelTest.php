@@ -43,7 +43,7 @@ function tunnelMachine(string $daemon = '0.1.1-pre.37'): array
 /** @return list<array<string, mixed>> */
 function tunnelJobsSent(): array
 {
-    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r['command']['job'])->values()->all();
+    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r): bool => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r['command']['job'])->values()->all();
 }
 
 function finishTunnelJob(Machine $machine, DaemonJob $job, string $state, array $result = []): void
@@ -195,7 +195,7 @@ test('the installer’s address step checks the tunnel and the gateway’s own n
     config()->set('daemon.gateway_host', 'gateway.example.com:8443');
     $request = Request::create('https://example.com/install');
     $dns = ['example.com' => ['104.21.10.20'], 'gateway.example.com' => ['203.0.113.7']];
-    $check = fn (array $dns) => new AddressCheck(fn (string $host) => $dns[$host] ?? (str_starts_with($host, 'serveros-check-') ? ['104.21.10.20'] : []));
+    $check = fn (array $dns): AddressCheck => new AddressCheck(fn (string $host): array => $dns[$host] ?? (str_starts_with($host, 'serveros-check-') ? ['104.21.10.20'] : []));
 
     $result = $check($dns)->check('example.com', $request);
     expect($result['status'])->toBe('ok')

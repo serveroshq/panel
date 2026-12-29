@@ -59,7 +59,7 @@ class FixRunner
                 return;
             }
             $results = $fix->results ?? [];
-            $i = collect($results)->search(fn ($r) => ($r['job'] ?? null) === $job->id);
+            $i = collect($results)->search(fn ($r): bool => ($r['job'] ?? null) === $job->id);
             if ($i === false || ($results[$i]['state'] ?? null) !== 'running') {
                 return;
             }
@@ -70,7 +70,7 @@ class FixRunner
             $results[$i]['message'] = $ok ? 'Done' : ($exit !== null && $job->state === 'succeeded'
                 ? 'The command stopped with exit code '.(int) $exit.'.'
                 : (is_array($job->error) && filled($job->error['message'] ?? null) ? mb_substr((string) $job->error['message'], 0, 300) : 'It failed on the machine.'));
-            $results[$i]['log'] = array_map(fn ($l) => mb_substr((string) $l, 0, 300), array_slice(array_values(array_filter($job->log ?? [], 'is_string')), -10));
+            $results[$i]['log'] = array_map(fn ($l): string => mb_substr((string) $l, 0, 300), array_slice(array_values(array_filter($job->log ?? [], 'is_string')), -10));
             $fix->results = $results;
 
             if (! $ok) {
@@ -98,13 +98,13 @@ class FixRunner
                 return;
             }
             $results = $fix->results ?? [];
-            $i = collect($results)->search(fn ($r) => ($r['run'] ?? null) === $run->id);
+            $i = collect($results)->search(fn ($r): bool => ($r['run'] ?? null) === $run->id);
             if ($i === false || ($results[$i]['state'] ?? null) !== 'running') {
                 return;
             }
 
             $ok = $run->state === 'succeeded';
-            $failed = collect($run->steps)->first(fn ($s) => ($s['unhandled'] ?? false) === true);
+            $failed = collect($run->steps)->first(fn ($s): bool => ($s['unhandled'] ?? false) === true);
             $results[$i]['state'] = $ok ? 'succeeded' : 'failed';
             $results[$i]['message'] = match (true) {
                 $ok => 'Done',
@@ -140,7 +140,7 @@ class FixRunner
             'service_key' => $fix->service_key,
             'service' => $fix->service_name,
             'fix' => $fix->id,
-        ], fn ($v) => $v !== null), $user, agent: [
+        ], fn ($v): bool => $v !== null), $user, agent: [
             'kind' => 'fixes',
             'name' => 'Fixes agent',
             'fix' => $fix->id,

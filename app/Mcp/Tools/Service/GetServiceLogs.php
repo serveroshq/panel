@@ -85,7 +85,7 @@ final class GetServiceLogs extends Tool
         $all = is_array($job->result['lines'] ?? null) ? $job->result['lines'] : ($job->log ?? []);
         $all = array_values(array_filter($all, 'is_string'));
         $needle = mb_strtolower(trim((string) $contains));
-        $matching = $needle === '' ? $all : array_values(array_filter($all, fn (string $line) => str_contains(mb_strtolower($line), $needle)));
+        $matching = $needle === '' ? $all : array_values(array_filter($all, fn (string $line): bool => str_contains(mb_strtolower($line), $needle)));
 
         $kept = [];
         $chars = 0;

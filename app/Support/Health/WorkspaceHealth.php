@@ -41,7 +41,7 @@ class WorkspaceHealth
 
         return array_values(array_filter(
             $this->all($workspace, $machines, $monitors, $recentBackups),
-            fn (array $issue) => ! array_key_exists($issue['id'], $dismissed) || $dismissed[$issue['id']] !== $issue['since'],
+            fn (array $issue): bool => ! array_key_exists($issue['id'], $dismissed) || $dismissed[$issue['id']] !== $issue['since'],
         ));
     }
 
@@ -79,7 +79,7 @@ class WorkspaceHealth
         foreach ($machines as $machine) {
             $found = $this->machineIssues($machine);
             if ($machine->inMaintenance()) {
-                $found = array_map(fn (array $issue) => [...$issue, 'severity' => self::NOTICE], $found);
+                $found = array_map(fn (array $issue): array => [...$issue, 'severity' => self::NOTICE], $found);
                 array_unshift($found, $this->issue("machine-{$machine->id}-maintenance", self::NOTICE,
                     "{$machine->name} is in maintenance until {$machine->maintenance_until->format('H:i')} UTC",
                     ($machine->maintenance_reason ? rtrim($machine->maintenance_reason, '.').'. ' : '').'Alerts and automatic workflows about it are held until then; anything still wrong afterwards is alerted.',
@@ -94,7 +94,7 @@ class WorkspaceHealth
         foreach ($activeMonitors as $monitor) {
             $found = $this->monitorIssues($monitor);
             if ($monitor->muted()) {
-                $found = array_map(fn (array $issue) => [...$issue, 'severity' => self::NOTICE, 'title' => $issue['title'].' (muted)'], $found);
+                $found = array_map(fn (array $issue): array => [...$issue, 'severity' => self::NOTICE, 'title' => $issue['title'].' (muted)'], $found);
             }
             array_push($issues, ...$found);
         }
@@ -102,7 +102,7 @@ class WorkspaceHealth
         array_push($issues, ...$this->backupIssues($machines, $recentBackups));
 
         $rank = [self::CRITICAL => 0, self::WARNING => 1, self::NOTICE => 2];
-        usort($issues, fn (array $a, array $b) => [$rank[$a['severity']], $b['since'] ?? ''] <=> [$rank[$b['severity']], $a['since'] ?? '']);
+        usort($issues, fn (array $a, array $b): int => [$rank[$a['severity']], $b['since'] ?? ''] <=> [$rank[$b['severity']], $a['since'] ?? '']);
 
         return $issues;
     }
@@ -114,7 +114,7 @@ class WorkspaceHealth
 
         return array_values(array_filter(
             $this->machineIssues($machine),
-            fn (array $issue) => ! array_key_exists($issue['id'], $dismissed) || $dismissed[$issue['id']] !== $issue['since'],
+            fn (array $issue): bool => ! array_key_exists($issue['id'], $dismissed) || $dismissed[$issue['id']] !== $issue['since'],
         ));
     }
 
@@ -124,16 +124,16 @@ class WorkspaceHealth
         $issues = [...$this->machineIssues($machine), ...$this->backupIssues(new Collection([$machine]))];
         foreach ($machine->workspace->monitors()->where('machine_id', $machine->id)->where('paused', false)->get() as $monitor) {
             $found = $this->monitorIssues($monitor);
-            array_push($issues, ...($monitor->muted() ? array_map(fn (array $issue) => [...$issue, 'severity' => self::NOTICE], $found) : $found));
+            array_push($issues, ...($monitor->muted() ? array_map(fn (array $issue): array => [...$issue, 'severity' => self::NOTICE], $found) : $found));
         }
         if ($machine->inMaintenance()) {
-            $issues = array_map(fn (array $issue) => [...$issue, 'severity' => self::NOTICE], $issues);
+            $issues = array_map(fn (array $issue): array => [...$issue, 'severity' => self::NOTICE], $issues);
         }
         $dismissed = $machine->workspace->dismissed_issues ?? [];
 
         return array_values(array_filter(
             $issues,
-            fn (array $issue) => ! array_key_exists($issue['id'], $dismissed) || $dismissed[$issue['id']] !== $issue['since'],
+            fn (array $issue): bool => ! array_key_exists($issue['id'], $dismissed) || $dismissed[$issue['id']] !== $issue['since'],
         ));
     }
 
@@ -183,8 +183,8 @@ class WorkspaceHealth
 
         $exposed = Firewall::exposedDatabases($machine);
         if ($exposed !== []) {
-            $list = implode(', ', array_map(fn (array $p) => "{$p['what']} ({$p['port']})", $exposed));
-            $maybe = collect($exposed)->every(fn (array $p) => $p['exposure'] === 'unknown');
+            $list = implode(', ', array_map(fn (array $p): string => "{$p['what']} ({$p['port']})", $exposed));
+            $maybe = collect($exposed)->every(fn (array $p): bool => $p['exposure'] === 'unknown');
             $issues[] = $this->issue("machine-{$machine->id}-exposed-".implode('-', array_column($exposed, 'port')), self::WARNING,
                 count($exposed) === 1
                     ? "{$exposed[0]['what']} on {$machine->name} ".($maybe ? 'may be' : 'is').' open to the internet'

@@ -124,7 +124,7 @@ final class GitLabDetector
      */
     private function branchAndFolder(GitLabClient $client, string $project, ?string $tree, string $default): array
     {
-        $parts = $tree === null ? [] : array_values(array_filter(explode('/', $tree), fn (string $p) => $p !== ''));
+        $parts = $tree === null ? [] : array_values(array_filter(explode('/', $tree), fn (string $p): bool => $p !== ''));
         $candidates = $parts === [] ? [[$default, '']] : [];
         for ($i = 1; $i <= min(count($parts), 4); $i++) {
             $candidates[] = [implode('/', array_slice($parts, 0, $i)), implode('/', array_slice($parts, $i))];

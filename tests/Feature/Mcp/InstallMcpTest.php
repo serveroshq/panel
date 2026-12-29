@@ -43,7 +43,7 @@ function fakeInstallNetwork(array $dns = [], array $ports = [], array $up = ['st
     app()->instance(InstallChecks::class, new InstallChecks(
         resolver: fn (string $host) => $dns[$host] ?? (str_starts_with($host, 'serveros-check-') ? ($dns['*.'.substr($host, strpos($host, '.') + 1)] ?? []) : []),
         connector: fn (string $address, int $port) => $ports[$port] ?? 'open',
-        fetcher: fn (string $domain, string $address) => $up,
+        fetcher: fn (string $domain, string $address): array => $up,
     ));
 }
 
@@ -79,7 +79,7 @@ test('it introduces itself with instructions, six tools and an install prompt', 
 
     installMcp('prompts/get', ['name' => 'install', 'arguments' => ['where' => 'root@203.0.113.10']])
         ->assertJsonPath('result.messages.0.role', 'user')
-        ->assertJsonPath('result.messages.0.content.text', fn (string $text) => str_contains($text, 'root@203.0.113.10') && str_contains($text, 'plan_install'));
+        ->assertJsonPath('result.messages.0.content.text', fn (string $text): bool => str_contains($text, 'root@203.0.113.10') && str_contains($text, 'plan_install'));
 });
 
 test('the plan asks where first, then what a server install needs', function () {

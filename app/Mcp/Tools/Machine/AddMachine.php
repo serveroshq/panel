@@ -101,7 +101,7 @@ final class AddMachine extends Tool
             throw new ToolError(MachineLimitReached::selfHostedMessage($workspace) ?? 'This workspace has reached its machine limit.'.($workspace->machineLimit() === 0 ? ' It has no plan: choose one in Billing to connect machines.' : ' Remove a machine, or move to a bigger plan in Billing.'));
         }
 
-        $follows = $policy ?? MachinePolicies::ruled($workspace->id)->first(fn ($p) => collect($p->applies_to ?? [])->contains(fn (array $rule) => $rule['field'] === 'tag' && $tags->contains('id', (int) $rule['value']))) ?? MachinePolicies::defaultFor($workspace);
+        $follows = $policy ?? MachinePolicies::ruled($workspace->id)->first(fn ($p) => collect($p->applies_to ?? [])->contains(fn (array $rule): bool => $rule['field'] === 'tag' && $tags->contains('id', (int) $rule['value']))) ?? MachinePolicies::defaultFor($workspace);
 
         return [
             'command' => $created['command'],

@@ -52,8 +52,8 @@ final class N8nWorkflows
         /** @var list<Listed> */
         return Cache::remember($key, self::CACHE_SECONDS, function () use ($integration): array {
             $instance = self::instance($integration);
-            $list = array_map(fn (array $workflow) => self::describe($workflow, $instance), self::client($integration)->workflows());
-            usort($list, fn (array $a, array $b) => [$b['webhook'] !== null, mb_strtolower($a['name'])] <=> [$a['webhook'] !== null, mb_strtolower($b['name'])]);
+            $list = array_map(fn (array $workflow): array => self::describe($workflow, $instance), self::client($integration)->workflows());
+            usort($list, fn (array $a, array $b): int => [$b['webhook'] !== null, mb_strtolower($a['name'])] <=> [$a['webhook'] !== null, mb_strtolower($b['name'])]);
 
             return $list;
         });
@@ -106,11 +106,11 @@ final class N8nWorkflows
      */
     public static function describe(array $workflow, string $instance, ?string $node = null): array
     {
-        $hooks = array_values(array_filter((array) ($workflow['nodes'] ?? []), fn ($n) => is_array($n) && ($n['type'] ?? null) === self::NODE_TYPE));
-        $enabled = array_values(array_filter($hooks, fn (array $n) => ($n['disabled'] ?? false) !== true));
+        $hooks = array_values(array_filter((array) ($workflow['nodes'] ?? []), fn ($n): bool => is_array($n) && ($n['type'] ?? null) === self::NODE_TYPE));
+        $enabled = array_values(array_filter($hooks, fn (array $n): bool => ($n['disabled'] ?? false) !== true));
         $picked = $node === null || $node === ''
             ? ($enabled[0] ?? null)
-            : collect($enabled)->first(fn (array $n) => ($n['name'] ?? null) === $node);
+            : collect($enabled)->first(fn (array $n): bool => ($n['name'] ?? null) === $node);
 
         $id = (string) $workflow['id'];
         $webhook = is_array($picked) ? self::webhook($picked, $id, $instance) : null;
@@ -152,8 +152,8 @@ final class N8nWorkflows
         };
 
         $methods = $parameters['httpMethod'] ?? 'GET';
-        $methods = array_map(fn ($m) => strtoupper((string) $m), is_array($methods) ? $methods : [$methods]);
-        $method = collect(self::BODY_METHODS)->first(fn (string $m) => in_array($m, $methods, true));
+        $methods = array_map(fn ($m): string => strtoupper((string) $m), is_array($methods) ? $methods : [$methods]);
+        $method = collect(self::BODY_METHODS)->first(fn (string $m): bool => in_array($m, $methods, true));
         $auth = (string) ($parameters['authentication'] ?? 'none');
         $respond = (string) ($parameters['responseMode'] ?? 'onReceived');
 
@@ -186,7 +186,7 @@ final class N8nWorkflows
         foreach ($workspace->workflows()->orderBy('name')->get() as $workflow) {
             /** @var Workflow $workflow */
             $steps = collect($workflow->graph['nodes'] ?? [])
-                ->filter(fn (array $n) => ($n['kind'] ?? null) === 'n8n' && (int) (((array) ($n['rules'] ?? []))['integration'] ?? 0) === $integration->id);
+                ->filter(fn (array $n): bool => ($n['kind'] ?? null) === 'n8n' && (int) (((array) ($n['rules'] ?? []))['integration'] ?? 0) === $integration->id);
             if ($steps->isEmpty()) {
                 continue;
             }
@@ -194,7 +194,7 @@ final class N8nWorkflows
                 'id' => $workflow->id,
                 'name' => $workflow->name,
                 'enabled' => $workflow->enabled,
-                'n8n' => array_values($steps->map(fn (array $n) => (string) (((array) $n['rules'])['workflow'] ?? ''))->filter()->unique()->all()),
+                'n8n' => array_values($steps->map(fn (array $n): string => (string) (((array) $n['rules'])['workflow'] ?? ''))->filter()->unique()->all()),
             ];
         }
 

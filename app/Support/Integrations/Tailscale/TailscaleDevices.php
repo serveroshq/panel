@@ -91,12 +91,12 @@ final class TailscaleDevices
         }
 
         $taken = $rows->pluck('machine_id')->filter()->all();
-        $free = $machines->reject(fn (Machine $machine) => in_array($machine->id, $taken, true))->values();
+        $free = $machines->reject(fn (Machine $machine): bool => in_array($machine->id, $taken, true))->values();
 
         // Count hostname candidates before linking rows, so row order can't
         // turn multiple possible devices into an apparently unique match.
         $hostnameMatches = [];
-        foreach ($rows->filter(fn (TailscaleDevice $candidate) => $candidate->machine_id === null && ! $candidate->external) as $candidate) {
+        foreach ($rows->filter(fn (TailscaleDevice $candidate): bool => $candidate->machine_id === null && ! $candidate->external) as $candidate) {
             foreach ($machines as $machine) {
                 if (self::byHostname($candidate, $machine)) {
                     $hostnameMatches[$machine->id] = ($hostnameMatches[$machine->id] ?? 0) + 1;
@@ -122,7 +122,7 @@ final class TailscaleDevices
                 }
                 if ($match instanceof Machine) {
                     $row->forceFill(['machine_id' => $match->id, 'linked_by' => $how])->save();
-                    $free = $free->reject(fn (Machine $machine) => $machine->id === $match->id)->values();
+                    $free = $free->reject(fn (Machine $machine): bool => $machine->id === $match->id)->values();
                     break;
                 }
             }
@@ -177,7 +177,7 @@ final class TailscaleDevices
             ->latest('id')->first();
 
         return [
-            'accounts' => array_values($accounts->map(fn (Integration $integration) => [
+            'accounts' => array_values($accounts->map(fn (Integration $integration): array => [
                 'id' => $integration->id,
                 'label' => $integration->label,
                 'tags' => TailscaleProvider::tags($integration),
@@ -217,13 +217,13 @@ final class TailscaleDevices
         $changes = TailscaleChange::query()->where('integration_id', $integration->id)
             ->where(fn ($query) => $query->where('state', TailscaleChange::RUNNING)->orWhere('updated_at', '>', now()->subMinutes(10)))
             ->with('machine:id,name')->latest('id')->get()->unique('machine_id');
-        $on = [...$rows->pluck('machine_id')->filter()->all(), ...$changes->filter(fn (TailscaleChange $change) => $change->active())->pluck('machine_id')->all()];
+        $on = [...$rows->pluck('machine_id')->filter()->all(), ...$changes->filter(fn (TailscaleChange $change): bool => $change->active())->pluck('machine_id')->all()];
         $machines = $integration->workspace->machines()->orderBy('name')->get();
 
         return [
             'tailnet' => (string) ($integration->meta['dns'] ?? $integration->meta['tailnet'] ?? ''),
             'tags' => TailscaleProvider::tags($integration),
-            'devices' => array_values($rows->map(fn (TailscaleDevice $row) => [
+            'devices' => array_values($rows->map(fn (TailscaleDevice $row): array => [
                 ...self::deviceProps($row),
                 'machine' => $row->machine === null ? null : [
                     'id' => $row->machine->id,
@@ -231,14 +231,14 @@ final class TailscaleDevices
                     'href' => '/machines/'.$row->machine->id,
                 ],
             ])->all()),
-            'machines' => array_values($machines->reject(fn (Machine $machine) => in_array($machine->id, $on, true))->map(fn (Machine $machine) => [
+            'machines' => array_values($machines->reject(fn (Machine $machine): bool => in_array($machine->id, $on, true))->map(fn (Machine $machine): array => [
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'provider' => $machine->provider,
                 'blocked' => TailnetChanges::blocker($machine),
                 'installed' => TailscaleInstall::native($machine) ? 'native' : null,
             ])->all()),
-            'changes' => array_values($changes->map(fn (TailscaleChange $change) => [
+            'changes' => array_values($changes->map(fn (TailscaleChange $change): array => [
                 ...TailnetChanges::props($change),
                 'machine' => ['id' => $change->machine->id, 'name' => $change->machine->name],
             ])->all()),
@@ -292,7 +292,7 @@ final class TailscaleDevices
     /** @return list<string> */
     private static function strings(mixed $values): array
     {
-        return is_array($values) ? array_values(array_filter($values, fn ($value) => is_string($value) && $value !== '')) : [];
+        return is_array($values) ? array_values(array_filter($values, fn ($value): bool => is_string($value) && $value !== '')) : [];
     }
 
     private static function time(mixed $value): ?CarbonImmutable

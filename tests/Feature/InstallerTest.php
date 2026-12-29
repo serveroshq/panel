@@ -20,7 +20,7 @@ function freshSelfHostedInstall(array $managed = []): string
 {
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements => new SelfHostedEntitlements);
 
     if (! app('router')->has('install.show')) {
         require base_path('routes/installer.php');
@@ -42,7 +42,7 @@ function freshSelfHostedInstall(array $managed = []): string
     app()->loadEnvironmentFrom('.env');
     test()->beforeApplicationDestroyed(fn () => File::deleteDirectory($directory));
 
-    app()->instance(AddressCheck::class, new AddressCheck(fn (string $host) => str_starts_with($host, 'serveros-check-') ? [] : ['203.0.113.10']));
+    app()->instance(AddressCheck::class, new AddressCheck(fn (string $host): array => str_starts_with($host, 'serveros-check-') ? [] : ['203.0.113.10']));
 
     return $directory.'/.env';
 }
@@ -98,7 +98,7 @@ test('the whole install, on SQLite: code, server, database, address, email skipp
 
         $this->get('/install')->assertInertia(fn (Assert $page) => $page
             ->where('step', 'check')
-            ->where('checks', fn ($checks) => collect($checks)->pluck('key')->contains('extensions') && collect($checks)->doesntContain('status', 'fail')));
+            ->where('checks', fn ($checks): bool => collect($checks)->pluck('key')->contains('extensions') && collect($checks)->doesntContain('status', 'fail')));
         $this->post('/install/check')->assertRedirect('/install');
 
         $this->get('/install')->assertInertia(fn (Assert $page) => $page
@@ -114,7 +114,7 @@ test('the whole install, on SQLite: code, server, database, address, email skipp
             ->where('step', 'database')
             ->where('database.status.connected', true)
             ->where('database.status.ready', false)
-            ->where('database.status.pending', fn ($pending) => $pending > 100));
+            ->where('database.status.pending', fn ($pending): bool => $pending > 100));
 
         $lines = collect(explode("\n", trim($this->post('/install/database/migrate')->assertOk()->streamedContent())))
             ->map(fn (string $line) => json_decode($line, true));

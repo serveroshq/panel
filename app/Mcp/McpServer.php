@@ -35,7 +35,7 @@ final class McpServer
     public function handle(mixed $payload, McpContext $context): ?array
     {
         if (is_array($payload) && array_is_list($payload) && $payload !== []) {
-            $answers = array_values(array_filter(array_map(fn ($message) => $this->message($message, $context), $payload)));
+            $answers = array_values(array_filter(array_map(fn ($message): ?array => $this->message($message, $context), $payload)));
 
             return $answers === [] ? null : $answers;
         }
@@ -65,7 +65,7 @@ final class McpServer
         return match ($message['method']) {
             'initialize' => self::result($id, $this->initialize($params)),
             'ping' => self::result($id, new \stdClass),
-            'tools/list' => self::result($id, ['tools' => array_values(array_map(fn (Tool $t) => $t->definition(), $this->tools->for($context)))]),
+            'tools/list' => self::result($id, ['tools' => array_values(array_map(fn (Tool $t): array => $t->definition(), $this->tools->for($context)))]),
             'tools/call' => $this->call($id, $params, $context),
             'resources/list' => self::result($id, ['resources' => []]),
             'resources/templates/list' => self::result($id, ['resourceTemplates' => []]),
@@ -153,7 +153,7 @@ final class McpServer
                 }
             }
             AuditContext::forgetRecorded();
-            $data = $context->within(fn () => $tool->handle($context, $arguments));
+            $data = $context->within(fn (): array|string => $tool->handle($context, $arguments));
             AuditCoverage::afterTool($tool);
             $this->log($context, $name, $arguments, true, null, $started);
 

@@ -100,7 +100,7 @@ final class McpContext
             return $matches->first();
         }
         if ($matches->count() > 1) {
-            throw new ToolError("Several machines are called “{$reference}”: ".$matches->map(fn (Machine $m) => "#{$m->id}")->implode(', ').'. Use the id.');
+            throw new ToolError("Several machines are called “{$reference}”: ".$matches->map(fn (Machine $m): string => "#{$m->id}")->implode(', ').'. Use the id.');
         }
 
         $close = (clone $query)->whereRaw('lower(name) like ?', ['%'.mb_strtolower($reference).'%'])->limit(5)->pluck('name');
@@ -123,12 +123,12 @@ final class McpContext
         $services = $this->services($machine);
         $lower = mb_strtolower($reference);
         foreach ([
-            fn (array $s) => ($s['key'] ?? null) === $reference,
-            fn (array $s) => mb_strtolower((string) (ServiceLabels::for($machine, $s) ?? '')) === $lower,
-            fn (array $s) => mb_strtolower(ltrim((string) ($s['name'] ?? ''), '/')) === $lower,
-            fn (array $s) => mb_strtolower(ServiceLabels::display($machine, $s)) === $lower,
-            fn (array $s) => mb_strtolower(preg_replace('/\.service$/', '', ltrim((string) ($s['name'] ?? ''), '/')) ?? '') === $lower,
-            fn (array $s) => mb_strtolower(StatusReport::friendlyName((string) ($s['name'] ?? ''))) === $lower,
+            fn (array $s): bool => ($s['key'] ?? null) === $reference,
+            fn (array $s): bool => mb_strtolower((string) (ServiceLabels::for($machine, $s) ?? '')) === $lower,
+            fn (array $s): bool => mb_strtolower(ltrim((string) ($s['name'] ?? ''), '/')) === $lower,
+            fn (array $s): bool => mb_strtolower(ServiceLabels::display($machine, $s)) === $lower,
+            fn (array $s): bool => mb_strtolower(preg_replace('/\.service$/', '', ltrim((string) ($s['name'] ?? ''), '/')) ?? '') === $lower,
+            fn (array $s): bool => mb_strtolower(StatusReport::friendlyName((string) ($s['name'] ?? ''))) === $lower,
         ] as $test) {
             $found = $services->filter($test);
             if ($found->count() === 1) {
@@ -158,7 +158,7 @@ final class McpContext
      */
     private static function keyed(array $services): array
     {
-        return array_values(array_filter($services, fn (array $s) => is_string($s['key'] ?? null)));
+        return array_values(array_filter($services, fn (array $s): bool => is_string($s['key'] ?? null)));
     }
 
     /**
@@ -201,7 +201,7 @@ final class McpContext
             'client' => $this->client(),
             'tool' => $this->tool,
             'call' => $this->callId,
-        ], fn ($value) => $value !== null), $work));
+        ], fn ($value): bool => $value !== null), $work));
     }
 
     public function waitForJob(DaemonJob $job, int $seconds): DaemonJob

@@ -167,17 +167,17 @@ final class ArrangeStatusPage extends Tool
         $existing = $machine->serviceGroups->sortBy('id')->values();
         $matched = [];
         foreach (array_keys($sections) as $lower) {
-            $group = $existing->first(fn (ServiceGroup $g) => mb_strtolower(trim($g->name)) === $lower);
+            $group = $existing->first(fn (ServiceGroup $g): bool => mb_strtolower(trim($g->name)) === $lower);
             if ($group !== null) {
                 $matched[$lower] = $group;
             }
         }
         $matchedIds = array_map(fn (ServiceGroup $g) => $g->id, $matched);
         $removing = ($args['remove_other_groups'] ?? false)
-            ? $existing->reject(fn (ServiceGroup $g) => in_array($g->id, $matchedIds, true))->values()
+            ? $existing->reject(fn (ServiceGroup $g): bool => in_array($g->id, $matchedIds, true))->values()
             : collect();
         if ($removing->isNotEmpty() && trim((string) ($args['confirm'] ?? '')) !== $machine->name) {
-            throw new ToolError('Removing the other groups ('.$removing->pluck('name')->map(fn ($n) => "“{$n}”")->implode(', ')."), with their icons, needs confirm set to the machine’s name, “{$machine->name}”. Ask the person first: they may have made those groups themselves.");
+            throw new ToolError('Removing the other groups ('.$removing->pluck('name')->map(fn ($n): string => "“{$n}”")->implode(', ')."), with their icons, needs confirm set to the machine’s name, “{$machine->name}”. Ask the person first: they may have made those groups themselves.");
         }
 
         $config = StatusPages::config($page, array_key_exists('include_new', $args) ? (bool) $args['include_new'] : null);
@@ -206,7 +206,7 @@ final class ArrangeStatusPage extends Tool
         $data = StatusPages::validateMachinePage($context->workspace, $page, StatusPages::payload($page, $changes, $config));
 
         $icons = [];
-        $wanted = array_filter($sections, fn ($s) => is_string($s['icon']));
+        $wanted = array_filter($sections, fn ($s): bool => is_string($s['icon']));
         if (count($wanted) > self::MAX_ICONS) {
             throw new ToolError('At most '.self::MAX_ICONS.' icons in one call. Set the rest in another call.');
         }
@@ -294,20 +294,20 @@ final class ArrangeStatusPage extends Tool
     private function notes(McpContext $context, StatusPage $page, StatusReport $report, array $preview): array
     {
         $notes = [];
-        $named = array_values(array_filter(array_column($preview['sections'], 'name'), fn ($n) => $n !== null));
+        $named = array_values(array_filter(array_column($preview['sections'], 'name'), fn ($n): bool => $n !== null));
         if ($named !== []) {
-            $notes[] = 'On the page, top to bottom: '.implode(', ', array_map(fn ($n) => "“{$n}”", $named)).'.';
+            $notes[] = 'On the page, top to bottom: '.implode(', ', array_map(fn ($n): string => "“{$n}”", $named)).'.';
         }
-        $loose = count(array_filter($report->services(), fn (array $s) => $s['group'] === null));
+        $loose = count(array_filter($report->services(), fn (array $s): bool => $s['group'] === null));
         if ($loose > 0) {
             $notes[] = "{$loose} shown service".($loose === 1 ? ' is' : 's are').' in no section and show'.($loose === 1 ? 's' : '').' at the end. hide_unlisted hides them.';
         }
         $empty = array_values(array_filter(
             StatusPages::groups($page->machine, $report),
-            fn (array $g) => $g['onPage'] === [],
+            fn (array $g): bool => $g['onPage'] === [],
         ));
         if ($empty !== []) {
-            $notes[] = 'Not on the page (nothing shown in '.(count($empty) === 1 ? 'it' : 'them').'): '.implode(', ', array_map(fn ($g) => "“{$g['name']}”", $empty)).'.';
+            $notes[] = 'Not on the page (nothing shown in '.(count($empty) === 1 ? 'it' : 'them').'): '.implode(', ', array_map(fn ($g): string => "“{$g['name']}”", $empty)).'.';
         }
         if (! $context->workspace->hasStatusPages()) {
             $notes[] = 'Status pages come with Pro and Scale: this page can’t be published on the current plan.';
@@ -322,7 +322,7 @@ final class ArrangeStatusPage extends Tool
     private function snapshot(int $machineId): array
     {
         return ServiceGroup::query()->where('machine_id', $machineId)->orderBy('id')->get()
-            ->mapWithKeys(fn (ServiceGroup $g) => [$g->id => [$g->name, $g->services, $g->icon_path]])
+            ->mapWithKeys(fn (ServiceGroup $g): array => [$g->id => [$g->name, $g->services, $g->icon_path]])
             ->all();
     }
 }

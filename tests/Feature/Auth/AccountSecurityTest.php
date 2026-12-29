@@ -235,7 +235,7 @@ test('new two-factor secrets are 160 bits', function () {
 });
 
 test('staff need two-factor on for the admin pages and Pulse, and are told how to get it', function () {
-    Route::middleware(['web', 'auth', 'verified', StaffTwoFactor::class, 'can:viewAdmin'])->get('admin/test-page', fn () => 'Admin');
+    Route::middleware(['web', 'auth', 'verified', StaffTwoFactor::class, 'can:viewAdmin'])->get('admin/test-page', fn (): string => 'Admin');
     $admin = User::factory()->admin()->create();
     $admin->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null])->save();
 

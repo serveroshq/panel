@@ -137,7 +137,7 @@ class MachineDockerController extends Controller
     public static function present(DaemonJob $job): array
     {
         $result = is_array($job->result) ? $job->result : [];
-        $list = fn (string $key) => array_values(array_filter(is_array($result[$key] ?? null) ? $result[$key] : [], 'is_array'));
+        $list = fn (string $key): array => array_values(array_filter(is_array($result[$key] ?? null) ? $result[$key] : [], 'is_array'));
 
         $out = [
             'jobId' => $job->id,
@@ -158,22 +158,22 @@ class MachineDockerController extends Controller
             return $out + [
                 'removedImages' => count($list('images')),
                 'removedVolumes' => count(array_filter(is_array($result['volumes'] ?? null) ? $result['volumes'] : [], 'is_string')),
-                'reclaimed' => array_sum(array_map(fn (array $i) => (int) ($i['size'] ?? 0), $list('images'))) + (int) ($result['build_cache'] ?? 0),
-                'skipped' => array_map(fn (array $s) => ['name' => (string) ($s['image'] ?? $s['volume'] ?? ''), 'reason' => (string) ($s['reason'] ?? '')], $list('skipped')),
+                'reclaimed' => array_sum(array_map(fn (array $i): int => (int) ($i['size'] ?? 0), $list('images'))) + (int) ($result['build_cache'] ?? 0),
+                'skipped' => array_map(fn (array $s): array => ['name' => (string) ($s['image'] ?? $s['volume'] ?? ''), 'reason' => (string) ($s['reason'] ?? '')], $list('skipped')),
             ];
         }
 
-        $strings = fn (mixed $value) => array_values(array_filter(is_array($value) ? $value : [], 'is_string'));
+        $strings = fn (mixed $value): array => array_values(array_filter(is_array($value) ? $value : [], 'is_string'));
 
         return $out + [
-            'images' => array_map(fn (array $image) => [
+            'images' => array_map(fn (array $image): array => [
                 'id' => (string) ($image['id'] ?? ''),
                 'tags' => $strings($image['tags'] ?? null),
                 'size' => (int) ($image['size'] ?? 0),
                 'created' => is_int($image['created'] ?? null) && $image['created'] > 0 ? date(DATE_ATOM, $image['created']) : null,
                 'containers' => $strings($image['containers'] ?? null),
             ], $list('images')),
-            'volumes' => array_map(fn (array $volume) => [
+            'volumes' => array_map(fn (array $volume): array => [
                 'name' => (string) ($volume['name'] ?? ''),
                 'size' => is_int($volume['size'] ?? null) ? $volume['size'] : null,
                 'created' => is_string($volume['created'] ?? null) ? $volume['created'] : null,

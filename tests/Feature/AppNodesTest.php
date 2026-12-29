@@ -92,9 +92,9 @@ function nodeCommands(?string $type = null): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))
-        ->map(fn (GatewayRequest $r) => ['machine' => explode('/', $r->url())[4] ?? '', 'job' => json_decode($r->body(), true)['command']['job']])
-        ->filter(fn (array $c) => $type === null || $c['job']['type'] === $type)
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))
+        ->map(fn (GatewayRequest $r): array => ['machine' => explode('/', $r->url())[4] ?? '', 'job' => json_decode($r->body(), true)['command']['job']])
+        ->filter(fn (array $c): bool => $type === null || $c['job']['type'] === $type)
         ->values()
         ->all();
 }
@@ -142,7 +142,7 @@ test('copies go to the machine with the most room, and are added to the proxy on
     // b answers with its ports: it offers them on the project network.
     finishNodeJob($b, 'deploy', ['commit' => NODES_COMMIT, 'port' => 23001, 'copies' => [['container' => 'serveros-shop-aaaaaaaaaaaa-c2', 'port' => 23002]], 'replicas' => 2]);
     expect(remoteRow($b)->only(['state', 'pending_ports', 'replicas']))->toBe(['state' => 'exposing', 'pending_ports' => [23001, 23002], 'replicas' => 2]);
-    $network = collect(nodeCommands('network'))->last(fn ($c) => $c['machine'] === $b->uid)['job'];
+    $network = collect(nodeCommands('network'))->last(fn ($c): bool => $c['machine'] === $b->uid)['job'];
     expect($network['expose'])->toBe([['port' => 23001, 'target' => '127.0.0.1:23001'], ['port' => 23002, 'target' => '127.0.0.1:23002']])
         ->and(nodeCommands('upstreams'))->toBe([]);
 
@@ -169,7 +169,7 @@ test('copies the proxy never took are not counted as serving: they’re taken ou
     // It may have half applied: a list without them goes, and they stop once it's taken.
     expect(remoteRow($b)->only(['state', 'replicas', 'error']))->toBe(['state' => 'evicting', 'replicas' => 0, 'error' => 'caddy reload failed'])
         ->and(collect(nodeCommands('upstreams'))->last()['job']['remote'])->toBe([])
-        ->and(collect(nodeCommands('scale'))->filter(fn ($c) => $c['job']['replicas'] === 0))->toBeEmpty();
+        ->and(collect(nodeCommands('scale'))->filter(fn ($c): bool => $c['job']['replicas'] === 0))->toBeEmpty();
     finishNodeJob($web, 'upstreams');
     expect(remoteRow($b)->state)->toBe('failed')
         ->and(collect(nodeCommands('scale'))->last())->toMatchArray(['machine' => $b->uid])
@@ -199,7 +199,7 @@ test('fewer copies on a machine are taken out of the proxy before they stop, and
     expect(collect(nodeCommands('scale'))->last()['job']['replicas'])->toBe(0);
     finishNodeJob($b, 'scale', ['replicas' => 0]);
     expect(remoteRow($b))->toBeNull()
-        ->and(collect(nodeCommands('network'))->last(fn ($c) => $c['machine'] === $b->uid)['job']['expose'])->toBe([]);
+        ->and(collect(nodeCommands('network'))->last(fn ($c): bool => $c['machine'] === $b->uid)['job']['expose'])->toBe([]);
 });
 
 test('a new version on the app’s machine is followed on the others without a gap: start beside, offer, swap, retire', function () {
@@ -223,7 +223,7 @@ test('a new version on the app’s machine is followed on the others without a g
     finishNodeJob($b, 'deploy', ['commit' => NODES_NEXT, 'port' => 23500, 'copies' => [], 'replicas' => 1]);
     expect(remoteRow($b)->state)->toBe('roll_exposing')
         // Both versions offered until the swap.
-        ->and(collect(nodeCommands('network'))->last(fn ($c) => $c['machine'] === $b->uid)['job']['expose'])->toBe([
+        ->and(collect(nodeCommands('network'))->last(fn ($c): bool => $c['machine'] === $b->uid)['job']['expose'])->toBe([
             ['port' => 23001, 'target' => '127.0.0.1:23001'], ['port' => 23500, 'target' => '127.0.0.1:23500'],
         ]);
     finishNodeJob($b, 'network', ['public_key' => base64_encode(str_repeat(chr(3), 32))]);
@@ -234,7 +234,7 @@ test('a new version on the app’s machine is followed on the others without a g
     expect(collect(nodeCommands('retire'))->last())->toBe(['machine' => $b->uid, 'job' => ['type' => 'retire', 'service' => 'shop']]);
     finishNodeJob($b, 'retire', ['stopped' => ['serveros-shop-aaaaaaaaaaaa'], 'removed' => []]);
     expect(remoteRow($b)->only(['state', 'commit', 'old_ports']))->toBe(['state' => 'serving', 'commit' => NODES_NEXT, 'old_ports' => null])
-        ->and(collect(nodeCommands('network'))->last(fn ($c) => $c['machine'] === $b->uid)['job']['expose'])->toBe([['port' => 23500, 'target' => '127.0.0.1:23500']]);
+        ->and(collect(nodeCommands('network'))->last(fn ($c): bool => $c['machine'] === $b->uid)['job']['expose'])->toBe([['port' => 23500, 'target' => '127.0.0.1:23500']]);
 });
 
 test('a machine that fails a step, or stops reporting, is taken out of the proxy and the log says why', function () {
@@ -253,7 +253,7 @@ test('a machine that fails a step, or stops reporting, is taken out of the proxy
     expect(remoteRow($c)->only(['state', 'ports', 'error']))->toBe(['state' => 'evicting', 'ports' => [], 'error' => 'none fit'])
         ->and(collect(nodeCommands('upstreams'))->last()['job']['remote'])->toBe(["{$prefix}.3:23001"])
         ->and(AppScalingEvent::query()->latest('id')->first()->reason)->toBe('Copies on worker-c: none fit')
-        ->and(collect(nodeCommands('scale'))->filter(fn ($c) => $c['job']['replicas'] === 0))->toBeEmpty();
+        ->and(collect(nodeCommands('scale'))->filter(fn ($c): bool => $c['job']['replicas'] === 0))->toBeEmpty();
     finishNodeJob($web, 'upstreams');
     expect(remoteRow($c)->state)->toBe('failed')
         ->and(collect(nodeCommands('scale'))->last())->toBe(['machine' => $c->uid, 'job' => ['type' => 'scale', 'service' => 'shop', 'replicas' => 0, 'drain_secs' => AppScaling::DRAIN_SECS, 'elsewhere' => true]]);
@@ -310,7 +310,7 @@ test('the autoscaler counts every machine’s copies, their CPU together, and sp
     DB::enableQueryLog();
     $decision = app(Autoscaler::class)->decide($web->fresh(), 'shop');
     // The copies elsewhere are read once, not for every question about them.
-    $remotes = collect(DB::getQueryLog())->filter(fn (array $q) => str_contains($q['query'], 'from "app_remotes" where "machine_id" = ?'))->count();
+    $remotes = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from "app_remotes" where "machine_id" = ?'))->count();
     DB::disableQueryLog();
     expect($remotes)->toBe(1)
         ->and($decision['reason']->english())->toStartWith('CPU averaged');
@@ -364,7 +364,7 @@ test('a copy that stopped on the app’s own machine is started again there, cou
 
     expect(app(Autoscaler::class)->decide($web->fresh(), 'shop'))->toMatchArray(['action' => 'up', 'from' => 3, 'to' => 4, 'metrics' => ['restart' => true]]);
     app(Autoscaler::class)->run();
-    expect(collect(nodeCommands('scale'))->map(fn ($c) => [$c['machine'], $c['job']['replicas']])->all())->toBe([[$web->uid, 2]]);
+    expect(collect(nodeCommands('scale'))->map(fn ($c): array => [$c['machine'], $c['job']['replicas']])->all())->toBe([[$web->uid, 2]]);
 });
 
 test('the Scaling tab lists the project’s other machines and what runs on each', function () {
@@ -376,7 +376,7 @@ test('the Scaling tab lists the project’s other machines and what runs on each
     expect($response->json('inProject'))->toBeTrue()
         ->and($response->json('running'))->toBe(3)
         ->and($response->json('here'))->toBe(1)
-        ->and(collect($response->json('nodes'))->keyBy('name')->map(fn ($n) => [$n['copies'], $n['state'], $n['usable']])->all())->toBe([
+        ->and(collect($response->json('nodes'))->keyBy('name')->map(fn ($n): array => [$n['copies'], $n['state'], $n['usable']])->all())->toBe([
             'worker-b' => [2, 'serving', true],
             'worker-c' => [0, null, true],
         ]);
@@ -442,7 +442,7 @@ test('stopping or removing the app stops its copies on other machines', function
         // Started again, the app sends to its own copies only.
         ->and(collect(nodeCommands('upstreams'))->last())->toBe(['machine' => $web->uid, 'job' => ['type' => 'upstreams', 'service' => 'shop', 'remote' => []]])
         ->and(nodeCommands('scale')[0])->toBe(['machine' => $b->uid, 'job' => ['type' => 'scale', 'service' => 'shop', 'replicas' => 0, 'drain_secs' => AppScaling::DRAIN_SECS, 'elsewhere' => true]])
-        ->and(collect(nodeCommands('network'))->last(fn ($c) => $c['machine'] === $b->uid)['job']['expose'])->toBe([]);
+        ->and(collect(nodeCommands('network'))->last(fn ($c): bool => $c['machine'] === $b->uid)['job']['expose'])->toBe([]);
 });
 
 function servingRow(Machine $web, Machine $node, DaemonJob $live, array $ports = [23001]): AppRemote
@@ -482,7 +482,7 @@ function deployNext(Machine $web, array $spec = []): DaemonJob
 
 function stoppedOn(Machine $node): bool
 {
-    return collect(nodeCommands('scale'))->contains(fn ($c) => $c['machine'] === $node->uid && $c['job']['replicas'] === 0 && ($c['job']['elsewhere'] ?? false) === true);
+    return collect(nodeCommands('scale'))->contains(fn ($c): bool => $c['machine'] === $node->uid && $c['job']['replicas'] === 0 && ($c['job']['elsewhere'] ?? false) === true);
 }
 
 /** @return list<string> */
@@ -1009,7 +1009,7 @@ test('a copy missing from some of the CPU readings counts at its last one, not a
     liveContainer($web);
     $name = 'serveros-shop-'.substr(NODES_COMMIT, 0, 12);
     $b->forceFill(['inventory' => ['services' => collect(['docker:b1' => $name, 'docker:b2' => "{$name}-c2", 'docker:b3' => "{$name}-c3"])
-        ->map(fn (string $container, string $key) => ['key' => $key, 'name' => $container, 'kind' => 'app', 'status' => 'running', 'details' => []])->values()->all()]])->save();
+        ->map(fn (string $container, string $key): array => ['key' => $key, 'name' => $container, 'kind' => 'app', 'status' => 'running', 'details' => []])->values()->all()]])->save();
     servingRow($web, $b, $live, [23001, 23002, 23003]);
     // c's copies failed: they're not counted.
     $c->forceFill(['inventory' => ['services' => [['key' => 'docker:c1', 'name' => $name, 'kind' => 'app', 'status' => 'running', 'details' => []]]]])->save();
@@ -1029,7 +1029,7 @@ test('a copy missing from some of the CPU readings counts at its last one, not a
     ServiceSample::query()->insert($rows);
 
     $groups = Autoscaler::groups($web->fresh(), 'shop');
-    expect(collect($groups)->map(fn (array $group) => [$group[0]->name, $group[1]])->all())->toBe([
+    expect(collect($groups)->map(fn (array $group): array => [$group[0]->name, $group[1]])->all())->toBe([
         ['web-1', ['docker:web000000001']],
         ['worker-b', ['docker:b1', 'docker:b2', 'docker:b3']],
     ])
@@ -1297,7 +1297,7 @@ test('with copies elsewhere off, the minute’s checks read nothing and the Scal
         $read[] = $query->sql;
     });
     expect(app(AppNodes::class)->checkNodes())->toBe(0)
-        ->and(collect($read)->filter(fn (string $sql) => str_contains($sql, 'app_remotes') || str_contains($sql, 'daemon_jobs')))->toBeEmpty()
+        ->and(collect($read)->filter(fn (string $sql): bool => str_contains($sql, 'app_remotes') || str_contains($sql, 'daemon_jobs')))->toBeEmpty()
         ->and(remoteRow($b)->state)->toBe('serving');
 
     $response = $this->actingAs($workspace->owner)->getJson($url)->assertOk();
@@ -1316,14 +1316,14 @@ test('the minute’s checks read lists by machine, and nothing at all without co
         $read[] = $query->sql;
     });
     app(AppNodes::class)->checkNodes();
-    expect(collect($read)->filter(fn (string $sql) => str_contains($sql, 'daemon_jobs')))->toBeEmpty();
+    expect(collect($read)->filter(fn (string $sql): bool => str_contains($sql, 'daemon_jobs')))->toBeEmpty();
 
     servingRow($web, $b, $live);
     $read = [];
     app(AppNodes::class)->checkNodes();
-    $lists = collect($read)->filter(fn (string $sql) => str_contains($sql, 'daemon_jobs') && str_contains($sql, '"kind" = ?'));
+    $lists = collect($read)->filter(fn (string $sql): bool => str_contains($sql, 'daemon_jobs') && str_contains($sql, '"kind" = ?'));
     expect($lists)->not->toBeEmpty()
-        ->and($lists->every(fn (string $sql) => str_contains($sql, '"machine_id" in')))->toBeTrue();
+        ->and($lists->every(fn (string $sql): bool => str_contains($sql, '"machine_id" in')))->toBeTrue();
 });
 
 test('a step waits for another one of the same app, and the autoscaler holding the app’s scaling lock still changes copies', function () {
@@ -1418,7 +1418,7 @@ test('stopping or starting the app keeps a settings save made meanwhile, and not
     $before = $web->fresh()->app_settings;
     DB::enableQueryLog();
     $nodes->serviceAction($web->fresh(), $service, 'stop', $workspace->owner);
-    $writes = collect(DB::getQueryLog())->filter(fn (array $q) => str_starts_with($q['query'], 'update "machines"'));
+    $writes = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_starts_with($q['query'], 'update "machines"'));
     DB::disableQueryLog();
     expect($web->fresh()->app_settings)->toBe($before)
         ->and($writes)->toBeEmpty();
@@ -1612,7 +1612,7 @@ test('a copy’s own page has no Scaling tab: it names the app and machine it’
 });
 
 test('finished jobs find the copies waiting on them through an index', function () {
-    expect(collect(Schema::getIndexes('app_remotes'))->contains(fn (array $index) => $index['columns'] === ['job_id']))->toBeTrue();
+    expect(collect(Schema::getIndexes('app_remotes'))->contains(fn (array $index): bool => $index['columns'] === ['job_id']))->toBeTrue();
 });
 
 test('on auto, a scale up starts no copies on a machine whose copies failed until its wait is over, and counts it as a start there', function (array $scaling, float $cpu) {

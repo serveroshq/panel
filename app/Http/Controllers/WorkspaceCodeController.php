@@ -75,7 +75,7 @@ class WorkspaceCodeController extends Controller
             'folder' => ['nullable', 'string', 'max:200', 'regex:'.CodeRepository::FOLDER_PATTERN],
         ]);
 
-        $found = collect($github->repositoriesFor($workspace))->first(fn (array $repository) => strcasecmp($repository['name'], $data['repo']) === 0);
+        $found = collect($github->repositoriesFor($workspace))->first(fn (array $repository): bool => strcasecmp($repository['name'], $data['repo']) === 0);
         if ($found === null) {
             throw ValidationException::withMessages(['repo' => __('Pick one of the repositories ServerOS’s GitHub App can reach.')]);
         }
@@ -99,7 +99,7 @@ class WorkspaceCodeController extends Controller
             'folder' => $folder,
             'private' => $found['private'],
             'pull' => $same ? ($workspace->code_repository['pull'] ?? null) : null,
-        ], fn ($value) => $value !== null)])->save();
+        ], fn ($value): bool => $value !== null)])->save();
         Activity::record($workspace, 'github.code_repository', $found['name'], meta: ['branch' => $branch, 'folder' => $folder]);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Your workspace’s code goes to :repo now.', ['repo' => $found['name']])]);
 

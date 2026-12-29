@@ -148,13 +148,13 @@ test('a push that can’t deploy says why in the activity', function () {
 
 function sentToMachine(DaemonJob $job): bool
 {
-    return Http::recorded(fn (HttpRequest $r) => str_ends_with($r->url(), '/commands') && $r['id'] === $job->id)->isNotEmpty();
+    return Http::recorded(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/commands') && $r['id'] === $job->id)->isNotEmpty();
 }
 
 function pushJob(Machine $machine, string $commit): DaemonJob
 {
     return DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->get()
-        ->sole(fn (DaemonJob $job) => ($job->command['job']['commit'] ?? null) === $commit);
+        ->sole(fn (DaemonJob $job): bool => ($job->command['job']['commit'] ?? null) === $commit);
 }
 
 function finishDeploy(Machine $machine, DaemonJob $job): void
@@ -228,7 +228,7 @@ test('with only the newest push off, every push deploys straight away', function
     pushTo(commit: str_repeat('b', 40));
 
     expect(pushDeploys($machine))->toHaveCount(2)
-        ->and(pushDeploys($machine)->every(fn (DaemonJob $job) => ! $job->held && sentToMachine($job)))->toBeTrue();
+        ->and(pushDeploys($machine)->every(fn (DaemonJob $job): bool => ! $job->held && sentToMachine($job)))->toBeTrue();
 });
 
 test('a waiting push is sent once the deploy before it has been quiet past its timeout, or when someone stops waiting on it', function () {

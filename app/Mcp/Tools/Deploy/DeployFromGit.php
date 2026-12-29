@@ -98,7 +98,7 @@ final class DeployFromGit extends Tool
             'health_path' => filled($args['health_path'] ?? null) ? $args['health_path'] : '/',
             'domain' => DeployRequest::bareDomain($args['domain'] ?? null),
             'wildcard' => ($args['wildcard'] ?? false) ? true : null,
-        ], fn ($value) => $value !== null && $value !== '');
+        ], fn ($value): bool => $value !== null && $value !== '');
 
         $rules = DeployRequest::gitRules();
         $this->validate($input, array_diff_key($rules, ['commit' => true]), Deploys::messages());
@@ -115,10 +115,10 @@ final class DeployFromGit extends Tool
         Deploys::check(fn () => DeployRequest::assertWildcard($machine, $data['domain'] ?? null, (bool) ($data['wildcard'] ?? false)));
         Deploys::check(fn () => DeployRequest::assertDomainFree($machine, $data['domain'] ?? null, $data['service']));
 
-        $proxy = Deploys::check(fn () => DeployRequest::proxy($machine, $data['domain'] ?? null, $args['proxy'] ?? null));
-        $https = Deploys::check(fn () => DeployRequest::https($machine, $data['domain'] ?? null, $args['https'] ?? null));
+        $proxy = Deploys::check(fn (): ?string => DeployRequest::proxy($machine, $data['domain'] ?? null, $args['proxy'] ?? null));
+        $https = Deploys::check(fn (): ?bool => DeployRequest::https($machine, $data['domain'] ?? null, $args['https'] ?? null));
         $spec = DeployRequest::withHttps(DeployRequest::withProxy(DeployRequest::gitJob($data), is_string($proxy) ? $proxy : null), is_bool($https) ? $https : null);
-        $spec = Deploys::check(fn () => DeployRequest::gitBuild($machine, $spec, ['build' => $args['build'] ?? [], 'env_flags' => $args['env_flags'] ?? []]));
+        $spec = Deploys::check(fn (): array => DeployRequest::gitBuild($machine, $spec, ['build' => $args['build'] ?? [], 'env_flags' => $args['env_flags'] ?? []]));
         $job = $this->deploys->deploy($context, $machine, $spec);
         AppDeploys::rememberBranch($machine, $spec['service'], $resolved['ref']);
         $job = $context->waitForJob($job, (int) ($args['wait'] ?? 0));

@@ -45,7 +45,7 @@ final class FakeVultr
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['api.vultr.com/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['api.vultr.com/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -84,8 +84,8 @@ final class FakeVultr
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $method === null || $call['method'] === $method),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $method === null || $call['method'] === $method),
         ));
     }
 
@@ -136,7 +136,7 @@ final class FakeVultr
                 'name' => 'Sam Rivera', 'email' => 'sam@example.com', 'acls' => ['manage_users', 'subscriptions', 'provisioning', 'billing'],
                 'balance' => -12.5, 'pending_charges' => 3.1, 'last_payment_date' => '2026-11-01T00:00:00+00:00', 'last_payment_amount' => -20,
             ]]),
-            $method === 'GET' && $path === 'instances' => $this->page('instances', array_values(array_map(fn (string $i) => $this->read($i), array_keys($this->instances))), $query),
+            $method === 'GET' && $path === 'instances' => $this->page('instances', array_values(array_map(fn (string $i): array => $this->read($i), array_keys($this->instances))), $query),
             $method === 'POST' && $path === 'instances' => $this->create($body),
             $parts[0] === 'instances' && count($parts) >= 2 && ! $known => $this->notFound(),
             $method === 'GET' && $parts[0] === 'instances' && count($parts) === 2 => Http::response(['instance' => $this->read($id)]),
@@ -148,7 +148,7 @@ final class FakeVultr
             $method === 'POST' && $path === 'snapshots' => $this->takeSnapshot($body),
             $method === 'DELETE' && $parts[0] === 'snapshots' => $this->deleteSnapshot($id),
             $method === 'GET' && $path === 'regions' => $this->page('regions', [self::region('ams'), self::region('fra'), self::region('ewr')], $query),
-            $method === 'GET' && $path === 'plans' => $this->page('plans', array_map(fn (string $p) => self::plan($p), ['vc2-1c-1gb', 'vc2-1c-2gb', 'vc2-2c-4gb', 'vc2-4c-8gb', 'voc-g-2c-8gb-50s', 'vcg-a100-1c-6g-4vram']), $query),
+            $method === 'GET' && $path === 'plans' => $this->page('plans', array_map(fn (string $p): array => self::plan($p), ['vc2-1c-1gb', 'vc2-1c-2gb', 'vc2-2c-4gb', 'vc2-4c-8gb', 'voc-g-2c-8gb-50s', 'vcg-a100-1c-6g-4vram']), $query),
             $method === 'GET' && $path === 'os' => $this->page('os', [
                 ['id' => 1743, 'name' => 'Ubuntu 22.04 LTS x64', 'arch' => 'x64', 'family' => 'ubuntu'],
                 ['id' => 2284, 'name' => 'Ubuntu 24.04 LTS x64', 'arch' => 'x64', 'family' => 'ubuntu'],
@@ -249,7 +249,7 @@ final class FakeVultr
         $now = self::plan((string) $this->instances[$id]['plan']);
         $plans = ['vc2-1c-1gb', 'vc2-1c-2gb', 'vc2-2c-4gb', 'vc2-4c-8gb', 'voc-g-2c-8gb-50s'];
 
-        return array_values(array_filter($plans, fn (string $p) => self::plan($p)['disk'] >= $now['disk'] && self::plan($p)['monthly_cost'] > $now['monthly_cost']));
+        return array_values(array_filter($plans, fn (string $p): bool => self::plan($p)['disk'] >= $now['disk'] && self::plan($p)['monthly_cost'] > $now['monthly_cost']));
     }
 
     private function power(string $id, string $what): PromiseInterface

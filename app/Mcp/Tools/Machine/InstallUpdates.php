@@ -83,7 +83,7 @@ final class InstallUpdates extends Tool
         }
 
         $packages = isset($data['packages']) ? array_values(array_unique($data['packages'])) : null;
-        $installing = array_values(array_filter(PackageUpdates::stored($machine), fn (array $p) => $packages !== null ? in_array($p['name'], $packages, true) : (! $securityOnly || $p['security'])));
+        $installing = array_values(array_filter(PackageUpdates::stored($machine), fn (array $p): bool => $packages !== null ? in_array($p['name'], $packages, true) : (! $securityOnly || $p['security'])));
         $held = UpdateRestarts::heldBack($installing, UpdateRestarts::protected($machine));
         $protected = array_values(array_unique(array_merge([], ...array_column($held, 'units'))));
         if ($held !== [] && ! ($data['confirm_protected'] ?? false)) {

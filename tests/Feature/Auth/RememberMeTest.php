@@ -11,7 +11,7 @@ use Webauthn\PublicKeyCredentialRequestOptions;
 
 function rememberCookie($response): ?Cookie
 {
-    return collect($response->headers->getCookies())->first(fn ($cookie) => str_starts_with($cookie->getName(), 'remember_web_'));
+    return collect($response->headers->getCookies())->first(fn ($cookie): bool => str_starts_with($cookie->getName(), 'remember_web_'));
 }
 
 function comeBackWith(Cookie $cookie)
@@ -73,7 +73,7 @@ test('the sign-in page asks for passkey sign-ins to be remembered, and they are'
     $user = User::factory()->create();
     $passkey = Passkey::query()->forceCreate(['user_id' => $user->id, 'name' => 'Laptop', 'credential_id' => 'abc', 'credential' => []]);
 
-    app()->bind(VerifyPasskey::class, fn () => new class($passkey) extends VerifyPasskey
+    app()->bind(VerifyPasskey::class, fn (): object => new class($passkey) extends VerifyPasskey
     {
         public function __construct(private Passkey $passkey) {}
 
@@ -82,7 +82,7 @@ test('the sign-in page asks for passkey sign-ins to be remembered, and they are'
             return $this->passkey;
         }
     });
-    app()->bind(PasskeyVerificationRequest::class, fn () => new class extends PasskeyVerificationRequest
+    app()->bind(PasskeyVerificationRequest::class, fn (): object => new class extends PasskeyVerificationRequest
     {
         public function rules(): array
         {

@@ -33,7 +33,7 @@ test('OpenAI diagnoses use Responses JSON mode and read typed message output', f
     expect(app(AiProviders::class)->json($this->ai, 'Return JSON from the evidence.', 'The shop exited.', 2000))
         ->toBe([$this->answer, 'gpt-6.1-sol']);
 
-    Http::assertSent(fn (Request $request) => $request->url() === 'https://api.openai.com/v1/responses'
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.openai.com/v1/responses'
         && $request->hasHeader('Authorization', 'Bearer sk-test')
         && $request['model'] === 'gpt-6.1-sol'
         && $request['instructions'] === 'Return JSON from the evidence.'
@@ -120,7 +120,7 @@ test('diagnoses keep the Anthropic and Groq transports unchanged', function (str
     Http::fake([$url => Http::response($body)]);
 
     expect(app(AiProviders::class)->json($ai, 'Return JSON.', 'Evidence'))->toBe([$this->answer, 'existing-model']);
-    Http::assertSent(fn (Request $request) => $request->url() === $url
+    Http::assertSent(fn (Request $request): bool => $request->url() === $url
         && $request['messages'][0]['content'] === ($provider === 'anthropic' ? 'Evidence' : 'Return JSON.')
         && ! isset($request['store']) && ! isset($request['text']));
 })->with(['anthropic', 'groq']);
@@ -131,5 +131,5 @@ test('Anthropic diagnoses send no temperature, which newer Claude models refuse'
 
     app(AiProviders::class)->json($ai, 'Return JSON.', 'Evidence');
 
-    Http::assertSent(fn (Request $request) => $request['model'] === 'claude-haiku-5-5' && ! array_key_exists('temperature', $request->data()));
+    Http::assertSent(fn (Request $request): bool => $request['model'] === 'claude-haiku-5-5' && ! array_key_exists('temperature', $request->data()));
 });

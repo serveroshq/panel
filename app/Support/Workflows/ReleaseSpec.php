@@ -62,7 +62,7 @@ final class ReleaseSpec
     /** @return list<string> */
     public static function list(mixed $value): array
     {
-        return array_values(array_filter(array_map('trim', preg_split('/[\n,]+/', (string) $value) ?: []), fn (string $v) => $v !== ''));
+        return array_values(array_filter(array_map('trim', preg_split('/[\n,]+/', (string) $value) ?: []), fn (string $v): bool => $v !== ''));
     }
 
     public static function validInside(string $path): bool
@@ -134,8 +134,8 @@ final class ReleaseSpec
         }
 
         $reload = [
-            ...array_map(fn (string $key) => ['service' => $key, 'action' => 'reload'], self::list($rules['reload'] ?? '')),
-            ...array_map(fn (string $key) => ['service' => $key, 'action' => 'restart'], self::list($rules['restart'] ?? '')),
+            ...array_map(fn (string $key): array => ['service' => $key, 'action' => 'reload'], self::list($rules['reload'] ?? '')),
+            ...array_map(fn (string $key): array => ['service' => $key, 'action' => 'restart'], self::list($rules['restart'] ?? '')),
         ];
         $atomic = self::atomic($rules);
 
@@ -155,7 +155,7 @@ final class ReleaseSpec
             'shared' => $atomic ? self::list($rules['shared'] ?? implode("\n", self::LARAVEL_SHARED)) : null,
             'trim' => $atomic ? self::list($rules['trim'] ?? '') : null,
             'keep' => $atomic ? max(1, min(self::MAX_KEEP, (int) ($rules['keep'] ?? 3))) : null,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 
     private static function stepName(string $run, int $i): string

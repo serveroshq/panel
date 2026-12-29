@@ -23,7 +23,7 @@ final class MonitorService
             return null;
         }
         $host = strtolower(trim((string) ($monitor->type === 'tcp' ? $monitor->host : parse_url((string) $monitor->url, PHP_URL_HOST)), '.'));
-        $services = array_values(array_filter(AppReleases::visible($machine), fn (array $s) => is_string($s['key'] ?? null)));
+        $services = array_values(array_filter(AppReleases::visible($machine), fn (array $s): bool => is_string($s['key'] ?? null)));
         $found = null;
 
         if ($host !== '') {
@@ -37,11 +37,11 @@ final class MonitorService
             }
         }
         if ($found === null && $monitor->type === 'tcp' && $monitor->port !== null) {
-            $found = collect($services)->first(fn (array $s) => in_array($monitor->port, array_map('intval', (array) ($s['ports'] ?? [])), true));
+            $found = collect($services)->first(fn (array $s): bool => in_array($monitor->port, array_map('intval', (array) ($s['ports'] ?? [])), true));
         }
         $label = explode('.', $host)[0];
         if ($found === null && $label !== '') {
-            $found = collect($services)->first(fn (array $s) => strtolower((string) ($s['app'] ?? AppReleases::parse($s['name'] ?? null)['app'] ?? ltrim((string) ($s['name'] ?? ''), '/'))) === $label);
+            $found = collect($services)->first(fn (array $s): bool => strtolower((string) ($s['app'] ?? AppReleases::parse($s['name'] ?? null)['app'] ?? ltrim((string) ($s['name'] ?? ''), '/'))) === $label);
         }
         if (! is_array($found)) {
             return null;

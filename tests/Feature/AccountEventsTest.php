@@ -20,7 +20,7 @@ use Laravel\Socialite\Two\User as ProviderUser;
 function accountLines(User $user): array
 {
     return AccountEvent::query()->where('user_id', $user->id)->orderBy('id')->get()
-        ->map(fn (AccountEvent $e) => AccountEventLine::text($e))->all();
+        ->map(fn (AccountEvent $e): string => AccountEventLine::text($e))->all();
 }
 
 function securityAdmin(): User
@@ -92,7 +92,7 @@ test('a lockout on a real account is theirs, once a minute', function () {
 
 test('two-factor sign-ins say how, and a wrong code is a failed sign-in', function () {
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
     $user = User::factory()->withTwoFactor()->create(['email' => 'sam@example.com']);
 
@@ -308,8 +308,8 @@ test('a year is kept, and failed sign-ins for 90 days', function () {
 
 test('every Fortify and passkey route that changes something says what it records', function () {
     $vendor = collect(app('router')->getRoutes()->getRoutes())
-        ->filter(fn (Route $r) => array_diff($r->methods(), ['GET', 'HEAD']) !== [] && ! str_starts_with((string) $r->getActionName(), 'App\\') && $r->getName() !== null)
-        ->filter(fn (Route $r) => str_starts_with((string) $r->getActionName(), 'Laravel\\Fortify\\') || str_starts_with((string) $r->getActionName(), 'Laravel\\Passkeys\\'))
+        ->filter(fn (Route $r): bool => array_diff($r->methods(), ['GET', 'HEAD']) !== [] && ! str_starts_with((string) $r->getActionName(), 'App\\') && $r->getName() !== null)
+        ->filter(fn (Route $r): bool => str_starts_with((string) $r->getActionName(), 'Laravel\\Fortify\\') || str_starts_with((string) $r->getActionName(), 'Laravel\\Passkeys\\'))
         ->map(fn (Route $r) => $r->getName())
         ->values()->all();
 

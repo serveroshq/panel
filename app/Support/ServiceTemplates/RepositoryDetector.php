@@ -205,7 +205,7 @@ class RepositoryDetector
             }
 
             return ['file' => $file, 'variables' => array_map(
-                fn (string $name, string $value) => ['name' => $name, 'value' => $value],
+                fn (string $name, string $value): array => ['name' => $name, 'value' => $value],
                 array_keys($parsed['variables']),
                 $parsed['variables'],
             )];
@@ -224,7 +224,7 @@ class RepositoryDetector
      */
     public static function railpackHints(array $files, array $contents): ?array
     {
-        $has = fn (string $file) => in_array($file, $files, true);
+        $has = fn (string $file): bool => in_array($file, $files, true);
         $json = fn (?string $body): array => is_array($data = json_decode((string) $body, true)) ? $data : [];
         $first = function (array $candidates) use ($contents): ?string {
             foreach ($candidates as $file) {
@@ -240,7 +240,7 @@ class RepositoryDetector
         if (preg_match('/^web:\s*(.+)$/m', (string) ($contents['Procfile'] ?? ''), $m) === 1) {
             $start = trim($m[1]);
         }
-        $hint = fn (string $language, ?string $framework, ?string $manager, ?string $version = null) => [
+        $hint = fn (string $language, ?string $framework, ?string $manager, ?string $version = null): array => [
             'language' => $language, 'framework' => $framework, 'packageManager' => $manager,
             'version' => $version === null ? null : mb_substr($version, 0, 40), 'startCommand' => $start === null ? null : mb_substr($start, 0, 300),
         ];
@@ -410,8 +410,8 @@ class RepositoryDetector
      */
     private function framework(array $files, array $contents): ?array
     {
-        $has = fn (string $file) => in_array($file, $files, true);
-        $hasAny = fn (string $pattern) => preg_grep($pattern, $files) !== [];
+        $has = fn (string $file): bool => in_array($file, $files, true);
+        $hasAny = fn (string $pattern): bool => preg_grep($pattern, $files) !== [];
 
         if ($has('Dockerfile')) {
             return $this->found('custom-dockerfile', 'Dockerfile', self::TYPE_APP, 'Has a Dockerfile at the root, so it builds as is.');
@@ -596,7 +596,7 @@ class RepositoryDetector
             }
             $bounds = preg_split('/[\s,]+/', $alternative) ?: [];
             foreach (["{$version}.0", "{$version}.99"] as $candidate) {
-                if (collect($bounds)->every(fn (string $bound) => self::meets($candidate, $bound))) {
+                if (collect($bounds)->every(fn (string $bound): bool => self::meets($candidate, $bound))) {
                     return true;
                 }
             }
@@ -634,7 +634,7 @@ class RepositoryDetector
     {
         $parts = explode('.', $version);
 
-        return count(array_filter($parts, fn ($p) => $p !== '')) >= 3 ? $version : $parts[0].'.'.($parts[1] ?? '0').'.99';
+        return count(array_filter($parts, fn ($p): bool => $p !== '')) >= 3 ? $version : $parts[0].'.'.($parts[1] ?? '0').'.99';
     }
 
     /**
@@ -654,7 +654,7 @@ class RepositoryDetector
      */
     private function branchAndFolder(string $owner, string $name, ?string $tree, string $default): array
     {
-        $parts = $tree === null ? [] : array_values(array_filter(explode('/', $tree), fn (string $p) => $p !== ''));
+        $parts = $tree === null ? [] : array_values(array_filter(explode('/', $tree), fn (string $p): bool => $p !== ''));
         if ($parts === []) {
             $commit = $this->api("repos/{$owner}/{$name}/commits/".rawurlencode($default));
             if ($commit === null) {

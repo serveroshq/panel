@@ -19,7 +19,7 @@ beforeEach(function () {
 
 function ssoAddressMetadata(array $o = []): string
 {
-    $attr = fn (string $value) => htmlspecialchars($value, ENT_QUOTES | ENT_XML1);
+    $attr = fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_XML1);
 
     return '<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" entityID="'.SSO_IDP_ENTITY.'">'
         .'<md:IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">'

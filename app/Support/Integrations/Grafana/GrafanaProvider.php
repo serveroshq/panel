@@ -216,7 +216,7 @@ final class GrafanaProvider extends Provider implements HasAccountPage
                     '    static_configs:',
                     "      - targets: ['{$host}']",
                 ]),
-                'tokens' => array_values($this->tokens($integration)->map(fn (McpToken $token) => [
+                'tokens' => array_values($this->tokens($integration)->map(fn (McpToken $token): array => [
                     'id' => $token->id,
                     'name' => $token->name,
                     'prefix' => $token->token_prefix,

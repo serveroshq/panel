@@ -42,8 +42,8 @@ function policyMachine(Workspace $workspace, string $name = 'web-1', string $ver
 function policyControls(): array
 {
     return collect(Http::recorded())->map(fn ($pair) => $pair[0])
-        ->filter(fn (Request $r) => str_ends_with($r->url(), '/control') && ($r->data()['control']['type'] ?? null) === 'reconfigure')
-        ->map(fn (Request $r) => ['uid' => Str::between($r->url(), '/machines/', '/control'), ...$r->data()['control']])
+        ->filter(fn (Request $r): bool => str_ends_with($r->url(), '/control') && ($r->data()['control']['type'] ?? null) === 'reconfigure')
+        ->map(fn (Request $r): array => ['uid' => Str::between($r->url(), '/machines/', '/control'), ...$r->data()['control']])
         ->values()->all();
 }
 
@@ -245,7 +245,7 @@ test('a machine can pick its policy, and approve a daemon update its policy hold
 
     expect(app(DaemonUpdates::class)->push()['offered'])->toBe([]);
     $this->actingAs($workspace->owner)->post($base.'/daemon-update')->assertSessionHasNoErrors();
-    Http::assertSent(fn (Request $r) => ($r->data()['control']['type'] ?? null) === 'self_update' && $r->data()['control']['approved'] === true);
+    Http::assertSent(fn (Request $r): bool => ($r->data()['control']['type'] ?? null) === 'self_update' && $r->data()['control']['approved'] === true);
 
     $this->actingAs($workspace->owner)->put($base.'/policy', ['policy' => null])->assertSessionHasNoErrors();
     expect($machine->fresh()->machine_policy_id)->toBeNull();

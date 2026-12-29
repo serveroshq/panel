@@ -70,10 +70,10 @@ class MachineScanController extends Controller
         $report = $scan->report($machine, $job);
 
         if ($job === null && ! $request->filled('job')) {
-            $report['checks'] = array_map(fn (array $c) => $c['key'] === 'updates' && $c['state'] === 'scanning'
+            $report['checks'] = array_map(fn (array $c): array => $c['key'] === 'updates' && $c['state'] === 'scanning'
                 ? [...$c, 'state' => 'unknown', 'summary' => 'Not checked: commands are off on this panel']
                 : $c, $report['checks']);
-            $report['finished'] = collect($report['checks'])->every(fn (array $c) => $c['state'] !== 'scanning');
+            $report['finished'] = collect($report['checks'])->every(fn (array $c): bool => $c['state'] !== 'scanning');
         }
 
         return response()->json($report)->header('Cache-Control', 'no-store');

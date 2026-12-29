@@ -281,7 +281,7 @@ final class SshAccess
             'fingerprint' => $access->fingerprint,
             'external' => $access->isExternal() ?: null,
             ...$extra,
-        ], fn ($value) => $value !== null);
+        ], fn ($value): bool => $value !== null);
     }
 
     /**
@@ -290,7 +290,7 @@ final class SshAccess
      */
     public static function notify(iterable|User $to, MachineSshAccess $access, string $kind, ?User $by = null): void
     {
-        $people = collect($to instanceof User ? [$to] : $to)->filter(fn (User $user) => $user->id !== $by?->id)->unique('id')->values();
+        $people = collect($to instanceof User ? [$to] : $to)->filter(fn (User $user): bool => $user->id !== $by?->id)->unique('id')->values();
         if ($people->isNotEmpty()) {
             Notification::send($people, new SshAccessNotice($access, $kind, $by));
         }
@@ -299,7 +299,7 @@ final class SshAccess
     /** @return Collection<int, User> */
     public static function approvers(Workspace $workspace): Collection
     {
-        return $workspace->members()->get()->filter(fn (User $member) => self::canApprove($workspace, $member))->values();
+        return $workspace->members()->get()->filter(fn (User $member): bool => self::canApprove($workspace, $member))->values();
     }
 
     public static function tabUrl(Machine $machine): string
@@ -317,7 +317,7 @@ final class SshAccess
     {
         $canApprove = $viewer !== null && self::canApprove($workspace, $viewer);
         $members = $workspace->members()->orderBy('name')->get();
-        $roles = $members->mapWithKeys(fn (User $member) => [$member->id => WorkspaceRole::tryFrom((string) $member->getRelationValue('pivot')?->getAttribute('role'))?->label()]);
+        $roles = $members->mapWithKeys(fn (User $member): array => [$member->id => WorkspaceRole::tryFrom((string) $member->getRelationValue('pivot')?->getAttribute('role'))?->label()]);
 
         $rows = MachineSshAccess::query()
             ->where('machine_id', $machine->id)
@@ -365,10 +365,10 @@ final class SshAccess
                 'password' => (int) ($logins['accepted_password'] ?? 0),
                 'hours' => max(1, intdiv((int) ($logins['window_secs'] ?? 3600), 3600)),
             ],
-            'people' => $rows->map(fn (MachineSshAccess $access) => self::row($access, $roles, $viewer))->values()->all(),
-            'history' => $recent->map(fn (Activity $a) => self::event($a, $people->get($a->meta['access_id'] ?? 0)))->values()->all(),
+            'people' => $rows->map(fn (MachineSshAccess $access): array => self::row($access, $roles, $viewer))->values()->all(),
+            'history' => $recent->map(fn (Activity $a): array => self::event($a, $people->get($a->meta['access_id'] ?? 0)))->values()->all(),
             'lastChange' => $last === null ? null : ['at' => $last->created_at->toIso8601String(), 'by' => $last->actor_name],
-            'members' => $canApprove ? $members->map(fn (User $member) => [
+            'members' => $canApprove ? $members->map(fn (User $member): array => [
                 'id' => $member->id,
                 'name' => $member->name,
                 'email' => $member->email,

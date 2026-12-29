@@ -16,7 +16,7 @@ function hiddenMachine(): array
 {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'environment' => 'production']);
-    $service = fn ($key, $name, $status) => ['key' => $key, 'name' => $name, 'kind' => 'container', 'manager' => 'docker', 'status' => $status, 'ports' => [], 'confidence' => 90, 'details' => []];
+    $service = fn ($key, $name, $status): array => ['key' => $key, 'name' => $name, 'kind' => 'container', 'manager' => 'docker', 'status' => $status, 'ports' => [], 'confidence' => 90, 'details' => []];
     $machine->forceFill([
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
@@ -73,7 +73,7 @@ test('a hidden container stays hidden when it is recreated with a new id, and th
 
 test('hidden services are not problems, and are left off status pages', function () {
     [$workspace, $machine] = hiddenMachine();
-    $titles = fn () => array_column(app(WorkspaceHealth::class)->issues($workspace, $workspace->machines()->get()), 'title');
+    $titles = fn (): array => array_column(app(WorkspaceHealth::class)->issues($workspace, $workspace->machines()->get()), 'title');
 
     expect($titles())->toContain('8232c33a-0769-42d9 stopped on web-1');
 

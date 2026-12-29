@@ -31,7 +31,7 @@ function lsiMachine(): array
 /** @param  list<string>  $messages */
 function lsiShip(Machine $machine, array $messages): void
 {
-    $lines = array_map(fn (string $message) => ['service' => 'docker:aaa', 'name' => 'web', 'ts' => now()->getTimestampMs(), 'stream' => 'stdout', 'line' => $message], $messages);
+    $lines = array_map(fn (string $message): array => ['service' => 'docker:aaa', 'name' => 'web', 'ts' => now()->getTimestampMs(), 'stream' => 'stdout', 'line' => $message], $messages);
 
     test()->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', [
         'envelopes' => [['v' => 1, 'kind' => 'logs', 'payload' => ['lines' => $lines, 'dropped' => 0]]],
@@ -118,7 +118,7 @@ test('buffered lines are delivered once the store works again', function () {
 });
 
 test('the buffer drops its oldest lines past the cap, and counts them', function () {
-    $rows = array_map(fn (int $i) => lsiRow(1, "line {$i}"), range(1, LogBuffer::CAP));
+    $rows = array_map(fn (int $i): array => lsiRow(1, "line {$i}"), range(1, LogBuffer::CAP));
     foreach (array_chunk($rows, 700) as $chunk) {
         LogBuffer::push(99, $chunk);
     }

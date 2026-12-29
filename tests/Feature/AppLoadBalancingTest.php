@@ -25,6 +25,7 @@ use App\Support\Deploys\LoadBalancing\LoadBalancerDriver;
 use App\Support\Deploys\LoadBalancing\LoadBalancerSyncResult;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Extensions\Extensions;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -152,7 +153,7 @@ test('Cloudflare load balancing creates monitor, weighted pool, and zone load ba
     $zoneId = $cf->zone('example.com');
     Http::preventStrayRequests();
     Http::fake([
-        'api.cloudflare.com/*' => fn (HttpRequest $r) => $cf->handle($r),
+        'api.cloudflare.com/*' => fn (HttpRequest $r): PromiseInterface => $cf->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     $integration = lbIntegration($env['workspace'], 'cloudflare', ['token' => FakeCloudflare::TOKEN], ['zones' => 1]);
@@ -186,7 +187,7 @@ test('Cloudflare load balancing creates monitor, weighted pool, and zone load ba
         ->and($job->command['job']['tls_mode'])->toBe('dns01')
         ->and($job->command['job']['env'] ?? [])->not->toHaveKey('CLOUDFLARE_API_TOKEN');
 
-    $gatewayCall = Http::recorded(fn (HttpRequest $r) => str_ends_with($r->url(), '/commands'))->first();
+    $gatewayCall = Http::recorded(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/commands'))->first();
     $payload = $gatewayCall !== null ? json_decode($gatewayCall[0]->body(), true) : [];
     expect($gatewayCall)->not->toBeNull()
         ->and($payload['command']['job']['env']['CLOUDFLARE_API_TOKEN'] ?? null)->toBe(FakeCloudflare::TOKEN);
@@ -206,7 +207,7 @@ test('Cloudflare automatically falls back to free proxied multi-origin DNS when 
     $cf->zone('example.com');
     Http::preventStrayRequests();
     Http::fake([
-        'api.cloudflare.com/*' => fn (HttpRequest $r) => $cf->handle($r),
+        'api.cloudflare.com/*' => fn (HttpRequest $r): PromiseInterface => $cf->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     lbIntegration($env['workspace'], 'cloudflare', ['token' => FakeCloudflare::TOKEN], ['zones' => 1]);
@@ -222,7 +223,7 @@ test('Cloudflare automatically falls back to free proxied multi-origin DNS when 
     $records = $cf->recordsNamed('shop.example.com');
     expect($records)->toHaveCount(2)
         ->and(collect($records)->pluck('content')->sort()->values()->all())->toBe(['203.0.113.10', '203.0.113.11'])
-        ->and(collect($records)->every(fn (array $r) => $r['proxied'] === true))->toBeTrue();
+        ->and(collect($records)->every(fn (array $r): bool => $r['proxied'] === true))->toBeTrue();
 });
 
 test('Origin CA cert and key are stored encrypted, hidden from props, and passed transiently to secondary nodes', function () {
@@ -231,7 +232,7 @@ test('Origin CA cert and key are stored encrypted, hidden from props, and passed
     $cf->zone('example.com');
     Http::preventStrayRequests();
     Http::fake([
-        'api.cloudflare.com/*' => fn (HttpRequest $r) => $cf->handle($r),
+        'api.cloudflare.com/*' => fn (HttpRequest $r): PromiseInterface => $cf->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     lbIntegration($env['workspace'], 'cloudflare', ['token' => FakeCloudflare::TOKEN], ['zones' => 1]);
@@ -250,7 +251,7 @@ test('Origin CA cert and key are stored encrypted, hidden from props, and passed
         ->assertJsonPath('loadBalancer.hasOriginCa', true);
     expect($res->getContent())->not->toContain('TESTCERT')->not->toContain('TESTKEY');
 
-    $gatewayCall = Http::recorded(fn (HttpRequest $r) => str_ends_with($r->url(), '/commands'))->first();
+    $gatewayCall = Http::recorded(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/commands'))->first();
     $payload = $gatewayCall !== null ? json_decode($gatewayCall[0]->body(), true) : [];
     expect($gatewayCall)->not->toBeNull()
         ->and($payload['command']['job']['env']['SERVEROS_ORIGIN_CERT'] ?? null)->toBe($cert)
@@ -309,7 +310,7 @@ test('Cloud load balancer driver works with Hetzner, DigitalOcean, Vultr, and AW
     $hetzner = new FakeHetzner;
     Http::preventStrayRequests();
     Http::fake([
-        'api.hetzner.cloud/*' => fn (HttpRequest $r) => $hetzner->handle($r),
+        'api.hetzner.cloud/*' => fn (HttpRequest $r): PromiseInterface => $hetzner->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     $hzInt = lbIntegration($env['workspace'], 'hetzner', ['token' => FakeHetzner::TOKEN]);
@@ -332,7 +333,7 @@ test('Cloud load balancer driver works with Hetzner, DigitalOcean, Vultr, and AW
     // 2. DigitalOcean
     $do = new FakeDigitalOcean;
     Http::fake([
-        'api.digitalocean.com/*' => fn (HttpRequest $r) => $do->handle($r),
+        'api.digitalocean.com/*' => fn (HttpRequest $r): PromiseInterface => $do->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     $doInt = lbIntegration($env['workspace'], 'digitalocean', ['token' => FakeDigitalOcean::TOKEN]);
@@ -351,7 +352,7 @@ test('Cloud load balancer driver works with Hetzner, DigitalOcean, Vultr, and AW
     IntegrationServer::query()->delete();
     $vultr = new FakeVultr;
     Http::fake([
-        'api.vultr.com/*' => fn (HttpRequest $r) => $vultr->handle($r),
+        'api.vultr.com/*' => fn (HttpRequest $r): PromiseInterface => $vultr->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     $vInt = lbIntegration($env['workspace'], 'vultr', ['api_key' => FakeVultr::KEY]);
@@ -369,7 +370,7 @@ test('Cloud load balancer driver works with Hetzner, DigitalOcean, Vultr, and AW
     // 4. AWS (ALB + TargetGroup + Listener with full SigV4 verification)
     $aws = new FakeAws;
     Http::fake([
-        '*.amazonaws.com*' => fn (HttpRequest $r) => $aws->handle($r),
+        '*.amazonaws.com*' => fn (HttpRequest $r): PromiseInterface => $aws->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     $awsInt = lbIntegration($env['workspace'], 'aws', ['access_key_id' => FakeAws::KEY_ID, 'secret_access_key' => FakeAws::SECRET, 'region' => 'us-east-1']);
@@ -503,7 +504,7 @@ function lbHetzner(array $env, Closure $fake): array
     $hetzner = new FakeHetzner;
     Http::preventStrayRequests();
     Http::fake([
-        'api.hetzner.cloud/*' => fn (HttpRequest $r) => $hetzner->handle($r),
+        'api.hetzner.cloud/*' => fn (HttpRequest $r): PromiseInterface => $hetzner->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     $integration = lbIntegration($env['workspace'], 'hetzner', ['token' => FakeHetzner::TOKEN]);
@@ -635,7 +636,7 @@ test('an AWS load balancer that fails part way is undone, or kept to delete late
     $aws = new FakeAws;
     Http::preventStrayRequests();
     Http::fake([
-        '*.amazonaws.com*' => fn (HttpRequest $r) => $aws->handle($r),
+        '*.amazonaws.com*' => fn (HttpRequest $r): PromiseInterface => $aws->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     $awsInt = lbIntegration($env['workspace'], 'aws', ['access_key_id' => FakeAws::KEY_ID, 'secret_access_key' => FakeAws::SECRET, 'region' => 'us-east-1']);
@@ -671,7 +672,7 @@ test('Cloudflare saves each monitor and pool as it makes them, so a later failur
     $zoneId = $cf->zone('example.com');
     Http::preventStrayRequests();
     Http::fake([
-        'api.cloudflare.com/*' => fn (HttpRequest $r) => $cf->handle($r),
+        'api.cloudflare.com/*' => fn (HttpRequest $r): PromiseInterface => $cf->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     lbIntegration($env['workspace'], 'cloudflare', ['token' => FakeCloudflare::TOKEN], ['zones' => 1]);
@@ -739,7 +740,7 @@ test('Cloudflare cleanup keeps IDs when Cloudflare refuses a delete, and only ig
     $cf->zone('example.com');
     Http::preventStrayRequests();
     Http::fake([
-        'api.cloudflare.com/*' => fn (HttpRequest $r) => $cf->handle($r),
+        'api.cloudflare.com/*' => fn (HttpRequest $r): PromiseInterface => $cf->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     lbIntegration($env['workspace'], 'cloudflare', ['token' => FakeCloudflare::TOKEN], ['zones' => 1]);
@@ -770,7 +771,7 @@ test('a Cloudflare rate limit or outage while checking for load balancing keeps 
     $zoneId = $cf->zone('example.com');
     Http::preventStrayRequests();
     Http::fake([
-        'api.cloudflare.com/*' => fn (HttpRequest $r) => $cf->handle($r),
+        'api.cloudflare.com/*' => fn (HttpRequest $r): PromiseInterface => $cf->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
     lbIntegration($env['workspace'], 'cloudflare', ['token' => FakeCloudflare::TOKEN], ['zones' => 1]);
@@ -817,7 +818,7 @@ test('cloud load balancers follow protocol and health check changes', function (
     // AWS too: the target group's health check path follows the deploy.
     $aws = new FakeAws;
     Http::fake([
-        '*.amazonaws.com*' => fn (HttpRequest $r) => $aws->handle($r),
+        '*.amazonaws.com*' => fn (HttpRequest $r): PromiseInterface => $aws->handle($r),
         'api.hetzner.cloud/*' => fn (HttpRequest $r) => $hetzner->handle($r),
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
     ]);
@@ -838,7 +839,7 @@ test('removing edge proxies clears only edges this app was sent to', function ()
     $this->actingAs($env['workspace']->owner)->putJson($env['lbUrl'], ['driver' => 'entry_proxy'])->assertOk();
 
     $cleared = fn (Machine $m) => DaemonJob::query()->where('machine_id', $m->id)->where('kind', 'upstreams')->get()
-        ->filter(fn (DaemonJob $job) => ($job->command['job']['edge'] ?? false) && ($job->command['job']['domains'] ?? null) === []);
+        ->filter(fn (DaemonJob $job): bool => ($job->command['job']['edge'] ?? false) && ($job->command['job']['domains'] ?? null) === []);
     expect($cleared($env['web']))->toHaveCount(0)
         ->and($cleared($env['edge']))->toHaveCount(1);
 });
@@ -1027,7 +1028,7 @@ test('review 203-3: moving the app machine to another workspace keeps its billed
 
     expect($hetzner->loadBalancers)->toBeEmpty()
         ->and(AppLoadBalancer::query()->count())->toBe(0)
-        ->and(array_filter($hetzner->called('DELETE'), fn (string $c) => str_starts_with($c, 'DELETE load_balancers')))->not->toBeEmpty();
+        ->and(array_filter($hetzner->called('DELETE'), fn (string $c): bool => str_starts_with($c, 'DELETE load_balancers')))->not->toBeEmpty();
 });
 
 test('paths to other apps and a load balancer are never on the same app', function () {

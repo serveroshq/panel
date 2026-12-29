@@ -155,7 +155,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
             ],
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
-        return (string) preg_replace_callback('/^( {4})+/m', fn (array $m) => str_repeat(' ', intdiv(strlen($m[0]), 2)), $json);
+        return (string) preg_replace_callback('/^( {4})+/m', fn (array $m): string => str_repeat(' ', intdiv(strlen($m[0]), 2)), $json);
     }
 
     public function capabilities(): array
@@ -208,7 +208,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
     public function facts(Integration $integration): array
     {
         $meta = $integration->meta ?? [];
-        $regions = array_map(fn (string $code) => AwsRegions::location($code)->city, $this->chosenRegions($integration));
+        $regions = array_map(fn (string $code): string => AwsRegions::location($code)->city, $this->chosenRegions($integration));
 
         return array_values(array_filter([
             is_string($meta['account'] ?? null) ? ['label' => self::t('AWS account'), 'value' => $meta['account']] : null,
@@ -224,13 +224,13 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
         $codes = Cache::remember("integrations:{$integration->id}:aws:regions", now()->addDay(), fn (): array => self::enabledRegions($this->client($integration), $this->defaultRegion($integration)));
         $codes = array_values(array_filter((array) $codes, 'is_string'));
 
-        return array_map(fn (string $code) => AwsRegions::location($code), AwsRegions::sort($codes));
+        return array_map(fn (string $code): ServerLocation => AwsRegions::location($code), AwsRegions::sort($codes));
     }
 
     public function chosenRegions(Integration $integration): array
     {
         $default = $this->defaultRegion($integration);
-        $picked = array_filter(array_map('strval', (array) $integration->setting('regions', [])), fn (string $code) => AwsRegions::valid($code) && $code !== $default);
+        $picked = array_filter(array_map('strval', (array) $integration->setting('regions', [])), fn (string $code): bool => AwsRegions::valid($code) && $code !== $default);
 
         return [$default, ...AwsRegions::sort(array_values($picked))];
     }
@@ -293,12 +293,12 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
                 }
             }
 
-            $made = array_map(fn (array $row) => self::type($row, self::DISK_GB), array_values($types));
-            usort($made, fn (ServerType $a, ServerType $b) => [$a->cpu !== 'shared', $a->architecture !== 'x86', $a->cores, $a->memoryGb, $a->name] <=> [$b->cpu !== 'shared', $b->architecture !== 'x86', $b->cores, $b->memoryGb, $b->name]);
+            $made = array_map(fn (array $row): ServerType => self::type($row, self::DISK_GB), array_values($types));
+            usort($made, fn (ServerType $a, ServerType $b): int => [$a->cpu !== 'shared', $a->architecture !== 'x86', $a->cores, $a->memoryGb, $a->name] <=> [$b->cpu !== 'shared', $b->architecture !== 'x86', $b->cores, $b->memoryGb, $b->name]);
             ksort($keys, SORT_NATURAL | SORT_FLAG_CASE);
 
             return (new ServerPlans(
-                array_map(fn (string $code) => AwsRegions::location($code), $regions),
+                array_map(fn (string $code): ServerLocation => AwsRegions::location($code), $regions),
                 $made,
                 [
                     new ServerImage('ubuntu-24.04-x86', 'Ubuntu 24.04 LTS', 'ubuntu', '24.04', 'x86', true),
@@ -368,7 +368,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
                 $types[] = self::type([...$row, 'locations' => [$region], 'prices' => isset($prices[$name]) ? [$region => $prices[$name]] : []], $server->diskGb);
             }
         }
-        usort($types, fn (ServerType $a, ServerType $b) => [$a->cpu !== 'shared', $a->cores, $a->memoryGb, $a->name] <=> [$b->cpu !== 'shared', $b->cores, $b->memoryGb, $b->name]);
+        usort($types, fn (ServerType $a, ServerType $b): int => [$a->cpu !== 'shared', $a->cores, $a->memoryGb, $a->name] <=> [$b->cpu !== 'shared', $b->cores, $b->memoryGb, $b->name]);
 
         return $types;
     }
@@ -435,8 +435,8 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
             return [];
         }
         $rows = $client->ec2All($region, 'DescribeSnapshots', ['Owner' => ['self'], ...AwsClient::filters(['volume-id' => $volume])], 'snapshotSet');
-        $snapshots = array_map(fn (array $s) => self::toSnapshot($region, $s), $rows);
-        usort($snapshots, fn (Snapshot $a, Snapshot $b) => strcmp((string) $b->createdAt, (string) $a->createdAt));
+        $snapshots = array_map(fn (array $s): Snapshot => self::toSnapshot($region, $s), $rows);
+        usort($snapshots, fn (Snapshot $a, Snapshot $b): int => strcmp((string) $b->createdAt, (string) $a->createdAt));
 
         return $snapshots;
     }
@@ -507,7 +507,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
     {
         $rows = AwsClient::items($client->ec2($region, 'DescribeRegions')['regionInfo'] ?? null);
 
-        return array_values(array_filter(array_map(fn (array $r) => $r['regionName'] ?? null, $rows), fn ($code) => is_string($code) && AwsRegions::valid($code)));
+        return array_values(array_filter(array_map(fn (array $r) => $r['regionName'] ?? null, $rows), fn ($code): bool => is_string($code) && AwsRegions::valid($code)));
     }
 
     /** @return array<string, mixed>|null */
@@ -565,7 +565,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
             return [];
         }
         $specs = $this->specs($client, $region, array_values(array_unique(array_filter(array_map(fn (array $i) => $i['instanceType'] ?? null, $instances), 'is_string'))));
-        $volumes = array_values(array_filter(array_map(fn (array $i) => self::rootVolumeOf($i), $instances)));
+        $volumes = array_values(array_filter(array_map(fn (array $i): ?string => self::rootVolumeOf($i), $instances)));
         $sizes = [];
         foreach (array_chunk($volumes, 200) as $chunk) {
             foreach (AwsClient::items($client->ec2($region, 'DescribeVolumes', ['VolumeId' => $chunk])['volumeSet'] ?? null) as $volume) {
@@ -573,7 +573,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
             }
         }
 
-        return array_map(fn (array $i) => $this->toServer(
+        return array_map(fn (array $i): Server => $this->toServer(
             $region,
             $i,
             $specs[(string) ($i['instanceType'] ?? '')] ?? null,
@@ -668,7 +668,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
         $rows = Cache::remember("integrations:{$integration->id}:aws:types:{$region}", now()->addDay(), function () use ($client, $region): array {
             $rows = [];
             foreach ($client->ec2All($region, 'DescribeInstanceTypes', AwsClient::filters([
-                'instance-type' => array_map(fn (string $family) => $family.'.*', self::FAMILIES),
+                'instance-type' => array_map(fn (string $family): string => $family.'.*', self::FAMILIES),
                 'bare-metal' => 'false',
                 'supported-usage-class' => 'on-demand',
                 'supported-root-device-type' => 'ebs',
@@ -717,7 +717,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
             architecture: (string) $row['architecture'],
             storage: 'ebs',
             locations: array_values(array_map('strval', (array) ($row['locations'] ?? []))),
-            prices: array_map(fn (array $p) => ['monthly' => (float) $p['monthly'], 'hourly' => (float) $p['hourly']], array_filter((array) ($row['prices'] ?? []), 'is_array')),
+            prices: array_map(fn (array $p): array => ['monthly' => (float) $p['monthly'], 'hourly' => (float) $p['hourly']], array_filter((array) ($row['prices'] ?? []), 'is_array')),
         );
     }
 
@@ -726,7 +726,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
     {
         $rows = $client->ec2All($region, 'DescribeInstanceTypeOfferings', [
             'LocationType' => $kind,
-            ...AwsClient::filters(['location' => $location, 'instance-type' => array_map(fn (string $family) => $family.'.*', self::FAMILIES)]),
+            ...AwsClient::filters(['location' => $location, 'instance-type' => array_map(fn (string $family): string => $family.'.*', self::FAMILIES)]),
         ], 'instanceTypeOfferingSet');
 
         return array_values(array_filter(array_map(fn (array $row) => $row['instanceType'] ?? null, $rows), 'is_string'));
@@ -737,7 +737,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
     {
         $rows = AwsClient::items($client->ec2($region, 'DescribeKeyPairs', $public ? ['IncludePublicKey' => true] : [])['keySet'] ?? null);
 
-        return array_values(array_filter(array_map(fn (array $k) => is_string($k['keyName'] ?? null) && $k['keyName'] !== '' ? [
+        return array_values(array_filter(array_map(fn (array $k): ?array => is_string($k['keyName'] ?? null) && $k['keyName'] !== '' ? [
             'name' => $k['keyName'],
             'fingerprint' => is_string($k['keyFingerprint'] ?? null) ? $k['keyFingerprint'] : null,
             'publicKey' => is_string($k['publicKey'] ?? null) ? $k['publicKey'] : null,
@@ -801,7 +801,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
     {
         $zones = $this->offeredInZones($client, $region, $type);
         $subnets = AwsClient::items($client->ec2($region, 'DescribeSubnets', AwsClient::filters(['vpc-id' => $vpc, 'default-for-az' => 'true']))['subnetSet'] ?? null);
-        usort($subnets, fn (array $a, array $b) => strcmp((string) ($a['availabilityZone'] ?? ''), (string) ($b['availabilityZone'] ?? '')));
+        usort($subnets, fn (array $a, array $b): int => strcmp((string) ($a['availabilityZone'] ?? ''), (string) ($b['availabilityZone'] ?? '')));
         foreach ($subnets as $subnet) {
             if (in_array($subnet['availabilityZone'] ?? null, $zones, true) && ($subnet['state'] ?? 'available') === 'available' && is_string($subnet['subnetId'] ?? null)) {
                 return $subnet['subnetId'];
@@ -836,7 +836,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
         if ($found === null || AwsClient::items($found['ipPermissions'] ?? null) === []) {
             $client->ec2($region, 'AuthorizeSecurityGroupIngress', [
                 'GroupId' => $id,
-                'IpPermissions' => array_map(fn (int $port) => [
+                'IpPermissions' => array_map(fn (int $port): array => [
                     'IpProtocol' => 'tcp',
                     'FromPort' => $port,
                     'ToPort' => $port,
@@ -872,7 +872,7 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
 
     public function loadBalancerRegions(Integration $integration): array
     {
-        return array_map(fn (ServerLocation $loc) => [
+        return array_map(fn (ServerLocation $loc): array => [
             'id' => $loc->name,
             'name' => $loc->city.' ('.$loc->name.')',
         ], $this->regions($integration));
@@ -1076,13 +1076,13 @@ final class AwsProvider extends Provider implements ChoosesRegions, ManagesLoadB
         };
 
         if (is_string($monitorId) && $monitorId !== '') {
-            $ignore(fn () => $client->elb($region, 'DeleteListener', ['ListenerArn' => $monitorId]));
+            $ignore(fn (): array => $client->elb($region, 'DeleteListener', ['ListenerArn' => $monitorId]));
         }
         if ($externalId !== '') {
-            $ignore(fn () => $client->elb($region, 'DeleteLoadBalancer', ['LoadBalancerArn' => $externalId]));
+            $ignore(fn (): array => $client->elb($region, 'DeleteLoadBalancer', ['LoadBalancerArn' => $externalId]));
         }
         if (is_string($poolId) && $poolId !== '') {
-            $ignore(fn () => $client->elb($region, 'DeleteTargetGroup', ['TargetGroupArn' => $poolId]));
+            $ignore(fn (): array => $client->elb($region, 'DeleteTargetGroup', ['TargetGroupArn' => $poolId]));
         }
     }
 

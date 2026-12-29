@@ -76,9 +76,9 @@ function pvwSent(?string $service = null, string $type = 'deploy'): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))
         ->map(fn (GatewayRequest $r) => json_decode($r->body(), true)['command']['job'])
-        ->filter(fn (array $job) => ($job['type'] ?? null) === $type && ($service === null || ($job['service'] ?? null) === $service))
+        ->filter(fn (array $job): bool => ($job['type'] ?? null) === $type && ($service === null || ($job['service'] ?? null) === $service))
         ->values()
         ->all();
 }

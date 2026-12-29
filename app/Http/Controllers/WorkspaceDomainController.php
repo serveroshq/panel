@@ -60,8 +60,8 @@ class WorkspaceDomainController extends Controller
                 'public' => (bool) $fleet->public,
                 'settingsUrl' => route('workspace.settings.status-page', ['workspace' => $workspace->slug]),
             ] : null])
-                ->merge($workspace->machines()->with('statusPage')->get()->filter(fn ($m) => $m->statusPage !== null)
-                    ->map(fn ($m) => [
+                ->merge($workspace->machines()->with('statusPage')->get()->filter(fn ($m): bool => $m->statusPage !== null)
+                    ->map(fn ($m): array => [
                         'slug' => $m->statusPage->slug,
                         'name' => $m->statusPage->title ?: $m->name,
                         'live' => $m->statusPage->live(),

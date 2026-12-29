@@ -195,7 +195,7 @@ abstract class ProviderClient
     {
         $replace = ['provider' => $this->providerName(), ...$replace];
 
-        return is_string($line = __($text, $replace)) ? $line : strtr($text, array_combine(array_map(fn (string $k) => ':'.$k, array_keys($replace)), array_map('strval', $replace)));
+        return is_string($line = __($text, $replace)) ? $line : strtr($text, array_combine(array_map(fn (string $k): string => ':'.$k, array_keys($replace)), array_map('strval', $replace)));
     }
 
     private static function sentence(string $text): string

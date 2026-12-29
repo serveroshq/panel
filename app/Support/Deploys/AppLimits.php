@@ -97,7 +97,7 @@ final class AppLimits
         return [...$job, 'limits' => array_filter([
             'cpu_millis' => $setting['cpus'] === null ? null : (int) round($setting['cpus'] * 1000),
             'memory_mb' => $setting['memoryMb'],
-        ], fn ($value) => $value !== null)];
+        ], fn ($value): bool => $value !== null)];
     }
 
     /**
@@ -152,7 +152,7 @@ final class AppLimits
      */
     public function change(Machine $machine, string $app, array $input, User $user, DaemonJobQueue $queue): array
     {
-        $fail = fn (string $message) => throw ValidationException::withMessages(['limits' => $message]);
+        $fail = fn (string $message): never => throw ValidationException::withMessages(['limits' => $message]);
         $live = AppVersionController::lastDeployOf($machine, $app);
         if ($live === null || ! $live->isRetryable()) {
             $fail("{$app} has no deploy to change yet.");

@@ -235,7 +235,7 @@ test('a waiting run shows on the workflow, the workflows list and home, with wha
         ->where('runs.0.agent', 'Test key'));
 
     $this->actingAs($workspace->owner)->get($workspace->url())->assertInertia(fn (Assert $page) => $page
-        ->where('issues', fn ($issues) => collect($issues)->contains(fn ($i) => $i['id'] === 'agent-runs-waiting' && $i['detail'] === 'Test key wants to run Stop shop.')));
+        ->where('issues', fn ($issues) => collect($issues)->contains(fn ($i): bool => $i['id'] === 'agent-runs-waiting' && $i['detail'] === 'Test key wants to run Stop shop.')));
 });
 
 test('approving needs two-factor, then runs it as the workflow and records who approved it', function () {
@@ -440,7 +440,7 @@ test('an agent’s stop can be undone by starting it again, once, and it is in t
     $this->actingAs($workspace->owner)->post($url, ['kind' => 'stop'])->assertSessionHasErrors(['undo' => 'That can’t be undone, or it was undone already.']);
     $this->actingAs($workspace->owner)->post($url, ['kind' => 'start'])->assertRedirect();
 
-    $job = DaemonJob::query()->latest('created_at')->where('kind', 'service_action')->get()->first(fn (DaemonJob $j) => $j->command['job']['action'] === 'start');
+    $job = DaemonJob::query()->latest('created_at')->where('kind', 'service_action')->get()->first(fn (DaemonJob $j): bool => $j->command['job']['action'] === 'start');
     expect($job)->not->toBeNull()
         ->and(Activity::query()->where('action', 'workflow.undo')->sole()->meta)->toMatchArray(['run' => $run->id, 'undo' => 'start', 'agent' => 'mcp', 'agent_name' => 'Test key']);
     $page()->assertInertia(fn (Assert $p) => $p->where('run.undo', []));

@@ -53,7 +53,7 @@ class InstallPlan
                 'email' => $email,
                 'tunnel' => $tunnel ?: null,
                 'gateway_host' => $gateway,
-            ], fn ($value) => $value !== null),
+            ], fn ($value): bool => $value !== null),
         ];
         if ($problems !== []) {
             $plan['problems'] = $problems;

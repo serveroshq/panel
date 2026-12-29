@@ -44,8 +44,8 @@ class Activity extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new LogicException('Activity entries are never edited.'));
-        static::deleting(fn () => throw new LogicException('Activity entries are only pruned.'));
+        static::updating(fn (): never => throw new LogicException('Activity entries are never edited.'));
+        static::deleting(fn (): never => throw new LogicException('Activity entries are only pruned.'));
     }
 
     protected function casts(): array
@@ -82,7 +82,7 @@ class Activity extends Model
                 'monitor_id' => $meta['monitor_id'] ?? null,
                 'monitor' => str_starts_with($action, 'monitor.') ? $subject : null,
                 'cause' => $meta['cause'] ?? $meta['error'] ?? null,
-            ], fn ($v) => $v !== null);
+            ], fn ($v): bool => $v !== null);
             app(WorkflowEvents::class)->dispatch(
                 $workspace instanceof Workspace ? $workspace->id : $workspace,
                 self::WORKFLOW_EVENTS[$action],
@@ -159,7 +159,7 @@ class Activity extends Model
                 return;
             }
 
-            $line = AuditContext::inEnglish(fn () => ActivityLine::describe($entry, true));
+            $line = AuditContext::inEnglish(fn (): array => ActivityLine::describe($entry, true));
             AdminAction::recordForSession($impersonation, 'viewas.write', $workspace, array_filter([
                 'activity' => $entry->id,
                 'action' => $entry->action,
@@ -167,7 +167,7 @@ class Activity extends Model
                 'what' => trim(implode(' ', array_filter([$line['verb'], $line['subject'], $line['after']]))),
                 'machine' => $entry->machine?->name,
                 'detail' => $line['detail'],
-            ], fn ($v) => $v !== null && $v !== ''));
+            ], fn ($v): bool => $v !== null && $v !== ''));
         } catch (Throwable $e) {
             Log::warning('Could not copy View as activity to the admin log', ['activity' => $entry->id, 'error' => $e->getMessage()]);
         }

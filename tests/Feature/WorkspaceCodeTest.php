@@ -154,7 +154,7 @@ test('the workspace is written out as files from what it really runs', function 
         ->where('code.projects', 1)
         ->where('code.secrets', 1)
         ->where('code.open', 'projects/shop.yml')
-        ->where('code.files', fn ($files) => collect($files)->pluck('path')->all() === ['machines/db-1.yml', 'machines/web-1.yml', 'projects/shop.yml', 'backups.yml', 'monitors.yml', 'policies.yml', 'serveros.yml'])
+        ->where('code.files', fn ($files): bool => collect($files)->pluck('path')->all() === ['machines/db-1.yml', 'machines/web-1.yml', 'projects/shop.yml', 'backups.yml', 'monitors.yml', 'policies.yml', 'serveros.yml'])
         ->where('repository', null)
         ->where('defaults', ['branch' => 'serveros/export', 'folder' => 'serveros'])
         ->where('canManage', true));
@@ -215,7 +215,7 @@ test('a workspace with nothing in it gets the empty files and nothing to look at
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('code.machines', 0)
-            ->where('code.files', fn ($files) => collect($files)->pluck('path')->all() === ['backups.yml', 'monitors.yml', 'policies.yml', 'serveros.yml'])
+            ->where('code.files', fn ($files): bool => collect($files)->pluck('path')->all() === ['backups.yml', 'monitors.yml', 'policies.yml', 'serveros.yml'])
             ->where('needsLook', []));
 });
 
@@ -348,11 +348,11 @@ test('open pull request writes the files to a new branch and opens one', functio
             && $paths->has('serveros/machines/gone.yml') && $paths['serveros/machines/gone.yml'] === null
             && ! $paths->has('serveros/notes.md') && ! $paths->has('README.md');
     });
-    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/git/commits') && $request->method() === 'POST' && $request['parents'] === ['base0']);
-    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/git/refs') && $request['ref'] === 'refs/heads/serveros/export' && $request['sha'] === 'commit1');
-    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/pulls')
+    Http::assertSent(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/git/commits') && $request->method() === 'POST' && $request['parents'] === ['base0']);
+    Http::assertSent(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/git/refs') && $request['ref'] === 'refs/heads/serveros/export' && $request['sha'] === 'commit1');
+    Http::assertSent(fn (HttpRequest $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/pulls')
         && $request['head'] === 'serveros/export' && $request['base'] === 'main' && $request['title'] === 'Northwind as code');
-    Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/access_tokens')
+    Http::assertSent(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/access_tokens')
         && ($request['permissions']['contents'] ?? null) === 'write' && ($request['permissions']['pull_requests'] ?? null) === 'write');
 
     $this->actingAs($workspace->owner)
@@ -383,12 +383,12 @@ test('open pull request commits on top of the branch and updates the pull reques
         ->assertRedirect()
         ->assertInertiaFlash('toast.message', 'Updated pull request #12 on northwind/infra.');
 
-    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PATCH' && $request['sha'] === 'commit2' && $request['force'] === false);
-    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/commits') && $request['parents'] === ['head1']);
-    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/trees')
+    Http::assertSent(fn (HttpRequest $request): bool => $request->method() === 'PATCH' && $request['sha'] === 'commit2' && $request['force'] === false);
+    Http::assertSent(fn (HttpRequest $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/git/commits') && $request['parents'] === ['head1']);
+    Http::assertSent(fn (HttpRequest $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/git/trees')
         && ! collect($request['tree'])->pluck('path')->contains('serveros/serveros.yml'));
-    Http::assertNotSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/pulls'));
-    Http::assertNotSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/refs'));
+    Http::assertNotSent(fn (HttpRequest $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/pulls'));
+    Http::assertNotSent(fn (HttpRequest $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/git/refs'));
     expect(Activity::query()->where('action', 'github.code_pull_request')->sole()->meta)->toMatchArray(['updated' => true]);
 });
 
@@ -404,7 +404,7 @@ test('open pull request says plainly when GitHub turns it down, and changes noth
 
     expect($workspace->fresh()->code_repository)->not->toHaveKey('pull')
         ->and(Activity::query()->where('action', 'github.code_pull_request')->exists())->toBeFalse();
-    Http::assertNotSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_contains($request->url(), '/git/'));
+    Http::assertNotSent(fn (HttpRequest $request): bool => $request->method() === 'POST' && str_contains($request->url(), '/git/'));
 })->with([
     'gone' => [404, [], 'ServerOS can’t find northwind/infra. It may have been renamed or deleted, or taken out of ServerOS’s GitHub App.'],
     'not allowed' => [403, [], 'ServerOS’s GitHub App isn’t allowed to do that in northwind/infra. Check what it can reach in Settings › GitHub.'],
@@ -478,7 +478,7 @@ test('review changes keeps GitHub’s answers for a minute', function () {
     $this->actingAs($workspace->owner)->get(route('workspace.code.changes', $workspace))->assertOk();
     $this->actingAs($workspace->owner)->get(route('workspace.code.changes', $workspace))->assertOk();
 
-    $pulls = collect(Http::recorded())->filter(fn (array $pair) => str_ends_with((string) parse_url($pair[0]->url(), PHP_URL_PATH), '/repos/northwind/infra/pulls'));
+    $pulls = collect(Http::recorded())->filter(fn (array $pair): bool => str_ends_with((string) parse_url($pair[0]->url(), PHP_URL_PATH), '/repos/northwind/infra/pulls'));
     expect($pulls)->toHaveCount(1);
 });
 
@@ -516,7 +516,7 @@ test('the plan compares a pull request’s files with what runs now, line by lin
         ['path' => 'machines/web-2.yml', 'content' => "machine: web-2\nprovider: hetzner\n"],
     ], $workspace->machines()->get());
 
-    expect(collect($plan['changes'])->map(fn (array $change) => [$change['op'], $change['title'], $change['path']])->all())->toBe([
+    expect(collect($plan['changes'])->map(fn (array $change): array => [$change['op'], $change['title'], $change['path']])->all())->toBe([
         ['add', 'Set environment of shop to staging', 'environment'],
         ['change', 'Change web: set port to 3001, add env.REDIS_URL', 'services.web'],
         ['remove', 'Remove search from web-1', 'services.search'],
@@ -669,6 +669,6 @@ test('two projects with the same name get their own files', function () {
     $this->actingAs($workspace->owner)
         ->get(route('workspace.code.index', $workspace))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('code.files', fn ($files) => collect($files)->pluck('path')->filter(fn ($path) => str_starts_with($path, 'projects/'))->values()->all() === ['projects/shop.yml', 'projects/shop-2.yml'])
+            ->where('code.files', fn ($files): bool => collect($files)->pluck('path')->filter(fn ($path): bool => str_starts_with($path, 'projects/'))->values()->all() === ['projects/shop.yml', 'projects/shop-2.yml'])
             ->where('code.open', 'projects/shop-2.yml'));
 });

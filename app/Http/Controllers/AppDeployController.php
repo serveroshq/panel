@@ -73,7 +73,7 @@ class AppDeployController extends Controller
             ...BuildSettings::flagRules(),
         ], ['set.*.max' => 'A setting can be at most 64 KB.', 'dotenv.max' => 'That’s more than 512 KB of settings. Paste fewer at a time.']);
 
-        $set = array_map(fn ($value) => (string) $value, (array) ($data['set'] ?? []));
+        $set = array_map(fn ($value): string => (string) $value, (array) ($data['set'] ?? []));
         $remove = array_values(array_unique(array_map('strval', (array) ($data['remove'] ?? []))));
         $pasted = filled($data['dotenv'] ?? null);
         if ($pasted) {
@@ -152,7 +152,7 @@ class AppDeployController extends Controller
         $jobs = AppDeploys::history($machine, $service, $limit + 1, isset($data['before']) ? now()->parse($data['before'])->format('Y-m-d H:i:s.u') : null);
 
         return response()->json([
-            'deploys' => $jobs->take($limit)->map(fn (DaemonJob $job) => AppDeploys::row($job))->values()->all(),
+            'deploys' => $jobs->take($limit)->map(fn (DaemonJob $job): array => AppDeploys::row($job))->values()->all(),
             'more' => $jobs->count() > $limit,
         ]);
     }
@@ -162,7 +162,7 @@ class AppDeployController extends Controller
     {
         $this->spec($workspace, $machine, $service);
         $record = DaemonJob::query()->where('machine_id', $machine->id)->whereKey($job)->first();
-        $schedules = array_map(fn (array $s) => AppSchedules::TRIGGER.$s['id'], AppSchedules::of($machine, $service));
+        $schedules = array_map(fn (array $s): string => AppSchedules::TRIGGER.$s['id'], AppSchedules::of($machine, $service));
         $ours = $record !== null && (
             (in_array($record->kind, [...DaemonJob::LONG_KINDS, 'scale'], true) && $record->service === $service)
             || ($record->kind === 'service_exec' && in_array($record->trigger, $schedules, true))

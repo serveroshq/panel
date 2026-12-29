@@ -30,16 +30,16 @@ class MachineFactory extends Factory
 
     public function busy(): static
     {
-        return $this->state(fn () => ['cpu_percent' => 92]);
+        return $this->state(fn (): array => ['cpu_percent' => 92]);
     }
 
     public function neverBackedUp(): static
     {
-        return $this->state(fn () => ['last_backup_at' => null]);
+        return $this->state(fn (): array => ['last_backup_at' => null]);
     }
 
     public function environment(MachineEnvironment $environment): static
     {
-        return $this->state(fn () => ['environment' => $environment]);
+        return $this->state(fn (): array => ['environment' => $environment]);
     }
 }

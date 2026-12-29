@@ -40,7 +40,7 @@ final class ScimFilter
             'or' => self::matches($node['left'], $resource) || self::matches($node['right'], $resource),
             'not' => ! self::matches($node['expr'], $resource),
             'has' => self::values($node['path'], $resource) !== [],
-            'pr' => array_filter(self::values($node['path'], $resource), fn ($v) => $v !== null && $v !== '' && $v !== []) !== [],
+            'pr' => array_filter(self::values($node['path'], $resource), fn ($v): bool => $v !== null && $v !== '' && $v !== []) !== [],
             default => self::compare($node, $resource),
         };
     }
@@ -92,7 +92,7 @@ final class ScimFilter
         $items = is_array($value) && array_is_list($value) ? $value : [$value];
 
         if ($path->filter !== null) {
-            $items = array_values(array_filter($items, fn ($item) => is_array($item) && self::matches($path->filter, $item)));
+            $items = array_values(array_filter($items, fn ($item): bool => is_array($item) && self::matches($path->filter, $item)));
             if ($path->filterSub === null) {
                 return $items;
             }
@@ -105,7 +105,7 @@ final class ScimFilter
             return $items;
         }
 
-        return array_values(array_filter(array_map(fn ($item) => is_array($item) ? self::get($item, $sub) : null, $items), fn ($v) => $v !== null));
+        return array_values(array_filter(array_map(fn ($item) => is_array($item) ? self::get($item, $sub) : null, $items), fn ($v): bool => $v !== null));
     }
 
     /** @param  array<array-key, mixed>  $data */

@@ -26,7 +26,7 @@ function selfHostedForGitHub(): void
 {
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 }
 
@@ -145,7 +145,7 @@ test('an app made by hand is checked with GitHub, saved encrypted and used from 
     expect(GitHubApp::enabled())->toBeTrue()
         ->and(GitHubApp::setting('webhook_secret'))->toBe('hook-secret-value')
         ->and(GitHubApp::signed('{}', 'sha256='.hash_hmac('sha256', '{}', 'hook-secret-value')))->toBeTrue();
-    Http::assertSent(fn (HttpRequest $request) => $request->url() === 'https://api.github.com/app'
+    Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://api.github.com/app'
         && json_decode(base64_decode(strtr(explode('.', Str::after($request->header('Authorization')[0], 'Bearer '))[1], '-_', '+/')), true)['iss'] === '4242');
 
     $workspace->githubInstallations()->create(['installation_id' => 777, 'account_login' => 'acme', 'account_type' => 'Organization']);
@@ -204,7 +204,7 @@ test('GitHub’s manifest code is turned into the app’s settings when the stat
         ->and($app->client_secret)->toBe('made-secret')
         ->and($app->webhook_secret)->toBe('made-hook');
     // GitHub answers a [] body with a 422, so the conversion sends none.
-    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/app-manifests/abc123/conversions')
+    Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/app-manifests/abc123/conversions')
         && $request->method() === 'POST' && $request->body() === '');
     expect(DB::table('activities')->where('action', 'github.app_set_up')->where('workspace_id', $workspace->id)->exists())->toBeTrue();
 });

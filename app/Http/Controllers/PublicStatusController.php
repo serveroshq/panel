@@ -81,7 +81,7 @@ class PublicStatusController extends Controller
 
         $report = self::report($page);
         $address = preg_replace('#^https?://#', '', self::link($page));
-        $png = Cache::remember('status-og:'.$page->slug.':'.self::version($report), now()->addMinutes(10), fn () => StatusOgImage::png($report, (string) $address));
+        $png = Cache::remember('status-og:'.$page->slug.':'.self::version($report), now()->addMinutes(10), fn (): string => StatusOgImage::png($report, (string) $address));
 
         return response($png, 200, [
             'Content-Type' => 'image/png',
@@ -104,20 +104,20 @@ class PublicStatusController extends Controller
             'notice' => $report['notice'],
             'uptime_percent' => $report['uptimePercent'],
             'updated_at' => $report['updatedAt'],
-            'components' => collect($report['sections'])->flatMap(fn (array $section) => array_map(fn (array $c) => [
+            'components' => collect($report['sections'])->flatMap(fn (array $section): array => array_map(fn (array $c): array => [
                 'name' => $c['label'],
                 'group' => $section['name'],
                 'status' => $c['status'],
                 'uptime_percent' => $c['uptime']['percent'] ?? null,
                 'response_ms' => $c['responseMs'] ?? null,
             ], $section['components']))->values(),
-            'incidents' => array_map(fn (array $i) => [
+            'incidents' => array_map(fn (array $i): array => [
                 'name' => $i['label'],
                 'started_at' => $i['startedAt'],
                 'resolved_at' => $i['resolvedAt'],
                 'seconds' => $i['seconds'],
             ], $report['incidents'] ?? []),
-            'notices' => array_map(fn (array $n) => [
+            'notices' => array_map(fn (array $n): array => [
                 'title' => $n['title'],
                 'impact' => $n['impact'],
                 'state' => $n['state'],
@@ -126,7 +126,7 @@ class PublicStatusController extends Controller
                 'resolved_at' => $n['resolvedAt'],
                 'updates' => $n['updates'],
             ], $report['notices']),
-            'scheduled_maintenance' => array_map(fn (array $m) => [
+            'scheduled_maintenance' => array_map(fn (array $m): array => [
                 'starts_at' => $m['startsAt'],
                 'ends_at' => $m['endsAt'],
                 'reason' => $m['reason'],
@@ -245,7 +245,7 @@ class PublicStatusController extends Controller
 
     public static function badgeSvg(string $left, string $right, string $color): string
     {
-        $width = fn (string $text) => (int) round(strlen($text) * 6.6 + 12);
+        $width = fn (string $text): int => (int) round(strlen($text) * 6.6 + 12);
         $lw = $width($left);
         $rw = $width($right);
         $total = $lw + $rw;

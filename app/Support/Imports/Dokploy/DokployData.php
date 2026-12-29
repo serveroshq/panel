@@ -135,7 +135,7 @@ final class DokployData
                         continue;
                     }
                 } else {
-                    $this->send($item, 'adopting', fn () => $this->queue->queue($machine, $user, 'adopt', ['type' => 'adopt', 'service' => (string) $source['key'], 'dry_run' => false], (string) $source['key']));
+                    $this->send($item, 'adopting', fn (): DaemonJob => $this->queue->queue($machine, $user, 'adopt', ['type' => 'adopt', 'service' => (string) $source['key'], 'dry_run' => false], (string) $source['key']));
                 }
                 $started++;
             } catch (RuntimeException $e) {
@@ -248,7 +248,7 @@ final class DokployData
         }
         $env = self::env($service, DaemonFacts::dockerBridge($machine->facts ?? []), $target['port'], $target['id']);
         $timeout = self::timeout();
-        $this->send($item, 'copying', fn () => $this->queue->queue($machine, $user, 'service_exec', [
+        $this->send($item, 'copying', fn (): DaemonJob => $this->queue->queue($machine, $user, 'service_exec', [
             'type' => 'service_exec',
             'service' => $source,
             'command' => self::command($service['kind'], $timeout),
@@ -296,7 +296,7 @@ final class DokployData
     {
         $name = (string) $item->service;
         $running = array_values(array_filter(Placement::containers($machine, $name),
-            fn (array $c) => str_starts_with((string) ($c['key'] ?? ''), 'docker:') && ($c['status'] ?? 'running') === 'running'));
+            fn (array $c): bool => str_starts_with((string) ($c['key'] ?? ''), 'docker:') && ($c['status'] ?? 'running') === 'running'));
         if ($running === []) {
             throw new RuntimeException(__('ServerOS’s :name isn’t running on :machine. Start it, then copy the data again.', ['name' => $name, 'machine' => $machine->name]));
         }
@@ -323,8 +323,8 @@ final class DokployData
     private static function live(ImportItem $item, Machine $machine, array $snapshot): array
     {
         return array_values(self::users($item, $snapshot)
-            ->filter(fn (ImportItem $app) => array_filter((array) (Placement::latestDeploy($machine, (string) $app->service)?->command['job']['domains'] ?? [])) !== [])
-            ->map(fn (ImportItem $app) => (string) $app->service)->all());
+            ->filter(fn (ImportItem $app): bool => array_filter((array) (Placement::latestDeploy($machine, (string) $app->service)?->command['job']['domains'] ?? [])) !== [])
+            ->map(fn (ImportItem $app): string => (string) $app->service)->all());
     }
 
     /**
@@ -389,7 +389,7 @@ final class DokployData
         $copying = ImportItem::query()->whereIn('data_state', self::BUSY)
             ->whereHas('import', fn ($q) => $q->where('machine_id', $machine->id))->with('import')->orderBy('id')->get();
         foreach ($copying as $database) {
-            if (! self::stale($database) && self::users($database, $database->import->snapshot ?? [])->contains(fn (ImportItem $app) => $app->service === $service)) {
+            if (! self::stale($database) && self::users($database, $database->import->snapshot ?? [])->contains(fn (ImportItem $app): bool => $app->service === $service)) {
                 return __(':app may use :database, whose data is copying from :platform now. The copy would replace what a domain writes to it. Add the domain once the copy has finished.', ['app' => $service, 'database' => (string) $database->service, 'platform' => self::platform($database)]);
             }
         }
@@ -611,8 +611,8 @@ final class DokployData
         $name = (string) $item->service;
         // Only Postgres's load is one transaction.
         $partly = str_starts_with($item->key, 'postgres:') && in_array(self::ROLLED_BACK, array_map('trim', $output), true)
-            ? fn (string $why) => self::unchanged($why, $item)
-            : fn (string $why) => self::partly($why, $item);
+            ? fn (string $why): string => self::unchanged($why, $item)
+            : fn (string $why): string => self::partly($why, $item);
         $elsewhere = __('Nothing changed: the database on :name’s port isn’t ServerOS’s :name, so ServerOS didn’t empty it. Check :name is running, then copy the data again.', ['name' => $name]);
         if ($job->state === 'succeeded' && is_int($code)) {
             switch ($code) {

@@ -60,15 +60,15 @@ class WorkspaceSsoController extends Controller
 
         return [
             'available' => $workspace->hasSso(),
-            'connections' => $connections->map(fn (WorkspaceSsoConnection $connection) => [
+            'connections' => $connections->map(fn (WorkspaceSsoConnection $connection): array => [
                 ...$connection->toPageProps(),
                 'idpCertificatesPem' => implode("\n", array_map(
-                    fn (string $cert) => "-----BEGIN CERTIFICATE-----\n".chunk_split($cert, 64, "\n").'-----END CERTIFICATE-----',
+                    fn (string $cert): string => "-----BEGIN CERTIFICATE-----\n".chunk_split($cert, 64, "\n").'-----END CERTIFICATE-----',
                     $connection->idp_certificates ?? [],
                 )),
                 'members' => $connection->identities_count,
                 'identities' => $connection->identities()->with('user:id,name,email')->latest('last_login_at')->limit(self::LISTED_IDENTITIES)->get()
-                    ->map(fn (SsoIdentity $identity) => [
+                    ->map(fn (SsoIdentity $identity): array => [
                         'id' => $identity->id,
                         'name' => $identity->user->name,
                         'email' => $identity->email,
@@ -76,7 +76,7 @@ class WorkspaceSsoController extends Controller
                         'canUnlink' => $identity->user_id !== $workspace->owner_id || $request->user()->id === $workspace->owner_id,
                     ])->values()->all(),
             ])->values()->all(),
-            'domains' => $verified->map(fn (WorkspaceEmailDomain $domain) => [
+            'domains' => $verified->map(fn (WorkspaceEmailDomain $domain): array => [
                 'id' => $domain->id,
                 'domain' => $domain->domain,
                 'connection' => $owners[$domain->id] ?? null,
@@ -95,7 +95,7 @@ class WorkspaceSsoController extends Controller
             'hasStaffRoles' => $workspace->hasStaffRoles(),
             'hasCustomRoles' => $workspace->hasCustomRoles(),
             'customRoles' => $workspace->hasCustomRoles()
-                ? $workspace->customRoles->map(fn ($role) => ['id' => $role->id, 'name' => $role->name])->values()->all()
+                ? $workspace->customRoles->map(fn ($role): array => ['id' => $role->id, 'name' => $role->name])->values()->all()
                 : [],
         ];
     }
@@ -403,7 +403,7 @@ class WorkspaceSsoController extends Controller
             if ($enabled->isEmpty()) {
                 throw ValidationException::withMessages(['require' => 'Turn on an SSO connection first.']);
             }
-            if ($enabled->every(fn (WorkspaceSsoConnection $c) => $c->tested_at === null)) {
+            if ($enabled->every(fn (WorkspaceSsoConnection $c): bool => $c->tested_at === null)) {
                 throw ValidationException::withMessages(['require' => 'Run a test sign-in that works first.']);
             }
             if ($workspace->require_google_sign_in) {
@@ -454,7 +454,7 @@ class WorkspaceSsoController extends Controller
         $choice = $this->mappingRole($workspace, $data['role']);
         $this->mustBeAbleToGiveJoinRoles($workspace, 'group');
 
-        $taken = WorkspaceSsoRoleMapping::forWorkspace($workspace)->get()->contains(fn (WorkspaceSsoRoleMapping $m) => GroupRoles::key($m->group) === GroupRoles::key($group));
+        $taken = WorkspaceSsoRoleMapping::forWorkspace($workspace)->get()->contains(fn (WorkspaceSsoRoleMapping $m): bool => GroupRoles::key($m->group) === GroupRoles::key($group));
         if ($taken) {
             throw ValidationException::withMessages(['group' => 'That group already has a role.']);
         }
@@ -626,7 +626,7 @@ class WorkspaceSsoController extends Controller
             $other = WorkspaceSsoConnection::query()
                 ->whereHas('domains', fn ($query) => $query->whereKey($domain->id))
                 ->get()
-                ->first(fn (WorkspaceSsoConnection $c) => $c->id !== $connection->id);
+                ->first(fn (WorkspaceSsoConnection $c): bool => $c->id !== $connection->id);
             if ($other !== null) {
                 throw ValidationException::withMessages(['domains' => "{$domain->domain} already signs in through {$other->name}."]);
             }

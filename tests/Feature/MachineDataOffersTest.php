@@ -34,7 +34,7 @@ function offerLogs(Machine $machine, string $service, int $lines): void
 {
     $now = now()->getTimestampMs();
     foreach (array_chunk(range(1, $lines), 500) as $chunk) {
-        LogStore::entries($machine->workspace_id)->insert(array_map(fn (int $i) => [
+        LogStore::entries($machine->workspace_id)->insert(array_map(fn (int $i): array => [
             'machine_id' => $machine->id, 'service_key' => 'docker:'.$service, 'service' => $service,
             'logged_at' => $now - $i * 1000, 'level' => 'info', 'stream' => 'stdout', 'message' => "{$service} {$i}",
         ], $chunk));
@@ -192,7 +192,7 @@ test('a workspace with its own log store has skipped services deleted there, buf
     offerLogs($machine, 'wings', 6);
     offerLogs($machine, 'shop', 3);
     offerLogs($other, 'wings', 2);
-    $row = fn (Machine $m, string $service) => ['machine_id' => $m->id, 'service_key' => 'docker:'.$service, 'service' => $service, 'logged_at' => 1, 'level' => 'info', 'stream' => 'stdout', 'message' => 'waiting'];
+    $row = fn (Machine $m, string $service): array => ['machine_id' => $m->id, 'service_key' => 'docker:'.$service, 'service' => $service, 'logged_at' => 1, 'level' => 'info', 'stream' => 'stdout', 'message' => 'waiting'];
     LogBuffer::push($workspace->id, [$row($machine, 'wings'), $row($machine, 'shop'), $row($other, 'wings')]);
 
     expect(LogStore::isExternal($workspace))->toBeTrue();
@@ -221,7 +221,7 @@ test('deleting skipped services past the limit runs in the background', function
         ->post(offerUrl($workspace, $machine, 'collected-data/skipped-services'), ['services' => ['wings']])
         ->assertSessionHasNoErrors();
 
-    Queue::assertPushed(ClearMachineData::class, fn (ClearMachineData $job) => $job->machineId === $machine->id && $job->services === ['wings'] && $job->kinds === ['logs'] && ! $job->rescan);
+    Queue::assertPushed(ClearMachineData::class, fn (ClearMachineData $job): bool => $job->machineId === $machine->id && $job->services === ['wings'] && $job->kinds === ['logs'] && ! $job->rescan);
     expect(offerLines($machine))->toBe(10)
         ->and(MachineDataEraser::status($machine)['state'])->toBe('queued')
         ->and(Activity::query()->where('action', 'machine.data_clear')->sole()->meta)->toBe(['logs' => MachineDataEraser::SYNC_LIMIT + 1, 'queued' => true, 'skipped_services' => 1]);
@@ -246,7 +246,7 @@ test('turning logs off in a policy can delete what its machines already sent, wh
 
     $this->actingAs($workspace->owner)->put($url, [...$settings, 'logs' => true]);
     $this->actingAs($workspace->owner)->put($url, [...$settings, 'logs' => false, 'clear_logs' => true])->assertSessionHasNoErrors();
-    Queue::assertPushed(ClearMachineData::class, fn (ClearMachineData $job) => $job->machineId === $machine->id && $job->kinds === ['logs'] && ! $job->rescan);
+    Queue::assertPushed(ClearMachineData::class, fn (ClearMachineData $job): bool => $job->machineId === $machine->id && $job->kinds === ['logs'] && ! $job->rescan);
 
     Queue::pushed(ClearMachineData::class)->first()->handle(app(MachineDataEraser::class));
     expect(offerLines($machine))->toBe(0);

@@ -85,7 +85,7 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
 
     public function fields(): array
     {
-        $key = fn (string $key, string $label, string $placeholder) => new ConnectField(
+        $key = fn (string $key, string $label, string $placeholder): ConnectField => new ConnectField(
             key: $key,
             label: $label,
             placeholder: $placeholder,
@@ -167,14 +167,14 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
                 throw IntegrationFailed::hint(self::t('These keys can’t see a Public Cloud project with that ID. Check it, or leave it empty when the account has one project.'), IntegrationFailed::NOT_FOUND, null, 'project');
             }
         } else {
-            $usable = array_values(array_filter($projects, fn (array $p) => in_array($p['status'], ['ok', 'creating', 'suspended'], true)));
+            $usable = array_values(array_filter($projects, fn (array $p): bool => in_array($p['status'], ['ok', 'creating', 'suspended'], true)));
             if ($usable === []) {
                 throw IntegrationFailed::hint(self::t('This OVHcloud account has no Public Cloud project yet. Make one in the Control Panel, then connect again.'), IntegrationFailed::NOT_FOUND, null, 'project');
             }
             if (count($usable) > 1) {
                 throw new IntegrationFailed(self::t('This account has :count Public Cloud projects: :projects. Paste the ID of the one to connect.', [
                     'count' => count($usable),
-                    'projects' => implode(', ', array_map(fn (array $p) => ($p['name'] === '' ? $p['id'] : $p['name']).' ('.$p['id'].')', $usable)),
+                    'projects' => implode(', ', array_map(fn (array $p): string => ($p['name'] === '' ? $p['id'] : $p['name']).' ('.$p['id'].')', $usable)),
                 ]), IntegrationFailed::INVALID, null, 'project', self::t('This account has more than one Public Cloud project. Paste the ID of the one to connect.'));
             }
             $project = $usable[0];
@@ -344,7 +344,7 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
                     prices: $prices,
                 );
             }
-            usort($types, fn (ServerType $a, ServerType $b) => [$a->cpu !== 'shared', str_ends_with($a->name, '-flex'), $a->cores, $a->memoryGb, $a->diskGb, $a->name]
+            usort($types, fn (ServerType $a, ServerType $b): int => [$a->cpu !== 'shared', str_ends_with($a->name, '-flex'), $a->cores, $a->memoryGb, $a->diskGb, $a->name]
                 <=> [$b->cpu !== 'shared', str_ends_with($b->name, '-flex'), $b->cores, $b->memoryGb, $b->diskGb, $b->name]);
 
             $offered = [];
@@ -353,7 +353,7 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
                     $offered[$location] = true;
                 }
             }
-            $locations = array_values(array_filter($regions, fn (ServerLocation $location) => isset($offered[$location->name])));
+            $locations = array_values(array_filter($regions, fn (ServerLocation $location): bool => isset($offered[$location->name])));
 
             $keys = [];
             foreach ($client->get($path.'/sshkey') as $key) {
@@ -413,9 +413,9 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
     public function resizeTypes(Integration $integration, Server $server): array
     {
         $flavors = array_values(array_filter(array_map(
-            fn (mixed $row) => is_array($row) ? self::flavorRow($row) : null,
+            fn (mixed $row): ?array => is_array($row) ? self::flavorRow($row) : null,
             $this->client($integration)->get($this->path($integration).'/flavor', ['region' => $server->location]),
-        ), fn (?array $row) => $row !== null && $row['linux']));
+        ), fn (?array $row): bool => $row !== null && $row['linux']));
         $current = collect($flavors)->firstWhere('name', $server->type);
         if ($current !== null && ! $current['resize']) {
             return [];
@@ -429,7 +429,7 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
             }
         }
 
-        return array_values(array_filter($this->plans($integration)->types, fn (ServerType $type) => in_array($type->name, $allowed, true)
+        return array_values(array_filter($this->plans($integration)->types, fn (ServerType $type): bool => in_array($type->name, $allowed, true)
             && in_array($server->location, $type->locations, true)));
     }
 
@@ -502,7 +502,7 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
                 $snapshots[] = $this->toSnapshot($image);
             }
         }
-        usort($snapshots, fn (Snapshot $a, Snapshot $b) => strcmp((string) $b->createdAt, (string) $a->createdAt));
+        usort($snapshots, fn (Snapshot $a, Snapshot $b): int => strcmp((string) $b->createdAt, (string) $a->createdAt));
 
         return $snapshots;
     }
@@ -514,7 +514,7 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
             return new Snapshot($body['snapshotId'], $name, 'creating', null, null, now()->toIso8601String());
         }
 
-        return collect($this->snapshots($integration, $serverId))->first(fn (Snapshot $s) => $s->name === $name)
+        return collect($this->snapshots($integration, $serverId))->first(fn (Snapshot $s): bool => $s->name === $name)
             ?? new Snapshot('', $name, 'creating', null, null, now()->toIso8601String());
     }
 
@@ -594,9 +594,9 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
     private function flavors(Integration $integration): array
     {
         return Cache::remember("integrations:{$integration->id}:ovh-flavors", now()->addMinutes(10), fn (): array => array_values(array_filter(array_map(
-            fn (mixed $row) => is_array($row) ? self::flavorRow($row) : null,
+            fn (mixed $row): ?array => is_array($row) ? self::flavorRow($row) : null,
             $this->client($integration)->get($this->path($integration).'/flavor'),
-        ), fn (?array $row) => $row !== null && $row['linux'])));
+        ), fn (?array $row): bool => $row !== null && $row['linux'])));
     }
 
     /**
@@ -784,7 +784,7 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
             }
         }
         $found = array_values($found);
-        usort($found, fn (array $a, array $b) => [$a['os'] !== 'ubuntu'] <=> [$b['os'] !== 'ubuntu'] ?: version_compare($b['version'], $a['version']));
+        usort($found, fn (array $a, array $b): int => [$a['os'] !== 'ubuntu'] <=> [$b['os'] !== 'ubuntu'] ?: version_compare($b['version'], $a['version']));
 
         $lts = null;
         foreach ($found as $image) {
@@ -793,7 +793,7 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
             }
         }
 
-        return array_map(fn (array $image) => new ServerImage($image['name'], $image['name'], $image['os'], $image['version'], 'x86', $image['name'] === $lts), $found);
+        return array_map(fn (array $image): ServerImage => new ServerImage($image['name'], $image['name'], $image['os'], $image['version'], 'x86', $image['name'] === $lts), $found);
     }
 
     /** @return list<string> the account's dedicated servers, or none when the keys can't read them */

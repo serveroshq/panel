@@ -51,7 +51,7 @@ class MachineController extends Controller
         return Inertia::render('workspace/Machines', [
             'workspace' => $workspace->toPageProps($machines->count()),
             'machines' => array_map(
-                fn (array $machine) => [...$machine, 'inventory' => MachineResource::listInventory($machine['inventory'])],
+                fn (array $machine): array => [...$machine, 'inventory' => MachineResource::listInventory($machine['inventory'])],
                 MachineResource::collection($machines)->resolve(),
             ),
             'tags' => Tags::forPage($workspace),
@@ -71,7 +71,7 @@ class MachineController extends Controller
         if ($onReadme && ! Impersonation::active($request)) {
             MachineReadmes::seen($machine, $user);
         }
-        $readme = fn () => $readmes->page($machine, $user);
+        $readme = fn (): array => $readmes->page($machine, $user);
 
         $range = array_key_exists((string) $request->query('range'), self::RANGES)
             ? (string) $request->query('range')
@@ -92,41 +92,41 @@ class MachineController extends Controller
                     ->orderBy('starts_at')
                     ->limit(10)
                     ->get()
-                    ->map(fn (MaintenanceWindow $w) => $w->toCard())
+                    ->map(fn (MaintenanceWindow $w): array => $w->toCard())
                     ->all(),
             ],
-            'recent' => fn () => MachineSample::history($machine, 3600),
-            'day' => fn () => MachineSample::history($machine, self::RANGES['24h']),
-            'live' => fn () => $this->live($machine),
-            'traffic' => fn () => MachineSample::monthTraffic($machine),
-            'overview' => fn () => $this->overview($machine),
+            'recent' => fn (): array => MachineSample::history($machine, 3600),
+            'day' => fn (): array => MachineSample::history($machine, self::RANGES['24h']),
+            'live' => fn (): array => $this->live($machine),
+            'traffic' => fn (): ?array => MachineSample::monthTraffic($machine),
+            'overview' => fn (): array => $this->overview($machine),
             'range' => $range,
-            'history' => Inertia::optional(fn () => MachineSample::history($machine, self::RANGES[$range])),
-            'scheduled' => fn () => ScheduledTasks::for($machine),
+            'history' => Inertia::optional(fn (): array => MachineSample::history($machine, self::RANGES[$range])),
+            'scheduled' => fn (): array => ScheduledTasks::for($machine),
             'issues' => fn () => app(WorkspaceHealth::class)->forMachine($machine),
             'defaultTab' => $defaultTab,
             'readme' => $onReadme ? $readme : Inertia::optional($readme),
-            'access' => fn () => SshAccess::view($workspace, $machine, $request->user()),
-            'cloudServer' => fn () => $seesConsole ? CloudServers::machineProps($machine) : null,
+            'access' => fn (): array => SshAccess::view($workspace, $machine, $request->user()),
+            'cloudServer' => fn (): ?array => $seesConsole ? CloudServers::machineProps($machine) : null,
             'dockerCleanup' => fn () => MachinePolicies::for($machine)->docker_cleanup,
-            'tailnet' => fn () => $seesConsole ? TailscaleDevices::machineProps($machine) : null,
-            'importPlatform' => fn () => Gate::allows('manageSettings', $workspace) ? Installs::on($machine) : null,
+            'tailnet' => fn (): ?array => $seesConsole ? TailscaleDevices::machineProps($machine) : null,
+            'importPlatform' => fn (): ?string => Gate::allows('manageSettings', $workspace) ? Installs::on($machine) : null,
             'serviceGroups' => fn () => $machine->serviceGroups()->orderBy('name')->get()
-                ->map(fn (ServiceGroup $group) => $group->toPageProps())
+                ->map(fn (ServiceGroup $group): array => $group->toPageProps())
                 ->all(),
-            'templates' => Inertia::defer(fn () => $templates->toPageProps($machine)),
+            'templates' => Inertia::defer(fn (): array => $templates->toPageProps($machine)),
             'deployEnabled' => (bool) config('daemon.commands_enabled') && filled(config('daemon.gateway_internal_url')),
-            'deployWorkflows' => fn () => [
+            'deployWorkflows' => fn (): array => [
                 'available' => $workspace->hasAutomations(),
                 'count' => $workspace->workflows()->whereIn('trigger', ['webhook', 'deploy.finished'])->count(),
             ],
-            'jobs' => fn () => $this->recentJobs($machine, $seesConsole),
-            'files' => fn () => [
+            'jobs' => fn (): array => $this->recentJobs($machine, $seesConsole),
+            'files' => fn (): array => [
                 'places' => FileJobs::places($machine),
                 'maxWrite' => FileJobs::MAX_WRITE_BYTES,
                 'maxRead' => FileJobs::MAX_READ_BYTES,
             ],
-            'consoleLock' => fn () => [
+            'consoleLock' => fn (): array => [
                 'twoFactorEnabled' => ! $console->requiresSetup($request->user()),
                 'authenticator' => $request->user()->hasEnabledTwoFactorAuthentication(),
                 'passkey' => $console->passkeyWorks($request->user()),
@@ -172,7 +172,7 @@ class MachineController extends Controller
         }
 
         return array_values($jobs
-            ->map(fn (DaemonJob $job) => $job->toPageProps($seesConsole, $job->kind === 'service_exec'))
+            ->map(fn (DaemonJob $job): array => $job->toPageProps($seesConsole, $job->kind === 'service_exec'))
             ->all());
     }
 
@@ -200,7 +200,7 @@ class MachineController extends Controller
                 'schedule' => $machine->backup_schedule,
                 'destination' => $machine->backupDestination?->name,
             ],
-            'backups' => $backups->map(fn (Backup $backup) => $backup->toPageProps())->all(),
+            'backups' => $backups->map(fn (Backup $backup): array => $backup->toPageProps())->all(),
         ];
     }
 

@@ -22,7 +22,7 @@ test('refresh asks the machine to scan now, once, for anyone in the workspace', 
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
 
     $first = $this->actingAs($viewer)->postJson($url)->assertAccepted()->assertJson(['scannedAt' => 1000])->json('jobId');
-    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/commands') && $r['command']['job']['type'] === 'discover');
+    Http::assertSent(fn ($r): bool => str_ends_with($r->url(), '/commands') && $r['command']['job']['type'] === 'discover');
 
     expect($this->actingAs($workspace->owner)->postJson($url)->json('jobId'))->toBe($first)
         ->and(DaemonJob::query()->where('kind', 'discover')->count())->toBe(1);

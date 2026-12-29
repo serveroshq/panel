@@ -68,7 +68,7 @@ final class TeamsClient extends ProviderClient
         $t = fn (string $text): string => is_string($line = __($text)) ? $line : $text;
         $parts = parse_url(trim($url));
         $host = strtolower((string) ($parts['host'] ?? ''));
-        $ends = fn (array $domains): bool => collect($domains)->contains(fn (string $d) => $host === $d || str_ends_with($host, '.'.$d));
+        $ends = fn (array $domains): bool => collect($domains)->contains(fn (string $d): bool => $host === $d || str_ends_with($host, '.'.$d));
 
         if ($host !== '' && $ends(self::RETIRED)) {
             throw new IntegrationFailed($t('That’s an Office 365 connector webhook, and Teams retired those in May 2026. In the channel, open Workflows, pick “Send webhook alerts to a channel” and paste the link it makes.'), IntegrationFailed::CREDENTIALS, null, 'webhook_url');
@@ -86,7 +86,7 @@ final class TeamsClient extends ProviderClient
             'port' => isset($parts['port']) ? (int) $parts['port'] : null,
             'path' => $parts['path'],
             'query' => (string) ($parts['query'] ?? ''),
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 
     protected function failure(Response $response): ?IntegrationFailed

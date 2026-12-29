@@ -34,7 +34,7 @@ final class Issues
             ? collect()
             : $context->workspace->monitors()->with('machine')->whereIn('id', $monitorIds)->get()->keyBy('id');
 
-        return array_map(fn (array $issue) => $this->one($context, $issue, $machines, $monitors), $issues);
+        return array_map(fn (array $issue): array => $this->one($context, $issue, $machines, $monitors), $issues);
     }
 
     /**
@@ -53,7 +53,7 @@ final class Issues
 
         $service = null;
         if ($machine !== null && $parsed['serviceKey'] !== null) {
-            $entry = $context->services($machine)->first(fn (array $s) => $s['key'] === $parsed['serviceKey']);
+            $entry = $context->services($machine)->first(fn (array $s): bool => $s['key'] === $parsed['serviceKey']);
             $described = $entry !== null ? $context->describeService($machine, $entry) : null;
             $service = [
                 'key' => $parsed['serviceKey'],

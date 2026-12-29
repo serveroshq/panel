@@ -35,17 +35,17 @@ class SearchController extends Controller
 
         return response()->json([
             'machines' => $machines
-                ->filter(fn (Machine $m) => str_contains(mb_strtolower($m->name), $q) || str_contains((string) $m->ip_address, $q))
+                ->filter(fn (Machine $m): bool => str_contains(mb_strtolower($m->name), $q) || str_contains((string) $m->ip_address, $q))
                 ->take(self::EACH)
-                ->map(fn (Machine $m) => ['label' => $m->name, 'hint' => $m->ip_address, 'url' => $workspace->url("/machines/{$m->id}")])
+                ->map(fn (Machine $m): array => ['label' => $m->name, 'hint' => $m->ip_address, 'url' => $workspace->url("/machines/{$m->id}")])
                 ->values(),
             'services' => $services,
             'monitors' => $workspace->monitors()
                 ->where(fn ($w) => $w->whereLike('name', $like)->orWhereLike('url', $like)->orWhereLike('host', $like))
                 ->orderBy('name')->limit(self::EACH)->get()
-                ->map(fn ($m) => ['label' => $m->name, 'hint' => $m->target(), 'url' => $workspace->url("/monitors/{$m->id}")]),
+                ->map(fn ($m): array => ['label' => $m->name, 'hint' => $m->target(), 'url' => $workspace->url("/monitors/{$m->id}")]),
             'workflows' => $workspace->workflows()->whereLike('name', $like)->orderBy('name')->limit(self::EACH)->get(['id', 'name', 'enabled'])
-                ->map(fn ($w) => ['label' => $w->name, 'hint' => $w->enabled ? 'On' : 'Off', 'url' => $workspace->url("/workflows/{$w->id}")]),
+                ->map(fn ($w): array => ['label' => $w->name, 'hint' => $w->enabled ? 'On' : 'Off', 'url' => $workspace->url("/workflows/{$w->id}")]),
         ]);
     }
 }

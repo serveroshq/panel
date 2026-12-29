@@ -96,7 +96,7 @@ final class Imports
     public static function recent(Workspace $workspace): array
     {
         return array_values(Import::query()->where('workspace_id', $workspace->id)->latest('id')->limit(5)->get()
-            ->map(fn (Import $import) => self::present($import))->all());
+            ->map(fn (Import $import): array => self::present($import))->all());
     }
 
     /** @return array{id: int, platform: string, source: string, label: string, status: string, error: string|null, errorField: string|null, version: string|null, machine: int|null, cleared: bool, moving: bool, readAt: string|null, createdAt: string|null} */
@@ -259,7 +259,7 @@ final class Imports
         if ($job->state !== 'succeeded') {
             $later = DaemonJob::query()->where('machine_id', $job->machine_id)->where('kind', 'deploy')->where('service', $job->service)
                 ->whereKeyNot($job->id)->where('created_at', '>=', $job->created_at)->latest()->get();
-            $next = $later->firstWhere('state', 'succeeded') ?? $later->first(fn (DaemonJob $next) => $next->isActive()) ?? $later->first();
+            $next = $later->firstWhere('state', 'succeeded') ?? $later->first(fn (DaemonJob $next): bool => $next->isActive()) ?? $later->first();
             if ($next !== null && ($next->isActive() || self::justCancelled($next))) {
                 // Its word settles it, or, cancelled moments ago and maybe still running, a later tidy does.
                 $item->forceFill(['daemon_job_id' => $next->id])->save();

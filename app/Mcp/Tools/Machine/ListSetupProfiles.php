@@ -34,6 +34,6 @@ final class ListSetupProfiles extends Tool
 
     public function handle(McpContext $context, array $arguments): array
     {
-        return ['profiles' => array_map(fn (SetupProfile $profile) => $profile->toArray(), array_values($this->extensions->setupProfiles()))];
+        return ['profiles' => array_map(fn (SetupProfile $profile): array => $profile->toArray(), array_values($this->extensions->setupProfiles()))];
     }
 }

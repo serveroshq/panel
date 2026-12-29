@@ -53,7 +53,7 @@ test('a new version redeploys with the last settings and the new code', function
 
     $sent = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->filter(fn (GatewayRequest $request): bool => str_ends_with($request->url(), '/commands'))
         ->map(fn (GatewayRequest $request) => json_decode($request->body(), true))
         ->sole();
 
@@ -129,12 +129,12 @@ test('an app moves to a new domain with the same code, and its settings can move
         ->assertAccepted();
 
     $sent = collect(Http::recorded())
-        ->filter(fn (array $pair) => str_ends_with($pair[0]->url(), '/commands'))
+        ->filter(fn (array $pair): bool => str_ends_with($pair[0]->url(), '/commands'))
         ->map(fn (array $pair) => json_decode($pair[0]->body(), true))
         ->sole();
     $job = $sent['command']['job'];
 
-    $tree = fn (string $commit) => trim(shell_exec('git --git-dir='.escapeshellarg($source->repoPath()).' rev-parse '.$commit.'^{tree}'));
+    $tree = fn (string $commit): string => trim(shell_exec('git --git-dir='.escapeshellarg($source->repoPath()).' rev-parse '.$commit.'^{tree}'));
     expect($job['commit'])->not->toBe($before)
         ->and($tree($job['commit']))->toBe($tree($before))
         ->and($source->fresh()->commit)->toBe($job['commit'])

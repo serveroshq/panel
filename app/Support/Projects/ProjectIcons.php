@@ -100,14 +100,14 @@ final class ProjectIcons
     {
         $environments = $project->environments()->whereNull('pull_request')->pluck('id')->flip();
         $apps = $project->nodes()->where('kind', 'app')->with(['machine', 'project'])->orderBy('id')->get()
-            ->reject(fn (ProjectNode $node) => $node->machineMoved())
-            ->filter(fn (ProjectNode $node) => $node->environment_id === null || $environments->has($node->environment_id))
+            ->reject(fn (ProjectNode $node): bool => $node->machineMoved())
+            ->filter(fn (ProjectNode $node): bool => $node->environment_id === null || $environments->has($node->environment_id))
             ->sortBy(fn (ProjectNode $node) => $environments[$node->environment_id] ?? 0);
 
         foreach ($apps as $app) {
             $deploy = DaemonJob::query()->where('machine_id', $app->machine_id)->where('kind', 'deploy')->where('service', $app->name)
                 ->where('state', 'succeeded')->latest()->limit(20)->get()
-                ->first(fn (DaemonJob $job) => AppDeploys::isApp($job->command['job'] ?? null));
+                ->first(fn (DaemonJob $job): bool => AppDeploys::isApp($job->command['job'] ?? null));
             $domain = DeployRequest::plainDomains(array_values((array) ($deploy->command['job']['domains'] ?? [])))[0] ?? null;
             if ($domain !== null) {
                 return strtolower($domain);

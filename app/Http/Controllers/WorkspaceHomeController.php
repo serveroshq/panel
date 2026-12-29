@@ -80,7 +80,7 @@ class WorkspaceHomeController extends Controller
             $monitors = $workspace->monitors()->get();
             $missingIds = $monitors
                 ->pluck('machine_id')
-                ->filter(fn ($id) => $id !== null && ! $byId->has($id))
+                ->filter(fn ($id): bool => $id !== null && ! $byId->has($id))
                 ->unique()
                 ->values();
 
@@ -130,14 +130,14 @@ class WorkspaceHomeController extends Controller
 
         return Inertia::render('workspace/Home', [
             'workspace' => $workspace->toPageProps($machines->count()),
-            'overview' => fn () => $this->overview($machines, $monitorsOf(), $issuesOf()),
+            'overview' => fn (): array => $this->overview($machines, $monitorsOf(), $issuesOf()),
             'issues' => $issuesOf,
-            'recentDeploys' => fn () => $this->recentDeploys($machines),
-            'busiest' => fn () => $this->busiest($machines),
+            'recentDeploys' => fn (): array => $this->recentDeploys($machines),
+            'busiest' => fn (): array => $this->busiest($machines),
             // The new dashboard opens on everything you run: each machine and the services on it.
-            'infra' => fn () => $request->user()->dashboard_design === 'new' ? $this->infra($machines) : null,
+            'infra' => fn (): ?array => $request->user()->dashboard_design === 'new' ? $this->infra($machines) : null,
             'security' => $securityOf,
-            'backups' => fn () => $this->backups($machines, $recentBackupsOf()),
+            'backups' => fn (): array => $this->backups($machines, $recentBackupsOf()),
             'panelUpdate' => Edition::installAdmin($request->user(), $workspace) ? PanelUpdates::notice() : null,
             'supportAsk' => SupportAsk::for($workspace, $request->user(), $machines->count()),
             ...app(Extensions::class)->pagePropsFor('workspace/Home', $request, $workspace),
@@ -168,7 +168,7 @@ class WorkspaceHomeController extends Controller
 
         // Check the same specs as the Deploys tab, in one query for up to five apps.
         $candidates = null;
-        foreach ($jobs->unique(fn (DaemonJob $job) => [$job->machine_id, $job->service]) as $job) {
+        foreach ($jobs->unique(fn (DaemonJob $job): array => [$job->machine_id, $job->service]) as $job) {
             $query = AppDeploys::currentCandidates($byId[$job->machine_id], (string) $job->service)
                 ->select(['machine_id', 'service', 'command']);
             $candidates = $candidates === null ? $query : $candidates->unionAll($query);
@@ -215,22 +215,22 @@ class WorkspaceHomeController extends Controller
      */
     private function overview(Collection $machines, Collection $monitors, array $issues): array
     {
-        $connections = $machines->mapWithKeys(fn (Machine $machine) => [$machine->id => MachineResource::connection($machine)]);
-        $offline = $machines->filter(fn (Machine $machine) => $connections[$machine->id] === 'offline');
-        $reporting = $machines->filter(fn (Machine $machine) => $machine->cpu_percent !== null && $machine->isReporting());
+        $connections = $machines->mapWithKeys(fn (Machine $machine): array => [$machine->id => MachineResource::connection($machine)]);
+        $offline = $machines->filter(fn (Machine $machine): bool => $connections[$machine->id] === 'offline');
+        $reporting = $machines->filter(fn (Machine $machine): bool => $machine->cpu_percent !== null && $machine->isReporting());
         $watched = $monitors->where('paused', false);
 
         return [
             'machines' => $machines->count(),
-            'online' => $connections->filter(fn (string $connection) => in_array($connection, ['online', 'degraded', 'demo'], true))->count(),
+            'online' => $connections->filter(fn (string $connection): bool => in_array($connection, ['online', 'degraded', 'demo'], true))->count(),
             'offline' => array_values($offline->map(fn (Machine $machine) => $machine->name)->all()),
-            'connecting' => $connections->filter(fn (string $connection) => $connection === 'connecting')->count(),
+            'connecting' => $connections->filter(fn (string $connection): bool => $connection === 'connecting')->count(),
             'services' => (int) $machines->sum('services_count'),
-            'running' => (int) $machines->sum(fn (Machine $machine) => count(array_filter(
+            'running' => (int) $machines->sum(fn (Machine $machine): int => count(array_filter(
                 is_array($machine->inventory['services'] ?? null) ? $machine->inventory['services'] : [],
-                fn ($service) => is_array($service) && ($service['status'] ?? null) === 'running' && ! ServiceLabels::isHidden($machine, $service),
+                fn ($service): bool => is_array($service) && ($service['status'] ?? null) === 'running' && ! ServiceLabels::isHidden($machine, $service),
             ))),
-            'serviceProblems' => count(array_filter($issues, fn (array $issue) => preg_match('/^service-\d+-.+-(loop|down|repair)$/', $issue['id']) === 1)),
+            'serviceProblems' => count(array_filter($issues, fn (array $issue): bool => preg_match('/^service-\d+-.+-(loop|down|repair)$/', $issue['id']) === 1)),
             'monitors' => $monitors->count(),
             'monitorsDown' => $watched->where('status', 'down')->count(),
             'uptime' => $this->uptime($watched),
@@ -279,8 +279,8 @@ class WorkspaceHomeController extends Controller
             $reporting = $machine->isReporting();
             $memoryBytes = is_numeric($machine->facts['memory_bytes'] ?? null) ? (int) $machine->facts['memory_bytes'] : 0;
             $services = collect(AppReleases::visible($machine))
-                ->filter(fn (array $service) => is_string($service['key'] ?? null) && ! ($service['hidden'] ?? false))
-                ->sortBy(fn (array $service) => [$rank[$service['status'] ?? ''] ?? 2, self::infraName($service)])
+                ->filter(fn (array $service): bool => is_string($service['key'] ?? null) && ! ($service['hidden'] ?? false))
+                ->sortBy(fn (array $service): array => [$rank[$service['status'] ?? ''] ?? 2, self::infraName($service)])
                 ->values();
 
             return [
@@ -295,7 +295,7 @@ class WorkspaceHomeController extends Controller
                     ? (int) min(100, round($machine->memory_used_mb * 1048576 / $memoryBytes * 100))
                     : null,
                 'disk' => $machine->fullestDisk(),
-                'services' => array_values($services->take(self::INFRA_SERVICES)->map(fn (array $service) => [
+                'services' => array_values($services->take(self::INFRA_SERVICES)->map(fn (array $service): array => [
                     'key' => (string) $service['key'],
                     'name' => self::infraName($service),
                     'logo' => is_string($service['details']['image'] ?? null) ? $service['details']['image'] : (string) ($service['name'] ?? $service['key']),
@@ -343,10 +343,10 @@ class WorkspaceHomeController extends Controller
     private function busiest(Collection $machines): array
     {
         return array_values($machines
-            ->filter(fn (Machine $machine) => $machine->cpu_percent !== null && $machine->isReporting())
+            ->filter(fn (Machine $machine): bool => $machine->cpu_percent !== null && $machine->isReporting())
             ->sortBy([['cpu_percent', 'desc'], ['name', 'asc']])
             ->take(self::BUSIEST)
-            ->map(fn (Machine $machine) => ['id' => $machine->id, 'name' => $machine->name, 'cpu' => (int) round((float) $machine->cpu_percent)])
+            ->map(fn (Machine $machine): array => ['id' => $machine->id, 'name' => $machine->name, 'cpu' => (int) round((float) $machine->cpu_percent)])
             ->all());
     }
 
@@ -389,19 +389,19 @@ class WorkspaceHomeController extends Controller
 
                     return [
                         'package' => $source,
-                        'rank' => (int) $found->min(fn (Vulnerability $v) => $v->rank()),
+                        'rank' => (int) $found->min(fn (Vulnerability $v): int => $v->rank()),
                         'severity' => Vulnerability::SEVERITIES[$level] ?? 'unknown',
-                        'cves' => $found->filter(fn (Vulnerability $v) => ($order[$v->severity] ?? 9) === $level)->count(),
+                        'cves' => $found->filter(fn (Vulnerability $v): bool => ($order[$v->severity] ?? 9) === $level)->count(),
                         'exploited' => $found->where('exploited', true)->count(),
                         'machines' => $group->pluck('machine_id')->unique()->sort()->values(),
                     ];
                 })
-                ->sortBy(fn (array $p) => [$p['rank'], -$p['cves'], -$p['machines']->count(), $p['package']])
+                ->sortBy(fn (array $p): array => [$p['rank'], -$p['cves'], -$p['machines']->count(), $p['package']])
                 ->first();
             ['package' => $package, 'severity' => $severity, 'cves' => $cves, 'exploited' => $exploited, 'machines' => $affected] = $worst;
         } elseif ($updates->isNotEmpty()) {
             $most = $updates->groupBy('name')
-                ->sortBy(fn (BaseCollection $rows, string $name) => [-$rows->pluck('machine_id')->unique()->count(), $name])
+                ->sortBy(fn (BaseCollection $rows, string $name): array => [-$rows->pluck('machine_id')->unique()->count(), $name])
                 ->keys()->first();
             $package = (string) $most;
             $affected = $updates->where('name', $package)->pluck('machine_id')->unique()->sort()->values();
@@ -416,7 +416,7 @@ class WorkspaceHomeController extends Controller
             'severity' => $severity,
             'cves' => $cves,
             'exploited' => $exploited,
-            'machines' => array_values($shown->map(fn (Machine $machine) => ['id' => $machine->id, 'name' => $machine->name])->all()),
+            'machines' => array_values($shown->map(fn (Machine $machine): array => ['id' => $machine->id, 'name' => $machine->name])->all()),
             'affected' => $affected->count(),
             'critical' => $vulnerabilities->where('severity', 'critical')->count(),
             'high' => $vulnerabilities->where('severity', 'high')->count(),
@@ -445,7 +445,7 @@ class WorkspaceHomeController extends Controller
             ];
         }
 
-        $covered = $machines->filter(fn (Machine $machine) => $machine->backup_destination_id !== null && $machine->backup_schedule !== 'off');
+        $covered = $machines->filter(fn (Machine $machine): bool => $machine->backup_destination_id !== null && $machine->backup_schedule !== 'off');
         $failed = $recentBackups->unique('machine_id')->where('state', 'failed')->pluck('machine_id');
         $runs = Backup::query()->whereIn('machine_id', $ids)->whereNotIn('trigger', ['pre-restore', 'pre-deploy']);
         $lastRun = (clone $runs)->where('trigger', 'scheduled')->latest()->value('created_at') ?? $runs->latest()->value('created_at');
@@ -461,18 +461,18 @@ class WorkspaceHomeController extends Controller
                 ->first(),
             'lastRunAt' => $lastRun === null ? null : CarbonImmutable::parse($lastRun)->toIso8601String(),
             'sources' => array_values($covered
-                ->sortBy(fn (Machine $machine) => [$failed->contains($machine->id) ? 0 : 1, $machine->name])
+                ->sortBy(fn (Machine $machine): array => [$failed->contains($machine->id) ? 0 : 1, $machine->name])
                 ->take(self::GRAPH_SOURCES)
-                ->map(fn (Machine $machine) => [
+                ->map(fn (Machine $machine): array => [
                     'id' => $machine->id,
                     'name' => $machine->name,
                     'database' => self::onlyDatabases($machine),
                     'failed' => $failed->contains($machine->id),
                 ])->all()),
             'destinations' => $used->isEmpty() ? [] : array_values(BackupDestination::query()->whereIn('id', $used->keys())->with('machine')->get()
-                ->sortBy(fn (BackupDestination $destination) => [-$used[$destination->id], $destination->name])
+                ->sortBy(fn (BackupDestination $destination): array => [-$used[$destination->id], $destination->name])
                 ->take(self::GRAPH_DESTINATIONS)
-                ->map(fn (BackupDestination $destination) => [
+                ->map(fn (BackupDestination $destination): array => [
                     'id' => $destination->id,
                     'name' => $destination->name,
                     'logo' => self::destinationLogo($destination),
@@ -484,7 +484,7 @@ class WorkspaceHomeController extends Controller
     {
         $services = $machine->backupableServices();
 
-        return $services !== [] && collect($services)->every(fn (array $service) => ($service['kind'] ?? null) === 'database');
+        return $services !== [] && collect($services)->every(fn (array $service): bool => ($service['kind'] ?? null) === 'database');
     }
 
     private static function destinationLogo(BackupDestination $destination): ?string
@@ -558,7 +558,7 @@ class WorkspaceHomeController extends Controller
         $healthIssues = $health->issues($workspace, $machines, $monitors, $recentBackups);
         $linked = $healthIssues === [] ? collect() : IntegrationIncident::query()->whereNotNull('open_key')->whereNotNull('external_url')
             ->whereHas('integration', fn ($q) => $q->where('workspace_id', $workspace->id))
-            ->get()->mapWithKeys(fn (IntegrationIncident $i) => [(string) $i->open_key => $i->link()]);
+            ->get()->mapWithKeys(fn (IntegrationIncident $i): array => [(string) $i->open_key => $i->link()]);
         foreach ($healthIssues as $issue) {
             $source = preg_match('/^(monitor|machine)-(\d+)-(down|offline)$/', $issue['id'], $m) === 1 ? "{$m[1]}:{$m[2]}" : null;
             $issues[] = [
@@ -571,7 +571,7 @@ class WorkspaceHomeController extends Controller
         }
 
         $rank = [WorkspaceHealth::CRITICAL => 0, WorkspaceHealth::WARNING => 1, WorkspaceHealth::NOTICE => 2];
-        usort($issues, fn (array $a, array $b) => ($rank[$a['severity']] ?? 3) <=> ($rank[$b['severity']] ?? 3));
+        usort($issues, fn (array $a, array $b): int => ($rank[$a['severity']] ?? 3) <=> ($rank[$b['severity']] ?? 3));
 
         return $issues;
     }

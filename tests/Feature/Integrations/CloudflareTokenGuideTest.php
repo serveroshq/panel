@@ -149,7 +149,7 @@ test('the prompt names the same permissions as the link, the by-hand list and th
     foreach ($guide['variants'] as $chosen => $variant) {
         $extras = $chosen === '' ? [] : explode(',', $chosen);
         $labels = array_column(Guide::for($extras), 'label');
-        $listed = collect(explode("\n", $variant['prompt']))->filter(fn (string $line) => str_starts_with($line, '- '))->map(fn (string $line) => substr($line, 2))->values()->all();
+        $listed = collect(explode("\n", $variant['prompt']))->filter(fn (string $line): bool => str_starts_with($line, '- '))->map(fn (string $line): string => substr($line, 2))->values()->all();
 
         expect($variant['permissions'])->toBe($labels)
             ->and($listed)->toBe($labels)
@@ -160,7 +160,7 @@ test('the prompt names the same permissions as the link, the by-hand list and th
 
         // Every permission in the link is one the prompt and the list name too.
         foreach (cflareLink($variant['link'])['keys'] as $key) {
-            $permission = collect(Guide::for($extras))->first(fn (array $p) => $p['key'] === $key['key'] && $p['type'] === $key['type']);
+            $permission = collect(Guide::for($extras))->first(fn (array $p): bool => $p['key'] === $key['key'] && $p['type'] === $key['type']);
             expect($permission)->not->toBeNull()
                 ->and($listed)->toContain($permission['label']);
         }

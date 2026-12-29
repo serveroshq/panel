@@ -32,7 +32,7 @@ class DeploymentController extends Controller
 
         return Inertia::render('workspace/Deployments', [
             'workspace' => $workspace->toPageProps(),
-            'deploys' => $jobs->map(fn (DaemonJob $job) => [
+            'deploys' => $jobs->map(fn (DaemonJob $job): array => [
                 ...AppDeploys::row($job),
                 'machine' => ['id' => $job->machine->id, 'name' => $job->machine->name],
                 'service' => (string) $job->service,

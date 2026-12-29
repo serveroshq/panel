@@ -64,7 +64,7 @@ final class ServerlessProps
             'builderMachineId' => $app->builder_machine_id,
             'builder' => $builder === null ? null : ['id' => $builder->id, 'name' => $builder->name, 'online' => $builder->isOnline()],
             // Values only for people who can change them; names for everyone.
-            'env' => array_map(fn (array $row) => ['key' => $row['key'], 'value' => $canManage ? $row['value'] : null], array_values(array_filter($app->env ?? [], 'is_array'))),
+            'env' => array_map(fn (array $row): array => ['key' => $row['key'], 'value' => $canManage ? $row['value'] : null], array_values(array_filter($app->env ?? [], 'is_array'))),
             'resources' => array_filter([
                 'Worker' => $app->resource('script'),
                 'Lambda function' => $app->resource('function_name'),
@@ -119,7 +119,7 @@ final class ServerlessProps
             'state' => $domain->state,
             'records' => $domain->records ?? [],
             // What ServerOS did about each record in a connected Cloudflare zone.
-            'dns' => array_map(fn (array $entry) => [
+            'dns' => array_map(fn (array $entry): array => [
                 'type' => $entry['type'], 'name' => $entry['name'], 'zone' => $entry['zone'],
                 'status' => $entry['status'], 'created' => $entry['created'], 'error' => $entry['error'],
             ], $domain->dns ?? []),
@@ -139,7 +139,7 @@ final class ServerlessProps
     public static function zones(ServerlessApp $app): ?array
     {
         $accounts = $app->provider === ServerlessApp::CLOUDFLARE
-            ? collect([$app->integration])->filter(fn (?Integration $i) => $i?->provider === CloudflareDns::PROVIDER)
+            ? collect([$app->integration])->filter(fn (?Integration $i): bool => $i?->provider === CloudflareDns::PROVIDER)
             : app(CloudflareDns::class)->accounts($app->workspace_id);
         if ($accounts->isEmpty()) {
             return null;
@@ -175,11 +175,11 @@ final class ServerlessProps
 
         return [
             'accounts' => $workspace->integrations()->whereIn('provider', ServerlessApp::PROVIDERS)->orderBy('label')->get()
-                ->filter(fn (Integration $i) => in_array(Capability::Serverless, $i->provider()->capabilities(), true))
-                ->map(fn (Integration $i) => ['id' => $i->id, 'provider' => $i->provider, 'label' => $i->label, 'region' => is_string($i->meta['region'] ?? null) ? $i->meta['region'] : null])
+                ->filter(fn (Integration $i): bool => in_array(Capability::Serverless, $i->provider()->capabilities(), true))
+                ->map(fn (Integration $i): array => ['id' => $i->id, 'provider' => $i->provider, 'label' => $i->label, 'region' => is_string($i->meta['region'] ?? null) ? $i->meta['region'] : null])
                 ->values(),
             'builders' => $workspace->machines()->whereNull('hosted_by')->orderBy('name')->get()
-                ->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name, 'online' => $m->isOnline(), 'refusal' => $deploys->builderRefusal($m)])
+                ->map(fn (Machine $m): array => ['id' => $m->id, 'name' => $m->name, 'online' => $m->isOnline(), 'refusal' => $deploys->builderRefusal($m)])
                 ->values(),
             'regions' => AwsRegions::options(),
             'nodeVersions' => ServerlessApp::NODE_VERSIONS,
@@ -198,7 +198,7 @@ final class ServerlessProps
         $log = array_values(array_map('strval', $job->log ?? []));
         $tail = is_array($job->error) && is_array($job->error['output_tail'] ?? null) ? $job->error['output_tail'] : [];
         // The tail has blank lines as nulls; only lines with something in them that the log doesn't have are added.
-        $missing = array_values(array_filter(array_map(fn ($line) => is_string($line) ? $line : '', $tail), fn (string $line) => trim($line) !== '' && ! in_array($line, $log, true)));
+        $missing = array_values(array_filter(array_map(fn ($line): string => is_string($line) ? $line : '', $tail), fn (string $line): bool => trim($line) !== '' && ! in_array($line, $log, true)));
 
         return [...$log, ...$missing];
     }

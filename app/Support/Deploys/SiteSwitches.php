@@ -88,7 +88,7 @@ final class SiteSwitches
     {
         $apps = array_values(array_filter(
             array_map('strval', array_keys(AppReleases::live($machine))),
-            fn (string $name) => $name !== $app && Placement::containers($machine, $name) !== [],
+            fn (string $name): bool => $name !== $app && Placement::containers($machine, $name) !== [],
         ));
         sort($apps);
 
@@ -105,7 +105,7 @@ final class SiteSwitches
     {
         $at = [];
         foreach (array_keys($machine->app_settings ?? []) as $other) {
-            $paths = array_filter(self::stored($machine, (string) $other)['paths'], fn (array $route) => $route['app'] === $app);
+            $paths = array_filter(self::stored($machine, (string) $other)['paths'], fn (array $route): bool => $route['app'] === $app);
             if ($paths === []) {
                 continue;
             }
@@ -176,7 +176,7 @@ final class SiteSwitches
     /** @return list<string> the fields a change can have */
     public static function fields(): array
     {
-        return array_values(array_filter(array_keys(self::rules()), fn (string $key) => ! str_contains($key, '.')));
+        return array_values(array_filter(array_keys(self::rules()), fn (string $key): bool => ! str_contains($key, '.')));
     }
 
     /** @return array<string, list<mixed>> */
@@ -265,7 +265,7 @@ final class SiteSwitches
             $next['www_redirect'] = (bool) $input['www_redirect'];
         }
         if (array_key_exists('redirects', $input)) {
-            $next['redirects'] = array_values(array_map(fn (array $r) => [
+            $next['redirects'] = array_values(array_map(fn (array $r): array => [
                 'from' => (string) $r['from'],
                 'to' => (string) $r['to'],
                 'permanent' => (bool) ($r['permanent'] ?? true),
@@ -273,7 +273,7 @@ final class SiteSwitches
         }
 
         if (array_key_exists('paths', $input)) {
-            $next['paths'] = array_values(array_map(fn (array $r) => [
+            $next['paths'] = array_values(array_map(fn (array $r): array => [
                 'path' => (string) $r['path'],
                 'app' => (string) $r['app'],
                 'strip' => (bool) ($r['strip'] ?? false),
@@ -324,8 +324,8 @@ final class SiteSwitches
      */
     private function checkPaths(Machine $machine, string $app, array $before, array $next): void
     {
-        $had = array_map(fn (array $route) => [$route['path'], $route['app']], $before);
-        $new = array_filter($next, fn (array $route) => ! in_array([$route['path'], $route['app']], $had, true));
+        $had = array_map(fn (array $route): array => [$route['path'], $route['app']], $before);
+        $new = array_filter($next, fn (array $route): bool => ! in_array([$route['path'], $route['app']], $had, true));
         if ($new === []) {
             return;
         }

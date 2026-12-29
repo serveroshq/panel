@@ -42,7 +42,7 @@ class MachineSshAccessController extends Controller
 
         $members = $workspace->members()->get();
         $byId = $members->keyBy('id');
-        $byEmail = $members->keyBy(fn (User $member) => mb_strtolower($member->email));
+        $byEmail = $members->keyBy(fn (User $member): string => mb_strtolower($member->email));
 
         $chosen = [];
         $errors = [];
@@ -84,14 +84,14 @@ class MachineSshAccessController extends Controller
             $chosen[] = ['user' => $user, 'email' => $user->email ?? mb_strtolower((string) $person['email']), 'name' => $user->name ?? ($person['name'] ?? null), 'key' => $key];
         }
 
-        $external = collect($chosen)->contains(fn (array $person) => $person['user'] === null);
+        $external = collect($chosen)->contains(fn (array $person): bool => $person['user'] === null);
         if ($external && ! isset($data['expiresInDays'])) {
             $errors['expiresInDays'] = 'Pick when their access ends.';
         }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
-        if (collect($chosen)->contains(fn (array $person) => $person['key'] !== null) && ($reason = $queue->unavailable($machine, SshAccess::KIND)) !== null) {
+        if (collect($chosen)->contains(fn (array $person): bool => $person['key'] !== null) && ($reason = $queue->unavailable($machine, SshAccess::KIND)) !== null) {
             throw ValidationException::withMessages(['access' => $reason]);
         }
 

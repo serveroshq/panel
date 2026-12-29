@@ -594,7 +594,7 @@ final class ServerOperations
             'error' => $op->error,
             'note' => self::note($op),
             'command' => $op->kind === self::CREATE && ($op->result['runner'] ?? null) === 'manual' && $op->active() ? self::secret($op->input['command'] ?? null) : null,
-            'steps' => array_map(fn (int $index, string $key) => [
+            'steps' => array_map(fn (int $index, string $key): array => [
                 'key' => $key,
                 'label' => $labels[$key],
                 'state' => match (true) {

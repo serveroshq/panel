@@ -112,7 +112,7 @@ final class StartAgents extends Tool
         }
         if ((bool) ($data['on_serveros'] ?? false)) {
             try {
-                [$machine, $container] = $context->within(fn () => $this->hosting->place($context->workspace, $context->user, (int) ($data['agents'] ?? 1)));
+                [$machine, $container] = $context->within(fn (): array => $this->hosting->place($context->workspace, $context->user, (int) ($data['agents'] ?? 1)));
             } catch (RuntimeException $e) {
                 throw new ToolError($e->getMessage());
             }
@@ -191,7 +191,7 @@ final class StartAgents extends Tool
             $machine = $context->machine($machineRef);
             $box = $boxes[$machine->id];
         } else {
-            $box = $boxes->filter(fn (array $b) => $b['online'] && collect($b['containers'])->contains('agent', true))
+            $box = $boxes->filter(fn (array $b): bool => $b['online'] && collect($b['containers'])->contains('agent', true))
                 ->sortByDesc(fn (array $b) => $b['slots'] - $b['running'])
                 ->first();
             if ($box === null) {
@@ -202,7 +202,7 @@ final class StartAgents extends Tool
 
         $containers = collect($box['containers']);
         if (filled($containerRef)) {
-            $found = $containers->first(fn (array $c) => $c['key'] === $containerRef || strcasecmp(ltrim($c['name'], '/'), ltrim((string) $containerRef, '/')) === 0);
+            $found = $containers->first(fn (array $c): bool => $c['key'] === $containerRef || strcasecmp(ltrim($c['name'], '/'), ltrim((string) $containerRef, '/')) === 0);
             if ($found === null) {
                 throw new ToolError("No managed container “{$containerRef}” on {$machine->name}. Agents run in containers ServerOS manages: list_agent_machines shows them.");
             }

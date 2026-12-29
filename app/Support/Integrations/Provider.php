@@ -168,8 +168,8 @@ abstract class Provider
         return [
             'key' => $this->key(),
             'name' => $this->name(),
-            'fields' => array_map(fn (ConnectField $field) => $field->toArray(), $this->fields()),
-            'capabilities' => array_map(fn (Capability $capability) => [...$capability->toArray(), 'description' => $this->describe($capability)], $this->capabilities()),
+            'fields' => array_map(fn (ConnectField $field): array => $field->toArray(), $this->fields()),
+            'capabilities' => array_map(fn (Capability $capability): array => [...$capability->toArray(), 'description' => $this->describe($capability)], $this->capabilities()),
             'multiple' => $this->multipleAccounts(),
         ];
     }

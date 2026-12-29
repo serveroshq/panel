@@ -163,7 +163,7 @@ final class DeployTemplate extends Tool
             'build' => $build,
             'env_flags' => $args['env_flags'] ?? null,
             'free_address' => $args['free_address'] ?? null,
-        ], fn ($value) => $value !== null && $value !== '' && $value !== []);
+        ], fn ($value): bool => $value !== null && $value !== '' && $value !== []);
 
         $rules = DeployRequest::templateRules($template);
         $this->validate($input, array_diff_key($rules, ['commit' => true]), Deploys::messages());
@@ -184,7 +184,7 @@ final class DeployTemplate extends Tool
             throw new ToolError("{$existing} Deploying {$template->name} as {$data['service']} would replace it. Choose another name, use deploy_new_version to ship new code for an app, or, if the person agrees to replace it, call again with replace: true.");
         }
 
-        $deployment = Deploys::check(fn () => new TemplateDeployment($template, $machine, $data));
+        $deployment = Deploys::check(fn (): TemplateDeployment => new TemplateDeployment($template, $machine, $data));
         Deploys::check(fn () => $deployment->check());
         if ($template->composeFromRepo() && $deployment->port === null && filled($data['domain'] ?? null)) {
             throw new ToolError('The Compose file publishes no port, so the domain has nowhere to send visitors: give port, or publish one in the Compose file.');
@@ -195,8 +195,8 @@ final class DeployTemplate extends Tool
         Deploys::check(fn () => DeployRequest::assertComposeFromRepo($machine, $template));
         Deploys::check(fn () => DeployRequest::assertBaseDir($machine, $data['base_dir'] ?? null));
 
-        $proxy = Deploys::check(fn () => DeployRequest::proxy($machine, $template->web ? ($data['domain'] ?? null) : null, $args['proxy'] ?? null));
-        $https = Deploys::check(fn () => DeployRequest::https($machine, $template->web ? ($data['domain'] ?? null) : null, $args['https'] ?? null));
+        $proxy = Deploys::check(fn (): ?string => DeployRequest::proxy($machine, $template->web ? ($data['domain'] ?? null) : null, $args['proxy'] ?? null));
+        $https = Deploys::check(fn (): ?bool => DeployRequest::https($machine, $template->web ? ($data['domain'] ?? null) : null, $args['https'] ?? null));
         $job = $this->deploys->deploy($context, $machine, DeployRequest::withBaseDir(DeployRequest::withHttps(DeployRequest::withProxy($deployment->job(), is_string($proxy) ? $proxy : null), is_bool($https) ? $https : null), $data['base_dir'] ?? null));
         AppInstall::record($machine, $context->user, $template->slug, $job->id, 'mcp');
         if ($resolved !== null) {

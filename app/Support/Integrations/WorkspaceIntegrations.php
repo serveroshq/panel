@@ -150,7 +150,7 @@ final class WorkspaceIntegrations
                 $accounts === [] && isset($state['connectPath']) => ['label' => self::t('Connect'), 'href' => $state['connectPath']],
                 $accounts === [] => ['label' => self::t('Connect'), 'connect' => $state['connect']],
                 count($accounts) === 1 => ['label' => self::t('Manage'), 'href' => $accounts[0]['href']],
-                default => ['label' => self::t('Manage'), 'connect' => $state['connect'], ...(isset($state['connectPath']) ? ['connectPath' => $state['connectPath']] : []), 'accounts' => array_map(fn (array $a) => ['id' => $a['id'], 'label' => $a['label'], 'href' => $a['href']], $accounts)],
+                default => ['label' => self::t('Manage'), 'connect' => $state['connect'], ...(isset($state['connectPath']) ? ['connectPath' => $state['connectPath']] : []), 'accounts' => array_map(fn (array $a): array => ['id' => $a['id'], 'label' => $a['label'], 'href' => $a['href']], $accounts)],
             };
         }
         if ($state === null || ($state['setup'] === null && ! $connected)) {
@@ -248,7 +248,7 @@ final class WorkspaceIntegrations
 
         return $accounts->isEmpty() ? [] : ['reuse' => [
             'provider' => $other->name(),
-            'accounts' => array_values($accounts->map(fn (Integration $integration) => ['id' => $integration->id, 'label' => $integration->label])->all()),
+            'accounts' => array_values($accounts->map(fn (Integration $integration): array => ['id' => $integration->id, 'label' => $integration->label])->all()),
         ]];
     }
 
@@ -298,7 +298,7 @@ final class WorkspaceIntegrations
     private function cloudflare(): array
     {
         $tunnelled = $this->workspace->machines()->whereNotNull('tunnel')->orderBy('name')->get(['id', 'name', 'tunnel'])
-            ->filter(fn (Machine $machine) => ($machine->tunnel['provider'] ?? 'cloudflare') === 'cloudflare')
+            ->filter(fn (Machine $machine): bool => ($machine->tunnel['provider'] ?? 'cloudflare') === 'cloudflare')
             ->values();
         $first = $tunnelled->first();
 
@@ -322,7 +322,7 @@ final class WorkspaceIntegrations
     private function registries(): array
     {
         $registries = $this->workspace->containerRegistries()->orderBy('host')->get();
-        $hub = $registries->first(fn (ContainerRegistry $registry) => $registry->host === ContainerRegistry::DOCKER_HUB && $registry->integration_id === null);
+        $hub = $registries->first(fn (ContainerRegistry $registry): bool => $registry->host === ContainerRegistry::DOCKER_HUB && $registry->integration_id === null);
         $signedIn = fn (ContainerRegistry $registry): string => $this->machines
             ? self::t('Signed in as :name', ['name' => $registry->username])
             : self::t('Private images');
@@ -354,7 +354,7 @@ final class WorkspaceIntegrations
         $url = is_string($this->workspace->alert_webhook_url) && $this->workspace->alert_webhook_url !== '' ? $this->workspace->alert_webhook_url : null;
         $host = $url === null ? null : strtolower((string) parse_url($url, PHP_URL_HOST));
         $brand = $host === null ? null : self::chatBrand($url);
-        $workflows = $this->workflowsCalling(fn (string $url) => self::chatBrand($url));
+        $workflows = $this->workflowsCalling(fn (string $url): ?string => self::chatBrand($url));
         $alerts = ['alerts' => true];
 
         $state = function (string $brand, ?string $webhookBrand) use ($workflows, $alerts): array {
@@ -404,7 +404,7 @@ final class WorkspaceIntegrations
     private function pagerDuty(): array
     {
         $using = $this->workflowsCalling(
-            fn (string $url, string $body) => strtolower((string) parse_url($url, PHP_URL_HOST)) === 'events.pagerduty.com' && ! str_contains($body, 'YOUR_ROUTING_KEY') ? 'pagerduty' : null,
+            fn (string $url, string $body): ?string => strtolower((string) parse_url($url, PHP_URL_HOST)) === 'events.pagerduty.com' && ! str_contains($body, 'YOUR_ROUTING_KEY') ? 'pagerduty' : null,
         )->get('pagerduty', collect());
 
         return [

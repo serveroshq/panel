@@ -102,7 +102,7 @@ function hubSentJobs(): array
 {
     return collect(Http::recorded())
         ->map(fn ($pair) => $pair[0])
-        ->filter(fn (HttpRequest $r) => str_ends_with($r->url(), '/commands'))
+        ->filter(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/commands'))
         ->map(fn (HttpRequest $r) => $r['command']['job'] ?? [])
         ->values()
         ->all();
@@ -209,7 +209,7 @@ test('connecting makes the docker.io registry login, or takes over the one for t
         ->and(Activity::query()->where('action', 'registry.update')->count())->toBe(1);
 
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations'))
-        ->assertInertia(fn (Assert $page) => $page->where('connections', fn ($rows) => collect($rows)->where('key', 'docker-hub')->isEmpty()
+        ->assertInertia(fn (Assert $page) => $page->where('connections', fn ($rows): bool => collect($rows)->where('key', 'docker-hub')->isEmpty()
             && collect($rows)->where('key', 'integration-'.$account->id)->count() === 1));
 
     $this->actingAs($workspace->owner)->delete($workspace->url("/integrations/{$account->id}"), ['confirm' => 'liam'])->assertRedirect();
@@ -230,7 +230,7 @@ test('a registry login for another Docker Hub user is kept until someone picks t
     expect($props['dockerHub']['login'])->toBe(['state' => 'other', 'username' => 'ci-bot'])
         ->and($props['usage'][0])->toBe('Deploys pull from Docker Hub with the login for ci-bot saved in Settings, not this account.');
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations'))
-        ->assertInertia(fn (Assert $page) => $page->where('connections', fn ($rows) => collect($rows)->firstWhere('key', 'docker-hub')['detail'] === 'Signed in as ci-bot'));
+        ->assertInertia(fn (Assert $page) => $page->where('connections', fn ($rows): bool => collect($rows)->firstWhere('key', 'docker-hub')['detail'] === 'Signed in as ci-bot'));
 
     $this->actingAs($workspace->owner)->post($workspace->url("/integrations/{$account->id}/docker-hub/registry"))->assertRedirect();
     expect($login->fresh())->username->toBe('liam')->password->toBe(FakeDockerHub::TOKEN)->integration_id->toBe($account->id);
@@ -464,7 +464,7 @@ test('the Integrations page offers to connect Docker Hub, and its row says what 
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations'))
-        ->assertInertia(fn (Assert $page) => $page->where('integrations', fn ($rows) => ($row = collect($rows)->firstWhere('key', 'docker-hub')) !== null
+        ->assertInertia(fn (Assert $page) => $page->where('integrations', fn ($rows): bool => ($row = collect($rows)->firstWhere('key', 'docker-hub')) !== null
             && $row['action'] === ['label' => 'Connect', 'connect' => 'docker-hub']
             && in_array('Webhooks', $row['tags'], true))
             ->where('providers.docker-hub.multiple', false)
@@ -472,6 +472,6 @@ test('the Integrations page offers to connect Docker Hub, and its row says what 
 
     $account = hubAccount($workspace);
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations'))
-        ->assertInertia(fn (Assert $page) => $page->where('connections', fn ($rows) => collect($rows)->firstWhere('key', 'integration-'.$account->id)['detail'] === '@liam · 2 repositories'));
+        ->assertInertia(fn (Assert $page) => $page->where('connections', fn ($rows): bool => collect($rows)->firstWhere('key', 'integration-'.$account->id)['detail'] === '@liam · 2 repositories'));
     expect(ContainerRegistry::query()->sole()->integration_id)->toBe($account->id);
 });

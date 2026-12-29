@@ -193,7 +193,7 @@ test('a monitor going down pages once with a stable dedup key and a link back, a
     expect($pagerduty->sent())->toBe(["trigger {$dedup}", "resolve {$dedup}", "trigger {$dedup}"])
         ->and(IntegrationIncident::query()->count())->toBe(2);
 
-    $lines = Activity::query()->whereIn('action', ['integration.incident_open', 'integration.incident_resolve'])->oldest('id')->get()->map(fn ($a) => ActivityLine::sentence($a))->all();
+    $lines = Activity::query()->whereIn('action', ['integration.incident_open', 'integration.incident_resolve'])->oldest('id')->get()->map(fn ($a): string => ActivityLine::sentence($a))->all();
     expect($lines)->toBe(['ServerOS opened Shop is down in PagerDuty', 'ServerOS closed Shop is down in PagerDuty', 'ServerOS opened Shop is down in PagerDuty']);
 
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
@@ -393,7 +393,7 @@ test('Linear connects with a personal API key it checks with Linear', function (
         'monitors' => true, 'minutes' => 5, 'machines' => true, 'cves' => false,
     ]);
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations'))
-        ->assertInertia(fn (Assert $page) => $page->where('connections', fn ($rows) => collect($rows)->contains(fn ($row) => $row['detail'] === 'Issues in Engineering')));
+        ->assertInertia(fn (Assert $page) => $page->where('connections', fn ($rows) => collect($rows)->contains(fn ($row): bool => $row['detail'] === 'Issues in Engineering')));
 });
 
 test('a monitor that stays down opens one Linear issue, and its recovery comments and closes it', function () {

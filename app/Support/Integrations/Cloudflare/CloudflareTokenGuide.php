@@ -64,7 +64,7 @@ final class CloudflareTokenGuide
     {
         return array_values(array_filter(
             self::permissions(),
-            fn (array $permission) => $permission['extra'] === null || in_array($permission['extra'], $extras, true),
+            fn (array $permission): bool => $permission['extra'] === null || in_array($permission['extra'], $extras, true),
         ));
     }
 
@@ -153,7 +153,7 @@ final class CloudflareTokenGuide
     {
         return array_values(array_map(
             fn (array $permission) => $permission['label'],
-            array_filter(self::for($extras), fn (array $permission) => $permission['key'] === null),
+            array_filter(self::for($extras), fn (array $permission): bool => $permission['key'] === null),
         ));
     }
 
@@ -165,7 +165,7 @@ final class CloudflareTokenGuide
      */
     public static function prompt(array $extras): string
     {
-        $permissions = array_map(fn (array $permission) => '- '.$permission['label'], self::for($extras));
+        $permissions = array_map(fn (array $permission): string => '- '.$permission['label'], self::for($extras));
 
         return implode("\n", [
             __('Make me a Cloudflare API token for ServerOS, a server control panel. Use my Cloudflare dashboard or API access.'),

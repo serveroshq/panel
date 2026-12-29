@@ -51,7 +51,7 @@ function sshMachine(bool $online = true): array
 /** @return list<array<string, mixed>> */
 function sshJobsSent(): array
 {
-    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r['command']['job'])->values()->all();
+    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r): bool => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r['command']['job'])->values()->all();
 }
 
 function sshJobUpdate(Machine $machine, string $jobId, string $state, ?array $error = null): void
@@ -148,7 +148,7 @@ test('an owner gives a member access with their key: the add job goes out and th
         ->and(sshJobsSent())->toBe([['type' => 'ssh_key', 'user' => 'serveros', 'action' => 'add', 'public_key' => MAYA_KEY]])
         ->and(DaemonJob::query()->find($access->job_id)->kind)->toBe('ssh_key')
         ->and(Activity::query()->where('action', 'machine.ssh_access.give')->sole()->meta)->toMatchArray(['access_id' => $access->id, 'login' => 'serveros', 'fingerprint' => MAYA_PRINT]);
-    Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'given');
+    Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n): bool => $n->kind === 'given');
 });
 
 test('a member given access without a key adds their own, and only then does the machine change', function () {
@@ -157,7 +157,7 @@ test('a member given access without a key adds their own, and only then does the
     $this->actingAs($workspace->owner)->post("{$url}/access", ['people' => [['userId' => $member->id]], 'login' => 'serveros'])->assertRedirect();
     $access = MachineSshAccess::query()->sole();
     expect($access->state)->toBe(MachineSshAccess::WAITING_KEY)->and(sshJobsSent())->toBe([]);
-    Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'waiting_key');
+    Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n): bool => $n->kind === 'waiting_key');
 
     $this->actingAs($member)->post("{$url}/access/request", ['key' => MAYA_KEY])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -228,7 +228,7 @@ test('a member asks, the owners and admins are told, and approving sends the key
         ->and($access->note)->toBe('Checking the queue')
         ->and(sshJobsSent())->toBe([])
         ->and(Activity::query()->where('action', 'machine.ssh_access.request')->sole()->user_id)->toBe($member->id);
-    Notification::assertSentTo([$workspace->owner, $admin], SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'requested');
+    Notification::assertSentTo([$workspace->owner, $admin], SshAccessNotice::class, fn (SshAccessNotice $n): bool => $n->kind === 'requested');
     Notification::assertNotSentTo($member, SshAccessNotice::class);
 
     $this->actingAs($member)->post("{$url}/access/request", ['key' => SAM_KEY])->assertSessionHasErrors('key');
@@ -248,7 +248,7 @@ test('a member asks, the owners and admins are told, and approving sends the key
         ->and($access->fresh()->decided_by_id)->toBe($workspace->owner->id)
         ->and(sshJobsSent())->toBe([['type' => 'ssh_key', 'user' => 'serveros', 'action' => 'add', 'public_key' => MAYA_KEY]])
         ->and(Activity::query()->where('action', 'machine.ssh_access.approve')->exists())->toBeTrue();
-    Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'approved');
+    Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n): bool => $n->kind === 'approved');
 
     $this->actingAs($workspace->owner)->post("{$url}/access/{$access->id}/approve")->assertSessionHasErrors('access');
 });
@@ -262,7 +262,7 @@ test('turning a request down changes nothing on the machine and tells the person
     expect($access->fresh()->state)->toBe(MachineSshAccess::DECLINED)
         ->and(sshJobsSent())->toBe([])
         ->and(Activity::query()->where('action', 'machine.ssh_access.decline')->exists())->toBeTrue();
-    Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'declined');
+    Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n): bool => $n->kind === 'declined');
 });
 
 test('someone who can approve adds their own key straight away', function () {

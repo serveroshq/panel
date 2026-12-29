@@ -32,7 +32,7 @@ final class DiskUsage
         $result = is_array($job->result) ? $job->result : [];
         $dirs = array_values(array_filter(
             is_array($result['dirs'] ?? null) ? $result['dirs'] : [],
-            fn ($dir) => is_array($dir) && is_string($dir['path'] ?? null) && is_int($dir['bytes'] ?? null),
+            fn ($dir): bool => is_array($dir) && is_string($dir['path'] ?? null) && is_int($dir['bytes'] ?? null),
         ));
         $docker = array_values(array_filter(is_array($result['docker'] ?? null) ? $result['docker'] : [], 'is_array'));
 
@@ -47,7 +47,7 @@ final class DiskUsage
             'used' => $result['used'] ?? null,
             'available' => $result['available'] ?? null,
             'partial' => (bool) ($result['partial'] ?? false),
-            'dirs' => array_map(fn (array $dir) => ['path' => $dir['path'], 'bytes' => $dir['bytes']], $dirs),
+            'dirs' => array_map(fn (array $dir): array => ['path' => $dir['path'], 'bytes' => $dir['bytes']], $dirs),
             'journal' => is_int($result['journal'] ?? null) ? $result['journal'] : null,
             'docker' => $docker,
             'suggestions' => $result === [] ? [] : self::suggestions($dirs, $result['journal'] ?? null, MachinePolicies::for($job->machine)->docker_cleanup ? $docker : []),
@@ -71,7 +71,7 @@ final class DiskUsage
         }
 
         $reclaim = collect($docker)
-            ->filter(fn (array $row) => is_string($row['reclaimable'] ?? null) && ! str_starts_with($row['reclaimable'], '0B'))
+            ->filter(fn (array $row): bool => is_string($row['reclaimable'] ?? null) && ! str_starts_with($row['reclaimable'], '0B'))
             ->map(fn (array $row) => "{$row['kind']}: ".preg_replace('/\s*\(.*$/', '', $row['reclaimable']))
             ->values();
         if ($reclaim->isNotEmpty()) {

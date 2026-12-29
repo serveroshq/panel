@@ -15,7 +15,7 @@ class WorkspaceIndexController extends Controller
             ->withCount(['machines', 'members'])
             ->orderBy('name')
             ->get()
-            ->map(fn (Workspace $workspace) => [
+            ->map(fn (Workspace $workspace): array => [
                 ...$workspace->toPageProps(),
                 'url' => $workspace->url(),
                 'switchUrl' => route('workspace.switch', ['workspace' => $workspace->slug]),

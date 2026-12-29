@@ -50,7 +50,7 @@ final class WorkflowTemplates
         ];
 
         return [
-            ...array_map(fn (array $t) => [
+            ...array_map(fn (array $t): array => [
                 'key' => $t[0],
                 'audience' => $t[1],
                 'for' => self::AUDIENCES[$t[1]],
@@ -74,13 +74,13 @@ final class WorkflowTemplates
         $monitor = $workspace->monitors()->orderBy('name')->first();
         $deploy = $machine ? DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->whereNotNull('service')->latest()->value('service') : null;
         $services = $machine?->inventory['services'] ?? [];
-        $managed = collect(is_array($services) ? $services : [])->filter(fn ($s) => is_array($s) && ($s['details']['managed'] ?? null) === 'true');
-        $lasting = fn ($e) => $e->source_id !== null && $e->pull_request === null;
+        $managed = collect(is_array($services) ? $services : [])->filter(fn ($s): bool => is_array($s) && ($s['details']['managed'] ?? null) === 'true');
+        $lasting = fn ($e): bool => $e->source_id !== null && $e->pull_request === null;
         $project = $workspace->projects()->with('environments')->orderBy('name')->get()
             ->first(fn ($p) => $p->environments->contains($lasting));
         [$agentMachine, $agentKey] = [$machine?->id, ''];
         foreach ($workspace->machines()->orderBy('name')->get() as $m) {
-            $box = collect(is_array($m->inventory['services'] ?? null) ? $m->inventory['services'] : [])->first(fn ($s) => is_array($s)
+            $box = collect(is_array($m->inventory['services'] ?? null) ? $m->inventory['services'] : [])->first(fn ($s): bool => is_array($s)
                 && ($s['details']['managed'] ?? null) === 'true'
                 && str_starts_with((string) ($s['key'] ?? ''), 'docker:')
                 && str_contains(strtolower(($s['name'] ?? '').' '.($s['key'] ?? '')), 'agent'));
@@ -96,7 +96,7 @@ final class WorkflowTemplates
             'deploy' => $deploy,
             'managed' => $managed,
             'service' => $managed->first(),
-            'container' => $managed->first(fn ($s) => str_starts_with((string) ($s['key'] ?? ''), 'docker:')),
+            'container' => $managed->first(fn ($s): bool => str_starts_with((string) ($s['key'] ?? ''), 'docker:')),
             'project' => $project,
             'copy' => $project?->environments->first($lasting),
             'agentMachine' => $agentMachine,
@@ -164,7 +164,7 @@ final class WorkflowTemplates
                 break;
 
             case 'laravel-push':
-                $fpm = $managed->first(fn ($s) => str_contains(strtolower((string) ($s['key'] ?? '')), 'php') && str_contains(strtolower((string) ($s['key'] ?? '')), 'fpm'));
+                $fpm = $managed->first(fn ($s): bool => str_contains(strtolower((string) ($s['key'] ?? '')), 'php') && str_contains(strtolower((string) ($s['key'] ?? '')), 'fpm'));
                 $t = $b->node('trigger', 0, 0, 'When I push to main', 'Pushes to your repository through ServerOS’s GitHub App.', ['event' => 'git.push', 'repo' => '', 'branch' => 'main']);
                 $release = $b->node('release', 0, 200, 'Release the app', 'Builds it beside the live one, then switches over.', [
                     'machine_id' => $machineId,

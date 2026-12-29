@@ -40,20 +40,20 @@ class WatchVulnerabilities extends Command
             return self::SUCCESS;
         }
 
-        $this->step('CISA exploited list', fn () => $this->kev($feeds));
-        $this->step('NVD critical', fn () => $this->nvdCritical($feeds));
+        $this->step('CISA exploited list', fn (): string => $this->kev($feeds));
+        $this->step('NVD critical', fn (): string => $this->nvdCritical($feeds));
 
         $machines = $this->option('machine')
             ? Machine::query()->whereKey((int) $this->option('machine'))->get()
             : VulnerabilityScanner::due();
-        $this->step('scan', fn () => $machines->isEmpty() ? 'no machines due' : $scanner->scan($machines).' new findings on '.$machines->count().' machines');
+        $this->step('scan', fn (): string => $machines->isEmpty() ? 'no machines due' : $scanner->scan($machines).' new findings on '.$machines->count().' machines');
 
-        $this->step('NVD scores', fn () => $this->nvdScores($feeds));
-        $this->step('EPSS', fn () => $this->epss($feeds));
+        $this->step('NVD scores', fn (): string => $this->nvdScores($feeds));
+        $this->step('EPSS', fn (): string => $this->epss($feeds));
 
         if (! $this->option('no-send')) {
-            $this->step('alerts', fn () => $alerts->send().' workspaces told');
-            $this->step('Discord', fn () => $discord->configured() ? $discord->announce().' posted' : 'no webhook set');
+            $this->step('alerts', fn (): string => $alerts->send().' workspaces told');
+            $this->step('Discord', fn (): string => $discord->configured() ? $discord->announce().' posted' : 'no webhook set');
         }
 
         return self::SUCCESS;
@@ -163,7 +163,7 @@ class WatchVulnerabilities extends Command
             return 'nothing due';
         }
 
-        $scores = $feeds->epss(array_values($list->filter(fn ($cve) => is_string($cve))->all()));
+        $scores = $feeds->epss(array_values($list->filter(fn ($cve): bool => is_string($cve))->all()));
         foreach ($list as $id => $cve) {
             Vulnerability::query()->whereKey($id)->update(['epss' => $scores[$cve] ?? null, 'epss_checked_at' => now()]);
         }

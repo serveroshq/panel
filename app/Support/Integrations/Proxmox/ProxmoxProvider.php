@@ -150,7 +150,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
         }
 
         $guests = array_values(array_filter((array) $client->read('cluster/resources', ['type' => 'vm']), 'is_array'));
-        $count = fn (string $type, int $template): int => count(array_filter($guests, fn (array $g) => ($g['type'] ?? null) === $type && (int) ($g['template'] ?? 0) === $template));
+        $count = fn (string $type, int $template): int => count(array_filter($guests, fn (array $g): bool => ($g['type'] ?? null) === $type && (int) ($g['template'] ?? 0) === $template));
         $firstNode = is_string($nodes[0]['node'] ?? null) ? $nodes[0]['node'] : null;
 
         return new ConnectedAccount(
@@ -204,7 +204,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
 
     public function usage(Integration $integration): array
     {
-        $containers = $integration->servers()->get()->filter(fn ($row) => ($row->details['type'] ?? null) === 'lxc')->count();
+        $containers = $integration->servers()->get()->filter(fn ($row): bool => ($row->details['type'] ?? null) === 'lxc')->count();
         $made = $integration->operations()->where('kind', 'create')->whereIn('state', ['queued', 'running'])->count();
         $out = [];
         if ($containers > 0) {
@@ -272,7 +272,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
                     cloudInit: self::hasCloudInit($config),
                 );
             }
-            usort($images, fn (ServerImage $a, ServerImage $b) => [! ($a->agent && $a->cloudInit), ! $a->cloudInit, $a->label] <=> [! ($b->agent && $b->cloudInit), ! $b->cloudInit, $b->label]);
+            usort($images, fn (ServerImage $a, ServerImage $b): int => [! ($a->agent && $a->cloudInit), ! $a->cloudInit, $a->label] <=> [! ($b->agent && $b->cloudInit), ! $b->cloudInit, $b->label]);
             if ($images !== [] && $images[0]->cloudInit) {
                 $first = $images[0];
                 $images[0] = new ServerImage($first->id, $first->label, $first->os, $first->version, $first->architecture, true, $first->location, $first->size, $first->agent, $first->cloudInit);
@@ -365,7 +365,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
     {
         [$client, $node] = $this->locate($integration, $server->id);
         $config = (array) $client->read("nodes/{$node}/qemu/{$server->id}/config");
-        $host = collect((array) $client->read('nodes'))->first(fn ($n) => is_array($n) && ($n['node'] ?? null) === $node);
+        $host = collect((array) $client->read('nodes'))->first(fn ($n): bool => is_array($n) && ($n['node'] ?? null) === $node);
         $hotplug = (string) ($config['hotplug'] ?? 'network,disk,usb');
         $disk = self::bootDisk($config);
 
@@ -483,7 +483,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
                 createdAt: is_numeric($s['snaptime'] ?? null) ? date(DATE_ATOM, (int) $s['snaptime']) : null,
             );
         }
-        usort($snapshots, fn (Snapshot $a, Snapshot $b) => strcmp((string) $b->createdAt, (string) $a->createdAt));
+        usort($snapshots, fn (Snapshot $a, Snapshot $b): int => strcmp((string) $b->createdAt, (string) $a->createdAt));
 
         if ($snapshots !== [] && (((array) $client->read("{$path}/status/current"))['lock'] ?? null) === 'snapshot') {
             $newest = $snapshots[0];
@@ -497,7 +497,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
     {
         [$client, $node] = $this->locate($integration, $serverId);
         $path = "nodes/{$node}/qemu/{$serverId}/snapshot";
-        $taken = array_values(array_map(fn ($s) => is_array($s) ? (string) ($s['name'] ?? '') : '', (array) $client->read($path)));
+        $taken = array_values(array_map(fn ($s): string => is_array($s) ? (string) ($s['name'] ?? '') : '', (array) $client->read($path)));
         $snapname = self::snapName($name, $taken);
         $client->task('POST', $path, ['snapname' => $snapname, 'description' => $name]);
 
@@ -812,7 +812,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
         if (is_string($config['bootdisk'] ?? null)) {
             $order[] = $config['bootdisk'];
         }
-        $disks = array_values(array_filter(array_keys($config), fn (string $key) => preg_match('/^(?:scsi|virtio|sata|ide)\d+$/', $key) === 1));
+        $disks = array_values(array_filter(array_keys($config), fn (string $key): bool => preg_match('/^(?:scsi|virtio|sata|ide)\d+$/', $key) === 1));
         sort($disks, SORT_NATURAL);
 
         foreach (array_unique([...$order, ...$disks]) as $key) {
@@ -909,6 +909,6 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
         }
         $agent = version_compare($version, '9.0', '>=') ? 'VM.GuestAgent.Unrestricted' : 'VM.Monitor';
 
-        return array_values(array_filter([...self::PRIVILEGES, $agent], fn (string $privilege) => ! isset($has[$privilege])));
+        return array_values(array_filter([...self::PRIVILEGES, $agent], fn (string $privilege): bool => ! isset($has[$privilege])));
     }
 }

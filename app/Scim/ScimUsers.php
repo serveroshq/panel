@@ -178,7 +178,7 @@ final class ScimUsers
             if (! is_array($value) || ! array_is_list($value)) {
                 continue;
             }
-            $primaries = array_keys(array_filter($value, fn ($item) => is_array($item) && Scim::bool(ScimFilter::get($item, 'primary'), false)));
+            $primaries = array_keys(array_filter($value, fn ($item): bool => is_array($item) && Scim::bool(ScimFilter::get($item, 'primary'), false)));
             foreach (array_slice($primaries, 0, -1) as $i) {
                 $body[$key][$i][ScimFilter::key($value[$i], 'primary') ?? 'primary'] = false;
             }
@@ -223,12 +223,12 @@ final class ScimUsers
         if (! is_array($emails)) {
             return null;
         }
-        $emails = array_values(array_filter(array_is_list($emails) ? $emails : [$emails], fn ($e) => is_array($e)
+        $emails = array_values(array_filter(array_is_list($emails) ? $emails : [$emails], fn ($e): bool => is_array($e)
             && is_string(ScimFilter::get($e, 'value'))
             && filter_var(trim((string) ScimFilter::get($e, 'value')), FILTER_VALIDATE_EMAIL) !== false));
 
-        $pick = collect($emails)->first(fn (array $e) => Scim::bool(ScimFilter::get($e, 'primary'), false))
-            ?? collect($emails)->first(fn (array $e) => strtolower((string) ScimFilter::get($e, 'type')) === 'work')
+        $pick = collect($emails)->first(fn (array $e): bool => Scim::bool(ScimFilter::get($e, 'primary'), false))
+            ?? collect($emails)->first(fn (array $e): bool => strtolower((string) ScimFilter::get($e, 'type')) === 'work')
             ?? ($emails[0] ?? null);
 
         return $pick === null ? null : trim((string) ScimFilter::get($pick, 'value'));

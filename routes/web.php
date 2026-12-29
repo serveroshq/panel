@@ -140,6 +140,7 @@ use App\Support\PanelCa;
 use App\Support\Workspaces\Dashboard;
 use App\Support\WorkspaceSlugs;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 if (app()->isLocal()) {
@@ -164,7 +165,7 @@ app(Extensions::class)->loadRoutes(Extensions::SUBDOMAINS);
 
 Route::get('_domain/handoff/{token}', [WorkspaceDomainController::class, 'handoff'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:30,1')->name('domains.handoff');
 
-Route::get('/', fn (Request $request) => Edition::home($request))->name('home');
+Route::get('/', fn (Request $request): RedirectResponse => Edition::home($request))->name('home');
 
 Route::get('install.sh', DaemonInstallScriptController::class)->middleware('throttle:60,1')->name('daemon.install-script');
 

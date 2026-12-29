@@ -83,7 +83,7 @@ final class MachineIdentity
             $raw = fn (Machine $m) => Arr::only($m->getAttributes(), self::HARDWARE);
             [$hardwareA, $hardwareB] = [$raw($first), $raw($second)];
             [$alertsA, $alertsB] = [$first->alert_state ?? [], $second->alert_state ?? []];
-            $alerts = fn (array $own, array $other) => ($merged = [
+            $alerts = fn (array $own, array $other): string|false|null => ($merged = [
                 ...Arr::except($other, [self::SERVICE_ALERTS]),
                 ...Arr::only($own, [self::SERVICE_ALERTS]),
             ]) === [] ? null : json_encode($merged);

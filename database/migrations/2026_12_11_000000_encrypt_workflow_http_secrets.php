@@ -10,7 +10,7 @@ return new class extends Migration
 
     public function up(): void
     {
-        $this->each(fn (string $value) => $value === '' || str_starts_with($value, self::PREFIX) ? $value : self::PREFIX.Crypt::encryptString($value));
+        $this->each(fn (string $value): string => $value === '' || str_starts_with($value, self::PREFIX) ? $value : self::PREFIX.Crypt::encryptString($value));
     }
 
     public function down(): void

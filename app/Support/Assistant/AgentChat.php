@@ -38,7 +38,7 @@ class AgentChat
                 'openai' => $this->responses($ai, $system, $messages, $tools, $maxTokens),
                 'custom', 'openrouter', 'ollama' => $this->providers->compatible($ai, 90)->post(
                     CompatibleEndpoint::url((string) ($ai['url'] ?? AiProviders::chatBase($ai['provider'], null)), 'chat/completions'),
-                    array_filter(self::chatCompletions($ai['model'], $system, $messages, $tools), fn ($v) => $v !== []) + ['temperature' => 0.2, 'max_completion_tokens' => $maxTokens * 2],
+                    array_filter(self::chatCompletions($ai['model'], $system, $messages, $tools), fn ($v): bool => $v !== []) + ['temperature' => 0.2, 'max_completion_tokens' => $maxTokens * 2],
                 ),
                 default => $this->groq($ai, $ai['model'], $system, $messages, $tools, $maxTokens),
             };
@@ -135,16 +135,16 @@ class AgentChat
                 'assistant' => array_filter([
                     'role' => 'assistant',
                     'content' => ($m['content'] ?? '') !== '' ? $m['content'] : null,
-                    'tool_calls' => array_map(fn (array $c) => [
+                    'tool_calls' => array_map(fn (array $c): array => [
                         'id' => $c['id'],
                         'type' => 'function',
                         'function' => ['name' => $c['name'], 'arguments' => json_encode((object) $c['arguments'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)],
                     ], $m['calls'] ?? []) ?: null,
-                ], fn ($v) => $v !== null),
+                ], fn ($v): bool => $v !== null),
                 'tool' => ['role' => 'tool', 'tool_call_id' => $m['id'], 'content' => $m['content']],
                 default => ['role' => 'user', 'content' => ($m['image_data'] ?? []) === [] ? $m['content'] : [
                     ['type' => 'text', 'text' => $m['content']],
-                    ...array_map(fn (array $image) => ['type' => 'image_url', 'image_url' => ['url' => "data:{$image['type']};base64,{$image['data']}"]], $m['image_data']),
+                    ...array_map(fn (array $image): array => ['type' => 'image_url', 'image_url' => ['url' => "data:{$image['type']};base64,{$image['data']}"]], $m['image_data']),
                 ]],
             };
         }
@@ -152,7 +152,7 @@ class AgentChat
         return [
             'model' => $model,
             'messages' => $wire,
-            'tools' => array_map(fn (array $t) => ['type' => 'function', 'function' => ['name' => $t['name'], 'description' => $t['description'], 'parameters' => $t['schema']]], $tools),
+            'tools' => array_map(fn (array $t): array => ['type' => 'function', 'function' => ['name' => $t['name'], 'description' => $t['description'], 'parameters' => $t['schema']]], $tools),
         ];
     }
 
@@ -183,7 +183,7 @@ class AgentChat
             } elseif (($m['image_data'] ?? []) !== []) {
                 $input[] = ['role' => 'user', 'content' => [
                     ['type' => 'input_text', 'text' => $m['content']],
-                    ...array_map(fn (array $image) => ['type' => 'input_image', 'image_url' => "data:{$image['type']};base64,{$image['data']}"], $m['image_data']),
+                    ...array_map(fn (array $image): array => ['type' => 'input_image', 'image_url' => "data:{$image['type']};base64,{$image['data']}"], $m['image_data']),
                 ]];
             } else {
                 $input[] = ['role' => 'user', 'content' => $m['content']];
@@ -195,7 +195,7 @@ class AgentChat
                 'model' => $ai['model'],
                 'instructions' => $system,
                 'input' => $input,
-                'tools' => array_map(fn (array $t) => ['type' => 'function', 'name' => $t['name'], 'description' => $t['description'], 'parameters' => $t['schema'], 'strict' => false], $tools),
+                'tools' => array_map(fn (array $t): array => ['type' => 'function', 'name' => $t['name'], 'description' => $t['description'], 'parameters' => $t['schema'], 'strict' => false], $tools),
                 'max_output_tokens' => $maxTokens * 3,
                 'store' => false,
                 'include' => ['reasoning.encrypted_content'],
@@ -266,7 +266,7 @@ class AgentChat
                 continue;
             }
             $wire[] = ['role' => 'user', 'content' => ($m['image_data'] ?? []) === [] ? (string) $m['content'] : [
-                ...array_map(fn (array $image) => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $image['type'], 'data' => $image['data']]], $m['image_data']),
+                ...array_map(fn (array $image): array => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $image['type'], 'data' => $image['data']]], $m['image_data']),
                 ['type' => 'text', 'text' => (string) $m['content']],
             ]];
         }
@@ -278,7 +278,7 @@ class AgentChat
                 'max_tokens' => $maxTokens * 2,
                 'system' => $system,
                 'messages' => $wire,
-                'tools' => array_map(fn (array $t) => ['name' => $t['name'], 'description' => $t['description'], 'input_schema' => $t['schema']], $tools),
+                'tools' => array_map(fn (array $t): array => ['name' => $t['name'], 'description' => $t['description'], 'input_schema' => $t['schema']], $tools),
             ]);
     }
 

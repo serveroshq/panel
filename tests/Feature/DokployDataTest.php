@@ -88,7 +88,7 @@ function dokployCopyJobsSent(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->filter(fn (GatewayRequest $request): bool => str_ends_with($request->url(), '/commands'))
         ->map(fn (GatewayRequest $request) => json_decode($request->body(), true)['command']['job'] ?? null)
         ->filter()->values()->all();
 }
@@ -141,7 +141,7 @@ test('copying adopts Dokploy’s database container, copies into the ServerOS on
     $this->actingAs($owner)->post($workspace->url()."/imports/{$import->id}/data")->assertSessionHasNoErrors();
 
     // Dokploy's containers aren't ServerOS's yet: they're adopted first, which changes nothing about them.
-    expect(collect(dokployCopyJobsSent())->map(fn ($j) => [$j['type'], $j['service']])->all())->toBe([['adopt', 'docker:pg1'], ['adopt', 'docker:my1']]);
+    expect(collect(dokployCopyJobsSent())->map(fn ($j): array => [$j['type'], $j['service']])->all())->toBe([['adopt', 'docker:pg1'], ['adopt', 'docker:my1']]);
     $moves = Imports::moves($import);
     expect($moves['postgres:pg']['data']['state'])->toBe('adopting')
         ->and($moves['redis:rd']['data'])->toMatchArray(['state' => 'skipped', 'note' => 'Redis starts empty: it’s a cache. Copy it yourself if it holds more.'])
@@ -199,7 +199,7 @@ test('a container ServerOS already managed copies straight away, isn’t let go 
     [$workspace, , $import] = dokployCopyImport(managed: true);
 
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/data");
-    expect(collect(dokployCopyJobsSent())->map(fn ($j) => [$j['type'], $j['service']])->all())->toBe([['service_exec', 'docker:pg1'], ['adopt', 'docker:my1']]);
+    expect(collect(dokployCopyJobsSent())->map(fn ($j): array => [$j['type'], $j['service']])->all())->toBe([['service_exec', 'docker:pg1'], ['adopt', 'docker:my1']]);
     finishCopyJob(copyJobOf('postgres:pg'), 'succeeded', ['exit_code' => 0], ['serveros-copy rows 1']);
     expect(Imports::moves($import)['postgres:pg']['data']['note'])->toBe('Rows match in 1 table. Counts are from the dump: Dokploy keeps taking writes.')
         ->and(collect(dokployCopyJobsSent())->pluck('type')->all())->not->toContain('unadopt');
@@ -207,7 +207,7 @@ test('a container ServerOS already managed copies straight away, isn’t let go 
     // While one copy runs, another isn't started for it.
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/data");
-    expect(collect(dokployCopyJobsSent())->map(fn ($j) => [$j['type'], $j['service']])->all())->toBe([['service_exec', 'docker:pg1']]);
+    expect(collect(dokployCopyJobsSent())->map(fn ($j): array => [$j['type'], $j['service']])->all())->toBe([['service_exec', 'docker:pg1']]);
 });
 
 test('nothing is copied into a ServerOS copy the machine doesn’t report running, and the port is its latest deploy’s', function () {
@@ -332,7 +332,7 @@ test('a request that ends right after a copy’s job is sent leaves the item tra
         ->and(ImportItem::query()->where('key', 'postgres:pg')->sole())->data_state->toBe('adopting')->data_job_id->toBe($adopt);
 
     // The machine's word on the adopt finds the item and starts the copy, whose request ends the same way.
-    expect(fn () => finishCopyJob($adopt, 'succeeded'))->toThrow(Exception::class, 'The request ended.');
+    expect(fn (): DaemonJob => finishCopyJob($adopt, 'succeeded'))->toThrow(Exception::class, 'The request ended.');
     [$type, , $copy] = $sent[1];
     expect($type)->toBe('service_exec')
         ->and(ImportItem::query()->where('key', 'postgres:pg')->sole())->data_state->toBe('copying')->data_job_id->toBe($copy)->data_adopted->toBe('docker:pg1');

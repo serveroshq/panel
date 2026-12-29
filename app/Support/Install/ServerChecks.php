@@ -26,10 +26,10 @@ final class ServerChecks
             ? self::ok('php', 'PHP', PHP_VERSION.'.')
             : self::fail('php', 'PHP', PHP_VERSION.' is too old: ServerOS needs '.self::MIN_PHP.' or newer.', 'Install PHP 8.4 (on Ubuntu, from the ondrej/php PPA), then point the web server at it.');
 
-        $missing = array_values(array_filter(self::EXTENSIONS, fn (string $extension) => ! extension_loaded($extension)));
+        $missing = array_values(array_filter(self::EXTENSIONS, fn (string $extension): bool => ! extension_loaded($extension)));
         $checks[] = $missing === []
             ? self::ok('extensions', 'PHP extensions', 'All there.')
-            : self::fail('extensions', 'PHP extensions', 'Missing: '.implode(', ', $missing).'.', 'Install them, then restart PHP. On Ubuntu:', 'apt install '.implode(' ', array_unique(array_map(fn (string $extension) => "{$php}-".self::package($extension), $missing))));
+            : self::fail('extensions', 'PHP extensions', 'Missing: '.implode(', ', $missing).'.', 'Install them, then restart PHP. On Ubuntu:', 'apt install '.implode(' ', array_unique(array_map(fn (string $extension): string => "{$php}-".self::package($extension), $missing))));
 
         $drivers = array_values(array_filter(['pdo_pgsql', 'pdo_mysql', 'pdo_sqlite'], fn (string $extension) => extension_loaded($extension)));
         $checks[] = $drivers !== []
@@ -37,7 +37,7 @@ final class ServerChecks
             : self::fail('drivers', 'Database drivers', 'PHP can\'t talk to any database yet.', "Install one ({$php}-mysql for MySQL or MariaDB, {$php}-sqlite3 for SQLite), then restart PHP. For PostgreSQL, on Ubuntu:", "apt install {$php}-pgsql");
 
         $folders = ['storage/app', 'storage/framework/cache', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'bootstrap/cache'];
-        $unwritable = array_values(array_filter($folders, fn (string $folder) => ! self::writableFolder(base_path($folder))));
+        $unwritable = array_values(array_filter($folders, fn (string $folder): bool => ! self::writableFolder(base_path($folder))));
         $checks[] = $unwritable === []
             ? self::ok('folders', 'Folders', 'storage and bootstrap/cache can be written to.')
             : self::fail('folders', 'Folders', 'PHP can\'t write to '.implode(', ', $unwritable).'.', 'Give the web server\'s user those folders, for example:', 'chown -R www-data:www-data '.base_path('storage').' '.base_path('bootstrap/cache'));

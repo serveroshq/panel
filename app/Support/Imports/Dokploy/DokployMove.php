@@ -142,7 +142,7 @@ final class DokployMove
             }
         }
         // Every project's databases first, so an app never goes out before the database it's pointed at.
-        usort($services, fn (array $a, array $b) => (int) ! isset(self::DATABASES[$a[3]['kind']]) <=> (int) ! isset(self::DATABASES[$b[3]['kind']]));
+        usort($services, fn (array $a, array $b): int => (int) ! isset(self::DATABASES[$a[3]['kind']]) <=> (int) ! isset(self::DATABASES[$b[3]['kind']]));
 
         foreach ($services as [$source, $project, $environment, $service]) {
             $key = "{$service['kind']}:{$service['id']}";
@@ -229,7 +229,7 @@ final class DokployMove
         }
 
         $name = mb_substr((string) $source['name'], 0, 80);
-        $taken = $import->workspace->projects()->pluck('name')->map(fn (string $n) => mb_strtolower($n))->all();
+        $taken = $import->workspace->projects()->pluck('name')->map(fn (string $n): string => mb_strtolower($n))->all();
         for ($n = 2, $try = $name; in_array(mb_strtolower($try), $taken, true); $n++) {
             $try = "{$name} {$n}";
         }
@@ -357,7 +357,7 @@ final class DokployMove
             $build = array_filter([
                 'dockerfile' => $dockerfile && $service['dockerfile'] !== null && $service['dockerfile'] !== 'Dockerfile' ? $service['dockerfile'] : null,
                 'volumes' => self::volumes($service),
-            ], fn ($v) => $v !== null && $v !== []);
+            ], fn ($v): bool => $v !== null && $v !== []);
         } else {
             throw new RuntimeException(match ($service['source']) {
                 'gitlab' => __('Apps from GitLab move in a later step.'),
@@ -374,7 +374,7 @@ final class DokployMove
             'base_dir' => $template->isApp() && $service['path'] !== null && trim($service['path'], '/') !== '' ? trim($service['path'], '/') : null,
             'extra_env' => self::dotenv($env),
             'build' => $build,
-        ], fn ($v) => $v !== null && $v !== '' && $v !== []);
+        ], fn ($v): bool => $v !== null && $v !== '' && $v !== []);
 
         $branch = null;
         if ($template->isApp()) {
@@ -423,7 +423,7 @@ final class DokployMove
             }
             unset($definition['deploy']);
             if (is_array($definition['labels'] ?? null)) {
-                $labels = array_filter($definition['labels'], fn ($value, $label) => ! str_starts_with(is_int($label) ? (string) $value : (string) $label, 'traefik.'), ARRAY_FILTER_USE_BOTH);
+                $labels = array_filter($definition['labels'], fn ($value, $label): bool => ! str_starts_with(is_int($label) ? (string) $value : (string) $label, 'traefik.'), ARRAY_FILTER_USE_BOTH);
                 $definition['labels'] = array_is_list($definition['labels']) ? array_values($labels) : $labels;
                 if ($definition['labels'] === []) {
                     unset($definition['labels']);
@@ -431,7 +431,7 @@ final class DokployMove
             }
             if (is_array($definition['networks'] ?? null)) {
                 $networks = array_is_list($definition['networks'])
-                    ? array_values(array_filter($definition['networks'], fn ($n) => $n !== 'dokploy-network'))
+                    ? array_values(array_filter($definition['networks'], fn ($n): bool => $n !== 'dokploy-network'))
                     : array_diff_key($definition['networks'], ['dokploy-network' => true]);
                 $definition['networks'] = $networks;
                 if ($networks === []) {
@@ -518,7 +518,7 @@ final class DokployMove
         $shared = ['project' => EnvFile::parse((string) $project['env'])['variables'], 'environment' => EnvFile::parse((string) $environment['env'])['variables']];
         $raw = [];
         foreach (EnvFile::parse($service['env'])['variables'] as $key => $value) {
-            $raw[$key] = (string) preg_replace_callback('/\$\{\{\s*(project|environment)\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/', fn (array $m) => (string) ($shared[$m[1]][$m[2]] ?? ''), (string) $value);
+            $raw[$key] = (string) preg_replace_callback('/\$\{\{\s*(project|environment)\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/', fn (array $m): string => (string) ($shared[$m[1]][$m[2]] ?? ''), (string) $value);
         }
 
         return $raw;
@@ -743,7 +743,7 @@ final class DokployMove
             'dragonfly' => ['DRAGONFLY_PASSWORD' => $d['password'] ?? null],
             'clickhouse' => ['CLICKHOUSE_DB' => $d['name'] ?? null, 'CLICKHOUSE_USER' => $d['user'] ?? null, 'CLICKHOUSE_PASSWORD' => $d['password'] ?? null],
             default => [],
-        }, fn ($v) => is_string($v) && $v !== '');
+        }, fn ($v): bool => is_string($v) && $v !== '');
     }
 
     /**
@@ -792,6 +792,6 @@ final class DokployMove
             return null;
         }
 
-        return implode("\n", array_map(fn (string $key, string $value) => EnvFile::line($key, $value), array_keys($env), $env));
+        return implode("\n", array_map(fn (string $key, string $value): string => EnvFile::line($key, $value), array_keys($env), $env));
     }
 }

@@ -25,7 +25,7 @@ class ScimUserController extends ScimController
         if ($filter === null) {
             $total = (clone $query)->count();
             $page = $count === 0 ? collect() : $query->skip($start - 1)->take($count)->get();
-            $resources = $page->map(fn (ScimUser $scim) => ScimResources::select(ScimResources::user($scim), $request))->values()->all();
+            $resources = $page->map(fn (ScimUser $scim): array => ScimResources::select(ScimResources::user($scim), $request))->values()->all();
 
             return Scim::json(ScimResources::list($resources, $total, $start));
         }
@@ -41,10 +41,10 @@ class ScimUserController extends ScimController
         }
 
         $matching = $query->get()
-            ->map(fn (ScimUser $scim) => ScimResources::user($scim))
-            ->filter(fn (array $resource) => ScimFilter::matches($filter, $resource))
+            ->map(fn (ScimUser $scim): array => ScimResources::user($scim))
+            ->filter(fn (array $resource): bool => ScimFilter::matches($filter, $resource))
             ->values();
-        $resources = $matching->slice($start - 1, $count)->map(fn (array $resource) => ScimResources::select($resource, $request))->values()->all();
+        $resources = $matching->slice($start - 1, $count)->map(fn (array $resource): array => ScimResources::select($resource, $request))->values()->all();
 
         return Scim::json(ScimResources::list($resources, $matching->count(), $start));
     }

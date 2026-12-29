@@ -22,7 +22,7 @@ class GitHubRepositoryController extends Controller
         return response()->json([
             'enabled' => GitHubApp::enabled(),
             'connected' => $installations->isNotEmpty(),
-            'accounts' => $installations->map(fn (GitHubInstallation $installation) => [
+            'accounts' => $installations->map(fn (GitHubInstallation $installation): array => [
                 'login' => $installation->account_login,
                 'type' => $installation->account_type,
                 'connectedBy' => $people[$installation->connected_by] ?? null,

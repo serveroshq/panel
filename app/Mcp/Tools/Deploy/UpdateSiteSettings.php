@@ -90,7 +90,7 @@ final class UpdateSiteSettings extends Tool
         try {
             $job = $this->switches->update($machine, $app, $context->user, $input);
         } catch (ValidationException $e) {
-            throw new ToolError(implode(' ', array_map(fn (array $m) => (string) $m[0], $e->errors())));
+            throw new ToolError(implode(' ', array_map(fn (array $m): string => (string) $m[0], $e->errors())));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }

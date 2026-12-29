@@ -57,7 +57,7 @@ test('an unencrypted assertion is refused, with a message that says why, when en
 
     ssoSamlPost($this, $connection, ssoSamlResponse($connection, ['inResponseTo' => $requestId]), $relay)
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'sent the sign-in unencrypted, and this connection requires encrypted assertions'));
+        ->assertSessionHas('oauth_error', fn (string $message): bool => str_contains($message, 'sent the sign-in unencrypted, and this connection requires encrypted assertions'));
     $this->assertGuest();
 });
 
@@ -114,12 +114,12 @@ test('every way an encrypted assertion fails to open or read says the same thing
     $connection = ssoConnection($workspace);
     $cert = ssoSpEncryptionKeys()['cert'];
     $cases = [
-        'another key' => fn () => ssoEncryptXml('<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"/>', ssoSpEncryptionKeys('stranger')['cert'], XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P),
-        'not XML inside' => fn () => ssoEncryptXml('this is not < xml', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P),
-        'not an assertion inside' => fn () => ssoEncryptXml('<saml:Foo xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">x</saml:Foo>', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P),
-        'an assertion that breaks the schema' => fn () => ssoEncryptXml('<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_x" Version="2.0" IssueInstant="2026-01-01T00:00:00Z"><saml:Nonsense/></saml:Assertion>', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P),
-        'a broken ciphertext' => fn () => (string) preg_replace_callback('#(<xenc:CipherData><xenc:CipherValue>)([^<]+)(</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData>)#', fn ($m) => $m[1].base64_encode(substr(base64_decode($m[2]), 0, 20)).$m[3], ssoEncryptXml('<x/>', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P)),
-        'no key' => fn () => (string) preg_replace('#<ds:KeyInfo>.*</ds:KeyInfo>#s', '', ssoEncryptXml('<x/>', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P)),
+        'another key' => fn (): string => ssoEncryptXml('<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"/>', ssoSpEncryptionKeys('stranger')['cert'], XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P),
+        'not XML inside' => fn (): string => ssoEncryptXml('this is not < xml', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P),
+        'not an assertion inside' => fn (): string => ssoEncryptXml('<saml:Foo xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">x</saml:Foo>', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P),
+        'an assertion that breaks the schema' => fn (): string => ssoEncryptXml('<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_x" Version="2.0" IssueInstant="2026-01-01T00:00:00Z"><saml:Nonsense/></saml:Assertion>', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P),
+        'a broken ciphertext' => fn (): string => (string) preg_replace_callback('#(<xenc:CipherData><xenc:CipherValue>)([^<]+)(</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData>)#', fn ($m): string => $m[1].base64_encode(substr(base64_decode($m[2]), 0, 20)).$m[3], ssoEncryptXml('<x/>', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P)),
+        'no key' => fn (): string => (string) preg_replace('#<ds:KeyInfo>.*</ds:KeyInfo>#s', '', ssoEncryptXml('<x/>', $cert, XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP_MGF1P)),
     ];
 
     foreach ($cases as $case => $data) {
@@ -150,13 +150,13 @@ test('signatures and digests weaker than SHA-256 are refused', function (string 
 
     ssoSamlPost($this, $connection, ssoSamlResponse($connection, ['inResponseTo' => $requestId, 'sigAlg' => $signature, 'digestAlg' => $digest]), $relay)
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'signs the sign-in with an algorithm ServerOS doesn’t accept'));
+        ->assertSessionHas('oauth_error', fn (string $message): bool => str_contains($message, 'signs the sign-in with an algorithm ServerOS doesn’t accept'));
     $this->assertGuest();
 
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
     ssoSamlPost($this, $connection, ssoSamlResponse($connection, ['inResponseTo' => $requestId, 'sigAlg' => $signature, 'digestAlg' => $digest, 'encrypt' => ssoSpEncryptionKeys()['cert']]), $relay)
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'algorithm ServerOS doesn’t accept'));
+        ->assertSessionHas('oauth_error', fn (string $message): bool => str_contains($message, 'algorithm ServerOS doesn’t accept'));
 
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
     WorkspaceSsoConnection::forWorkspace($workspace)->update(['want_assertions_signed' => false]);
@@ -295,7 +295,7 @@ test('the metadata keeps the signing and encryption certificates apart, with the
         ->and($xml)->toContain('Algorithm="http://www.w3.org/2009/xmlenc11#aes256-gcm"')
         ->toContain('Algorithm="http://www.w3.org/2009/xmlenc11#aes128-gcm"')
         ->and($algorithms)->not->toBeEmpty()
-        ->and(array_filter($algorithms, fn (string $algorithm) => str_ends_with($algorithm, '-cbc')))->toBe([])
+        ->and(array_filter($algorithms, fn (string $algorithm): bool => str_ends_with($algorithm, '-cbc')))->toBe([])
         ->and($xml)
         ->toContain('Algorithm="http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p"')
         ->toContain('SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="'.$connection->slsUrl().'"')

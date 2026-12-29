@@ -15,7 +15,7 @@ function searchSlices(array $ids, array &$visited): Closure
     return function (int $lower, int $upper, int $need) use ($ids, &$visited): Collection {
         $visited[] = [$lower, $upper];
 
-        return collect($ids)->filter(fn (int $id) => $id >= $lower && $id < $upper)->sortDesc()->take($need)
+        return collect($ids)->filter(fn (int $id): bool => $id >= $lower && $id < $upper)->sortDesc()->take($need)
             ->map(fn (int $id) => (new LogEntry)->forceFill(['id' => $id]))->values();
     };
 }

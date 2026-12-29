@@ -39,7 +39,7 @@ function wildcardApp(array $domains = ['acme.io'], string $version = '0.1.1-pre.
 function sentDeploy(): array
 {
     return collect(Http::recorded())
-        ->filter(fn (array $pair) => str_ends_with($pair[0]->url(), '/commands'))
+        ->filter(fn (array $pair): bool => str_ends_with($pair[0]->url(), '/commands'))
         ->map(fn (array $pair) => json_decode($pair[0]->body(), true)['command']['job'])
         ->sole();
 }
@@ -106,7 +106,7 @@ test('a daemon too old for wildcards is told to update, and nothing is sent', fu
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['wildcard' => 'too old for wildcard subdomains']);
 
-    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/commands'));
+    Http::assertNotSent(fn ($request): bool => str_ends_with($request->url(), '/commands'));
 });
 
 test('the DNS check says whether every subdomain points at the machine too', function () {

@@ -39,7 +39,7 @@ final class MachineGroups
      */
     public static function machines(McpContext $context, array $references): Collection
     {
-        return collect($references)->map(fn ($reference) => $context->machine($reference))->unique('id')->values();
+        return collect($references)->map(fn ($reference): Machine => $context->machine($reference))->unique('id')->values();
     }
 
     /**
@@ -51,7 +51,7 @@ final class MachineGroups
     public static function save(McpContext $context, Tag $tag, array $machineIds, int|null|false $policyId = false): void
     {
         $workspace = $context->workspace;
-        $members = $tag->machines()->pluck('machines.id')->map(fn ($id) => (int) $id)->all();
+        $members = $tag->machines()->pluck('machines.id')->map(fn ($id): int => (int) $id)->all();
         $leaving = array_values(array_diff($members, $machineIds));
         $joining = array_values(array_diff($machineIds, $members));
 
@@ -81,7 +81,7 @@ final class MachineGroups
     public static function policyOf(Tag $tag): ?MachinePolicy
     {
         return MachinePolicies::ruled($tag->workspace_id)
-            ->first(fn (MachinePolicy $policy) => collect($policy->applies_to ?? [])->contains(fn (array $rule) => $rule['field'] === 'tag' && (int) $rule['value'] === $tag->id));
+            ->first(fn (MachinePolicy $policy) => collect($policy->applies_to ?? [])->contains(fn (array $rule): bool => $rule['field'] === 'tag' && (int) $rule['value'] === $tag->id));
     }
 
     /** @return array<string, mixed> */
@@ -94,7 +94,7 @@ final class MachineGroups
             'name' => $tag->name,
             'policy' => self::policyOf($tag)->name ?? 'default',
             'machineCount' => $machines->count(),
-            'machines' => $machines->map(fn (Machine $machine) => [
+            'machines' => $machines->map(fn (Machine $machine): array => [
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'environment' => $machine->environment->value,
@@ -108,7 +108,7 @@ final class MachineGroups
     {
         $rule = ['field' => 'tag', 'value' => (string) $tag->id];
         foreach ($policies as $policy) {
-            $rules = array_values(array_filter($policy->applies_to ?? [], fn (array $r) => ! ($r['field'] === 'tag' && (int) $r['value'] === $tag->id)));
+            $rules = array_values(array_filter($policy->applies_to ?? [], fn (array $r): bool => ! ($r['field'] === 'tag' && (int) $r['value'] === $tag->id)));
             if ($policy->id === $policyId && ! $policy->is_default) {
                 $rules[] = $rule;
             }

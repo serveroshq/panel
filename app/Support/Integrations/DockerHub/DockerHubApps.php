@@ -144,7 +144,7 @@ final class DockerHubApps
             'repositories' => array_slice($list['repositories'], 0, 50),
             'total' => count($list['repositories']),
             'error' => $list['error'],
-            'apps' => array_values($apps->map(fn (DockerHubApp $row) => [
+            'apps' => array_values($apps->map(fn (DockerHubApp $row): array => [
                 'machine' => $row->machine->name,
                 'app' => $row->service,
                 'href' => "/machines/{$row->machine_id}/services/app:{$row->service}",
@@ -194,7 +194,7 @@ final class DockerHubApps
                 'on' => $on,
                 'image' => $live['reference']->display(),
                 'new_address' => $was && $renewed ? true : null,
-            ], fn ($value) => $value !== null));
+            ], fn ($value): bool => $value !== null));
         }
 
         return $row;

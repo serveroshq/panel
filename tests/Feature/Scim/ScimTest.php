@@ -115,7 +115,7 @@ test('SCIM is on every plan, and stops when the workspace has none', function ()
     $workspace->forceFill(['plan' => null, 'trial_ends_at' => now()->subDay()])->save();
     scimCall('GET', scimUrl($workspace, '/Users'), $secret)
         ->assertForbidden()
-        ->assertJsonPath('detail', fn (string $detail) => str_contains($detail, 'needs a plan'));
+        ->assertJsonPath('detail', fn (string $detail): bool => str_contains($detail, 'needs a plan'));
 });
 
 test('a token notes when it was last used', function () {
@@ -432,7 +432,7 @@ test('people on a domain the workspace hasn’t verified can’t be added', func
     scimCall('POST', scimUrl($workspace, '/Users'), scimSecret($workspace), oktaUser('ada@pending.com'))
         ->assertStatus(400)
         ->assertJsonPath('scimType', 'invalidValue')
-        ->assertJsonPath('detail', fn (string $detail) => str_contains($detail, 'ada@pending.com') && str_contains($detail, 'acme.com'));
+        ->assertJsonPath('detail', fn (string $detail): bool => str_contains($detail, 'ada@pending.com') && str_contains($detail, 'acme.com'));
 
     expect(User::query()->where('email', 'ada@pending.com')->exists())->toBeFalse()
         ->and(ScimUser::query()->count())->toBe(0);
@@ -443,7 +443,7 @@ test('without a verified domain, SCIM says to verify one', function () {
 
     scimCall('POST', scimUrl($workspace, '/Users'), scimSecret($workspace), oktaUser())
         ->assertStatus(400)
-        ->assertJsonPath('detail', fn (string $detail) => str_contains($detail, 'verified an email domain yet'));
+        ->assertJsonPath('detail', fn (string $detail): bool => str_contains($detail, 'verified an email domain yet'));
 });
 
 test('someone already a member can be provisioned from any domain, and keeps their role', function () {
@@ -818,7 +818,7 @@ test('the Members page shows provisioning and who it manages', function () {
             ->has('scim.tokens', 1)
             ->where('scim.tokens.0.name', 'Okta')
             ->where('scim.events.0.text', 'Okta (SCIM) added Ada Lovelace to the workspace as Member')
-            ->where('members', fn ($members) => collect($members)->firstWhere('email', 'ada@acme.com')['scim'] === true
+            ->where('members', fn ($members): bool => collect($members)->firstWhere('email', 'ada@acme.com')['scim'] === true
                 && collect($members)->firstWhere('role', 'owner')['scim'] === false));
 
     $member = User::factory()->create();
@@ -865,7 +865,7 @@ test('extension attributes are selected, excluded and removed one by one or whol
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, [...oktaUser(), Scim::ENTERPRISE_USER => ['department' => 'Engines', 'division' => 'R&D']]);
-    $url = fn (string $query) => scimUrl($workspace, "/Users/{$id}?".$query);
+    $url = fn (string $query): string => scimUrl($workspace, "/Users/{$id}?".$query);
 
     expect(scimCall('GET', $url('excludedAttributes='.rawurlencode(Scim::ENTERPRISE_USER.':division')), $secret)->json()[Scim::ENTERPRISE_USER])
         ->toBe(['department' => 'Engines'])

@@ -46,7 +46,7 @@ final class AppReleases
 
         self::$live ??= new \WeakMap;
 
-        $missing = $machines->filter(fn (Machine $machine) => ! isset(self::$live[$machine]));
+        $missing = $machines->filter(fn (Machine $machine): bool => ! isset(self::$live[$machine]));
         if ($missing->isEmpty()) {
             return;
         }
@@ -87,10 +87,10 @@ final class AppReleases
     private static function mapLiveJobs(\Illuminate\Support\Collection $jobs): array
     {
         return $jobs
-            ->filter(fn (DaemonJob $job) => is_string($job->service) && ($job->kind === 'rollback'
+            ->filter(fn (DaemonJob $job): bool => is_string($job->service) && ($job->kind === 'rollback'
                 ? is_string($job->result['commit'] ?? null)
                 : AppDeploys::isApp($job->command['job'] ?? null)))
-            ->mapWithKeys(fn (DaemonJob $job) => [$job->service => substr((string) ($job->kind === 'rollback'
+            ->mapWithKeys(fn (DaemonJob $job): array => [$job->service => substr((string) ($job->kind === 'rollback'
                 ? $job->result['commit']
                 : ($job->command['job']['commit'] ?? '')), 0, 12)])
             ->all();

@@ -133,7 +133,7 @@ final class ProjectActions
             ->limit(300)
             ->get()
             ->unique('service')
-            ->filter(fn (DaemonJob $job) => self::status($machine, (string) $job->service) !== null)
+            ->filter(fn (DaemonJob $job): bool => self::status($machine, (string) $job->service) !== null)
             ->map(function (DaemonJob $job) {
                 $template = $this->connections->templateOf($job);
                 $isApp = filled($job->command['job']['repo'] ?? null) || $template === null;

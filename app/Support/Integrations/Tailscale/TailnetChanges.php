@@ -278,8 +278,8 @@ final class TailnetChanges
         }
 
         $rows = $this->devices->sync($change->integration);
-        $found = $rows->first(fn (TailscaleDevice $row) => $row->machine_id === $change->machine_id && $row->linked_by === TailscaleDevice::JOINED)
-            ?? $rows->filter(fn (TailscaleDevice $row) => strcasecmp($row->hostname, $change->hostname) === 0
+        $found = $rows->first(fn (TailscaleDevice $row): bool => $row->machine_id === $change->machine_id && $row->linked_by === TailscaleDevice::JOINED)
+            ?? $rows->filter(fn (TailscaleDevice $row): bool => strcasecmp($row->hostname, $change->hostname) === 0
                 && ($row->machine_id === null || $row->machine_id === $change->machine_id)
                 && ($row->created_at_tailnet === null || $row->created_at_tailnet->gte($change->created_at?->subMinutes(2) ?? now()->subHour())))
                 ->sortByDesc(fn (TailscaleDevice $row) => $row->created_at_tailnet?->getTimestamp() ?? 0)
@@ -464,7 +464,7 @@ final class TailnetChanges
             'step' => $change->step,
             'manual' => $change->manual,
             'canRunCommands' => (bool) ($change->result['manual'] ?? false),
-            'steps' => array_map(fn (string $step, int $index) => [
+            'steps' => array_map(fn (string $step, int $index): array => [
                 'key' => $step,
                 'label' => $labels[$step],
                 'state' => match (true) {

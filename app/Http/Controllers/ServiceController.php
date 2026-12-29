@@ -31,16 +31,16 @@ class ServiceController extends Controller
                 $stats = $machine->serviceStatsNow();
 
                 return collect(AppReleases::visible($machine))
-                    ->filter(fn (array $service) => isset($service['key']))
-                    ->map(fn (array $service) => [
+                    ->filter(fn (array $service): bool => isset($service['key']))
+                    ->map(fn (array $service): array => [
                         ...$service,
                         'machine' => ['id' => $machine->id, 'name' => $machine->name],
                         'stat' => $stats[$service['key']] ?? null,
                     ]);
             })->values(),
             'groups' => $machineIds === [] ? [] : ServiceGroup::query()->whereIn('machine_id', $machineIds)->orderBy('name')->get()
-                ->map(fn (ServiceGroup $group) => [...$group->toPageProps(), 'machineId' => $group->machine_id]),
-            'machines' => $machines->map(fn (Machine $machine) => [
+                ->map(fn (ServiceGroup $group): array => [...$group->toPageProps(), 'machineId' => $group->machine_id]),
+            'machines' => $machines->map(fn (Machine $machine): array => [
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'connection' => MachineResource::connection($machine),
@@ -48,7 +48,7 @@ class ServiceController extends Controller
                 'scannedAt' => $machine->inventory['scanned_at'] ?? null,
                 'memoryBytes' => is_numeric($machine->facts['memory_bytes'] ?? null) ? (int) $machine->facts['memory_bytes'] : null,
             ]),
-            'deploys' => $machineIds === [] ? [] : self::deploys($machineIds)->map(fn (DaemonJob $job) => [
+            'deploys' => $machineIds === [] ? [] : self::deploys($machineIds)->map(fn (DaemonJob $job): array => [
                 'id' => $job->id,
                 'machineId' => $job->machine_id,
                 'service' => $job->service,
@@ -58,14 +58,14 @@ class ServiceController extends Controller
                 'createdAt' => $job->created_at?->toIso8601String(),
                 'removed' => AppDeploys::removed($machines->firstOrFail('id', $job->machine_id), $job),
             ])->values(),
-            'adopts' => $machineIds === [] ? [] : self::adopts($machineIds)->map(fn (DaemonJob $job) => [
+            'adopts' => $machineIds === [] ? [] : self::adopts($machineIds)->map(fn (DaemonJob $job): array => [
                 'id' => $job->id,
                 'machineId' => $job->machine_id,
                 'service' => $job->service,
                 'state' => $job->state,
                 'error' => is_array($job->error) ? Arr::only($job->error, ['message', 'next_step']) : null,
             ])->values(),
-            'templates' => fn () => $templates->toPageProps(),
+            'templates' => fn (): array => $templates->toPageProps(),
             'deployEnabled' => (bool) config('daemon.commands_enabled') && filled(config('daemon.gateway_internal_url')),
         ]);
     }

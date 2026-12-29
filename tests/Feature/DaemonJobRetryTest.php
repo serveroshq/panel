@@ -50,7 +50,7 @@ test('a deploy keeps its command encrypted and a retry sends it again unchanged'
 
     $sent = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->filter(fn (GatewayRequest $request): bool => str_ends_with($request->url(), '/commands'))
         ->map(fn (GatewayRequest $request) => json_decode($request->body(), true))
         ->values();
 
@@ -99,7 +99,7 @@ test('stopping waiting marks a stuck job cancelled and asks the machine to cance
         ->and($job->fresh()->stoppedWaiting())->toBeTrue();
     expect(Activity::query()->sole()->only(['action', 'subject', 'meta']))->toBe(['action' => 'job.abandon', 'subject' => 'redis', 'meta' => ['kind' => 'deploy']]);
     Http::assertSentCount(1);
-    Http::assertSent(fn (GatewayRequest $request) => str_ends_with($request->url(), '/control')
+    Http::assertSent(fn (GatewayRequest $request): bool => str_ends_with($request->url(), '/control')
         && $request['control'] === ['type' => 'cancel_job', 'job_id' => $job->id]);
 
     $this->actingAs($workspace->owner)->postJson($url.'/jobs/'.$job->id.'/abandon')->assertStatus(409);

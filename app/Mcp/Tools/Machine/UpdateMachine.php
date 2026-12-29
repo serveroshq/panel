@@ -37,7 +37,7 @@ final class UpdateMachine extends Tool
         return Schema::object([
             'machine' => Schema::machine(),
             'name' => Schema::string('The new name (up to 255 characters).', maxLength: 255),
-            'environment' => Schema::string('The new environment.', array_map(fn (MachineEnvironment $e) => $e->value, MachineEnvironment::cases())),
+            'environment' => Schema::string('The new environment.', array_map(fn (MachineEnvironment $e): string => $e->value, MachineEnvironment::cases())),
             'policy' => Schema::string('The machine policy it follows: an id or name from list_machine_policies, or "inherit" to follow the first policy whose rules match it, else the default.', maxLength: 60),
             'provider' => Schema::string('Its provider. Empty: back to what detection says.', maxLength: 60),
             'region' => Schema::string('Its region. Empty: back to what detection says.', maxLength: 60),
@@ -91,7 +91,7 @@ final class UpdateMachine extends Tool
                 $add->push(Tags::findOrCreate($workspace, trim((string) $key).':'.$value));
             } else {
                 $machine->loadMissing('tags');
-                $remove = $remove->merge($machine->tags->filter(fn ($tag) => mb_strtolower((string) $tag->scope()) === mb_strtolower(trim((string) $key))));
+                $remove = $remove->merge($machine->tags->filter(fn ($tag): bool => mb_strtolower((string) $tag->scope()) === mb_strtolower(trim((string) $key))));
             }
         }
         $policyBefore = isset($data['policy']) ? MachinePolicies::for($machine) : null;

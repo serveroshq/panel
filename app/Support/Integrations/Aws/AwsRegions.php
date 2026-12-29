@@ -87,7 +87,7 @@ final class AwsRegions
     /** @return list<array{value: string, label: string}> */
     public static function options(): array
     {
-        return array_map(fn (string $code) => ['value' => $code, 'label' => self::label($code)], self::codes());
+        return array_map(fn (string $code): array => ['value' => $code, 'label' => self::label($code)], self::codes());
     }
 
     /**
@@ -99,7 +99,7 @@ final class AwsRegions
     public static function sort(array $codes): array
     {
         $order = array_flip(self::codes());
-        usort($codes, fn (string $a, string $b) => [$order[$a] ?? PHP_INT_MAX, $a] <=> [$order[$b] ?? PHP_INT_MAX, $b]);
+        usort($codes, fn (string $a, string $b): int => [$order[$a] ?? PHP_INT_MAX, $a] <=> [$order[$b] ?? PHP_INT_MAX, $b]);
 
         return array_values(array_unique($codes));
     }

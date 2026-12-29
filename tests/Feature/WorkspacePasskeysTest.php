@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 test('passkeys work on a workspace address, not on other domains', function () {
     config()->set('app.domain', 'serveros.test');
     config()->set('passkeys.allowed_origins', ['https://serveros.test']);
-    $pass = fn () => new Response;
+    $pass = fn (): Response => new Response;
 
     (new AllowWorkspacePasskeys)->handle(Request::create('https://cloud.serveros.test/acme/settings/security'), $pass);
     expect(config('passkeys.allowed_origins'))->toBe(['https://serveros.test', 'https://cloud.serveros.test']);

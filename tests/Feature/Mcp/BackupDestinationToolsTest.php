@@ -99,7 +99,7 @@ function destToolViewer(Workspace $workspace, string $audience = McpToken::WORKS
 
 function destToolPuts(): int
 {
-    return collect(Http::recorded())->filter(fn ($pair) => $pair[0]->method() === 'PUT')->count();
+    return collect(Http::recorded())->filter(fn ($pair): bool => $pair[0]->method() === 'PUT')->count();
 }
 
 function destApi(string $method, string $path, string $key, array $body = []): TestResponse
@@ -128,7 +128,7 @@ test('add_backup_destination adds a bucket once a test upload works, and never s
     expect($destination->workspace_id)->toBe($workspace->id)
         ->and($destination->settings)->toMatchArray(['endpoint' => 's3.eu-west-2.amazonaws.com', 'prefix' => 'serveros', 'secret_key' => DEST_SECRET, 'path_style' => false])
         ->and($destination->getRawOriginal('settings'))->not->toContain(DEST_SECRET);
-    Http::assertSent(fn (StorageRequest $r) => $r->method() === 'PUT'
+    Http::assertSent(fn (StorageRequest $r): bool => $r->method() === 'PUT'
         && $r->url() === 'https://my-worlds.s3.eu-west-2.amazonaws.com/serveros/.serveros-check'
         && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256 Credential='.DEST_ACCESS.'/'));
 
@@ -143,7 +143,7 @@ test('add_backup_destination adds a bucket once a test upload works, and never s
 
 test('add_backup_destination checks a bucket’s fields as the Backups page does', function () {
     [$workspace, , $key] = destToolSetup();
-    $add = fn (array $overrides) => mcpCall($workspace, $key, 'add_backup_destination', destToolS3Fields($overrides));
+    $add = fn (array $overrides): array => mcpCall($workspace, $key, 'add_backup_destination', destToolS3Fields($overrides));
 
     expect($add(['secret_key' => null])['text'])->toContain('Invalid arguments')->toContain('secret key')
         ->and($add(['endpoint' => 'not a host'])['text'])->toContain('Use the storage endpoint\'s host')
@@ -206,7 +206,7 @@ test('check_backup_destination tries a test upload with the saved keys, and chan
         ->and($result['data'])->toMatchArray(['ok' => true, 'problem' => null, 'note' => 'R2 took a test upload.'])
         ->and($result['data']['destination'])->toMatchArray(['id' => $r2->id, 'accessKey' => '…7XYZ', 'status' => 'ready']);
     expectNoSecrets($result['text']);
-    Http::assertSent(fn (StorageRequest $r) => $r->method() === 'PUT'
+    Http::assertSent(fn (StorageRequest $r): bool => $r->method() === 'PUT'
         && $r->url() === 'https://acc.r2.cloudflarestorage.com/worlds/serveros/.serveros-check'
         && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256 Credential='.DEST_ACCESS.'/'));
     expect($r2->fresh()->updated_at->equalTo($before))->toBeTrue()
@@ -348,7 +348,7 @@ test('the API adds, lists, checks and removes destinations, and never echoes or 
     destApi('DELETE', "backups/destinations/{$id}", $key)->assertStatus(422)->assertJsonPath('error.type', 'unprocessable');
     // A name or id that isn't there is a 422 with the names there are, as for machines.
     destApi('DELETE', 'backups/destinations/999999', $key, ['confirm' => 'Worlds'])->assertStatus(422)
-        ->assertJsonPath('error.type', 'unprocessable')->assertJsonPath('error.message', fn (string $m) => str_contains($m, 'No backup destination “999999”') && str_contains($m, 'There are: Worlds.'));
+        ->assertJsonPath('error.type', 'unprocessable')->assertJsonPath('error.message', fn (string $m): bool => str_contains($m, 'No backup destination “999999”') && str_contains($m, 'There are: Worlds.'));
     destApi('POST', 'machines/999999/backups', $key)->assertStatus(422)->assertJsonPath('error.type', 'unprocessable');
 
     $viewer = destToolViewer($workspace, McpToken::API);

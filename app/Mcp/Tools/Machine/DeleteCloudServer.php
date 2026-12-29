@@ -73,7 +73,7 @@ final class DeleteCloudServer extends Tool
         $provider = $server->integration->provider()->name();
         $destinations = BackupDestination::query()->where('workspace_id', $context->workspace->id)->where('machine_id', $machine->id)->pluck('name');
         ServerWork::confirm($data, $machine->name, 'machine', "This deletes the server at {$provider} with everything on it, and removes the machine from ServerOS. This can’t be undone."
-            .($destinations->isEmpty() ? '' : ' The backups other machines keep on it go too: '.$destinations->map(fn (string $name) => "“{$name}”")->implode(', ').'.'));
+            .($destinations->isEmpty() ? '' : ' The backups other machines keep on it go too: '.$destinations->map(fn (string $name): string => "“{$name}”")->implode(', ').'.'));
 
         try {
             $manager->delete($server->integration, $server->server_id);

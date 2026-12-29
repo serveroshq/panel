@@ -23,7 +23,7 @@ class SetupGuideController extends Controller
             'workspace' => $workspace->toPageProps(),
             'guide' => SetupGuide::build($workspace, $user),
             'hidden' => SetupGuide::hidden($workspace, $user),
-            'results' => fn () => $this->results($workspace, $user),
+            'results' => fn (): array => $this->results($workspace, $user),
             'discordUrl' => config('serveros.brand.discord_url'),
         ]);
     }
@@ -35,9 +35,9 @@ class SetupGuideController extends Controller
     {
         $machines = $workspace->machines()->get();
         $services = $workspace->countedMachines()->get()
-            ->flatMap(fn (Machine $machine) => AppReleases::visible($machine))
-            ->reject(fn (array $service) => ($service['hidden'] ?? false) === true);
-        $running = $services->filter(fn (array $service) => ($service['status'] ?? null) === 'running')->count();
+            ->flatMap(fn (Machine $machine): array => AppReleases::visible($machine))
+            ->reject(fn (array $service): bool => ($service['hidden'] ?? false) === true);
+        $running = $services->filter(fn (array $service): bool => ($service['status'] ?? null) === 'running')->count();
         $intervals = $workspace->monitors()->pluck('interval_seconds')->unique()->values();
         $monitors = $workspace->monitors()->count();
         $lastBackup = $machines->max('last_backup_at');
@@ -48,12 +48,12 @@ class SetupGuideController extends Controller
             'machine' => [
                 'summary' => trans_choice(':count machine connected|:count machines connected', $machines->count()),
                 'logos' => array_values($machines->countBy('provider')->sortDesc()->keys()
-                    ->map(fn (string $provider) => ['name' => $provider, 'icon' => null])->take(3)->all()),
+                    ->map(fn (string $provider): array => ['name' => $provider, 'icon' => null])->take(3)->all()),
             ],
             'service' => [
                 'summary' => trans_choice(':count service running|:count services running', $running),
                 'logos' => array_values($services
-                    ->map(fn (array $service) => [
+                    ->map(fn (array $service): array => [
                         'name' => trim(((string) ($service['name'] ?? '')).' '.((string) ($service['details']['image'] ?? ''))),
                         'icon' => is_string($service['icon'] ?? null) ? $service['icon'] : null,
                     ])
@@ -75,7 +75,7 @@ class SetupGuideController extends Controller
                     ])
                     : trans_choice(':count member|:count members', $members->count()),
                 'logos' => [],
-                'people' => array_values($members->take(3)->map(fn (User $member) => ['name' => $member->name, 'avatar' => $member->avatar])->all()),
+                'people' => array_values($members->take(3)->map(fn (User $member): array => ['name' => $member->name, 'avatar' => $member->avatar])->all()),
             ],
             'security' => [
                 'summary' => match (true) {

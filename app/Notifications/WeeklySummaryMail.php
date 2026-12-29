@@ -50,9 +50,9 @@ class WeeklySummaryMail extends Notification
             'image' => 'weekly',
             'heading' => $this->summary['headline'],
             'paragraphs' => [$this->workspaceName.', '.self::week().'. Here’s how the week went.'],
-            'sections' => array_map(fn (array $section) => [
+            'sections' => array_map(fn (array $section): array => [
                 'title' => $section['title'],
-                'rows' => array_map(fn (string $line) => self::row($section['title'], $line), $section['lines']),
+                'rows' => array_map(fn (string $line): array => self::row($section['title'], $line), $section['lines']),
             ], $this->summary['sections']),
             'button' => ['label' => 'Open '.$this->workspaceName, 'url' => $this->url],
             'note' => 'You get this on Mondays. Turn it off under Settings › Profile.',

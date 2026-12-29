@@ -54,7 +54,7 @@ class Feeds
     {
         $out = [];
         foreach (array_chunk($queries, self::OSV_BATCH) as $chunk) {
-            $body = ['queries' => array_map(fn (array $q) => [
+            $body = ['queries' => array_map(fn (array $q): array => [
                 'package' => ['name' => $q['name'], 'ecosystem' => $q['ecosystem']],
                 'version' => $q['version'],
             ], $chunk)];
@@ -98,7 +98,7 @@ class Feeds
         }
 
         foreach (array_chunk($missing, 16) as $chunk) {
-            $responses = Http::pool(fn (Pool $pool) => array_map(
+            $responses = Http::pool(fn (Pool $pool): array => array_map(
                 fn (string $id) => $pool->as($id)->withHeaders(['User-Agent' => self::userAgent()])->timeout(30)->get(self::OSV.'/vulns/'.rawurlencode($id)),
                 $chunk,
             ));
@@ -126,7 +126,7 @@ class Feeds
     {
         $id = (string) ($osv['id'] ?? '');
         $aliases = array_merge((array) ($osv['upstream'] ?? []), (array) ($osv['aliases'] ?? []));
-        $cves = array_values(array_unique(array_filter($aliases, fn ($a) => is_string($a) && preg_match('/^CVE-\d{4}-\d+$/', $a))));
+        $cves = array_values(array_unique(array_filter($aliases, fn ($a): bool => is_string($a) && preg_match('/^CVE-\d{4}-\d+$/', $a))));
         if (preg_match('/^CVE-\d{4}-\d+$/', $id)) {
             $cves = array_values(array_unique([$id, ...$cves]));
         }
@@ -152,7 +152,7 @@ class Feeds
 
         $advisories = array_values(array_filter(
             [$id, ...(array) ($osv['related'] ?? [])],
-            fn ($a) => is_string($a) && preg_match('/^(USN|DSA|DLA|ALSA|RLSA|RHSA)-/', $a),
+            fn ($a): bool => is_string($a) && preg_match('/^(USN|DSA|DLA|ALSA|RLSA|RHSA)-/', $a),
         ));
         $references = array_slice(array_values(array_filter(array_column((array) ($osv['references'] ?? []), 'url'), 'is_string')), 0, 8);
         $products = array_values(array_unique(array_filter(array_map(
@@ -192,7 +192,7 @@ class Feeds
             'source' => 'osv',
         ];
 
-        return array_map(fn (string $cve) => ['cve' => $cve, ...$base], $cves === [] ? [$id] : $cves);
+        return array_map(fn (string $cve): array => ['cve' => $cve, ...$base], $cves === [] ? [$id] : $cves);
     }
 
     /**
@@ -281,7 +281,7 @@ class Feeds
         $response->throw();
 
         return array_values(array_filter(array_map(
-            fn ($row) => is_array($row['cve'] ?? null) ? self::parseNvd($row['cve']) : null,
+            fn ($row): ?array => is_array($row['cve'] ?? null) ? self::parseNvd($row['cve']) : null,
             (array) $response->json('vulnerabilities'),
         )));
     }
@@ -308,7 +308,7 @@ class Feeds
         $score = null;
         foreach (['cvssMetricV40', 'cvssMetricV31', 'cvssMetricV30'] as $version) {
             $metrics = (array) ($cve['metrics'][$version] ?? []);
-            usort($metrics, fn ($a, $b) => (($a['type'] ?? '') === 'Primary' ? 0 : 1) <=> (($b['type'] ?? '') === 'Primary' ? 0 : 1));
+            usort($metrics, fn ($a, $b): int => (($a['type'] ?? '') === 'Primary' ? 0 : 1) <=> (($b['type'] ?? '') === 'Primary' ? 0 : 1));
             $value = $metrics[0]['cvssData']['baseScore'] ?? null;
             if (is_numeric($value)) {
                 $score = (float) $value;
@@ -346,7 +346,7 @@ class Feeds
             'severity_by' => $score !== null ? 'nvd' : null,
             'published_at' => self::date($cve['published'] ?? null),
             'references' => array_slice(array_values(array_filter(array_column((array) ($cve['references'] ?? []), 'url'), 'is_string')), 0, 8),
-            'products' => array_slice(array_values(array_unique(array_filter($products, fn ($p) => $p !== '' && $p !== '*'))), 0, 12),
+            'products' => array_slice(array_values(array_unique(array_filter($products, fn ($p): bool => $p !== '' && $p !== '*'))), 0, 12),
             'source' => 'nvd',
         ];
     }
@@ -420,7 +420,7 @@ class Feeds
         return Http::withHeaders(['User-Agent' => self::userAgent()])->acceptJson()->retry(
             2,
             app()->runningUnitTests() ? 0 : 2000,
-            fn (Throwable $e) => ! $e instanceof RequestException || $e->response->serverError() || $e->response->status() === 429,
+            fn (Throwable $e): bool => ! $e instanceof RequestException || $e->response->serverError() || $e->response->status() === 429,
             throw: false,
         );
     }

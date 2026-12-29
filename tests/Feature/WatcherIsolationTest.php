@@ -46,7 +46,7 @@ function wisService(string $status, mixed $mounts): array
 
 test('a report with a list where text belongs is stored in the shape the protocol says, and the watcher goes on to other workspaces', function () {
     [$reporting, $victim, $second] = wisMachines();
-    $inventory = fn (array $service) => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [$service]];
+    $inventory = fn (array $service): array => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [$service]];
 
     wisIngest($reporting, $inventory(wisService('running', '')))->assertOk();
     app(MachineWatcher::class)->run();

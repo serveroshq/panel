@@ -108,9 +108,9 @@ test('connecting OVHcloud signs every call on OVHcloud’s clock, picks the only
         ])
         ->and($neighbour->fresh()->cloudServer)->toBeNull();
 
-    $signed = collect($ovh->calls)->reject(fn (array $call) => in_array($call['path'], ['auth/time', 'order/catalog/public/cloud'], true));
+    $signed = collect($ovh->calls)->reject(fn (array $call): bool => in_array($call['path'], ['auth/time', 'order/catalog/public/cloud'], true));
     expect($signed)->not->toBeEmpty()
-        ->and($signed->every(fn (array $call) => $call['host'] === 'eu.api.ovh.com' && abs((int) $call['headers']['X-Ovh-Timestamp'] - $ovh->now()) <= 2))->toBeTrue()
+        ->and($signed->every(fn (array $call): bool => $call['host'] === 'eu.api.ovh.com' && abs((int) $call['headers']['X-Ovh-Timestamp'] - $ovh->now()) <= 2))->toBeTrue()
         ->and($ovh->clockReads)->toBe(1);
     $me = $signed->firstWhere('path', 'me');
     expect($me['headers']['X-Ovh-Signature'])->toBe('$1$'.sha1(FakeOVHcloud::APPLICATION_SECRET.'+'.FakeOVHcloud::CONSUMER_KEY.'+GET+https://eu.api.ovh.com/1.0/me++'.$me['headers']['X-Ovh-Timestamp']));
@@ -437,7 +437,7 @@ test('busy OVHcloud reads are tried again with a fresh signature, but a POST is 
 
     $ovh->failNext('GET', ovhProject('/instance'), 503);
     expect(app(CloudServers::class)->sync($integration)->count())->toBe(1)
-        ->and(array_values(array_filter($ovh->called('GET'), fn (string $c) => $c === 'GET '.ovhProject('/instance'))))->toHaveCount(2);
+        ->and(array_values(array_filter($ovh->called('GET'), fn (string $c): bool => $c === 'GET '.ovhProject('/instance'))))->toHaveCount(2);
     Sleep::assertSleptTimes(1);
 
     $ovh->calls = [];
@@ -453,8 +453,8 @@ test('the signature covers the exact URL with its query and the exact body', fun
 
     [$workspace, $machine, $integration, $ovh, $id] = ovhLinkedMachine();
     $this->actingAs($workspace->owner)->getJson(ovhUrl($machine, '/types'))->assertOk();
-    $call = collect($ovh->calls)->first(fn (array $call) => $call['path'] === ovhProject('/flavor') && $call['query'] !== []);
+    $call = collect($ovh->calls)->first(fn (array $call): bool => $call['path'] === ovhProject('/flavor') && $call['query'] !== []);
     expect($call['query'])->toBe(['region' => 'GRA11'])
         ->and($call['headers']['X-Ovh-Signature'])->toBe(OVHcloudClient::signature(FakeOVHcloud::APPLICATION_SECRET, FakeOVHcloud::CONSUMER_KEY, 'GET', 'https://eu.api.ovh.com/1.0/'.ovhProject('/flavor').'?region=GRA11', '', (int) $call['headers']['X-Ovh-Timestamp']));
-    Http::assertSent(fn ($request) => $request->hasHeader('X-Ovh-Application', FakeOVHcloud::APPLICATION_KEY) && ! str_contains($request->url(), FakeOVHcloud::APPLICATION_SECRET));
+    Http::assertSent(fn ($request): bool => $request->hasHeader('X-Ovh-Application', FakeOVHcloud::APPLICATION_KEY) && ! str_contains($request->url(), FakeOVHcloud::APPLICATION_SECRET));
 });

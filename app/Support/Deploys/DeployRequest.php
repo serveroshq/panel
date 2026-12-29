@@ -259,7 +259,7 @@ final class DeployRequest
      */
     public static function plainDomains(array $domains): array
     {
-        return array_values(array_filter($domains, fn ($domain) => is_string($domain) && ! str_starts_with($domain, '*.')));
+        return array_values(array_filter($domains, fn ($domain): bool => is_string($domain) && ! str_starts_with($domain, '*.')));
     }
 
     public static function assertWildcard(Machine $machine, ?string $domain, bool $wildcard, string $field = 'wildcard'): void
@@ -317,7 +317,7 @@ final class DeployRequest
             return;
         }
 
-        $who = collect($held)->map(fn (string $name, int $port) => "{$name} is using port {$port}")->implode(' and ');
+        $who = collect($held)->map(fn (string $name, int $port): string => "{$name} is using port {$port}")->implode(' and ');
         $next = DaemonJobQueue::canUseExternalProxy($machine)
             ? 'Choose None as the reverse proxy and point your tunnel or proxy at the app’s port, or free ports 80 and 443.'
             : 'Free ports 80 and 443, or update this machine’s daemon and choose None. It updates itself, or run “sudo serverosd update” on the server.';

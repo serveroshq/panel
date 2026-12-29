@@ -80,7 +80,7 @@ final class WorkflowView
             'canTurnOn' => $plan && $problems === [],
             'planAllows' => $plan,
             'recentRuns' => $runs > 0 ? $workflow->runs()->with('user:id,name')->latest('id')->limit($runs)->get()
-                ->map(fn (WorkflowRun $r) => self::run($r, $context, false))->values()->all() : [],
+                ->map(fn (WorkflowRun $r): array => self::run($r, $context, false))->values()->all() : [],
             'url' => $context->url("/workflows/{$workflow->id}"),
         ];
     }
@@ -92,7 +92,7 @@ final class WorkflowView
     public static function graph(array $graph): array
     {
         return [
-            'nodes' => array_map(fn (array $n) => [
+            'nodes' => array_map(fn (array $n): array => [
                 'id' => $n['id'],
                 'kind' => $n['kind'],
                 'title' => $n['title'],
@@ -101,7 +101,7 @@ final class WorkflowView
                 'x' => $n['x'],
                 'y' => $n['y'],
             ], $graph['nodes']),
-            'edges' => array_map(fn (array $e) => [
+            'edges' => array_map(fn (array $e): array => [
                 'id' => $e['id'],
                 'source' => $e['source'],
                 'port' => $e['port'],
@@ -136,7 +136,7 @@ final class WorkflowView
                 'next' => $next,
                 'problem' => $problems[$id] ?? null,
                 'connected' => isset($order[$id]) ? null : false,
-            ], fn ($v) => $v !== null);
+            ], fn ($v): bool => $v !== null);
         }
 
         return $steps;
@@ -214,7 +214,7 @@ final class WorkflowView
     {
         $shown = $run->shown($context->can(WorkspacePermission::ManageMachines));
         $steps = $shown['steps'];
-        $failed = collect($steps)->first(fn ($s) => ($s['unhandled'] ?? false) === true);
+        $failed = collect($steps)->first(fn ($s): bool => ($s['unhandled'] ?? false) === true);
         $out = [
             'id' => $run->id,
             'workflowId' => $run->workflow_id,
@@ -236,7 +236,7 @@ final class WorkflowView
         $nodes = collect($run->graph['nodes'] ?? [])->keyBy('id');
         $logs = $shown['logs'];
         $out['trigger']['data'] = (object) ($run->trigger['data'] ?? []);
-        $out['steps'] = collect($steps)->map(fn (array $step, string $id) => array_filter([
+        $out['steps'] = collect($steps)->map(fn (array $step, string $id): array => array_filter([
             'id' => $id,
             'kind' => $nodes[$id]['kind'] ?? null,
             'title' => ($nodes[$id]['title'] ?? '') !== '' ? $nodes[$id]['title'] : WorkflowText::kindLabel((string) ($nodes[$id]['kind'] ?? '')),
@@ -248,9 +248,9 @@ final class WorkflowView
             'until' => isset($step['until']) && ($step['state'] ?? null) === 'waiting' ? self::time($step['until']) : null,
             'startedAt' => isset($step['startedAt']) ? self::time($step['startedAt']) : null,
             'finishedAt' => isset($step['finishedAt']) ? self::time($step['finishedAt']) : null,
-        ], fn ($v) => $v !== null))->values()->all();
+        ], fn ($v): bool => $v !== null))->values()->all();
         $out['notReached'] = $nodes->keys()->diff(array_keys($steps))->values()->all();
-        $out['logs'] = array_map(fn (array $l) => [
+        $out['logs'] = array_map(fn (array $l): array => [
             'at' => CarbonImmutable::createFromTimestampMs($l['t'])->toIso8601String(),
             'step' => $l['node'],
             'level' => $l['level'],

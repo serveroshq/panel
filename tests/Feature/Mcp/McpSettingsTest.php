@@ -48,7 +48,7 @@ test('an MCP key that runs commands needs a fresh two-factor code, like the cons
     $owner = $workspace->owner;
     $owner->forceFill(['mcp_terms_accepted_at' => now(), 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
 
     $this->actingAs($owner)->postJson(mcpSettings($workspace, '/keys'), ['name' => 'Shell', 'access' => 'commands'])
@@ -67,7 +67,7 @@ test('a wrong code for a command key can’t be tried over and over', function (
     $owner = $workspace->owner;
     $owner->forceFill(['mcp_terms_accepted_at' => now(), 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
 
     foreach (range(1, 5) as $try) {
@@ -107,7 +107,7 @@ test('a key that can run commands needs a fresh two-factor code, for MCP and the
     $owner = $workspace->owner;
     $owner->forceFill(['mcp_terms_accepted_at' => now(), 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
 
     foreach (['/settings/mcp/keys', '/settings/api/keys'] as $path) {
@@ -116,7 +116,7 @@ test('a key that can run commands needs a fresh two-factor code, for MCP and the
         $this->actingAs($owner)->postJson($url, ['name' => 'Shell', 'access' => 'commands', 'code' => '000000'])->assertStatus(422)->assertJsonValidationErrors('code');
         $this->actingAs($owner)->postJson($url, ['name' => 'Laptop', 'access' => 'write'])->assertCreated();
     }
-    expect(McpToken::query()->get()->every(fn (McpToken $t) => ! $t->allows(Scopes::COMMANDS)))->toBeTrue();
+    expect(McpToken::query()->get()->every(fn (McpToken $t): bool => ! $t->allows(Scopes::COMMANDS)))->toBeTrue();
 
     $this->actingAs($owner)->postJson(mcpSettings($workspace, '/keys'), ['name' => 'Shell', 'access' => 'commands', 'code' => '123456'])
         ->assertCreated()->assertJsonPath('scopes', Scopes::ALL);
@@ -127,7 +127,7 @@ test('wrong two-factor codes share one limit across the console and the key form
     $owner = $workspace->owner;
     $owner->forceFill(['mcp_terms_accepted_at' => now(), 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
     $host = $workspace->url();
 

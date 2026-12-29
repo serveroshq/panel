@@ -65,7 +65,7 @@ final class N8nStarter
         $base = self::apiBase();
         $workflow = $workspace->workflows()->orderBy('name')->first();
         $auth = ['authentication' => 'genericCredentialType', 'genericAuthType' => 'httpHeaderAuth'];
-        $node = fn (string $name, array $parameters) => (string) json_encode([
+        $node = fn (string $name, array $parameters): string => (string) json_encode([
             'nodes' => [[
                 'parameters' => [...$parameters, ...$auth, 'options' => (object) []],
                 'name' => $name,

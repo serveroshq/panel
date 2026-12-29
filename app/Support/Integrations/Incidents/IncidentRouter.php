@@ -41,7 +41,7 @@ final class IncidentRouter
 
     public function monitorUp(Monitor $monitor, ?MonitorIncident $incident): void
     {
-        $this->safely(fn () => $this->clear($monitor->workspace_id, 'monitor:'.$monitor->id, $incident !== null
+        $this->safely(fn (): int => $this->clear($monitor->workspace_id, 'monitor:'.$monitor->id, $incident !== null
             ? 'Back up after '.MonitorAlerts::duration((int) $incident->started_at->diffInSeconds($incident->resolved_at ?? now())).' down.'
             : 'Back up.'));
     }
@@ -57,7 +57,7 @@ final class IncidentRouter
 
     public function machineOnline(Machine $machine, int $seconds): void
     {
-        $this->safely(fn () => $this->clear($machine->workspace_id, 'machine:'.$machine->id, 'Reporting again after '.MonitorAlerts::duration($seconds).'.'));
+        $this->safely(fn (): int => $this->clear($machine->workspace_id, 'machine:'.$machine->id, 'Reporting again after '.MonitorAlerts::duration($seconds).'.'));
     }
 
     public function vulnerabilities(Workspace $workspace): void
@@ -254,7 +254,7 @@ final class IncidentRouter
     /** @return array<string, RoutesIncidents> */
     private function routing(): array
     {
-        return array_filter($this->providers->all(), fn ($provider) => $provider instanceof RoutesIncidents);
+        return array_filter($this->providers->all(), fn ($provider): bool => $provider instanceof RoutesIncidents);
     }
 
     /** @return list<array{0: Integration, 1: RoutesIncidents}> */
@@ -271,7 +271,7 @@ final class IncidentRouter
             ->where('status', Integration::CONNECTED)
             ->orderBy('id')
             ->get()
-            ->map(fn (Integration $integration) => [$integration, $routing[$integration->provider]])
+            ->map(fn (Integration $integration): array => [$integration, $routing[$integration->provider]])
             ->all());
     }
 

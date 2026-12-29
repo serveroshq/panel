@@ -223,7 +223,7 @@ final class BackblazeProvider extends Provider implements HasAccountPage, Stores
                 'maxFileCount' => 1000,
                 'startFileName' => $start['name'] ?? null,
                 'startFileId' => $start['id'] ?? null,
-            ], fn ($v) => $v !== null));
+            ], fn ($v): bool => $v !== null));
             foreach ((array) ($body['files'] ?? []) as $file) {
                 if (is_array($file) && ($file['action'] ?? null) === 'upload') {
                     $bytes += (int) ($file['contentLength'] ?? 0);

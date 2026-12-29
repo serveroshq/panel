@@ -131,13 +131,13 @@ final class GraphInput
         }
 
         return self::layout([
-            'nodes' => array_map(fn (array $node) => [
+            'nodes' => array_map(fn (array $node): array => [
                 ...$node,
                 'title' => array_key_exists('title', $node) && $node['title'] !== null ? $node['title'] : (WorkflowReference::STEP_WORDS[$node['kind']][1] ?? ''),
                 'description' => array_key_exists('description', $node) && $node['description'] !== null ? $node['description'] : (WorkflowReference::STEP_WORDS[$node['kind']][2] ?? ''),
                 'rules' => $node['rules'] ?? [],
             ], $nodes),
-            'edges' => array_map(fn (array $edge) => [...$edge, 'port' => $edge['port'] ?? 'out'], $edges),
+            'edges' => array_map(fn (array $edge): array => [...$edge, 'port' => $edge['port'] ?? 'out'], $edges),
         ]);
     }
 
@@ -147,7 +147,7 @@ final class GraphInput
      */
     private static function layout(array $graph): array
     {
-        $placed = fn (array $node) => isset($node['x'], $node['y']);
+        $placed = fn (array $node): bool => isset($node['x'], $node['y']);
         if (collect($graph['nodes'])->every($placed)) {
             return $graph;
         }

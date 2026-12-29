@@ -160,7 +160,7 @@ class MonitorReport
                 ->map(function (MonitorIncident $incident) use ($issues): array {
                     $props = $incident->toPageProps();
 
-                    return [...$props, 'cause' => self::cause($props['cause']), 'issues' => array_values(array_filter($issues->get($incident->id, collect())->map(fn (IntegrationIncident $i) => $i->link())->all())), 'tone' => match (true) {
+                    return [...$props, 'cause' => self::cause($props['cause']), 'issues' => array_values(array_filter($issues->get($incident->id, collect())->map(fn (IntegrationIncident $i): ?array => $i->link())->all())), 'tone' => match (true) {
                         $incident->resolved_at === null => 'ongoing',
                         $props['seconds'] >= self::LONG_OUTAGE_SECONDS => 'long',
                         default => 'short',
@@ -176,7 +176,7 @@ class MonitorReport
     public function checks(): array
     {
         return array_values($this->monitor->checks()->latest('checked_at')->latest('id')->limit(self::RECENT_CHECKS)->get()
-            ->map(fn (MonitorCheck $check) => [
+            ->map(fn (MonitorCheck $check): array => [
                 'id' => $check->id,
                 'at' => $check->checked_at->toIso8601String(),
                 'ok' => $check->ok,
@@ -192,13 +192,13 @@ class MonitorReport
     {
         $cause = (string) preg_replace_callback(
             '/^Timed out after (\d+) s\./',
-            fn (array $m) => 'Timed out after '.$m[1].($m[1] === '1' ? ' second.' : ' seconds.'),
+            fn (array $m): string => 'Timed out after '.$m[1].($m[1] === '1' ? ' second.' : ' seconds.'),
             $cause,
         );
 
         return (string) preg_replace_callback(
             '/^Returned (\d{3})(?=[.,])/',
-            fn (array $m) => 'Returned '.$m[1].(isset(Response::$statusTexts[(int) $m[1]]) ? ' '.Response::$statusTexts[(int) $m[1]] : ''),
+            fn (array $m): string => 'Returned '.$m[1].(isset(Response::$statusTexts[(int) $m[1]]) ? ' '.Response::$statusTexts[(int) $m[1]] : ''),
             $cause,
         );
     }

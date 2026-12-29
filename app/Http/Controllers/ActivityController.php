@@ -47,8 +47,8 @@ class ActivityController extends Controller
 
         return Inertia::render('workspace/Activity', [
             'workspace' => $workspace->toPageProps(),
-            'machines' => $machines->map(fn ($m) => ['id' => $m->id, 'name' => $m->name, 'provider' => $m->provider])->values(),
-            'people' => $people->map(fn (array $p) => array_diff_key($p, ['match' => true]))->values(),
+            'machines' => $machines->map(fn ($m): array => ['id' => $m->id, 'name' => $m->name, 'provider' => $m->provider])->values(),
+            'people' => $people->map(fn (array $p): array => array_diff_key($p, ['match' => true]))->values(),
             'groups' => ActivityGroups::options(),
             'filters' => [
                 'who' => $filters['who'] ?? null,
@@ -61,7 +61,7 @@ class ActivityController extends Controller
                 'to' => $filters['to'] ?? null,
                 'q' => $filters['q'] ?? null,
             ],
-            'entries' => $entries->take(self::PAGE)->map(fn (Activity $a) => [
+            'entries' => $entries->take(self::PAGE)->map(fn (Activity $a): array => [
                 'id' => $a->id,
                 'at' => $a->created_at->toIso8601String(),
                 'user' => ($actor = ActivityLine::actor($a)) === null ? null : ['name' => $actor['name'], 'avatar' => $actor['avatar'], 'support' => $actor['support']],
@@ -180,11 +180,11 @@ class ActivityController extends Controller
             ->orderBy('actor_name')
             ->get();
 
-        $user = fn (User $u, bool $left) => ['value' => (string) $u->id, 'name' => $u->name, 'avatar' => $u->avatar, 'left' => $left, 'match' => ['user', (string) $u->id]];
+        $user = fn (User $u, bool $left): array => ['value' => (string) $u->id, 'name' => $u->name, 'avatar' => $u->avatar, 'left' => $left, 'match' => ['user', (string) $u->id]];
 
         return collect([
-            ...$members->map(fn (User $u) => $user($u, false)),
-            ...$former->map(fn (User $u) => $user($u, true)),
+            ...$members->map(fn (User $u): array => $user($u, false)),
+            ...$former->map(fn (User $u): array => $user($u, true)),
             ...$deleted->map(function (Activity $a) {
                 return [
                     'value' => AuditContext::goneKey($a->actor_email ?? (string) $a->actor_name),
@@ -215,7 +215,7 @@ class ActivityController extends Controller
             'tz' => ['nullable', 'timezone:all'],
             'q' => ['nullable', 'string', 'max:100'],
             'before' => ['nullable', 'integer', 'min:1'],
-        ]), fn ($v) => $v !== null && $v !== '');
+        ]), fn ($v): bool => $v !== null && $v !== '');
     }
 
     /**

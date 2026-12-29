@@ -158,11 +158,11 @@ class ProjectNetwork
             'listen_port' => $member->listen_port,
             'peers' => $others
                 ->filter(fn (ProjectMachine $other) => filled($other->public_key))
-                ->map(fn (ProjectMachine $other) => array_filter([
+                ->map(fn (ProjectMachine $other): array => array_filter([
                     'public_key' => $other->public_key,
                     'address' => $project->prefix().'.'.$other->host.'/32',
                     'endpoint' => self::endpoint($other),
-                ], fn ($value) => $value !== null))
+                ], fn ($value): bool => $value !== null))
                 ->values()
                 ->all(),
             'expose' => $this->exposed($member)->values()->all(),
@@ -204,17 +204,17 @@ class ProjectNetwork
         }
 
         return $used->concat($copied)
-            ->filter(fn (ProjectNode $resource) => $resource->machine_id === $member->machine_id)
+            ->filter(fn (ProjectNode $resource): bool => $resource->machine_id === $member->machine_id)
             ->unique('id')
             ->toBase()
-            ->map(fn (ProjectNode $resource) => $this->links->port($resource))
+            ->map(fn (ProjectNode $resource): ?int => $this->links->port($resource))
             // App copies here, for another machine's proxy.
             ->concat(AppNodes::exposedOn($member->project_id, $member->machine_id))
             ->concat($edgeEntryPorts)
-            ->filter(fn (mixed $port) => is_int($port) && self::offers($port))
+            ->filter(fn (mixed $port): bool => is_int($port) && self::offers($port))
             ->unique()
             ->values()
-            ->map(fn (int $port) => ['port' => $port, 'target' => "127.0.0.1:{$port}"]);
+            ->map(fn (int $port): array => ['port' => $port, 'target' => "127.0.0.1:{$port}"]);
     }
 
     private function member(Project $project, int $machineId): ProjectMachine

@@ -40,7 +40,7 @@ class WorkspaceScimController extends Controller
         return [
             'available' => $workspace->hasScim(),
             'baseUrl' => Scim::baseUrl($workspace),
-            'tokens' => $tokens->map(fn (WorkspaceScimToken $token) => [
+            'tokens' => $tokens->map(fn (WorkspaceScimToken $token): array => [
                 'id' => $token->id,
                 'name' => $token->name,
                 'prefix' => $token->token_prefix,
@@ -52,7 +52,7 @@ class WorkspaceScimController extends Controller
             'verifiedDomains' => $workspace->emailDomains()->whereNotNull('verified_at')->pluck('domain')->all(),
             'users' => ScimUser::forWorkspace($workspace)->where('active', true)->count(),
             'groups' => ScimGroup::forWorkspace($workspace)->count(),
-            'events' => $events->map(fn (Activity $a) => [
+            'events' => $events->map(fn (Activity $a): array => [
                 'id' => $a->id,
                 'text' => ActivityLine::sentence($a),
                 'tone' => ActivityLine::describe($a, false)['tone'],

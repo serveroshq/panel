@@ -29,12 +29,12 @@ final class ServiceGroups
             return $group;
         }
 
-        $matches = $groups->filter(fn (ServiceGroup $g) => mb_strtolower($g->name) === mb_strtolower($reference));
+        $matches = $groups->filter(fn (ServiceGroup $g): bool => mb_strtolower($g->name) === mb_strtolower($reference));
         if ($matches->count() === 1) {
             return $matches->first();
         }
         if ($matches->count() > 1) {
-            throw new ToolError("Several groups on {$machine->name} are called “{$reference}”: ".$matches->map(fn (ServiceGroup $g) => "#{$g->id}")->implode(', ').'. Use the id.');
+            throw new ToolError("Several groups on {$machine->name} are called “{$reference}”: ".$matches->map(fn (ServiceGroup $g): string => "#{$g->id}")->implode(', ').'. Use the id.');
         }
 
         throw new ToolError("No service group “{$reference}” on {$machine->name}.".($groups->isEmpty() ? ' It has none yet.' : ' It has: '.$groups->pluck('name')->implode(', ').'.'));
@@ -54,7 +54,7 @@ final class ServiceGroups
      */
     public static function containing(Collection $groups, array $service): ?ServiceGroup
     {
-        return $groups->first(fn (ServiceGroup $group) => self::holds($group, $service));
+        return $groups->first(fn (ServiceGroup $group): bool => self::holds($group, $service));
     }
 
     /**
@@ -64,7 +64,7 @@ final class ServiceGroups
     public static function members(McpContext $context, Machine $machine, array $references): array
     {
         return array_values(array_unique(array_map(
-            fn ($reference) => ServiceWork::memberKey($context->service($machine, $reference)),
+            fn ($reference): string => ServiceWork::memberKey($context->service($machine, $reference)),
             $references,
         )));
     }
@@ -72,16 +72,16 @@ final class ServiceGroups
     /** @return array<string, mixed> */
     public static function present(McpContext $context, Machine $machine, ServiceGroup $group): array
     {
-        $services = $context->services($machine)->map(fn (array $s) => $context->describeService($machine, $s));
-        $inside = $services->filter(fn (array $s) => self::holds($group, $s))->values();
-        $found = $inside->flatMap(fn (array $s) => [$s['key'], ServiceWork::memberKey($s)])->all();
+        $services = $context->services($machine)->map(fn (array $s): array => $context->describeService($machine, $s));
+        $inside = $services->filter(fn (array $s): bool => self::holds($group, $s))->values();
+        $found = $inside->flatMap(fn (array $s): array => [$s['key'], ServiceWork::memberKey($s)])->all();
 
         return [
             'id' => $group->id,
             'name' => $group->name,
             'machine' => ['id' => $machine->id, 'name' => $machine->name],
             'icon' => $group->icon_path === null ? null : Storage::disk('public')->url($group->icon_path),
-            'services' => $inside->map(fn (array $s) => [
+            'services' => $inside->map(fn (array $s): array => [
                 'key' => $s['key'],
                 'name' => $s['display'],
                 'status' => $s['status'] ?? 'unknown',
@@ -109,9 +109,9 @@ final class ServiceGroups
     public static function losing(Machine $machine, ?ServiceGroup $group, array $members): array
     {
         return array_values(self::of($machine)
-            ->reject(fn (ServiceGroup $other) => $other->id === $group?->id)
-            ->map(fn (ServiceGroup $other) => ['id' => $other->id, 'name' => $other->name, 'services' => array_values(array_intersect($other->services ?? [], $members))])
-            ->filter(fn (array $other) => $other['services'] !== [])
+            ->reject(fn (ServiceGroup $other): bool => $other->id === $group?->id)
+            ->map(fn (ServiceGroup $other): array => ['id' => $other->id, 'name' => $other->name, 'services' => array_values(array_intersect($other->services ?? [], $members))])
+            ->filter(fn (array $other): bool => $other['services'] !== [])
             ->all());
     }
 }

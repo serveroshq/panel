@@ -98,13 +98,13 @@ final class CloudServers
         $linked = 0;
         foreach ($unlinked as $row) {
             $server = Server::fromArray($row->details ?? []);
-            $matches = $machines->filter(fn (Machine $machine) => self::isAt($server, $machine));
+            $matches = $machines->filter(fn (Machine $machine): bool => self::isAt($server, $machine));
             if ($matches->count() !== 1) {
                 continue;
             }
             $machine = $matches->first();
             $row->forceFill(['machine_id' => $machine->id])->save();
-            $machines = $machines->reject(fn (Machine $m) => $m->id === $machine->id);
+            $machines = $machines->reject(fn (Machine $m): bool => $m->id === $machine->id);
             $linked++;
         }
 
@@ -135,7 +135,7 @@ final class CloudServers
             }
         }
 
-        return array_values(array_unique(array_filter($addresses, fn (string $a) => filter_var($a, FILTER_VALIDATE_IP) !== false)));
+        return array_values(array_unique(array_filter($addresses, fn (string $a): bool => filter_var($a, FILTER_VALIDATE_IP) !== false)));
     }
 
     /**
@@ -168,7 +168,7 @@ final class CloudServers
         }
 
         Integration::query()->where('workspace_id', $machine->workspace_id)->get()
-            ->each(fn (Integration $integration) => $this->linkByAddress($integration));
+            ->each(fn (Integration $integration): int => $this->linkByAddress($integration));
     }
 
     /**
@@ -198,7 +198,7 @@ final class CloudServers
             ],
             'server' => $server->toArray(),
             'syncedAt' => $row->synced_at?->toIso8601String(),
-            'can' => array_map(fn (Capability $c) => $c->value, self::capabilities($row->integration, $server)),
+            'can' => array_map(fn (Capability $c): string => $c->value, self::capabilities($row->integration, $server)),
             'rules' => $manager->rules()->toArray(),
             'operation' => $operation !== null && ($operation->active() || $operation->finished_at?->gt(now()->subMinutes(10))) ? ServerOperations::props($operation) : null,
         ];

@@ -64,7 +64,7 @@ class WorkspaceWelcomeController extends Controller
             ],
             'presets' => MachinePolicy::PRESETS,
             'recommended' => self::recommend($answers)->value,
-            'plans' => array_map(fn (Plan $plan) => [
+            'plans' => array_map(fn (Plan $plan): array => [
                 'key' => $plan->value,
                 'label' => $plan->label(),
                 'monthly' => $this->prices->plan($plan, BillingInterval::Monthly, $currency, $workspace),
@@ -118,7 +118,7 @@ class WorkspaceWelcomeController extends Controller
         ]);
 
         $policy = MachinePolicies::defaultFor($workspace);
-        $policy->fill(array_map(fn ($value) => is_string($value) ? $value : (bool) $value, $data));
+        $policy->fill(array_map(fn ($value): string|bool => is_string($value) ? $value : (bool) $value, $data));
         if ($policy->isDirty()) {
             $policy->save();
             $machines = MachinePolicies::following($policy)->pluck('id');

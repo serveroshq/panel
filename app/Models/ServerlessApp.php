@@ -164,7 +164,7 @@ class ServerlessApp extends Model
     {
         $list = $this->resources['stale_certificates'] ?? [];
 
-        return is_array($list) ? array_values(array_filter($list, fn ($arn) => is_string($arn) && $arn !== '')) : [];
+        return is_array($list) ? array_values(array_filter($list, fn ($arn): bool => is_string($arn) && $arn !== '')) : [];
     }
 
     public function resource(string $key): ?string
@@ -177,7 +177,7 @@ class ServerlessApp extends Model
     /** @param  array<string, string|list<string>|null>  $values  null forgets the key */
     public function remember(array $values): void
     {
-        $this->forceFill(['resources' => array_filter([...($this->resources ?? []), ...$values], fn ($v) => $v !== null)])->save();
+        $this->forceFill(['resources' => array_filter([...($this->resources ?? []), ...$values], fn ($v): bool => $v !== null)])->save();
     }
 
     /** @return array<string, string> the app's settings, by name */

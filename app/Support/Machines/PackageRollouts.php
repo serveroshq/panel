@@ -104,7 +104,7 @@ final class PackageRollouts
             'batch' => $rollout->batch_size,
             'reboot' => $rollout->reboot === 'if_required' ? true : null,
             'scheduled_for' => $rollout->scheduled_for?->toIso8601String(),
-        ], fn ($v) => $v !== null));
+        ], fn ($v): bool => $v !== null));
 
         if ($rollout->scheduled_for === null) {
             $this->advance($rollout);
@@ -137,7 +137,7 @@ final class PackageRollouts
         if (! $everything && $packages === []) {
             throw ValidationException::withMessages(['packages' => 'Pick at least one package.']);
         }
-        $unversioned = array_column(array_filter($packages, fn (array $p) => $p['version'] === null), 'name');
+        $unversioned = array_column(array_filter($packages, fn (array $p): bool => $p['version'] === null), 'name');
         if ($exact && $unversioned !== []) {
             throw ValidationException::withMessages(['packages' => 'Pick a version for '.self::list($unversioned).'.']);
         }
@@ -189,12 +189,12 @@ final class PackageRollouts
             ->whereIn('machine_id', $machines->pluck('id'))
             ->whereIn('name', array_column($packages, 'name'))
             ->get(['machine_id', 'name', 'installed', 'candidate'])
-            ->groupBy(fn (MachinePackageUpdate $row) => $row->machine_id.'|'.$row->name);
+            ->groupBy(fn (MachinePackageUpdate $row): string => $row->machine_id.'|'.$row->name);
 
         $problems = [];
         foreach ($packages as $package) {
             $without = $machines->reject(fn (Machine $machine) => ($rows->get($machine->id.'|'.$package['name']) ?? collect())
-                ->contains(fn (MachinePackageUpdate $row) => $row->candidate === $package['version'] || $row->installed === $package['version']));
+                ->contains(fn (MachinePackageUpdate $row): bool => $row->candidate === $package['version'] || $row->installed === $package['version']));
             if ($without->isNotEmpty()) {
                 $problems[] = "{$package['name']} {$package['version']} isn’t offered on ".self::list($without->map(fn (Machine $m) => $m->name)->all()).'.';
             }
@@ -293,7 +293,7 @@ final class PackageRollouts
     {
         $machine = $target->machine;
         $user = $rollout->creator;
-        $skip = fn (string $why) => $this->settle($target, 'skipped', $why);
+        $skip = fn (string $why): string => $this->settle($target, 'skipped', $why);
 
         if ($machine->workspace_id !== $rollout->workspace_id) {
             return $skip('The machine moved to another workspace.');
@@ -315,12 +315,12 @@ final class PackageRollouts
         $wanted = $rollout->everything() ? array_column($stored, 'name') : array_column($rollout->packages, 'name');
         $held = array_values(array_filter(
             UpdateRestarts::heldBack($stored, UpdateRestarts::protected($machine)),
-            fn (array $h) => in_array($h['name'], $wanted, true),
+            fn (array $h): bool => in_array($h['name'], $wanted, true),
         ));
         $heldNames = array_column($held, 'name');
         $target->held_back = $held === [] ? null : $held;
         if ($held !== []) {
-            $skip = fn (string $why) => $this->settle($target, 'skipped', $why.' '.UpdateRestarts::heldText($held));
+            $skip = fn (string $why): string => $this->settle($target, 'skipped', $why.' '.UpdateRestarts::heldText($held));
         }
 
         if ($rollout->mode === 'exact') {
@@ -361,11 +361,11 @@ final class PackageRollouts
             if (! MachineUpdatesController::canPick($machine)) {
                 return $skip('Daemon too old to install chosen packages. Update it first with “sudo serverosd update”.');
             }
-            $install = array_map(fn (string $name) => ['name' => $name, 'version' => null], $names);
+            $install = array_map(fn (string $name): array => ['name' => $name, 'version' => null], $names);
             [$kind, $job] = ['package_install', ['type' => 'package_install', 'packages' => $names]];
         }
         $installing = $rollout->everything() && $held === [] ? array_column($stored, 'name') : array_column($install, 'name');
-        $restarts = array_column(UpdateRestarts::summarise(array_filter($stored, fn (array $p) => in_array($p['name'], $installing, true))), 'unit');
+        $restarts = array_column(UpdateRestarts::summarise(array_filter($stored, fn (array $p): bool => in_array($p['name'], $installing, true))), 'unit');
 
         try {
             $record = $this->queue->queue($machine, $user, $kind, $job, null, self::INSTALL_TIMEOUT);
@@ -424,7 +424,7 @@ final class PackageRollouts
         $result = is_array($job->result) ? $job->result : [];
         if (is_array($result['installed'] ?? null)) {
             $target->installed = array_values(array_filter(array_map(
-                fn ($p) => is_array($p) && is_string($p['name'] ?? null) ? ['name' => $p['name'], 'version' => is_string($p['version'] ?? null) ? $p['version'] : null] : null,
+                fn ($p): ?array => is_array($p) && is_string($p['name'] ?? null) ? ['name' => $p['name'], 'version' => is_string($p['version'] ?? null) ? $p['version'] : null] : null,
                 $result['installed'],
             )));
         }
@@ -486,7 +486,7 @@ final class PackageRollouts
 
         $targets = $rollout->targets()->get(['state', 'restarts', 'held_back']);
         $restarted = $targets->where('state', 'done')->flatMap(fn (PackageRolloutMachine $t) => $t->restarts ?? [])->unique()->values();
-        $held = $targets->flatMap(fn (PackageRolloutMachine $t) => array_column($t->held_back ?? [], 'name'))->unique()->values();
+        $held = $targets->flatMap(fn (PackageRolloutMachine $t): array => array_column($t->held_back ?? [], 'name'))->unique()->values();
 
         Activity::system($rollout->workspace_id, 'updates.rollout_done', $rollout->name, null, array_filter([
             'state' => $rollout->state,
@@ -495,7 +495,7 @@ final class PackageRollouts
             'skipped' => (int) ($counts['skipped'] ?? 0),
             'restarted' => $restarted->isEmpty() ? null : $restarted->take(10)->all(),
             'held' => $held->isEmpty() ? null : $held->take(10)->all(),
-        ], fn ($v) => $v !== null));
+        ], fn ($v): bool => $v !== null));
     }
 
     /** @return array<string, mixed> */
@@ -538,7 +538,7 @@ final class PackageRollouts
 
         return [
             ...self::summary($rollout),
-            'machines' => $rollout->targets->map(fn (PackageRolloutMachine $t) => [
+            'machines' => $rollout->targets->map(fn (PackageRolloutMachine $t): array => [
                 'machineId' => $t->machine_id,
                 'name' => $t->machine->name,
                 'provider' => $t->machine->provider,
@@ -566,7 +566,7 @@ final class PackageRollouts
         $stored = PackageUpdates::stored($machine);
         $held = array_column(self::held($rollout, $machine, $stored), 'name');
         $names = $rollout->everything() ? array_column($stored, 'name') : array_column($rollout->packages, 'name');
-        $installing = array_filter($stored, fn (array $p) => in_array($p['name'], $names, true) && ! in_array($p['name'], $held, true));
+        $installing = array_filter($stored, fn (array $p): bool => in_array($p['name'], $names, true) && ! in_array($p['name'], $held, true));
 
         return array_column(UpdateRestarts::summarise($installing), 'unit');
     }
@@ -584,7 +584,7 @@ final class PackageRollouts
 
         return array_values(array_filter(
             UpdateRestarts::heldBack($stored, UpdateRestarts::protected($machine)),
-            fn (array $h) => in_array($h['name'], $names, true),
+            fn (array $h): bool => in_array($h['name'], $names, true),
         ));
     }
 
@@ -601,7 +601,7 @@ final class PackageRollouts
             ->whereHas('targets', fn ($q) => $q->where('machine_id', $machine->id))
             ->withCount('targets')->with('creator:id,name')
             ->orderBy('scheduled_for')->limit(20)->get()
-            ->map(fn (PackageRollout $r) => [
+            ->map(fn (PackageRollout $r): array => [
                 'id' => $r->id,
                 'name' => $r->name,
                 'scheduledFor' => $r->scheduled_for?->toIso8601String(),
@@ -618,7 +618,7 @@ final class PackageRollouts
         if ($everything) {
             return 'Every waiting update';
         }
-        $names = array_map(fn (array $p) => $p['name'].(count($packages) === 1 && $p['version'] !== null ? ' '.$p['version'] : ''), $packages);
+        $names = array_map(fn (array $p): string => $p['name'].(count($packages) === 1 && $p['version'] !== null ? ' '.$p['version'] : ''), $packages);
         if (count($names) > 3) {
             return implode(', ', array_slice($names, 0, 2)).' and '.(count($names) - 2).' more';
         }

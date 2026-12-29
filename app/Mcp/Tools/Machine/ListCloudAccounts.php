@@ -32,7 +32,7 @@ final class ListCloudAccounts extends Tool
     public function handle(McpContext $context, array $arguments): array
     {
         return [
-            'accounts' => CloudAccounts::all($context)->map(fn (Integration $account) => [
+            'accounts' => CloudAccounts::all($context)->map(fn (Integration $account): array => [
                 'id' => $account->id,
                 'provider' => $account->provider,
                 'name' => $account->label,

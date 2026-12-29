@@ -52,7 +52,7 @@ class HostResolver
             }
         }
 
-        usort($addresses, fn (string $a, string $b) => str_contains($a, ':') <=> str_contains($b, ':'));
+        usort($addresses, fn (string $a, string $b): int => str_contains($a, ':') <=> str_contains($b, ':'));
 
         return $addresses;
     }

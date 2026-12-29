@@ -24,7 +24,7 @@ class AccountVerificationController extends Controller
     {
         return array_values(User::query()->whereNull('email_verified_at')->whereNull('service_for_workspace_id')
             ->latest('id')->limit(50)->get(['id', 'name', 'email', 'created_at'])
-            ->map(fn (User $user) => [
+            ->map(fn (User $user): array => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,

@@ -133,19 +133,19 @@ final class CoolifyApi
         $pending = [];
         foreach ((array) ($resources['applications'] ?? []) as $app) {
             if (is_array($app) && is_string($app['uuid'] ?? null)) {
-                $pending[] = fn () => $this->application($app);
+                $pending[] = fn (): array => $this->application($app);
             }
         }
         foreach ((array) ($resources['services'] ?? []) as $service) {
             if (is_array($service) && is_string($service['uuid'] ?? null)) {
-                $pending[] = fn () => $this->service($service);
+                $pending[] = fn (): array => $this->service($service);
             }
         }
         $seen = [];
         foreach (self::DATABASES as $list => $kind) {
             foreach ((array) ($resources[$list] ?? []) as $database) {
                 if (is_array($database) && is_string($database['uuid'] ?? null)) {
-                    $pending[] = fn () => $this->database($kind, $database);
+                    $pending[] = fn (): array => $this->database($kind, $database);
                     $seen[$database['uuid']] = true;
                 }
             }
@@ -153,7 +153,7 @@ final class CoolifyApi
         foreach ($others as $database) {
             $kind = self::OTHER_DATABASES[$database['database_type'] ?? null] ?? null;
             if ($kind !== null && is_string($database['uuid'] ?? null) && ! isset($seen[$database['uuid']])) {
-                $pending[] = fn () => $this->database($kind, $database);
+                $pending[] = fn (): array => $this->database($kind, $database);
             }
         }
         $room = max(0, $room);
@@ -340,7 +340,7 @@ final class CoolifyApi
             'env' => '',
             'externalPort' => ($d['is_public'] ?? false) === true && is_numeric($d['public_port'] ?? null) ? (int) $d['public_port'] : null,
             'mounts' => $this->mounts('/databases/'.rawurlencode($uuid).'/storages'),
-            ...array_filter($credentials, fn (?string $v) => $v !== null),
+            ...array_filter($credentials, fn (?string $v): bool => $v !== null),
         ];
     }
 

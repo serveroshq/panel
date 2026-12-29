@@ -63,7 +63,7 @@ final class SsoHttp
                 throw new SsoException('That address doesn’t lead anywhere we can reach.', "{$host} resolves to {$ip}, which isn’t a public address.");
             }
         }
-        usort($addresses, fn (string $a, string $b) => str_contains($a, ':') <=> str_contains($b, ':'));
+        usort($addresses, fn (string $a, string $b): int => str_contains($a, ':') <=> str_contains($b, ':'));
 
         return ['host' => trim($host, '[]'), 'port' => (int) ($parts['port'] ?? 443), 'ip' => $addresses[0]];
     }

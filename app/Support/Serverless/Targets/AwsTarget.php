@@ -113,7 +113,7 @@ abstract class AwsTarget implements Target
             }
         }
         $names = $this->domainNames($app);
-        $this->updateDistribution($api, (string) $app->resource('distribution_id'), fn (string $config) => CloudFrontConfig::withDomains($config, $names, $arn));
+        $this->updateDistribution($api, (string) $app->resource('distribution_id'), fn (string $config): string => CloudFrontConfig::withDomains($config, $names, $arn));
         $previous = $app->resource('certificate_arn');
         if ($previous !== null && $previous !== $arn) {
             $this->retire($app, $previous);
@@ -133,7 +133,7 @@ abstract class AwsTarget implements Target
         if ($app->resource('distribution_id') !== null) {
             // The certificate in use covers the names that stay, so it stays until a new one is issued.
             $certificate = $active === [] ? null : $app->resource('certificate_arn');
-            $this->updateDistribution($api, (string) $app->resource('distribution_id'), fn (string $config) => CloudFrontConfig::withDomains($config, $active, $certificate));
+            $this->updateDistribution($api, (string) $app->resource('distribution_id'), fn (string $config): string => CloudFrontConfig::withDomains($config, $active, $certificate));
             if ($active === [] && ($current = $app->resource('certificate_arn')) !== null) {
                 $this->retire($app, $current);
                 $app->remember(['certificate_arn' => null]);
@@ -145,7 +145,7 @@ abstract class AwsTarget implements Target
         if ($pending !== null) {
             $this->retire($app, $pending);
             $app->remember(['pending_certificate_arn' => null]);
-            if ($left->contains(fn (ServerlessDomain $d) => $d->state === ServerlessDomain::PENDING)) {
+            if ($left->contains(fn (ServerlessDomain $d): bool => $d->state === ServerlessDomain::PENDING)) {
                 $this->requestCertificate($app, self::hostnames($left));
             }
         }

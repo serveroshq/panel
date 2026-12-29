@@ -163,6 +163,6 @@ test('the machines list says when each machine was last backed up', function () 
         ->get($workspace->url().'/machines')
         ->assertInertia(fn (Assert $page) => $page
             ->component('workspace/Machines')
-            ->where('machines', fn ($machines) => collect($machines)->pluck('lastBackupAt')->filter()->values()->all() === [$at->toIso8601String()])
+            ->where('machines', fn ($machines): bool => collect($machines)->pluck('lastBackupAt')->filter()->values()->all() === [$at->toIso8601String()])
             ->etc());
 });

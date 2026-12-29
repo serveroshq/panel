@@ -19,13 +19,13 @@ use Illuminate\Support\Facades\Route;
 /** @return list<RoutingRoute> */
 function auditedScope(): array
 {
-    return array_values(array_filter(Route::getRoutes()->getRoutes(), fn (RoutingRoute $route) => AuditCoverage::inScope($route)));
+    return array_values(array_filter(Route::getRoutes()->getRoutes(), fn (RoutingRoute $route): bool => AuditCoverage::inScope($route)));
 }
 
 test('every write route in a workspace, account settings and admin says whether it is audited', function () {
     $missing = collect(auditedScope())
-        ->filter(fn (RoutingRoute $route) => AuditCoverage::declaration($route) === null)
-        ->map(fn (RoutingRoute $route) => implode('|', $route->methods()).' '.$route->uri().' → '.$route->getActionName())
+        ->filter(fn (RoutingRoute $route): bool => AuditCoverage::declaration($route) === null)
+        ->map(fn (RoutingRoute $route): string => implode('|', $route->methods()).' '.$route->uri().' → '.$route->getActionName())
         ->values()
         ->all();
 
@@ -41,8 +41,8 @@ test('the scope covers the areas it should', function () {
 
 test('every reason given for not auditing says something', function () {
     $blank = collect(auditedScope())
-        ->map(fn (RoutingRoute $route) => [$route, AuditCoverage::declaration($route)])
-        ->filter(fn (array $pair) => $pair[1] instanceof NotAudited && trim($pair[1]->why) === '')
+        ->map(fn (RoutingRoute $route): array => [$route, AuditCoverage::declaration($route)])
+        ->filter(fn (array $pair): bool => $pair[1] instanceof NotAudited && trim($pair[1]->why) === '')
         ->map(fn (array $pair) => $pair[0]->uri());
 
     expect($blank->all())->toBe([]);
@@ -61,21 +61,21 @@ test('downloading a machine file is audited, though it only reads', function () 
 });
 
 test('the not audited list stays short', function () {
-    $declared = collect(auditedScope())->mapWithKeys(fn (RoutingRoute $route) => [$route->getActionName() => AuditCoverage::declaration($route)]);
-    $skipped = $declared->filter(fn ($d, string $action) => $d instanceof NotAudited && str_starts_with($action, 'App\\'));
+    $declared = collect(auditedScope())->mapWithKeys(fn (RoutingRoute $route): array => [$route->getActionName() => AuditCoverage::declaration($route)]);
+    $skipped = $declared->filter(fn ($d, string $action): bool => $d instanceof NotAudited && str_starts_with($action, 'App\\'));
 
-    expect($declared->filter(fn ($d) => $d instanceof Audited)->count())->toBeGreaterThan($declared->filter(fn ($d) => $d instanceof NotAudited)->count())
+    expect($declared->filter(fn ($d): bool => $d instanceof Audited)->count())->toBeGreaterThan($declared->filter(fn ($d): bool => $d instanceof NotAudited)->count())
         ->and($skipped->count())->toBeLessThanOrEqual(43, 'A new #[NotAudited] write? Record it instead if you can; if not, raise this on purpose.');
 });
 
 test('every MCP tool that can change things records it, unless it says why not', function () {
     $tools = collect(app(ToolRegistry::class)->all());
-    $writes = $tools->filter(fn (Tool $tool) => $tool->scope() !== Scopes::READ);
-    $skipped = $writes->filter(fn (Tool $tool) => AuditCoverage::toolDeclaration($tool) instanceof NotAudited);
+    $writes = $tools->filter(fn (Tool $tool): bool => $tool->scope() !== Scopes::READ);
+    $skipped = $writes->filter(fn (Tool $tool): bool => AuditCoverage::toolDeclaration($tool) instanceof NotAudited);
 
     expect($writes)->not->toBeEmpty()
-        ->and($tools->filter(fn (Tool $tool) => $tool->scope() === Scopes::READ)->map(fn (Tool $tool) => AuditCoverage::toolDeclaration($tool))->filter()->all())->toBe([])
-        ->and($skipped->filter(fn (Tool $tool) => trim(AuditCoverage::toolDeclaration($tool)->why) === '')->all())->toBe([])
+        ->and($tools->filter(fn (Tool $tool): bool => $tool->scope() === Scopes::READ)->map(fn (Tool $tool): Audited|NotAudited|null => AuditCoverage::toolDeclaration($tool))->filter()->all())->toBe([])
+        ->and($skipped->filter(fn (Tool $tool): bool => trim(AuditCoverage::toolDeclaration($tool)->why) === '')->all())->toBe([])
         ->and($skipped->count())->toBeLessThan(intdiv($writes->count(), 4));
 });
 

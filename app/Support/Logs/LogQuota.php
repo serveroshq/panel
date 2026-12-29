@@ -73,7 +73,7 @@ final class LogQuota
             return [];
         }
         $day = self::day();
-        $values = Cache::many(array_merge(...array_map(fn (int $id) => [self::key($id, 'kept', $day), self::key($id, 'dropped', $day)], $workspaceIds)));
+        $values = Cache::many(array_merge(...array_map(fn (int $id): array => [self::key($id, 'kept', $day), self::key($id, 'dropped', $day)], $workspaceIds)));
 
         $today = [];
         foreach ($workspaceIds as $id) {

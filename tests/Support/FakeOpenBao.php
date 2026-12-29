@@ -104,7 +104,7 @@ final class FakeOpenBao
         Http::preventStrayRequests();
         $routes = [];
         foreach ($hosts as $host) {
-            $routes["{$host}/v1/*"] = fn (Request $request) => $fake->api($request);
+            $routes["{$host}/v1/*"] = fn (Request $request): PromiseInterface => $fake->api($request);
         }
         Http::fake($routes);
 
@@ -114,7 +114,7 @@ final class FakeOpenBao
     /** @return list<string> */
     public function called(): array
     {
-        return array_map(fn (array $call) => $call['method'].' '.$call['path'], $this->calls);
+        return array_map(fn (array $call): string => $call['method'].' '.$call['path'], $this->calls);
     }
 
     public function api(Request $request): PromiseInterface
@@ -181,7 +181,7 @@ final class FakeOpenBao
         }
         $this->wrapped[] = ['token' => 's.wrap-'.(count($this->wrapped) + 1), 'path' => $path, 'ttl' => $wrapTtl];
 
-        return Http::response(['data' => null, 'wrap_info' => array_filter(['token' => end($this->wrapped)['token'], 'ttl' => (int) $wrapTtl, 'creation_time' => $this->wrapCreated, 'creation_path' => $path], fn (mixed $value) => $value !== null)]);
+        return Http::response(['data' => null, 'wrap_info' => array_filter(['token' => end($this->wrapped)['token'], 'ttl' => (int) $wrapTtl, 'creation_time' => $this->wrapCreated, 'creation_path' => $path], fn (mixed $value): bool => $value !== null)]);
     }
 
     /** @param  array<string, mixed>  $body */

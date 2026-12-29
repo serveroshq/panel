@@ -28,15 +28,15 @@ class SessionController extends Controller
         $current = $request->hasSession() ? $request->session()->getId() : null;
 
         return array_values(self::sessions($request->user())
-            ->reject(fn (stdClass $s) => self::viewingAs($s))
-            ->map(fn (stdClass $s) => [
+            ->reject(fn (stdClass $s): bool => self::viewingAs($s))
+            ->map(fn (stdClass $s): array => [
                 'key' => self::key($s->id),
                 'device' => Device::label($s->user_agent),
                 'ip' => $s->ip_address,
                 'lastActiveAt' => Carbon::createFromTimestamp($s->last_activity)->toIso8601String(),
                 'current' => $s->id === $current,
             ])
-            ->sortByDesc(fn (array $d) => [$d['current'], $d['lastActiveAt']])
+            ->sortByDesc(fn (array $d): array => [$d['current'], $d['lastActiveAt']])
             ->all());
     }
 
@@ -44,7 +44,7 @@ class SessionController extends Controller
     public function destroy(Request $request, string $key): RedirectResponse
     {
         $user = $request->user();
-        $session = self::sessions($user)->first(fn (stdClass $s) => self::key($s->id) === $key && $s->id !== $request->session()->getId());
+        $session = self::sessions($user)->first(fn (stdClass $s): bool => self::key($s->id) === $key && $s->id !== $request->session()->getId());
         if ($session === null) {
             AuditContext::nothingChanged();
 

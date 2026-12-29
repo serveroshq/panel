@@ -43,7 +43,7 @@ final class ToolRegistry
     /** @return array<string, Tool> */
     public function for(McpContext $context): array
     {
-        return array_filter($this->all(), fn (Tool $tool) => $this->access($tool, $context) === null);
+        return array_filter($this->all(), fn (Tool $tool): bool => $this->access($tool, $context) === null);
     }
 
     public function denial(Tool $tool, McpContext $context): ?string

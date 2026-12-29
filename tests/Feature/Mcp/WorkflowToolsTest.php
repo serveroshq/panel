@@ -207,7 +207,7 @@ test('get_workflow_reference matches what the server accepts, and its example is
 
     $data = mcpCall($workspace, $key, 'get_workflow_reference')['data'];
     expect(collect($data['events'])->pluck('event')->all())->toBe(WorkflowSteps::EVENTS)
-        ->and(collect($data['kinds'])->mapWithKeys(fn ($k) => [$k['kind'] => $k['ports']])->all())->toBe(WorkflowSteps::PORTS)
+        ->and(collect($data['kinds'])->mapWithKeys(fn ($k): array => [$k['kind'] => $k['ports']])->all())->toBe(WorkflowSteps::PORTS)
         ->and(collect($data['conditions'])->pluck('condition')->all())->toBe(WorkflowSteps::CONDITIONS)
         ->and($data['limits']['nodes'])->toBe(WorkflowSteps::MAX_NODES)
         ->and($data['limits']['edges'])->toBe(WorkflowSteps::MAX_EDGES)
@@ -415,7 +415,7 @@ test('update_workflow tells the agent what is wrong with a graph instead of drop
     $notObject = mcpCall($workspace, $key, 'update_workflow', ['workflow' => $workflow->id, 'graph' => ['nodes' => 'x']]);
     expect($notObject['error'])->toBeTrue()->and($notObject['data']['error'])->toContain('graph.nodes must be a list');
 
-    $tooMany = mcpCall($workspace, $key, 'update_workflow', ['workflow' => $workflow->id, 'graph' => ['nodes' => array_map(fn ($i) => ['id' => "n{$i}", 'kind' => 'wait'], range(1, 61)), 'edges' => []]]);
+    $tooMany = mcpCall($workspace, $key, 'update_workflow', ['workflow' => $workflow->id, 'graph' => ['nodes' => array_map(fn ($i): array => ['id' => "n{$i}", 'kind' => 'wait'], range(1, 61)), 'edges' => []]]);
     expect($tooMany['data']['error'])->toContain('up to 60 steps');
 });
 

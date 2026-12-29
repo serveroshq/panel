@@ -96,7 +96,7 @@ final class FakeAws
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['*.amazonaws.com*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['*.amazonaws.com*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -178,7 +178,7 @@ final class FakeAws
     /** @return list<string> "region Action" for each call, or just the actions of one service */
     public function called(?string $service = null): array
     {
-        return array_values(array_map(fn (array $call) => $call['region'].' '.$call['action'], array_filter($this->calls, fn (array $call) => $service === null || $call['service'] === $service)));
+        return array_values(array_map(fn (array $call): string => $call['region'].' '.$call['action'], array_filter($this->calls, fn (array $call): bool => $service === null || $call['service'] === $service)));
     }
 
     /** @return array<string, mixed>|null the last call's parameters */
@@ -338,26 +338,26 @@ final class FakeAws
         $filters = self::filtersOf($params);
 
         return match ($action) {
-            'DescribeRegions' => $this->ok($action, ['regionInfo' => array_map(fn (string $r) => ['regionName' => $r, 'regionEndpoint' => 'ec2.'.$r.'.amazonaws.com', 'optInStatus' => 'opt-in-not-required'], $this->regions)]),
+            'DescribeRegions' => $this->ok($action, ['regionInfo' => array_map(fn (string $r): array => ['regionName' => $r, 'regionEndpoint' => 'ec2.'.$r.'.amazonaws.com', 'optInStatus' => 'opt-in-not-required'], $this->regions)]),
             'DescribeInstances' => $this->describeInstances($region, $params, $filters),
             'DescribeInstanceTypes' => $this->describeTypes($params, $filters),
             'DescribeInstanceTypeOfferings' => $this->offerings($region, $params, $filters),
-            'DescribeVolumes' => $this->ok($action, ['volumeSet' => array_values(array_map(fn (string $id) => ['volumeId' => $id, 'size' => $this->volumes[$region][$id] ?? 8, 'volumeType' => 'gp3', 'status' => 'in-use'], array_filter(self::listOf($params, 'VolumeId'), fn (string $id) => isset($this->volumes[$region][$id]))))]),
-            'DescribeAddresses' => $this->ok($action, ['addressesSet' => array_values(array_filter($this->addresses[$region] ?? [], fn (array $a) => ! isset($filters['instance-id']) || in_array($a['instanceId'], $filters['instance-id'], true)))]),
-            'DescribeKeyPairs' => $this->ok($action, ['keySet' => array_map(fn (array $k) => [
+            'DescribeVolumes' => $this->ok($action, ['volumeSet' => array_values(array_map(fn (string $id): array => ['volumeId' => $id, 'size' => $this->volumes[$region][$id] ?? 8, 'volumeType' => 'gp3', 'status' => 'in-use'], array_filter(self::listOf($params, 'VolumeId'), fn (string $id): bool => isset($this->volumes[$region][$id]))))]),
+            'DescribeAddresses' => $this->ok($action, ['addressesSet' => array_values(array_filter($this->addresses[$region] ?? [], fn (array $a): bool => ! isset($filters['instance-id']) || in_array($a['instanceId'], $filters['instance-id'], true)))]),
+            'DescribeKeyPairs' => $this->ok($action, ['keySet' => array_map(fn (array $k): array => [
                 'keyPairId' => 'key-0'.substr(md5($k['keyName']), 0, 16), 'keyName' => $k['keyName'], 'keyFingerprint' => $k['keyFingerprint'], 'keyType' => 'ed25519',
                 ...(($params['IncludePublicKey'] ?? null) === 'true' ? ['publicKey' => $k['publicKey']] : []),
             ], $this->keyPairs[$region] ?? [])]),
-            'DescribeImages' => $this->ok($action, ['imagesSet' => array_map(fn (string $ami) => ['imageId' => $ami, 'rootDeviceName' => '/dev/sda1', 'rootDeviceType' => 'ebs', 'architecture' => str_contains($ami, 'arm') ? 'arm64' : 'x86_64'], self::listOf($params, 'ImageId'))]),
+            'DescribeImages' => $this->ok($action, ['imagesSet' => array_map(fn (string $ami): array => ['imageId' => $ami, 'rootDeviceName' => '/dev/sda1', 'rootDeviceType' => 'ebs', 'architecture' => str_contains($ami, 'arm') ? 'arm64' : 'x86_64'], self::listOf($params, 'ImageId'))]),
             'DescribeVpcs' => $this->ok($action, ['vpcSet' => $this->defaultVpc && ($filters['is-default'] ?? null) === ['true'] ? [['vpcId' => self::vpc($region), 'isDefault' => true, 'cidrBlock' => '172.31.0.0/16']] : []]),
-            'DescribeSubnets' => $this->ok($action, ['subnetSet' => ($filters['vpc-id'] ?? null) === [self::vpc($region)] ? array_map(fn (string $zone) => ['subnetId' => 'subnet-'.$zone, 'availabilityZone' => $zone, 'state' => 'available', 'defaultForAz' => true, 'vpcId' => self::vpc($region)], [$region.'b', $region.'a']) : []]),
-            'DescribeSecurityGroups' => $this->ok($action, ['securityGroupInfo' => array_values(array_filter($this->securityGroups[$region] ?? [], fn (array $g) => (! isset($filters['group-name']) || in_array($g['groupName'], $filters['group-name'], true)) && (! isset($filters['vpc-id']) || in_array($g['vpcId'], $filters['vpc-id'], true))))]),
+            'DescribeSubnets' => $this->ok($action, ['subnetSet' => ($filters['vpc-id'] ?? null) === [self::vpc($region)] ? array_map(fn (string $zone): array => ['subnetId' => 'subnet-'.$zone, 'availabilityZone' => $zone, 'state' => 'available', 'defaultForAz' => true, 'vpcId' => self::vpc($region)], [$region.'b', $region.'a']) : []]),
+            'DescribeSecurityGroups' => $this->ok($action, ['securityGroupInfo' => array_values(array_filter($this->securityGroups[$region] ?? [], fn (array $g): bool => (! isset($filters['group-name']) || in_array($g['groupName'], $filters['group-name'], true)) && (! isset($filters['vpc-id']) || in_array($g['vpcId'], $filters['vpc-id'], true))))]),
             'CreateSecurityGroup' => $this->createGroup($region, $params),
             'AuthorizeSecurityGroupIngress' => $this->authorizeIngress($region, $params),
             'RunInstances' => $this->run($region, $params),
             'StopInstances', 'StartInstances', 'RebootInstances', 'TerminateInstances' => $this->power($region, $action, $params),
             'ModifyInstanceAttribute' => $this->modify($region, $params),
-            'DescribeSnapshots' => $this->ok($action, ['snapshotSet' => array_values(array_filter($this->snapshots[$region] ?? [], fn (array $s) => self::listOf($params, 'Owner') === ['self'] && (! isset($filters['volume-id']) || in_array($s['volumeId'], $filters['volume-id'], true))))]),
+            'DescribeSnapshots' => $this->ok($action, ['snapshotSet' => array_values(array_filter($this->snapshots[$region] ?? [], fn (array $s): bool => self::listOf($params, 'Owner') === ['self'] && (! isset($filters['volume-id']) || in_array($s['volumeId'], $filters['volume-id'], true))))]),
             'CreateSnapshot' => $this->createSnapshot($region, $params),
             'DeleteSnapshot' => $this->deleteSnapshot($region, $params),
             default => $this->error('ec2', 400, 'InvalidAction', 'The action '.$action.' is not valid for this web service.'),
@@ -797,7 +797,7 @@ final class FakeAws
             for ($i = 1; isset($params["Targets.member.{$i}.Id"]); $i++) {
                 $id = (string) $params["Targets.member.{$i}.Id"];
                 $port = (int) ($params["Targets.member.{$i}.Port"] ?? 80);
-                $this->registeredTargets[$arn] = array_values(array_filter($this->registeredTargets[$arn] ?? [], fn (array $t) => $t['Id'] !== $id || $t['Port'] !== $port));
+                $this->registeredTargets[$arn] = array_values(array_filter($this->registeredTargets[$arn] ?? [], fn (array $t): bool => $t['Id'] !== $id || $t['Port'] !== $port));
                 $this->registeredTargets[$arn][] = ['Id' => $id, 'Port' => $port];
             }
 
@@ -819,7 +819,7 @@ final class FakeAws
             for ($i = 1; isset($params["Targets.member.{$i}.Id"]); $i++) {
                 $id = (string) $params["Targets.member.{$i}.Id"];
                 $port = (int) ($params["Targets.member.{$i}.Port"] ?? 80);
-                $this->registeredTargets[$arn] = array_values(array_filter($this->registeredTargets[$arn] ?? [], fn (array $t) => $t['Id'] !== $id || $t['Port'] !== $port));
+                $this->registeredTargets[$arn] = array_values(array_filter($this->registeredTargets[$arn] ?? [], fn (array $t): bool => $t['Id'] !== $id || $t['Port'] !== $port));
             }
 
             return Http::response(self::xml('DeregisterTargetsResponse', ['DeregisterTargetsResult' => []], $ns), 200, ['Content-Type' => 'text/xml']);
@@ -830,7 +830,7 @@ final class FakeAws
             if (! isset($this->targetGroups[$region][$arn])) {
                 return $this->error('elasticloadbalancing', 400, 'TargetGroupNotFound', 'Target group not found');
             }
-            $members = array_map(fn (array $t) => ['Target' => $t, 'TargetHealth' => ['State' => 'healthy']], $this->registeredTargets[$arn] ?? []);
+            $members = array_map(fn (array $t): array => ['Target' => $t, 'TargetHealth' => ['State' => 'healthy']], $this->registeredTargets[$arn] ?? []);
             $xml = '<?xml version="1.0" encoding="UTF-8"?><DescribeTargetHealthResponse xmlns="'.$ns.'"><DescribeTargetHealthResult><TargetHealthDescriptions>';
             foreach ($members as $m) {
                 $xml .= '<member><Target><Id>'.htmlspecialchars($m['Target']['Id'], ENT_XML1).'</Id><Port>'.$m['Target']['Port'].'</Port></Target><TargetHealth><State>healthy</State></TargetHealth></member>';

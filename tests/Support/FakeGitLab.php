@@ -44,7 +44,7 @@ final class FakeGitLab
         }
         $routes = [];
         foreach ($hosts as $host) {
-            $routes["{$host}/api/v4/*"] = fn (Request $request) => $fake->handle($request);
+            $routes["{$host}/api/v4/*"] = fn (Request $request): PromiseInterface => $fake->handle($request);
         }
         Http::fake($routes);
 
@@ -96,8 +96,8 @@ final class FakeGitLab
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $method === null || $call['method'] === $method),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $method === null || $call['method'] === $method),
         ));
     }
 
@@ -118,7 +118,7 @@ final class FakeGitLab
         $url = parse_url($request->url());
         $raw = substr((string) ($url['path'] ?? ''), strlen('/api/v4/'));
         $segments = array_map('rawurldecode', explode('/', $raw));
-        $path = implode('/', array_map(fn (string $s) => str_replace('/', '%2F', $s), $segments));
+        $path = implode('/', array_map(fn (string $s): string => str_replace('/', '%2F', $s), $segments));
         parse_str((string) ($url['query'] ?? ''), $query);
         $method = strtoupper($request->method());
         $body = $request->data();
@@ -143,7 +143,7 @@ final class FakeGitLab
             return Http::response(['id' => 1, 'name' => 'ServerOS', 'scopes' => $scopes, 'active' => true]);
         }
         if ($segments === ['projects'] && $method === 'GET') {
-            $list = array_values(array_map(fn (array $p) => $this->public($p), array_filter($this->projects, fn (array $p) => ! $anonymous)));
+            $list = array_values(array_map(fn (array $p): array => $this->public($p), array_filter($this->projects, fn (array $p): bool => ! $anonymous)));
             $page = max(1, (int) ($query['page'] ?? 1));
             $per = max(1, (int) ($query['per_page'] ?? 20));
 
@@ -165,7 +165,7 @@ final class FakeGitLab
         if ($rest === ['repository', 'branches']) {
             $default = $project['default_branch'];
 
-            return Http::response(array_values(array_map(fn (string $name, string $sha) => ['name' => $name, 'default' => $name === $default, 'commit' => ['id' => $sha]], array_keys($project['_branches']), $project['_branches'])));
+            return Http::response(array_values(array_map(fn (string $name, string $sha): array => ['name' => $name, 'default' => $name === $default, 'commit' => ['id' => $sha]], array_keys($project['_branches']), $project['_branches'])));
         }
         if (($rest[0] ?? null) === 'repository' && ($rest[1] ?? null) === 'commits' && isset($rest[2])) {
             $ref = implode('/', array_slice($rest, 2));

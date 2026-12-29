@@ -67,7 +67,7 @@ class BackupRunner
      */
     private static function notRestorable(Backup $backup, array $counted): ?string
     {
-        $listed = fn (array $rows) => array_column(array_filter($rows, fn (array $row) => $row['listed']), 'id');
+        $listed = fn (array $rows): array => array_column(array_filter($rows, fn (array $row) => $row['listed']), 'id');
         $kept = $listed($counted);
         $restorable = $backup->trigger === 'pre-deploy' ? $kept : $listed(array_slice($counted, 0, self::restorable($backup->machine)));
 
@@ -88,7 +88,7 @@ class BackupRunner
     {
         if ($keep > self::keeps($machine)) {
             $services = Backup::query()->where('machine_id', $machine->id)->where('trigger', '!=', 'pre-deploy')->distinct()->pluck('service');
-            self::keptFrom($machine, $services->mapWithKeys(fn (string $service) => [$service => self::oldestCounted($machine, $service)])->filter()->all());
+            self::keptFrom($machine, $services->mapWithKeys(fn (string $service): array => [$service => self::oldestCounted($machine, $service)])->filter()->all());
         }
         $machine->backup_keep = $keep;
     }
@@ -114,7 +114,7 @@ class BackupRunner
             ->selectRaw('max(case when daemon_job_id is not null then id end) as newest_run')
             ->selectRaw('max(case when daemon_job_id is not null and keep is not null then id end) as newest_sent')
             ->groupBy('service')->toBase()->get()
-            ->first(fn (object $row) => $row->newest_run === null || (int) $row->newest_run !== (int) $row->newest_sent);
+            ->first(fn (object $row): bool => $row->newest_run === null || (int) $row->newest_run !== (int) $row->newest_sent);
 
         if ($waiting === null) {
             return null;
@@ -197,7 +197,7 @@ class BackupRunner
 
     private static function nothingToBackUp(Machine $machine): string
     {
-        $managed = array_filter($machine->inventory['services'] ?? [], fn ($s) => is_array($s) && ($s['details']['managed'] ?? null) === 'true');
+        $managed = array_filter($machine->inventory['services'] ?? [], fn ($s): bool => is_array($s) && ($s['details']['managed'] ?? null) === 'true');
 
         return $managed === []
             ? 'Nothing on it is managed by ServerOS yet. Deploy or adopt a service first.'
@@ -365,7 +365,7 @@ class BackupRunner
             $group = $key.'|'.($backup->trigger === 'pre-deploy' ? 'deploy' : 'backup');
             $kept[$group] ??= self::counted($backup->machine, $backup->service, $backup->trigger === 'pre-deploy');
             $busy ??= DaemonJob::query()->where('kind', 'restore')->whereIn('state', ['queued', 'running'])
-                ->get(['machine_id', 'service'])->map(fn (DaemonJob $j) => $j->machine_id.'|'.$j->service)->all();
+                ->get(['machine_id', 'service'])->map(fn (DaemonJob $j): string => $j->machine_id.'|'.$j->service)->all();
             $offline[$backup->machine_id] ??= $this->queue->unavailable($backup->machine) ?? false;
 
             $reasons[$backup->id] = match (true) {
@@ -416,7 +416,7 @@ class BackupRunner
             ->latest('id')
             ->limit($limit ?? ($preDeploy ? self::PRE_DEPLOYS_KEPT : self::keeps($machine)))
             ->get(['id', 'state'])
-            ->map(fn (Backup $backup) => ['id' => $backup->id, 'listed' => $backup->state === 'succeeded'])
+            ->map(fn (Backup $backup): array => ['id' => $backup->id, 'listed' => $backup->state === 'succeeded'])
             ->all());
     }
 
@@ -493,7 +493,7 @@ class BackupRunner
             return $backup->service;
         }
 
-        $byName = collect($services)->first(fn (array $s) => str_starts_with((string) ($s['key'] ?? ''), 'docker:')
+        $byName = collect($services)->first(fn (array $s): bool => str_starts_with((string) ($s['key'] ?? ''), 'docker:')
             && ltrim((string) ($s['name'] ?? ''), '/') === ltrim($backup->service_name, '/'));
 
         return is_string($byName['key'] ?? null) ? $byName['key'] : $backup->service;
@@ -574,7 +574,7 @@ class BackupRunner
             ->where('machine_id', $job->machine_id)
             ->where('status', 'setting_up')
             ->get()
-            ->first(fn (BackupDestination $d) => $d->public_key !== null && ($job->command['job']['public_key'] ?? null) === $d->public_key);
+            ->first(fn (BackupDestination $d): bool => $d->public_key !== null && ($job->command['job']['public_key'] ?? null) === $d->public_key);
         if ($destination === null || in_array($job->state, ['queued', 'running'], true)) {
             return;
         }

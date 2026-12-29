@@ -43,8 +43,8 @@ class AdminAction extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new LogicException('Admin actions are never edited.'));
-        static::deleting(fn () => throw new LogicException('Admin actions are never deleted.'));
+        static::updating(fn (): never => throw new LogicException('Admin actions are never edited.'));
+        static::deleting(fn (): never => throw new LogicException('Admin actions are never deleted.'));
     }
 
     /** @return array<string, string> */
@@ -181,7 +181,7 @@ class AdminAction extends Model
             ->latest('id')
             ->limit(50)
             ->get()
-            ->map(fn (AdminAction $a) => [
+            ->map(fn (AdminAction $a): array => [
                 'id' => $a->id,
                 'action' => $a->action,
                 'admin' => $a->adminName(),

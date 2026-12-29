@@ -41,7 +41,7 @@ function groqTurn(string $content = '', array $calls = []): array
     return ['model' => 'openai/gpt-oss-120b', 'choices' => [['message' => array_filter([
         'role' => 'assistant',
         'content' => $content,
-        'tool_calls' => array_map(fn (array $c, int $i) => ['id' => 'call_'.$c[0].$i, 'type' => 'function', 'function' => ['name' => $c[0], 'arguments' => json_encode((object) $c[1])]], $calls, array_keys($calls)) ?: null,
+        'tool_calls' => array_map(fn (array $c, int $i): array => ['id' => 'call_'.$c[0].$i, 'type' => 'function', 'function' => ['name' => $c[0], 'arguments' => json_encode((object) $c[1])]], $calls, array_keys($calls)) ?: null,
     ])]]];
 }
 
@@ -241,7 +241,7 @@ test('a change waiting for approval keeps its secret arguments encrypted in the 
     $events = assistantEvents($this->actingAs($workspace->owner)->post($url, ['message' => 'Add my bucket'])->streamedContent());
     $chat = collect($events)->firstWhere('type', 'chat')['id'];
     $approval = collect($events)->firstWhere('type', 'approval');
-    $cached = fn () => serialize(Cache::get("assistant:chat:{$chat}"));
+    $cached = fn (): string => serialize(Cache::get("assistant:chat:{$chat}"));
 
     expect($approval['tool'])->toBe('add_backup_destination')
         ->and($cached())->toContain('my-worlds')->not->toContain('not-a-real-secret-0123456789')->not->toContain('AKIAEXAMPLE0007XYZ');
@@ -271,7 +271,7 @@ test('a call to a tool it has not loaded yet runs anyway, instead of Groq’s 40
     expect(array_column($events, 'type'))->toBe(['chat', 'step', 'result', 'text', 'done'])
         ->and($events[1]['tool'])->toBe('list_tags')
         ->and($events[2]['ok'])->toBeTrue();
-    Http::assertSent(fn (Request $request) => in_array('list_tags', array_column(array_column($request['tools'] ?? [], 'function'), 'name'), true));
+    Http::assertSent(fn (Request $request): bool => in_array('list_tags', array_column(array_column($request['tools'] ?? [], 'function'), 'name'), true));
 });
 
 test('saying it started a change without making one gets it told once to make it', function () {
@@ -285,7 +285,7 @@ test('saying it started a change without making one gets it told once to make it
     $events = assistantEvents($this->actingAs($workspace->owner)->post($workspace->url().'/assistant', ['message' => 'Make a Web group'])->streamedContent());
 
     expect(collect($events)->firstWhere('type', 'approval')['tool'])->toBe('create_tag');
-    Http::assertSent(fn (Request $request) => str_contains((string) end($request->data()['messages'])['content'], 'you described a change but didn’t make it'));
+    Http::assertSent(fn (Request $request): bool => str_contains((string) end($request->data()['messages'])['content'], 'you described a change but didn’t make it'));
 });
 
 test('a stray thought from the model instead of an answer is asked again, not shown as an error', function () {
@@ -356,7 +356,7 @@ test('with its own key a workspace picks the model in the chat, from the provide
 
     $events = assistantEvents($this->actingAs($workspace->owner)->post($url, ['message' => 'Hi', 'model' => 'anthropic:claude-opus-5-5'])->streamedContent());
     expect($events[0]['model'])->toBe('anthropic:claude-opus-5-5');
-    Http::assertSent(fn (Request $r) => str_contains($r->url(), '/v1/messages') && $r['model'] === 'claude-opus-5-5');
+    Http::assertSent(fn (Request $r): bool => str_contains($r->url(), '/v1/messages') && $r['model'] === 'claude-opus-5-5');
 
     $events = assistantEvents($this->actingAs($workspace->owner)->post($url, ['message' => 'Hi', 'model' => 'openai:gpt-5'])->streamedContent());
     expect($events[0]['model'])->toBe('anthropic:claude-sonnet-5-5');
@@ -417,6 +417,6 @@ test('with no docs installed Ask AI still answers, and its prompt has no docs se
     $response->assertOk();
     expect(array_column(assistantEvents($response->streamedContent()), 'text'))->toBe(['Add an A record.']);
 
-    Http::assertSent(fn (Request $request) => ! str_contains($request['messages'][0]['content'], 'Docs that match the question')
+    Http::assertSent(fn (Request $request): bool => ! str_contains($request['messages'][0]['content'], 'Docs that match the question')
         && str_contains($request['messages'][0]['content'], 'Every other tool, by group'));
 });

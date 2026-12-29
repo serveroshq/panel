@@ -186,7 +186,7 @@ test('a pasted bare workspace link opens in the workspace this browser used last
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
 
     $cookie = collect($this->actingAs($workspace->owner)->get(cloudUrl('/northwind/machines'))->assertOk()->headers->getCookies())
-        ->first(fn ($cookie) => $cookie->getName() === 'workspace');
+        ->first(fn ($cookie): bool => $cookie->getName() === 'workspace');
     expect($cookie?->getValue())->toBe('northwind')->and($cookie?->isHttpOnly())->toBeTrue();
     $this->actingAs($workspace->owner)->get(cloudUrl('/projects'))->assertNotFound();
 

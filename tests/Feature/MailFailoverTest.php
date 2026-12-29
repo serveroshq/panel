@@ -13,7 +13,7 @@ test('mail tries Resend first, then Brevo', function () {
 });
 
 test('when the first mailer refuses, like Resend over its quota, the next one sends', function () {
-    Mail::extend('over-quota', fn () => new class extends AbstractTransport
+    Mail::extend('over-quota', fn (): object => new class extends AbstractTransport
     {
         protected function doSend(SentMessage $message): void
         {
@@ -26,7 +26,7 @@ test('when the first mailer refuses, like Resend over its quota, the next one se
         }
     });
     $backup = new ArrayTransport;
-    Mail::extend('backup', fn () => $backup);
+    Mail::extend('backup', fn (): ArrayTransport => $backup);
     config()->set('mail.mailers.quota', ['transport' => 'over-quota']);
     config()->set('mail.mailers.backup', ['transport' => 'backup']);
     config()->set('mail.mailers.failover.mailers', ['quota', 'backup']);

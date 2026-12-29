@@ -105,7 +105,7 @@ test('the picker groups templates by who they are for', function () {
 
     $this->actingAs($workspace->owner)->get(tplUrl($workspace))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('templates', fn ($t) => collect($t)->where('audience', 'agencies')->count() === 3
+            ->where('templates', fn ($t): bool => collect($t)->where('audience', 'agencies')->count() === 3
                 && collect($t)->firstWhere('key', 'page-oncall')['for'] === 'Teams at scale'));
 });
 
@@ -122,7 +122,7 @@ test('an alert can email specific people as well as the team', function () {
     expect($run->state)->toBe('succeeded')
         ->and($run->steps['a']['message'])->toBe('Sent “Your site is back” to the team and client@example.com, boss@example.com');
     Notification::assertSentTo($workspace->owner, MonitorAlert::class);
-    Notification::assertSentOnDemand(WorkflowMessage::class, fn (WorkflowMessage $n, array $channels, AnonymousNotifiable $to) => $to->routes['mail'] === ['client@example.com', 'boss@example.com']
+    Notification::assertSentOnDemand(WorkflowMessage::class, fn (WorkflowMessage $n, array $channels, AnonymousNotifiable $to): bool => $to->routes['mail'] === ['client@example.com', 'boss@example.com']
         && $n->from === 'Acme Agency' && $n->replyTo === $workspace->owner->email && ! $n->bad);
 });
 

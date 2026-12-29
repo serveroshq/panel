@@ -35,7 +35,7 @@ final class FakeNetbird
         }
         $routes = [];
         foreach ($hosts as $host) {
-            $routes["{$host}/api/*"] = fn (Request $request) => $fake->handle($request);
+            $routes["{$host}/api/*"] = fn (Request $request): PromiseInterface => $fake->handle($request);
         }
         Http::fake($routes);
 
@@ -82,8 +82,8 @@ final class FakeNetbird
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $method === null || $call['method'] === $method),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $method === null || $call['method'] === $method),
         ));
     }
 

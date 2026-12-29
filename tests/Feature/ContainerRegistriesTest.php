@@ -43,7 +43,7 @@ function registryCommandsSent(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (HttpRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->filter(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/commands'))
         ->map(fn (HttpRequest $request) => json_decode($request->body(), true)['command']['job'])
         ->values()
         ->all();
@@ -67,7 +67,7 @@ test('a registry login is added in settings with its password encrypted and neve
     $page = $this->actingAs($owner)->get($base.'/settings/general');
     $page->assertInertia(fn (AssertableInertia $p) => $p
         ->where('registries.0.host', 'docker.io')->where('registries.0.label', 'Docker Hub')
-        ->where('registries.1', fn ($row) => $row['host'] === 'ghcr.io' && $row['username'] === 'acme-bot' && ! isset($row['password'])));
+        ->where('registries.1', fn ($row): bool => $row['host'] === 'ghcr.io' && $row['username'] === 'acme-bot' && ! isset($row['password'])));
     expect($page->getContent())->not->toContain('ghp_readpackages123')->not->toContain('dckr_pat_abc');
 
     // Adding the same registry again replaces its login.

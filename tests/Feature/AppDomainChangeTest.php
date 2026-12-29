@@ -64,7 +64,7 @@ function imageApp(array $domains = ['acme.io'], string $image = 'ghcr.io/acme/we
 function sentImageDeploy(): array
 {
     return collect(Http::recorded())
-        ->filter(fn (array $pair) => str_ends_with($pair[0]->url(), '/commands'))
+        ->filter(fn (array $pair): bool => str_ends_with($pair[0]->url(), '/commands'))
         ->map(fn (array $pair) => json_decode($pair[0]->body(), true)['command']['job'])
         ->sole();
 }
@@ -150,7 +150,7 @@ test('the same domains twice, a bad other domain, or one another app serves is r
         ->postJson($url.'/apps/web/domain', ['domain' => 'acme.io', 'others' => ['blog.acme.io']])
         ->assertUnprocessable()->assertJsonValidationErrors(['others' => 'blog’s domain']);
 
-    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/commands'));
+    Http::assertNotSent(fn ($request): bool => str_ends_with($request->url(), '/commands'));
 });
 
 test('over MCP, get_app says an image app’s domain can change and set_app_domain adds other domains', function () {
@@ -236,14 +236,14 @@ test('after a rollback, a domain change sends the version rolled back to', funct
 
 test('checking that the main and other domains are free reads the machine’s deploys once', function () {
     [$workspace, , $url] = imageApp();
-    $others = array_map(fn (int $i) => "w{$i}.acme.io", range(1, 20));
+    $others = array_map(fn (int $i): string => "w{$i}.acme.io", range(1, 20));
 
     DB::enableQueryLog();
     $this->actingAs($workspace->owner)
         ->postJson($url.'/apps/web/domain', ['domain' => 'acme.io', 'others' => $others])
         ->assertAccepted();
 
-    $reads = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], '"service" != ?'));
+    $reads = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], '"service" != ?'));
     expect($reads)->toHaveCount(1)
         ->and(sentImageDeploy()['domains'])->toBe(['acme.io', ...$others]);
 });

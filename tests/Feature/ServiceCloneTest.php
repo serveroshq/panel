@@ -37,7 +37,7 @@ function cloneMachine(string $daemon = 'v0.1.1-pre.23'): array
 
 function sentCloneJob(): array
 {
-    $request = collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))->last();
+    $request = collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn ($r): bool => str_ends_with($r->url(), '/commands'))->last();
 
     return json_decode($request->body(), true)['command'];
 }

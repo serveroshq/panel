@@ -59,7 +59,7 @@ test('an app that never ran can be removed from its page, and its page and setti
         ->assertJson(['removed' => true]);
 
     // Nothing was sent to the machine: there's nothing of it there.
-    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/commands'));
+    Http::assertNotSent(fn ($request): bool => str_ends_with($request->url(), '/commands'));
     $machine->refresh();
     expect(AppDeploys::current($machine, 'shop'))->toBeNull()
         ->and(AppDeploys::spec($machine, 'shop'))->toBeNull()
@@ -133,7 +133,7 @@ test('removing an app that never ran cancels push deploys held for it, so none s
     expect($held->refresh()->state)->toBe('cancelled')
         ->and($held->held)->toBeFalse()
         ->and(AppDeploys::current($machine->refresh(), 'shop'))->toBeNull();
-    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/commands'));
+    Http::assertNotSent(fn ($request): bool => str_ends_with($request->url(), '/commands'));
 });
 
 test('an app that never ran can be removed while its machine is offline', function () {

@@ -159,7 +159,7 @@ final class ActivityLine
             'machine.daemon_update' => $set('approved a daemon update on', isset($meta['to']) ? $t('to :name', ['name' => $meta['to']]) : null),
             'machine.daemon_updated' => $set('is on a new daemon', isset($meta['to']) ? $t(':from to :to', ['from' => $meta['from'] ?? '', 'to' => $meta['to']]) : null, 'good'),
             'daemon.update_waiting' => $set('is waiting for approval', isset($meta['machines']) ? $t((int) $meta['machines'] === 1 ? 'on 1 machine' : 'on :count machines', ['count' => (string) $meta['machines']]) : null),
-            'machine.metadata' => $set('changed the details of', isset($meta['fields']) ? implode(', ', array_map(fn ($f) => $t($f), (array) $meta['fields'])) : null),
+            'machine.metadata' => $set('changed the details of', isset($meta['fields']) ? implode(', ', array_map(fn ($f): string => $t($f), (array) $meta['fields'])) : null),
             'machines.metadata' => $set('changed the details of', $t((int) ($meta['machines'] ?? 0) === 1 ? '1 machine' : ':count machines', ['count' => (string) ($meta['machines'] ?? 0)])),
             'machine.rename' => $set('renamed', isset($meta['from']) ? $t('from :name', ['name' => $meta['from']]) : null),
             'machine.environment' => $set('moved', isset($meta['to']) ? $t('to :name', ['name' => $t(ucfirst($meta['to']))]) : null),
@@ -402,7 +402,7 @@ final class ActivityLine
                 default => $set('changed the maintenance page for'),
             },
             'app.deploy_key' => $set('made a deploy key for', 'to fetch its private repository'),
-            'app.build' => $set('changed how it builds and runs', isset($meta['changed']) && is_array($meta['changed']) ? $t('(:what)', ['what' => implode(', ', array_map(fn ($field) => str_replace('_', ' ', (string) $field), $meta['changed']))]) : null),
+            'app.build' => $set('changed how it builds and runs', isset($meta['changed']) && is_array($meta['changed']) ? $t('(:what)', ['what' => implode(', ', array_map(fn ($field): string => str_replace('_', ' ', (string) $field), $meta['changed']))]) : null),
             'app.hook' => match (true) {
                 ($meta['revoked'] ?? false) === true => $set('turned off the deploy hook for', null, 'warn'),
                 ($meta['regenerated'] ?? false) === true => $set('made a new deploy hook for', 'so the old address stops working'),
@@ -414,7 +414,7 @@ final class ActivityLine
             'serverless.cancel' => $set('cancelled a deploy of', isset($meta['deploy']) ? $t('(#:number)', ['number' => (string) $meta['deploy']]) : null, 'warn'),
             'serverless.live' => $set('put live', isset($meta['deploy']) ? $t('deploy #:number', ['number' => (string) $meta['deploy']]) : null, 'good'),
             'serverless.rollback' => $set('rolled back', isset($meta['deploy']) ? $t('to deploy #:number', ['number' => (string) $meta['deploy']]) : null, 'warn'),
-            'serverless.settings' => $set('changed the settings of the serverless app', isset($meta['changed']) && is_array($meta['changed']) ? $t('(:what)', ['what' => implode(', ', array_map(fn ($field) => str_replace('_', ' ', (string) $field), $meta['changed']))]) : null),
+            'serverless.settings' => $set('changed the settings of the serverless app', isset($meta['changed']) && is_array($meta['changed']) ? $t('(:what)', ['what' => implode(', ', array_map(fn ($field): string => str_replace('_', ' ', (string) $field), $meta['changed']))]) : null),
             'serverless.domain' => ($meta['removed'] ?? false) === true
                 ? $set($t('took :domain off', ['domain' => (string) ($meta['domain'] ?? '')]), null, 'warn')
                 : $set($t('added :domain to', ['domain' => (string) ($meta['domain'] ?? '')])),
@@ -679,7 +679,7 @@ final class ActivityLine
             'member.service_remove' => $set('removed the service account', 'and revoked its keys', 'warn'),
             'marketplace.submit' => $set(($meta['kind'] ?? null) === 'automation' ? 'shared the automation' : 'shared the app', 'with the marketplace, for review'),
             'evidence.targets' => $set('changed the fix targets', implode(', ', array_map(
-                fn (string $severity, int $days) => $t(':severity to :days days', ['severity' => $t($severity), 'days' => $days]),
+                fn (string $severity, int $days): string => $t(':severity to :days days', ['severity' => $t($severity), 'days' => $days]),
                 array_keys((array) ($meta['to'] ?? [])), array_values((array) ($meta['to'] ?? [])),
             )) ?: null),
             'evidence.export' => $set('downloaded an evidence pack', isset($meta['framework'], $meta['from'], $meta['to']) ? $t('for :framework, :from to :to', ['framework' => (string) $meta['framework'], 'from' => (string) $meta['from'], 'to' => (string) $meta['to']]) : null),
@@ -703,7 +703,7 @@ final class ActivityLine
             $out['detail'] = implode(', ', array_slice(array_map('strval', $meta['packages']), 0, 20)).(count($meta['packages']) > 20 ? ', …' : '');
         } elseif ($a->action === 'machine.cves_fixed' && is_array($meta['cves'] ?? null)) {
             $out['detail'] = implode(', ', array_map(
-                fn ($c) => is_array($c) ? $t(':cve (:severity, open :days days)', ['cve' => (string) ($c['cve'] ?? ''), 'severity' => $t((string) ($c['severity'] ?? 'unknown')), 'days' => (string) ($c['days'] ?? '0')]) : '',
+                fn ($c): string => is_array($c) ? $t(':cve (:severity, open :days days)', ['cve' => (string) ($c['cve'] ?? ''), 'severity' => $t((string) ($c['severity'] ?? 'unknown')), 'days' => (string) ($c['days'] ?? '0')]) : '',
                 array_slice($meta['cves'], 0, $details ? 10 : 3),
             )).(count($meta['cves']) > ($details ? 10 : 3) ? ', …' : '');
         } elseif ($a->action === 'machine.ssh_access.end') {
@@ -878,6 +878,6 @@ final class ActivityLine
             $words[] = is_string($on) ? $on : "on {$machine}";
         }
 
-        return implode(' ', array_filter(array_map(fn ($w) => trim((string) $w), $words), fn (string $w) => $w !== ''));
+        return implode(' ', array_filter(array_map(fn ($w): string => trim((string) $w), $words), fn (string $w): bool => $w !== ''));
     }
 }

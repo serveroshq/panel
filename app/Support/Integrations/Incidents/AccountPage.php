@@ -30,7 +30,7 @@ final class AccountPage
     public static function events(Integration $integration, DeliversEvents $provider): array
     {
         return array_values($integration->events()->with('incident')->latest('id')->limit(self::EVENTS)->get()
-            ->map(fn (IntegrationEvent $event) => [
+            ->map(fn (IntegrationEvent $event): array => [
                 'id' => $event->id,
                 'action' => $event->action,
                 'label' => $provider->eventLabel($event),
@@ -49,7 +49,7 @@ final class AccountPage
     public static function incidents(Integration $integration): array
     {
         return array_values($integration->incidents()->whereNotNull('open_key')->latest('opened_at')->limit(20)->get()
-            ->map(fn (IntegrationIncident $incident) => [
+            ->map(fn (IntegrationIncident $incident): array => [
                 'id' => $incident->id,
                 'kind' => $incident->kind,
                 'title' => $incident->title,
@@ -63,7 +63,7 @@ final class AccountPage
     public static function apps(Integration $integration): array
     {
         return array_values($integration->apps()->with('machine:id,name')->orderBy('service')->get()
-            ->map(fn (IntegrationApp $app) => [
+            ->map(fn (IntegrationApp $app): array => [
                 'id' => $app->id,
                 'service' => $app->service,
                 'machine' => $app->machine->name,

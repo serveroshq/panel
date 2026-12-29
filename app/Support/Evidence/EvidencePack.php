@@ -106,14 +106,14 @@ final class EvidencePack
                 'target' => $target,
                 'fixed' => $done->count(),
                 'median' => $done->isEmpty() ? null : round((float) $done->median('days'), 1),
-                'onTarget' => $target === null || $done->isEmpty() ? null : (int) round(100 * $done->filter(fn (array $r) => $r['days'] <= $target)->count() / $done->count()),
+                'onTarget' => $target === null || $done->isEmpty() ? null : (int) round(100 * $done->filter(fn (array $r): bool => $r['days'] <= $target)->count() / $done->count()),
                 'open' => $waiting->count(),
                 'overdue' => $waiting->where('overdue', true)->count(),
             ];
         }
 
         $access = $this->accessItems();
-        $members = array_values(array_filter($access, fn (array $i) => $i['kind'] === 'member'));
+        $members = array_values(array_filter($access, fn (array $i): bool => $i['kind'] === 'member'));
         $review = $this->reviews()->first();
         $machines = $this->workspace->machines()->count();
 
@@ -127,10 +127,10 @@ final class EvidencePack
             ],
             'access' => [
                 'members' => count($members),
-                'twoFactor' => count(array_filter($members, fn (array $m) => $m['twoFactor'] === true)),
-                'sso' => count(array_filter($members, fn (array $m) => $m['sso'] === true)),
-                'keys' => count(array_filter($access, fn (array $i) => $i['kind'] === 'key')),
-                'ssh' => count(array_filter($access, fn (array $i) => $i['kind'] === 'ssh')),
+                'twoFactor' => count(array_filter($members, fn (array $m): bool => $m['twoFactor'] === true)),
+                'sso' => count(array_filter($members, fn (array $m): bool => $m['sso'] === true)),
+                'keys' => count(array_filter($access, fn (array $i): bool => $i['kind'] === 'key')),
+                'ssh' => count(array_filter($access, fn (array $i): bool => $i['kind'] === 'ssh')),
                 'changes' => $this->activity()->where(fn (Builder $q) => $q->where('action', 'like', 'member.%')->orWhere('action', 'like', 'role.%'))->count(),
                 'reviews' => $this->reviews()->count(),
                 'lastReview' => $review === null ? null : [
@@ -270,23 +270,23 @@ final class EvidencePack
         }
 
         $files = [
-            'patches.csv' => $this->csv(['Machine', 'CVE', 'Severity', 'Found (UTC)', 'Fixed (UTC)', 'Days open', 'Target days', 'On target', 'Known exploited'], array_map(fn (array $r) => [
+            'patches.csv' => $this->csv(['Machine', 'CVE', 'Severity', 'Found (UTC)', 'Fixed (UTC)', 'Days open', 'Target days', 'On target', 'Known exploited'], array_map(fn (array $r): array => [
                 $r['machine'], $r['cve'], $r['severity'], $r['found'], $r['fixed'], $r['days'], $r['target'] ?? '', $r['target'] === null ? '' : ($r['days'] <= $r['target'] ? 'yes' : 'no'), $r['exploited'] ? 'yes' : '',
             ], $this->fixedRows())),
-            'open-vulnerabilities.csv' => $this->csv(['Machine', 'CVE', 'Severity', 'Found (UTC)', 'Days open', 'Target days', 'Overdue'], array_map(fn (array $r) => [
+            'open-vulnerabilities.csv' => $this->csv(['Machine', 'CVE', 'Severity', 'Found (UTC)', 'Days open', 'Target days', 'Overdue'], array_map(fn (array $r): array => [
                 $r['machine'], $r['cve'], $r['severity'], $r['found'], $r['days'], $r['target'] ?? '', $r['overdue'] ? 'yes' : 'no',
             ], $this->openRows())),
-            'access.csv' => $this->csv(['Kind', 'Who or what', 'Role or detail', 'Since', 'Last used', 'Two-factor', 'Single sign-on'], array_map(fn (array $i) => [
+            'access.csv' => $this->csv(['Kind', 'Who or what', 'Role or detail', 'Since', 'Last used', 'Two-factor', 'Single sign-on'], array_map(fn (array $i): array => [
                 match ($i['kind']) {
                     'member' => 'Member', 'service' => 'Service account', 'key' => 'Key', default => 'SSH access'
                 }, $i['name'], $i['detail'] ?? '', $i['since'] ?? '', $i['lastUsed'] ?? '', self::yes($i['twoFactor']), self::yes($i['sso']),
             ], $this->accessItems())),
-            'access-reviews.csv' => $this->csv(['Reviewed (UTC)', 'Reviewer', 'Kind', 'Who or what', 'Role or detail', 'Decision', 'Note'], $this->reviews()->flatMap(fn (AccessReview $review) => array_map(fn (array $i) => [
+            'access-reviews.csv' => $this->csv(['Reviewed (UTC)', 'Reviewer', 'Kind', 'Who or what', 'Role or detail', 'Decision', 'Note'], $this->reviews()->flatMap(fn (AccessReview $review): array => array_map(fn (array $i): array => [
                 $review->created_at->utc()->format('Y-m-d H:i'), $review->reviewer_name, $i['kind'], $i['name'], $i['detail'] ?? '', $i['decision'], $i['note'] ?? '',
             ], $review->items))->all()),
             'changes.csv' => $this->activityCsv($this->activity()),
             'deploys.csv' => $this->activityCsv($this->activity()->whereIn('action', self::DEPLOYS)),
-            'sign-ins.csv' => $this->csv(['Time (UTC)', 'Who', 'Email', 'How', 'Two-factor', 'Country', 'IP address'], $this->activity()->where('action', 'sign_in')->with('user:id,name,email')->orderBy('id')->get()->map(fn (Activity $a) => [
+            'sign-ins.csv' => $this->csv(['Time (UTC)', 'Who', 'Email', 'How', 'Two-factor', 'Country', 'IP address'], $this->activity()->where('action', 'sign_in')->with('user:id,name,email')->orderBy('id')->get()->map(fn (Activity $a): array => [
                 $a->created_at->utc()->format('Y-m-d H:i:s'), $a->user->name ?? $a->actor_name ?? '', $a->user->email ?? $a->actor_email ?? '',
                 (string) ($a->meta['method'] ?? ''), ($a->meta['two_factor'] ?? false) ? 'yes' : 'no', (string) ($a->meta['country'] ?? ''), (string) $a->ip,
             ])->all()),
@@ -409,7 +409,7 @@ final class EvidencePack
     {
         $backups = $this->backups()->with('machine:id,name')->orderBy('id')->get()->toBase()
             ->concat($this->pastBackups()->orderBy('id')->get());
-        $rows = $backups->map(fn (Backup|PastBackup $b) => [
+        $rows = $backups->map(fn (Backup|PastBackup $b): array => [
             $b->created_at?->utc()->format('Y-m-d H:i:s'), $b instanceof PastBackup ? $b->machine_name : $b->machine->name, $b->service_name, 'Backup',
             match ($b->trigger) {
                 'schedule' => 'Schedule', 'pre-deploy' => 'Before a deploy', 'pre-restore' => 'Before a restore', default => 'A person'
@@ -417,7 +417,7 @@ final class EvidencePack
             $b->state, $b->finished_at?->utc()->format('Y-m-d H:i:s'), $b->bytes, $b->error,
         ])->all();
 
-        $restores = $this->activity()->whereIn('action', ['backup.restore', 'backup.restore_done', 'backup.restore_failed'])->orderBy('id')->get()->map(fn (Activity $a) => [
+        $restores = $this->activity()->whereIn('action', ['backup.restore', 'backup.restore_done', 'backup.restore_failed'])->orderBy('id')->get()->map(fn (Activity $a): array => [
             $a->created_at->utc()->format('Y-m-d H:i:s'), $a->machine_name ?? '', (string) $a->subject, 'Restore',
             $a->action === 'backup.restore' ? ($a->actor_name ?? 'A person') : 'ServerOS',
             match ($a->action) {
@@ -427,7 +427,7 @@ final class EvidencePack
         ])->all();
 
         $all = [...$rows, ...$restores];
-        usort($all, fn (array $a, array $b) => strcmp((string) $a[0], (string) $b[0]));
+        usort($all, fn (array $a, array $b): int => strcmp((string) $a[0], (string) $b[0]));
 
         return $all;
     }

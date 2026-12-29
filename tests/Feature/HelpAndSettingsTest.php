@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('Help hands a package’s props to the page, for the workspace and the person', function () {
-    app(Extensions::class)->addPageProps('workspace/Help', fn (Request $request, ?Workspace $workspace) => [
+    app(Extensions::class)->addPageProps('workspace/Help', fn (Request $request, ?Workspace $workspace): array => [
         'helpDesk' => "{$workspace?->slug} for {$request->user()?->name}",
     ]);
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
@@ -38,7 +38,7 @@ test('Help works with nothing added by a package', function () {
 });
 
 test('Settings › Appearance hands a package’s props to the page, so it can add a section', function () {
-    app(Extensions::class)->addPageProps('workspace/settings/Appearance', fn (Request $request, ?Workspace $workspace) => [
+    app(Extensions::class)->addPageProps('workspace/settings/Appearance', fn (Request $request, ?Workspace $workspace): array => [
         'addedHere' => "{$workspace?->slug} for {$request->user()?->name}",
     ]);
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
@@ -77,10 +77,10 @@ test('a settings item can say what its page is for', function () {
 
     $this->actingAs($workspace->owner)
         ->get(route('workspace.settings.general', $workspace))
-        ->assertInertia(fn (Assert $page) => $page->where('extensions.settings', fn ($items) => collect($items)->contains(
-            fn ($item) => $item['key'] === 'ledger-settings' && $item['description'] === 'Your invoices, in one place.',
+        ->assertInertia(fn (Assert $page) => $page->where('extensions.settings', fn ($items): bool => collect($items)->contains(
+            fn ($item): bool => $item['key'] === 'ledger-settings' && $item['description'] === 'Your invoices, in one place.',
         ) && collect($items)->contains(
-            fn ($item) => $item['key'] === 'quiet-settings' && $item['description'] === '',
+            fn ($item): bool => $item['key'] === 'quiet-settings' && $item['description'] === '',
         )));
 });
 

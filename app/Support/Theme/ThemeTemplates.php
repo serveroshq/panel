@@ -33,7 +33,7 @@ final class ThemeTemplates
             ];
         }
 
-        usort($templates, fn (array $a, array $b) => self::rank($a['key']) <=> self::rank($b['key']));
+        usort($templates, fn (array $a, array $b): int => self::rank($a['key']) <=> self::rank($b['key']));
 
         return $this->all = $templates;
     }

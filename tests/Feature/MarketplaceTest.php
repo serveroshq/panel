@@ -19,7 +19,7 @@ test('the marketplace lists every app and automation, ready to use here', functi
             ->where('canDeploy', true)
             ->where('canAutomate', true)
             ->where('apps', fn ($apps) => collect($apps)->contains('slug', 'postgres'))
-            ->where('automations', fn ($automations) => collect($automations)->contains('key', 'site-down')
+            ->where('automations', fn ($automations): bool => collect($automations)->contains('key', 'site-down')
                 && ! collect($automations)->contains('key', 'blank')
                 && collect($automations)->firstWhere('key', 'site-down')['steps'][0]['kind'] === 'trigger')
             ->where('shared', [])
@@ -105,7 +105,7 @@ test('OrangePost keeps its Cloudflare option on its catalogue entry without loca
         ->assertInertia(fn (Assert $page) => $page
             ->has('machines', 0)
             ->where('apps', function ($apps) {
-                $cloudflare = collect($apps)->filter(fn ($app) => $app['cloudflareUrl'] !== null);
+                $cloudflare = collect($apps)->filter(fn ($app): bool => $app['cloudflareUrl'] !== null);
 
                 return $cloudflare->count() === 1
                     && $cloudflare->first()['slug'] === 'orangepost'

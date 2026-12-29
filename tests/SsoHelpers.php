@@ -109,7 +109,7 @@ function ssoIdToken(array $claims, string $kid = 'key-1', string $alg = 'RS256')
         'iat' => now()->getTimestamp(),
         'exp' => now()->addMinutes(5)->getTimestamp(),
     ];
-    $claims = array_filter($claims, fn ($value) => $value !== null);
+    $claims = array_filter($claims, fn ($value): bool => $value !== null);
 
     return JWT::encode($claims, ssoOidcKeys($kid)['private'], $alg, $kid);
 }
@@ -118,7 +118,7 @@ function ssoFakeOidc(): void
 {
     ssoFakeDns();
     $GLOBALS['ssoJwks'] = [ssoOidcKeys()['jwk']];
-    $GLOBALS['ssoTokenAnswer'] = fn () => [];
+    $GLOBALS['ssoTokenAnswer'] = fn (): array => [];
     $GLOBALS['ssoUserinfo'] = ['sub' => 'idp-user-1', 'email' => 'ada@acme.com'];
 
     Http::fake(function (HttpRequest $request) {
@@ -145,7 +145,7 @@ function ssoOidcSignIn(object $test, Workspace $workspace, array $claims = [], s
     $start->assertRedirect();
     parse_str((string) parse_url((string) $start->headers->get('Location'), PHP_URL_QUERY), $params);
 
-    $GLOBALS['ssoTokenAnswer'] = fn () => ['access_token' => 'at', 'token_type' => 'Bearer', 'id_token' => $token ?? ssoIdToken($claims + ['nonce' => $params['nonce']], $kid)];
+    $GLOBALS['ssoTokenAnswer'] = fn (): array => ['access_token' => 'at', 'token_type' => 'Bearer', 'id_token' => $token ?? ssoIdToken($claims + ['nonce' => $params['nonce']], $kid)];
 
     return $test->get($params['redirect_uri'].'?'.http_build_query(['state' => $params['state'], 'code' => 'the-code']));
 }
@@ -187,7 +187,7 @@ function ssoCertBody(array $pair): string
 function ssoSamlResponse(WorkspaceSsoConnection $connection, array $o = []): string
 {
     $now = time();
-    $t = fn (int $at) => gmdate('Y-m-d\TH:i:s\Z', $at);
+    $t = fn (int $at): string => gmdate('Y-m-d\TH:i:s\Z', $at);
     $acs = $connection->acsUrl();
     $issuer = $o['issuer'] ?? SSO_IDP_ENTITY;
     $inResponseTo = array_key_exists('inResponseTo', $o) ? $o['inResponseTo'] : null;
@@ -202,7 +202,7 @@ function ssoSamlResponse(WorkspaceSsoConnection $connection, array $o = []): str
         'email' => array_key_exists('email', $o) ? ($o['email'] === null ? null : [$o['email']]) : ['ada@acme.com'],
         'displayName' => ['Ada Lovelace'],
         'groups' => $o['groups'] ?? [],
-    ], fn ($values) => $values !== null && $values !== []);
+    ], fn ($values): bool => $values !== null && $values !== []);
     $attributeXml = '';
     foreach ($attributes as $name => $values) {
         $attributeXml .= '<saml:Attribute Name="'.htmlspecialchars($name).'" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic">';

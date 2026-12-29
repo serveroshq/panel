@@ -62,7 +62,7 @@ final class ListWorkflowRuns extends Tool
 
         return [
             'workflow' => $workflow ? ['id' => $workflow->id, 'name' => $workflow->name] : null,
-            'runs' => $runs->map(fn (WorkflowRun $r) => [
+            'runs' => $runs->map(fn (WorkflowRun $r): array => [
                 ...WorkflowView::run($r, $context, false),
                 'workflow' => $names[$r->workflow_id] ?? null,
             ])->values()->all(),

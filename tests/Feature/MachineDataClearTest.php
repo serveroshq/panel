@@ -63,7 +63,7 @@ function clearDataLogs(Machine $machine, int $lines): void
 {
     $now = now()->getTimestampMs();
     foreach (array_chunk(range(1, $lines), 500) as $chunk) {
-        LogStore::entries($machine->workspace_id)->insert(array_map(fn (int $i) => [
+        LogStore::entries($machine->workspace_id)->insert(array_map(fn (int $i): array => [
             'machine_id' => $machine->id, 'service_key' => 'docker:aaa', 'service' => 'shop',
             'logged_at' => $now - $i * 60_000, 'level' => 'info', 'stream' => 'stdout', 'message' => "line {$i}",
         ], $chunk));
@@ -190,8 +190,8 @@ test('the machine stays connected: no disconnect and only a rescan is sent', fun
     expect(clearDataConnection($machine))->toEqual($connection)
         ->and(DaemonJob::query()->where('machine_id', $machine->id)->pluck('kind')->all())->toBe(['discover'])
         ->and($machine->fresh()->rescan_wanted_at)->toBeNull();
-    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/control') && ($request['control']['type'] ?? null) !== 'reconfigure');
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'disconnect') || str_contains($request->url(), 'certificate'));
+    Http::assertNotSent(fn ($request): bool => str_ends_with($request->url(), '/control') && ($request['control']['type'] ?? null) !== 'reconfigure');
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), 'disconnect') || str_contains($request->url(), 'certificate'));
 });
 
 test('a workspace with its own log store is cleared there, buffered lines too', function () {
@@ -199,7 +199,7 @@ test('a workspace with its own log store is cleared there, buffered lines too', 
     ownLogStore($workspace);
     $web = clearDataMachine($workspace, 'web-1');
     $db = clearDataMachine($workspace, 'db-1');
-    $row = fn (Machine $m) => ['machine_id' => $m->id, 'service_key' => 'docker:aaa', 'service' => 'shop', 'logged_at' => 1, 'level' => 'info', 'stream' => 'stdout', 'message' => 'waiting'];
+    $row = fn (Machine $m): array => ['machine_id' => $m->id, 'service_key' => 'docker:aaa', 'service' => 'shop', 'logged_at' => 1, 'level' => 'info', 'stream' => 'stdout', 'message' => 'waiting'];
     LogBuffer::push($workspace->id, [$row($web), $row($db), $row($web)]);
 
     expect(LogStore::isExternal($workspace))->toBeTrue()
@@ -227,7 +227,7 @@ test('logs are deleted in chunks, a few thousand lines at a time', function () {
 
     DB::enableQueryLog();
     expect(app(MachineDataEraser::class)->clear($machine, ['logs']))->toBe(['logs' => 4500]);
-    $deletes = collect(DB::getQueryLog())->filter(fn (array $q) => str_starts_with($q['query'], 'delete from "log_entries"'))->count();
+    $deletes = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_starts_with($q['query'], 'delete from "log_entries"'))->count();
     DB::disableQueryLog();
 
     expect($deletes)->toBe(3)
@@ -244,7 +244,7 @@ test('a clear past the limit runs in the background and is recorded as going', f
         ->post(clearDataUrl($workspace, $machine), ['kinds' => ['logs']])
         ->assertRedirect();
 
-    Queue::assertPushed(ClearMachineData::class, fn (ClearMachineData $job) => $job->machineId === $machine->id && $job->kinds === ['logs'] && $job->userId === $workspace->owner->id);
+    Queue::assertPushed(ClearMachineData::class, fn (ClearMachineData $job): bool => $job->machineId === $machine->id && $job->kinds === ['logs'] && $job->userId === $workspace->owner->id);
     expect(MachineDataEraser::status($machine)['state'])->toBe('queued')
         ->and(Activity::query()->where('action', 'machine.data_clear')->sole()->meta)->toBe(['logs' => MachineDataEraser::SYNC_LIMIT + 102, 'queued' => true])
         ->and(LogStore::entries($workspace)->where('machine_id', $machine->id)->count())->toBe(MachineDataEraser::SYNC_LIMIT + 100);

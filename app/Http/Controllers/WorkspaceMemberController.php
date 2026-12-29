@@ -60,7 +60,7 @@ class WorkspaceMemberController extends Controller
             ->with('inviter:id,name')
             ->latest()
             ->get()
-            ->map(fn (WorkspaceInvitation $invitation) => [
+            ->map(fn (WorkspaceInvitation $invitation): array => [
                 'id' => $invitation->id,
                 'email' => $invitation->email,
                 'role' => $invitation->role->value,
@@ -76,7 +76,7 @@ class WorkspaceMemberController extends Controller
             ->with('user:id,name,email,avatar_path')
             ->oldest()
             ->get()
-            ->map(fn (WorkspaceJoinRequest $joinRequest) => [
+            ->map(fn (WorkspaceJoinRequest $joinRequest): array => [
                 'id' => $joinRequest->id,
                 'name' => $joinRequest->user->name,
                 'email' => $joinRequest->user->email,
@@ -97,7 +97,7 @@ class WorkspaceMemberController extends Controller
             'hasStaffRoles' => $workspace->hasStaffRoles(),
             'hasCustomRoles' => $customRoles,
             'customRoles' => $workspace->customRoles->map->toPageProps(),
-            'permissions' => array_map(fn (WorkspacePermission $p) => ['value' => $p->value, 'label' => $p->label()], WorkspacePermission::offered()),
+            'permissions' => array_map(fn (WorkspacePermission $p): array => ['value' => $p->value, 'label' => $p->label()], WorkspacePermission::offered()),
             'requireTwoFactor' => $workspace->require_two_factor,
             ...$extensions->pagePropsFor('workspace/settings/Members', $request, $workspace),
         ]);

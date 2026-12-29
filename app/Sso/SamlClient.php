@@ -178,7 +178,7 @@ final class SamlClient
         return array_values(array_filter([
             (string) $connection->sp_encryption_private_key,
             (string) $connection->sp_encryption_next_private_key,
-        ], fn (string $key) => $key !== ''));
+        ], fn (string $key): bool => $key !== ''));
     }
 
     private function keyDescriptor(DOMDocument $dom, string $use, string $pem): DOMElement
@@ -285,7 +285,7 @@ final class SamlClient
         if (! is_string($entityId) || $entityId === '' || ! is_string($ssoUrl) || $ssoUrl === '') {
             throw new SsoException('That metadata doesn’t describe an identity provider (no entity ID or sign-in URL).');
         }
-        $certificates = array_values(array_filter(array_map(fn ($cert) => is_string($cert) ? self::normalizeCertificate($cert) : null, $certificates)));
+        $certificates = array_values(array_filter(array_map(fn ($cert): ?string => is_string($cert) ? self::normalizeCertificate($cert) : null, $certificates)));
         if ($certificates === []) {
             throw new SsoException('That metadata has no signing certificate.');
         }
@@ -498,7 +498,7 @@ final class SamlClient
         foreach ([$response->getAttributes(), $response->getAttributesWithFriendlyName()] as $set) {
             foreach ($set as $name => $values) {
                 if (! isset($out[$name])) {
-                    $out[$name] = array_values(array_filter(array_map(fn ($v) => is_scalar($v) ? (string) $v : null, (array) $values), fn ($v) => $v !== null));
+                    $out[$name] = array_values(array_filter(array_map(fn ($v): ?string => is_scalar($v) ? (string) $v : null, (array) $values), fn ($v): bool => $v !== null));
                 }
             }
         }

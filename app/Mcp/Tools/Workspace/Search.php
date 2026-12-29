@@ -79,8 +79,8 @@ final class Search extends Tool
 
         if (in_array('machines', $kinds, true)) {
             $take('machines',
-                $machines->filter(fn (Machine $m) => str_contains(mb_strtolower($m->name), $q) || str_contains((string) $m->ip_address, $q)),
-                fn (Machine $m) => [
+                $machines->filter(fn (Machine $m): bool => str_contains(mb_strtolower($m->name), $q) || str_contains((string) $m->ip_address, $q)),
+                fn (Machine $m): array => [
                     'id' => $m->id,
                     'name' => $m->name,
                     'ip' => $m->ip_address,
@@ -106,8 +106,8 @@ final class Search extends Tool
         if (in_array('monitors', $kinds, true)) {
             $take('monitors',
                 $workspace->monitors()->with('machine')->orderBy('name')->get()
-                    ->filter(fn (Monitor $m) => $this->contains($q, $m->name, $m->url, $m->host)),
-                fn (Monitor $m) => [
+                    ->filter(fn (Monitor $m): bool => $this->contains($q, $m->name, $m->url, $m->host)),
+                fn (Monitor $m): array => [
                     'id' => $m->id,
                     'name' => $m->name,
                     'type' => $m->type,
@@ -122,8 +122,8 @@ final class Search extends Tool
         if (in_array('workflows', $kinds, true)) {
             $take('workflows',
                 $workspace->workflows()->orderBy('name')->get(['id', 'name', 'enabled', 'trigger', 'last_run_at'])
-                    ->filter(fn (Workflow $w) => $this->contains($q, $w->name)),
-                fn (Workflow $w) => [
+                    ->filter(fn (Workflow $w): bool => $this->contains($q, $w->name)),
+                fn (Workflow $w): array => [
                     'id' => $w->id,
                     'name' => $w->name,
                     'enabled' => $w->enabled,

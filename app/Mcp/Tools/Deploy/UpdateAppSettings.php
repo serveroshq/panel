@@ -81,7 +81,7 @@ final class UpdateAppSettings extends Tool
             'wait' => Deploys::waitRules(),
         ], BuildSettings::messages('build.'));
 
-        $set = array_map(fn ($value) => (string) $value, (array) ($args['set'] ?? []));
+        $set = array_map(fn ($value): string => (string) $value, (array) ($args['set'] ?? []));
         $remove = array_values(array_unique(array_map('strval', (array) ($args['remove'] ?? []))));
         $pushSetting = array_key_exists('only_newest_push', $args);
         $limitsGiven = array_key_exists('limits', $args);
@@ -135,9 +135,9 @@ final class UpdateAppSettings extends Tool
         if (($missing = array_values(array_diff($remove, array_keys($env)))) !== []) {
             throw new ToolError(implode(', ', $missing).' isn’t one of '.$app.'’s settings. get_app lists them.');
         }
-        $builds = Deploys::check(fn () => AppEdits::build($machine, $app, $spec, $build, 'build.'));
-        $edit = Deploys::check(fn () => AppEdits::env($machine, $app, $builds['spec'], $set, $remove, $flags));
-        $changed = array_values(array_filter(array_keys($set), fn ($name) => ($env[$name] ?? null) !== $set[$name]));
+        $builds = Deploys::check(fn (): array => AppEdits::build($machine, $app, $spec, $build, 'build.'));
+        $edit = Deploys::check(fn (): array => AppEdits::env($machine, $app, $builds['spec'], $set, $remove, $flags));
+        $changed = array_values(array_filter(array_keys($set), fn ($name): bool => ($env[$name] ?? null) !== $set[$name]));
         if ($edit['changed'] === [] && $builds['changed'] === [] && ! $limitsChanged) {
             throw new ToolError($set === [] && $flags === [] && $build === [] ? 'Those limits are already set: nothing to change.' : 'That’s how it’s set already: nothing to change.');
         }
@@ -163,7 +163,7 @@ final class UpdateAppSettings extends Tool
             throw $e;
         }
         if ($limitsChanged) {
-            $context->record('app.limits', $app, $machine, array_filter($limits, fn ($value) => $value !== null));
+            $context->record('app.limits', $app, $machine, array_filter($limits, fn ($value): bool => $value !== null));
         }
         if ($builds['changed'] !== []) {
             $context->record('app.build', $app, $machine, ['changed' => $builds['changed']]);
@@ -176,8 +176,8 @@ final class UpdateAppSettings extends Tool
             'machine' => ['id' => $machine->id, 'name' => $machine->name],
             'app' => $app,
             'commit' => filled($repo) && ! Deploys::fromUpload($repo) ? ($spec['commit'] ?? null) : null,
-            'added' => array_values(array_filter($changed, fn ($name) => ! array_key_exists($name, $env))),
-            'replaced' => array_values(array_filter($changed, fn ($name) => array_key_exists($name, $env))),
+            'added' => array_values(array_filter($changed, fn ($name): bool => ! array_key_exists($name, $env))),
+            'replaced' => array_values(array_filter($changed, fn ($name): bool => array_key_exists($name, $env))),
             'removed' => $remove,
             'settings' => array_map('strval', array_keys(BuildSettings::valuesOf($spec))),
             'buildChanged' => $builds['changed'],

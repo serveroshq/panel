@@ -97,7 +97,7 @@ class GitHubWebhookController extends Controller
         return array_values(GitHubInstallation::query()
             ->where('installation_id', $installation)
             ->get()
-            ->filter(fn (GitHubInstallation $link) => $link->allows($repository))
+            ->filter(fn (GitHubInstallation $link): bool => $link->allows($repository))
             ->map(fn (GitHubInstallation $link) => $link->workspace_id)
             ->all());
     }
@@ -164,7 +164,7 @@ class GitHubWebhookController extends Controller
             ->whereIn('workspace_id', $workspaces)
             ->whereNotNull('previews')
             ->get()
-            ->filter(fn (Project $project) => strtolower(Previews::settings($project)['repo']) === $repo
+            ->filter(fn (Project $project): bool => strtolower(Previews::settings($project)['repo']) === $repo
                 && ($action === 'closed' || Previews::settings($project)['enabled']));
 
         foreach ($projects as $project) {

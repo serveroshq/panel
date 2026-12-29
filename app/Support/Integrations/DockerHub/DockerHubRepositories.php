@@ -46,14 +46,14 @@ final class DockerHubRepositories
     {
         $names = preg_split('/[\s,]+/', strtolower(trim((string) $text))) ?: [];
 
-        return array_values(array_unique(array_filter($names, fn (string $name) => $name !== '')));
+        return array_values(array_unique(array_filter($names, fn (string $name): bool => $name !== '')));
     }
 
     /** @return list<string> the account's own namespace first, then its organizations */
     public static function namespaces(Integration $integration): array
     {
         $username = strtolower($integration->credential('username'));
-        $organizations = array_filter(self::organizations($integration->credential('organizations')), fn (string $name) => $name !== $username);
+        $organizations = array_filter(self::organizations($integration->credential('organizations')), fn (string $name): bool => $name !== $username);
 
         return [$username, ...$organizations];
     }
@@ -111,7 +111,7 @@ final class DockerHubRepositories
                 ];
             }
         }
-        usort($repositories, fn (array $a, array $b) => strcmp((string) $b['pushedAt'], (string) $a['pushedAt']));
+        usort($repositories, fn (array $a, array $b): int => strcmp((string) $b['pushedAt'], (string) $a['pushedAt']));
 
         $list = ['repositories' => $repositories, 'namespaces' => $namespaces, 'error' => $error];
         if ($error === null) {
@@ -134,9 +134,9 @@ final class DockerHubRepositories
         [$namespace, $name] = explode('/', strtolower($repository), 2);
 
         return Cache::remember(self::cacheKey($integration, 'tags:'.$repository), now()->addMinutes(2), function () use ($integration, $namespace, $name): array {
-            return array_values(array_map(fn (array $tag) => self::tagRow($tag), array_filter(
+            return array_values(array_map(fn (array $tag): array => self::tagRow($tag), array_filter(
                 self::client($integration)->tags($namespace, $name),
-                fn (array $tag) => is_string($tag['name'] ?? null) && preg_match(self::TAG_PATTERN, $tag['name']) === 1,
+                fn (array $tag): bool => is_string($tag['name'] ?? null) && preg_match(self::TAG_PATTERN, $tag['name']) === 1,
             )));
         });
     }

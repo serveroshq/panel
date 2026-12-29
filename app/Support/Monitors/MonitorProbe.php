@@ -47,7 +47,7 @@ class MonitorProbe
         }
 
         if ($http !== []) {
-            $responses = Http::pool(fn (Pool $pool) => array_map(
+            $responses = Http::pool(fn (Pool $pool): array => array_map(
                 fn (array $item) => $pool->as((string) $item[0]->id)
                     ->withHeaders(['User-Agent' => self::USER_AGENT, 'Accept' => '*/*'])
                     ->withOptions([

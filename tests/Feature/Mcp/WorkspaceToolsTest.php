@@ -398,7 +398,7 @@ test('get_activity filters by machine, who, person, action, MCP and time', funct
     Activity::record($workspace, 'machine.maintenance_end', 'web-1', $machine, $owner);
 
     $key = mcpKey($workspace);
-    $actions = fn (array $args) => array_column(mcpCall($workspace, $key, 'get_activity', $args)['data']['entries'], 'action');
+    $actions = fn (array $args): array => array_column(mcpCall($workspace, $key, 'get_activity', $args)['data']['entries'], 'action');
 
     expect($actions(['machine' => 'db-1']))->toBe(['service.down', 'service.stop'])
         ->and($actions(['machine' => $machine->id]))->toBe(['machine.maintenance_end', 'machine.maintenance', 'service.restart'])
@@ -478,7 +478,7 @@ test('get_activity shows console commands only to people who can run them, and o
 test('get_activity checks its arguments', function () {
     [$workspace] = wsToolsWorkspace();
     $key = mcpKey($workspace);
-    $error = fn (array $args) => mcpCall($workspace, $key, 'get_activity', $args);
+    $error = fn (array $args): array => mcpCall($workspace, $key, 'get_activity', $args);
 
     expect($error(['since' => 'not a date'])['error'])->toBeTrue()
         ->and($error(['since' => '2026-05-02', 'until' => '2026-05-01'])['text'])->toContain('since is after until')

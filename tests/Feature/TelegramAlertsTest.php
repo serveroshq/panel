@@ -75,20 +75,20 @@ test('alerts go to the Telegram chat, except kinds switched off', function () {
 
     $alerts->notify($workspace, 'backup.failed', 'db couldn’t be backed up', ['Disk full.'], 'https://acme.test/backups', true, 'Open it');
     Http::assertSentCount(1);
-    Http::assertSent(fn (HttpRequest $r) => $r->url() === 'https://api.telegram.org/bot'.TELEGRAM_TOKEN.'/sendMessage'
+    Http::assertSent(fn (HttpRequest $r): bool => $r->url() === 'https://api.telegram.org/bot'.TELEGRAM_TOKEN.'/sendMessage'
         && $r['chat_id'] === '-1001234567890'
         && str_starts_with($r['text'], 'db couldn’t be backed up: Disk full. https://acme.test/backups'));
 });
 
 test('a Telegram failure is logged without the token', function () {
     Notification::fake();
-    Http::fake(fn () => throw new ConnectionException('cURL error 6 for https://api.telegram.org/bot'.TELEGRAM_TOKEN.'/sendMessage'));
+    Http::fake(fn (): never => throw new ConnectionException('cURL error 6 for https://api.telegram.org/bot'.TELEGRAM_TOKEN.'/sendMessage'));
     Log::spy();
     $workspace = telegramWorkspace(['alert_telegram_chat' => '-1', 'alert_telegram_token' => TELEGRAM_TOKEN]);
 
     app(MonitorAlerts::class)->notify($workspace, 'backup.failed', 'Backup failed', [], 'https://acme.test', true, 'Open it');
 
-    Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'Telegram alert failed'
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $message === 'Telegram alert failed'
         && $context['error'] === 'Couldn’t reach Telegram.'
         && ! str_contains(json_encode($context), 'AAHdqTcv'));
 });
@@ -104,7 +104,7 @@ test('a test message goes to the chat typed in, with the saved token when none i
     $owner = $workspace->owner;
 
     $this->actingAs($owner)->postJson($url, ['channel' => 'telegram', 'telegram_chat' => '-1'])->assertOk()->assertExactJson(['ok' => true, 'error' => null]);
-    Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), TELEGRAM_TOKEN) && str_contains($r['text'], 'alerts for Acme will arrive here'));
+    Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), TELEGRAM_TOKEN) && str_contains($r['text'], 'alerts for Acme will arrive here'));
 
     $this->actingAs($owner)->postJson($url, ['channel' => 'telegram', 'telegram_chat' => '-2'])->assertJson(['ok' => false, 'error' => 'Telegram couldn’t find that chat. Add the bot to the group or channel first, or send the bot a message.']);
     $this->actingAs($owner)->postJson($url, ['channel' => 'telegram', 'telegram_chat' => '-3', 'telegram_token' => '999:'.str_repeat('x', 35)])->assertJson(['ok' => false, 'error' => 'Telegram didn’t accept the bot token.']);
@@ -135,7 +135,7 @@ test('MCP sets Telegram, never answers with the token, and sends a test to it', 
 
     $test = mcpCall($workspace, $key, 'send_test_alert', ['channel' => 'telegram']);
     expect($test['data'])->toMatchArray(['ok' => true, 'channel' => 'telegram', 'chat' => '-100'])->and($test['text'])->not->toContain('AAHdqTcv');
-    Http::assertSent(fn (HttpRequest $r) => $r['chat_id'] === '-100');
+    Http::assertSent(fn (HttpRequest $r): bool => $r['chat_id'] === '-100');
 
     expect(DB::table('mcp_tool_calls')->pluck('arguments')->implode(' '))->not->toContain('AAHdqTcv');
 

@@ -41,7 +41,7 @@ final class GetPackageRollout extends Tool
         if (! isset($data['rollout'])) {
             return [
                 'rollouts' => $query->with('creator:id,name')->latest('id')->limit(20)->get()
-                    ->map(fn (PackageRollout $r) => PackageRollouts::summary($r))->all(),
+                    ->map(fn (PackageRollout $r): array => PackageRollouts::summary($r))->all(),
                 'url' => $context->url('/updates?view=rollouts'),
             ];
         }

@@ -4,8 +4,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 beforeEach(function () {
-    Route::middleware(['web', 'throttle:60,1'])->get('/__throttle/poll', fn () => 'ok')->name('test.throttle.poll');
-    Route::middleware(['web', 'throttle:3,1'])->post('/__throttle/make', fn () => 'ok')->name('test.throttle.make');
+    Route::middleware(['web', 'throttle:60,1'])->get('/__throttle/poll', fn (): string => 'ok')->name('test.throttle.poll');
+    Route::middleware(['web', 'throttle:3,1'])->post('/__throttle/make', fn (): string => 'ok')->name('test.throttle.make');
 });
 
 test('polling one throttled route leaves another route’s allowance alone', function () {

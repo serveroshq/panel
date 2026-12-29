@@ -30,7 +30,7 @@ final class OpenApi
             }
             $seen[$operationId] = true;
 
-            $parameters = array_map(fn (string $name) => [
+            $parameters = array_map(fn (string $name): array => [
                 'name' => $name,
                 'in' => 'path',
                 'required' => true,
@@ -61,7 +61,7 @@ final class OpenApi
                         'schema' => self::loose($property),
                         'style' => ($property['type'] ?? null) === 'array' ? 'form' : null,
                         'explode' => ($property['type'] ?? null) === 'array' ? false : null,
-                    ], fn ($v) => $v !== null);
+                    ], fn ($v): bool => $v !== null);
                 }
             } elseif ($rest !== []) {
                 $operation['requestBody'] = [
@@ -71,11 +71,11 @@ final class OpenApi
                         'properties' => $rest,
                         'required' => $restRequired === [] ? null : $restRequired,
                         'additionalProperties' => false,
-                    ], fn ($v) => $v !== null)]],
+                    ], fn ($v): bool => $v !== null)]],
                 ];
             }
 
-            $operation['parameters'] = array_map(fn (array $p) => array_filter($p, fn ($v) => $v !== null), $parameters);
+            $operation['parameters'] = array_map(fn (array $p): array => array_filter($p, fn ($v): bool => $v !== null), $parameters);
             $operation['responses'] = [
                 '200' => ['description' => 'Done. What the tool answered is under data.', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/Data']]]],
                 '401' => ['$ref' => '#/components/responses/Unauthenticated'],
@@ -97,7 +97,7 @@ final class OpenApi
                 'contact' => ['name' => 'ServerOS support', 'email' => (string) config('mail.support.address'), 'url' => DocsUrl::page('guides', 'api')],
             ],
             'servers' => [['url' => rtrim((string) config('app.url'), '/').'/api/v1']],
-            'tags' => array_map(fn (string $name, string $description) => ['name' => $name, 'description' => $description], array_keys(ApiRoutes::TAGS), ApiRoutes::TAGS),
+            'tags' => array_map(fn (string $name, string $description): array => ['name' => $name, 'description' => $description], array_keys(ApiRoutes::TAGS), ApiRoutes::TAGS),
             'paths' => $paths,
             'components' => [
                 'securitySchemes' => [

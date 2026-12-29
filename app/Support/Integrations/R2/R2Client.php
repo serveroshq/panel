@@ -69,7 +69,7 @@ final class R2Client extends ProviderClient
         $body = parent::send($method, $path, $options);
         if (($body['success'] ?? true) === false) {
             $codes = self::codes((array) ($body['errors'] ?? []));
-            $said = implode(' ', array_filter(array_map(fn ($e) => is_array($e) ? (string) ($e['message'] ?? '') : '', (array) ($body['errors'] ?? []))));
+            $said = implode(' ', array_filter(array_map(fn ($e): string => is_array($e) ? (string) ($e['message'] ?? '') : '', (array) ($body['errors'] ?? []))));
 
             throw in_array(10004, $codes, true)
                 ? new IntegrationFailed($this->t('That bucket name is taken in this account.'), IntegrationFailed::CONFLICT)
@@ -117,7 +117,7 @@ final class R2Client extends ProviderClient
         $body = $this->post('graphql', ['query' => $query, 'variables' => $variables]);
         $errors = array_values(array_filter((array) ($body['errors'] ?? [])));
         if ($errors !== []) {
-            $said = strtolower(implode(' ', array_map(fn ($e) => is_array($e) ? (string) ($e['message'] ?? '') : '', $errors)));
+            $said = strtolower(implode(' ', array_map(fn ($e): string => is_array($e) ? (string) ($e['message'] ?? '') : '', $errors)));
 
             throw new IntegrationFailed(str_contains($said, 'authoriz') || str_contains($said, 'permission') || str_contains($said, 'access')
                 ? $this->t('Give the token Account › Account Analytics › Read to see how much is stored here.')
@@ -159,6 +159,6 @@ final class R2Client extends ProviderClient
      */
     private static function codes(array $errors): array
     {
-        return array_values(array_map(fn ($error) => is_array($error) ? (int) ($error['code'] ?? 0) : 0, $errors));
+        return array_values(array_map(fn ($error): int => is_array($error) ? (int) ($error['code'] ?? 0) : 0, $errors));
     }
 }

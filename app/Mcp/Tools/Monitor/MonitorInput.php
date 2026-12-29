@@ -49,7 +49,7 @@ final class MonitorInput
             'interval.in' => 'interval must be one of '.implode(', ', Monitor::INTERVALS).' seconds.',
         ])->validate();
 
-        $given = fn (string $key) => array_key_exists($key, $arguments);
+        $given = fn (string $key): bool => array_key_exists($key, $arguments);
         $input = $current !== null ? [
             'name' => $current->name,
             'type' => $current->type,

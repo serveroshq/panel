@@ -21,7 +21,7 @@ function fakeGitHubRepo(array $files, string $branch = 'main'): void
         'api.github.com/repos/acme/app' => Http::response(['default_branch' => $branch]),
         "api.github.com/repos/acme/app/commits/{$branch}" => Http::response(['sha' => $sha]),
         "api.github.com/repos/acme/app/git/trees/{$sha}" => Http::response([
-            'tree' => array_map(fn ($path) => ['path' => $path], array_keys($files)),
+            'tree' => array_map(fn ($path): array => ['path' => $path], array_keys($files)),
         ]),
         ...$raw,
         '*' => Http::response(null, 404),
@@ -109,14 +109,14 @@ test('the panel’s own GitHub token only ever reads public repositories', funct
         ->assertJsonValidationErrors('repository');
     expect(fn () => app(RefResolver::class)->resolve('https://github.com/operator/secret', 'main', $workspace))->toThrow(ToolError::class)
         ->and(fn () => app(RefResolver::class)->resolve('https://github.com/operator/secret', null, $workspace))->toThrow(ToolError::class);
-    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'operator/secret/'));
+    Http::assertNotSent(fn ($request): bool => str_contains($request->url(), 'operator/secret/'));
 
     $this->actingAs($workspace->owner)
         ->postJson(detectUrl($workspace), ['repository' => 'https://github.com/acme/app'])
         ->assertOk()
         ->assertJson(['commit' => $sha]);
     expect(app(RefResolver::class)->resolve('https://github.com/acme/app', 'main', $workspace))->toBe(['commit' => $sha, 'ref' => 'main']);
-    Http::assertSent(fn ($request) => str_contains($request->url(), 'acme/app/commits/main') && $request->hasHeader('Authorization', 'Bearer ghp_operator'));
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), 'acme/app/commits/main') && $request->hasHeader('Authorization', 'Bearer ghp_operator'));
 });
 
 test('viewers cannot detect repositories', function () {

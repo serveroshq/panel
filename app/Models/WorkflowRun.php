@@ -107,8 +107,8 @@ class WorkflowRun extends Model
             return ['steps' => $this->steps ?? [], 'logs' => $this->logs ?? []];
         }
 
-        $kinds = collect($this->graph['nodes'] ?? [])->mapWithKeys(fn (array $node) => [(string) ($node['id'] ?? '') => $node['kind'] ?? null]);
-        $runsCommands = fn (?string $node) => $node !== null && in_array($kinds[$node] ?? null, ['command', 'agent'], true);
+        $kinds = collect($this->graph['nodes'] ?? [])->mapWithKeys(fn (array $node): array => [(string) ($node['id'] ?? '') => $node['kind'] ?? null]);
+        $runsCommands = fn (?string $node): bool => $node !== null && in_array($kinds[$node] ?? null, ['command', 'agent'], true);
 
         $steps = [];
         foreach ($this->steps ?? [] as $id => $step) {

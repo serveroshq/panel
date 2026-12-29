@@ -78,7 +78,7 @@ test('daemon enrolment, gateway handshake and port inventory work together', fun
             ->and(ActivityLine::sentence($joined))->toBe($workspace->owner->name.' connected box-1')
             ->and($joined->ip)->toBeNull()
             ->and($joined->source)->toBe('machine');
-        Queue::assertPushed(SendNtfy::class, fn (SendNtfy $push) => $push->title === 'Machine connected'
+        Queue::assertPushed(SendNtfy::class, fn (SendNtfy $push): bool => $push->title === 'Machine connected'
             && $push->message === 'A machine connected on Hetzner');
         $certificate = openssl_x509_parse($enrol->json('certificate'));
         expect(strtolower(ltrim($certificate['serialNumberHex'], '0')))->toBe($machine->certificate_serial);
@@ -179,7 +179,7 @@ test('a machine on a private network follows its new address after the network c
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $machine = Machine::factory()->create(['ip_address' => '192.168.1.135']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'certificate_serial' => 'abc123'])->save();
-    $facts = fn (string $address) => ['hostname' => 'box', 'interfaces' => [
+    $facts = fn (string $address): array => ['hostname' => 'box', 'interfaces' => [
         ['name' => 'lo', 'addresses' => ['127.0.0.1']],
         ['name' => 'docker0', 'addresses' => ['172.17.0.1/16']],
         ['name' => 'eno1', 'addresses' => ["{$address}/24"]],

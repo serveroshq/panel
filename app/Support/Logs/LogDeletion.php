@@ -64,7 +64,7 @@ final class LogDeletion
 
                 DB::connection($connection)->transaction(function () use ($rows, $connection, &$deleted): void {
                     $deleted += LogEntry::on($connection)->whereIn('id', $rows->modelKeys())->delete();
-                    LogCounts::subtract(array_values($rows->map(fn (LogEntry $row) => [
+                    LogCounts::subtract(array_values($rows->map(fn (LogEntry $row): array => [
                         'machine_id' => $row->machine_id,
                         'service' => $row->service,
                         'logged_at' => $row->logged_at,

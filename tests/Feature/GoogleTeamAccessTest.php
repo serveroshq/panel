@@ -33,7 +33,7 @@ function gtaHost(Workspace $workspace, string $path): string
 function googleAccount(string $email, ?string $hd, bool $verified = true, string $id = 'g-1'): ProviderUser
 {
     return (new ProviderUser)
-        ->setRaw(array_filter(['email_verified' => $verified, 'hd' => $hd], fn ($v) => $v !== null))
+        ->setRaw(array_filter(['email_verified' => $verified, 'hd' => $hd], fn ($v): bool => $v !== null))
         ->map(['id' => $id, 'name' => 'Ada Lovelace', 'nickname' => 'ada', 'email' => $email, 'avatar' => null]);
 }
 
@@ -198,10 +198,10 @@ test('nobody joins without a matching, verified Google Workspace domain', functi
         ->and(WorkspaceJoinRequest::count())->toBe(0)
         ->and(session(GoogleTeamAccess::HD))->toBe($hd);
 })->with([
-    'hd for another domain' => [fn () => googleAccount('ada@acme.com', 'other.com'), null],
-    'a personal account on the domain, no hd' => [fn () => googleAccount('ada@acme.com', null), null],
-    'hd without the email matching' => [fn () => googleAccount('ada@gmail.com', 'acme.com'), null],
-    'a domain nobody verified' => [fn () => googleAccount('ada@globex.com', 'globex.com'), 'globex.com'],
+    'hd for another domain' => [fn (): ProviderUser => googleAccount('ada@acme.com', 'other.com'), null],
+    'a personal account on the domain, no hd' => [fn (): ProviderUser => googleAccount('ada@acme.com', null), null],
+    'hd without the email matching' => [fn (): ProviderUser => googleAccount('ada@gmail.com', 'acme.com'), null],
+    'a domain nobody verified' => [fn (): ProviderUser => googleAccount('ada@globex.com', 'globex.com'), 'globex.com'],
 ]);
 
 test('an unverified Google email never gets as far as joining', function () {
@@ -343,7 +343,7 @@ test('someone removed does not come straight back through the domain', function 
 
 test('through the code prompt, the person still joins once the code is right', function () {
     $codes = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $codes->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $codes->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $codes);
 
     $workspace = verifiedDomainFor();

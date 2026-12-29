@@ -54,8 +54,8 @@ class AccountEvent extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new LogicException('Account events are never edited.'));
-        static::deleting(fn () => throw new LogicException('Account events are only pruned.'));
+        static::updating(fn (): never => throw new LogicException('Account events are never edited.'));
+        static::deleting(fn (): never => throw new LogicException('Account events are only pruned.'));
     }
 
     /** @return array<string, string> */
@@ -88,7 +88,7 @@ class AccountEvent extends Model
                 AdminAction::recordForSession($impersonation, 'viewas.write', $user, [
                     'action' => 'account.'.$event,
                     'as' => $impersonation->user_name,
-                    'what' => lcfirst(AuditContext::inEnglish(fn () => AccountEventLine::text($entry, true))),
+                    'what' => lcfirst(AuditContext::inEnglish(fn (): string => AccountEventLine::text($entry, true))),
                 ]);
             } catch (Throwable $e) {
                 Log::warning('Could not copy a View as account change to the admin log', ['event' => $event, 'error' => $e->getMessage()]);
@@ -177,7 +177,7 @@ class AccountEvent extends Model
     public static function forPerson(User $user, int $limit = 30): array
     {
         return array_values(self::query()->where('user_id', $user->id)->latest('id')->limit($limit)->get()
-            ->map(fn (self $e) => [
+            ->map(fn (self $e): array => [
                 'id' => $e->id,
                 'text' => AccountEventLine::text($e),
                 'by' => $e->byStaff() ? AuditContext::supportName() : null,
@@ -192,7 +192,7 @@ class AccountEvent extends Model
     public static function forStaff(User $user, int $limit = 100): array
     {
         return array_values(self::query()->where('user_id', $user->id)->latest('id')->limit($limit)->get()
-            ->map(fn (self $e) => self::staffRow($e))->all());
+            ->map(fn (self $e): array => self::staffRow($e))->all());
     }
 
     /** @return array<string, mixed> */

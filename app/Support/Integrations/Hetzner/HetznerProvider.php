@@ -84,7 +84,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
 
     public function servers(Integration $integration): array
     {
-        return array_map(fn (array $server) => $this->toServer($server), $this->client($integration)->all('servers', 'servers'));
+        return array_map(fn (array $server): Server => $this->toServer($server), $this->client($integration)->all('servers', 'servers'));
     }
 
     public function server(Integration $integration, string $id): ?Server
@@ -106,7 +106,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
         return ServerPlans::fromArray(Cache::remember("integrations:{$integration->id}:plans", now()->addMinutes(10), function () use ($integration): array {
             $client = $this->client($integration);
 
-            $locations = array_map(fn (array $l) => new ServerLocation(
+            $locations = array_map(fn (array $l): ServerLocation => new ServerLocation(
                 (string) ($l['name'] ?? ''),
                 (string) ($l['city'] ?? $l['name'] ?? ''),
                 (string) ($l['country'] ?? ''),
@@ -120,7 +120,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
                     $types[] = $made;
                 }
             }
-            usort($types, fn (ServerType $a, ServerType $b) => [$a->architecture !== 'x86', $a->cpu, $a->cores, $a->memoryGb] <=> [$b->architecture !== 'x86', $b->cpu, $b->cores, $b->memoryGb]);
+            usort($types, fn (ServerType $a, ServerType $b): int => [$a->architecture !== 'x86', $a->cpu, $a->cores, $a->memoryGb] <=> [$b->architecture !== 'x86', $b->cpu, $b->cores, $b->memoryGb]);
 
             $images = [];
             foreach ($client->all('images', 'images', ['type' => 'system', 'status' => 'available']) as $image) {
@@ -129,7 +129,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
                 }
             }
 
-            $keys = array_map(fn (array $k) => new SshKey((string) ($k['id'] ?? ''), (string) ($k['name'] ?? ''), isset($k['fingerprint']) ? (string) $k['fingerprint'] : null), $client->all('ssh_keys', 'ssh_keys'));
+            $keys = array_map(fn (array $k): SshKey => new SshKey((string) ($k['id'] ?? ''), (string) ($k['name'] ?? ''), isset($k['fingerprint']) ? (string) $k['fingerprint'] : null), $client->all('ssh_keys', 'ssh_keys'));
             $currency = $client->get('pricing')['pricing']['currency'] ?? 'EUR';
 
             return (new ServerPlans($locations, $types, $this->toImages($images), $keys, is_string($currency) ? $currency : 'EUR'))->toArray();
@@ -145,7 +145,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
             'image' => $server->image,
             'user_data' => $userData,
             'start_after_create' => true,
-            'ssh_keys' => array_map(fn (string $id) => ctype_digit($id) ? (int) $id : $id, $server->keys),
+            'ssh_keys' => array_map(fn (string $id): int|string => ctype_digit($id) ? (int) $id : $id, $server->keys),
             'public_net' => ['enable_ipv4' => true, 'enable_ipv6' => true],
             'labels' => self::LABELS,
         ]);
@@ -162,7 +162,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
         $plans = $this->plans($integration);
         $current = $plans->type($server->type);
 
-        return array_values(array_filter($plans->types, fn (ServerType $type) => $type->name !== $server->type
+        return array_values(array_filter($plans->types, fn (ServerType $type): bool => $type->name !== $server->type
             && in_array($server->location, $type->locations, true)
             && $type->architecture === ($current->architecture ?? $server->architecture ?? $type->architecture)
             && $type->storage === ($current->storage ?? $type->storage)
@@ -327,7 +327,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
         } else {
             $locations = array_keys($prices);
         }
-        $locations = array_values(array_filter($locations, fn (string $name) => isset($prices[$name])));
+        $locations = array_values(array_filter($locations, fn (string $name): bool => isset($prices[$name])));
         if ($locations === []) {
             return null;
         }
@@ -354,7 +354,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
      */
     private function toImages(array $images): array
     {
-        usort($images, fn (array $a, array $b) => array_search($a['os_flavor'], self::SYSTEMS, true) <=> array_search($b['os_flavor'], self::SYSTEMS, true)
+        usort($images, fn (array $a, array $b): int => array_search($a['os_flavor'], self::SYSTEMS, true) <=> array_search($b['os_flavor'], self::SYSTEMS, true)
             ?: version_compare((string) ($b['os_version'] ?? '0'), (string) ($a['os_version'] ?? '0'))
             ?: strcmp((string) ($a['architecture'] ?? ''), (string) ($b['architecture'] ?? '')));
 
@@ -366,7 +366,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
             }
         }
 
-        return array_map(fn (array $image) => new ServerImage(
+        return array_map(fn (array $image): ServerImage => new ServerImage(
             id: (string) $image['name'],
             label: (string) ($image['description'] ?? $image['name']),
             os: (string) $image['os_flavor'],
@@ -393,7 +393,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
     {
         $rows = $this->client($integration)->all('locations', 'locations');
 
-        return array_values(array_filter(array_map(fn (array $loc) => is_string($loc['name'] ?? null)
+        return array_values(array_filter(array_map(fn (array $loc): ?array => is_string($loc['name'] ?? null)
             ? ['id' => $loc['name'], 'name' => trim(((string) ($loc['city'] ?? $loc['name'])).' ('.$loc['name'].')')]
             : null, $rows)));
     }
@@ -410,7 +410,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
             'labels' => self::LABELS,
             'public_interface' => true,
             'services' => [$service],
-            'targets' => array_map(fn (LoadBalancerTarget $t) => $this->hetznerTarget($t), $spec->targets),
+            'targets' => array_map(fn (LoadBalancerTarget $t): array => $this->hetznerTarget($t), $spec->targets),
         ]);
         $lb = is_array($body['load_balancer'] ?? null) ? $body['load_balancer'] : [];
         $id = isset($lb['id']) ? (string) $lb['id'] : throw new IntegrationFailed(self::t('Hetzner didn’t say which load balancer it made.'));
@@ -474,7 +474,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
         // and protocol change with the deploy and the load balancer setting.
         $want = $this->hetznerService($spec);
         $have = collect(is_array($lb['services'] ?? null) ? $lb['services'] : [])
-            ->first(fn ($service) => is_array($service) && (int) ($service['listen_port'] ?? 0) === $spec->listenPort);
+            ->first(fn ($service): bool => is_array($service) && (int) ($service['listen_port'] ?? 0) === $spec->listenPort);
         if (! is_array($have)) {
             $client->post('load_balancers/'.rawurlencode($externalId).'/actions/add_service', $want);
         } elseif (($have['protocol'] ?? null) !== $want['protocol'] || (int) ($have['destination_port'] ?? 0) !== $want['destination_port']
@@ -516,7 +516,7 @@ final class HetznerProvider extends Provider implements ManagesLoadBalancers, Ma
                 'domain' => $spec->hostname,
                 'path' => $spec->healthPath,
                 'status_codes' => ['2??', '3??'],
-            ], fn ($v) => $v !== null);
+            ], fn ($v): bool => $v !== null);
         }
 
         return [

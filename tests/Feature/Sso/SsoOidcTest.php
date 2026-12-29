@@ -146,14 +146,14 @@ test('a callback with an unknown state goes nowhere', function () {
     $this->get(ssoRoot('/sso/callback/'.ssoConnection($workspace)->uid.'?state=forged&code=x'))
         ->assertRedirect(ssoRoot('/login'))
         ->assertSessionHas('oauth_error', 'That sign-in expired or was started in another browser. Start again.');
-    Http::assertNotSent(fn (HttpRequest $request) => $request->url() === SSO_ISSUER.'/token');
+    Http::assertNotSent(fn (HttpRequest $request): bool => $request->url() === SSO_ISSUER.'/token');
 });
 
 test('a state works once', function () {
     $workspace = ssoWorkspace();
     $start = $this->get(ssoRoot('/sso/'.$workspace->slug));
     parse_str((string) parse_url((string) $start->headers->get('Location'), PHP_URL_QUERY), $params);
-    $GLOBALS['ssoTokenAnswer'] = fn () => ['id_token' => ssoIdToken(['nonce' => $params['nonce']])];
+    $GLOBALS['ssoTokenAnswer'] = fn (): array => ['id_token' => ssoIdToken(['nonce' => $params['nonce']])];
 
     $this->get($params['redirect_uri'].'?state='.$params['state'].'&code=x')->assertRedirect($workspace->url());
     auth()->logout();
@@ -185,7 +185,7 @@ test('an email off the workspace’s verified domains is turned down', function 
 
     ssoOidcSignIn($this, $workspace, ['email' => 'mallory@evil.com'])
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'isn’t on a domain'));
+        ->assertSessionHas('oauth_error', fn (string $message): bool => str_contains($message, 'isn’t on a domain'));
 
     $this->assertGuest();
     expect(User::query()->where('email', 'mallory@evil.com')->exists())->toBeFalse();
@@ -215,7 +215,7 @@ test('an existing account with no other way in is linked the first time, then on
 
     ssoOidcSignIn($this, $workspace, ['sub' => 'someone-else', 'email' => 'ada@acme.com'])
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'already linked'));
+        ->assertSessionHas('oauth_error', fn (string $message): bool => str_contains($message, 'already linked'));
     $this->assertGuest();
 });
 
@@ -263,7 +263,7 @@ test('someone removed from the workspace needs an invite to come back', function
 
     ssoOidcSignIn($this, $workspace)
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $message) => str_contains($message, 'invite you again'));
+        ->assertSessionHas('oauth_error', fn (string $message): bool => str_contains($message, 'invite you again'));
     expect($workspace->hasMember($ada))->toBeFalse();
 });
 
@@ -298,7 +298,7 @@ test('the provider saying no lands on the sign-in page', function () {
 
     $this->get($params['redirect_uri'].'?state='.$params['state'].'&error=access_denied')
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $m) => str_contains($m, 'didn’t let you in'));
+        ->assertSessionHas('oauth_error', fn (string $m): bool => str_contains($m, 'didn’t let you in'));
 });
 
 test('signing in as someone else replaces the session', function () {

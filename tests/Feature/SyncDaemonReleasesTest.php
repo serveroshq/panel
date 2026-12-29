@@ -61,13 +61,13 @@ test('an answer that isn’t a release is skipped, and an unreachable feed fails
     $this->artisan('daemon:sync-releases')->assertSuccessful();
     expect(DaemonRelease::query()->count())->toBe(0);
 
-    Http::fake(fn () => throw new ConnectionException('down'));
+    Http::fake(fn (): never => throw new ConnectionException('down'));
     $this->artisan('daemon:sync-releases')->assertFailed();
 });
 
 test('the release feed is only copied on self-hosted installs', function () {
     $scheduled = fn () => collect(app(Schedule::class)->events())
-        ->contains(fn ($event) => str_contains((string) $event->command, 'daemon:sync-releases'));
+        ->contains(fn ($event): bool => str_contains((string) $event->command, 'daemon:sync-releases'));
 
     expect($scheduled())->toBeFalse();
 });
@@ -81,7 +81,7 @@ test('each install checks for releases at its own minute of the hour, so they do
 
     config()->set('app.key', 'base64:'.base64_encode('install-1'));
 
-    expect($minutes->every(fn (int $minute) => $minute >= 0 && $minute < 60))->toBeTrue()
+    expect($minutes->every(fn (int $minute): bool => $minute >= 0 && $minute < 60))->toBeTrue()
         ->and($minutes->unique()->count())->toBeGreaterThan(20)
         ->and(SyncDaemonReleases::minute())->toBe($minutes->first());
 });

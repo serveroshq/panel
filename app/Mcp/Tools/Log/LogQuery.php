@@ -160,7 +160,7 @@ final class LogQuery
             'service' => count($names) === 1 ? $names[0] : null,
             'level' => in_array($this->level, ['error', 'warn'], true) ? $this->level : null,
             'q' => $this->text,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
 
         return $context->url('/logs'.($query !== [] ? '?'.http_build_query($query) : ''));
     }
@@ -270,7 +270,7 @@ final class LogQuery
             ->where(fn (Builder $w) => $w->whereIn('service', $names)->orWhereIn('service_key', $keys))
             ->exists();
         if (! $any && count($names) === 1 && count($keys) === 1) {
-            $known = $logged->map(fn (LogEntry $l) => StatusReport::friendlyName($l->service)." ({$l->service})")->unique()->sort()->take(15);
+            $known = $logged->map(fn (LogEntry $l): string => StatusReport::friendlyName($l->service)." ({$l->service})")->unique()->sort()->take(15);
 
             throw new ToolError("No lines from a service “{$reference}”".($machine !== null ? " on {$machine->name}" : '').'.'
                 .($known->isNotEmpty() ? ' Services with lines: '.$known->implode(', ').'.' : ' Nothing has logged '.($machine !== null ? 'there' : 'here').' yet.'));

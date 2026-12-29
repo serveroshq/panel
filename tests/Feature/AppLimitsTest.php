@@ -45,7 +45,7 @@ function sentDeploys(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (HttpRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->filter(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/commands'))
         ->map(fn (HttpRequest $request) => json_decode($request->body(), true)['command']['job'])
         ->values()
         ->all();

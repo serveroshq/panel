@@ -120,7 +120,7 @@ test('home leaves machines that stopped reporting out of average CPU and the bus
         ->assertInertia(fn (Assert $page) => $page
             ->where('overview.averageCpu', 20)
             ->where('overview.reporting', 1)
-            ->where('busiest', fn ($busiest) => collect($busiest)->pluck('name')->all() === ['web-1'])
+            ->where('busiest', fn ($busiest): bool => collect($busiest)->pluck('name')->all() === ['web-1'])
             ->etc());
 });
 
@@ -130,13 +130,13 @@ test('disks count each filesystem once, by device, without the files Docker moun
     $used = 42_619_461_632;
     $total = 460_738_027_520;
     $facts = ['memory_bytes' => 8 << 30, 'disks' => array_map(
-        fn (string $mount) => ['device' => '/dev/vda1', 'fs_type' => 'ext4', 'mount' => $mount, 'total_bytes' => 485_473_984_512],
+        fn (string $mount): array => ['device' => '/dev/vda1', 'fs_type' => 'ext4', 'mount' => $mount, 'total_bytes' => 485_473_984_512],
         ['/etc/resolv.conf', '/etc/hostname', '/etc/hosts', '/var/lib/docker'],
     )];
     $machine = reportingMachine($workspace, 'in-docker', Carbon::parse('2026-10-19 13:28:01', 'UTC'), [
         'facts' => $facts,
         'disk_percent' => 9,
-        'disks' => array_map(fn (string $mount) => ['mount' => $mount, 'used' => $used, 'total' => $total], ['/etc/resolv.conf', '/etc/hostname', '/etc/hosts', '/var/lib/docker']),
+        'disks' => array_map(fn (string $mount): array => ['mount' => $mount, 'used' => $used, 'total' => $total], ['/etc/resolv.conf', '/etc/hostname', '/etc/hosts', '/var/lib/docker']),
     ]);
 
     $this->actingAs($workspace->owner)

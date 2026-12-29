@@ -88,7 +88,7 @@ abstract class SaveMachinePolicy extends Tool
             'updates' => ['sometimes', Rule::in(MachinePolicy::UPDATES)],
             'pinnedVersion' => ['sometimes', 'nullable', 'string', Rule::exists('daemon_releases', 'version')->where('channel', 'stable')],
             'appliesTo' => ['sometimes', 'nullable', 'array', 'max:20'],
-            'appliesTo.*.field' => ['required', 'string', fn ($attribute, $value, $fail) => MachineMetadata::validField((string) $value) || str_starts_with((string) $value, 'label:') || $fail('Fields are provider, region, tier or tag.')],
+            'appliesTo.*.field' => ['required', 'string', fn ($attribute, $value, $fail): bool => MachineMetadata::validField((string) $value) || str_starts_with((string) $value, 'label:') || $fail('Fields are provider, region, tier or tag.')],
             'appliesTo.*.value' => ['required', 'string', 'max:'.MachineMetadata::MAX_VALUE],
             'position' => ['sometimes', 'integer', 'min:0', 'max:10000'],
         ], ['name.unique' => 'There’s already a policy with that name.', 'pinnedVersion.exists' => 'That isn’t a released version.']);
@@ -105,7 +105,7 @@ abstract class SaveMachinePolicy extends Tool
             'updates' => $data['updates'] ?? null,
             'pinned_version' => $data['pinnedVersion'] ?? null,
             'position' => $data['position'] ?? null,
-        ], fn ($value) => $value !== null);
+        ], fn ($value): bool => $value !== null);
         if (array_key_exists('appliesTo', $data)) {
             if ($policy?->is_default) {
                 throw new ToolError('The default policy catches every machine nothing else picks, so it has no rules.');
@@ -113,7 +113,7 @@ abstract class SaveMachinePolicy extends Tool
             /** @var list<array{field: string, value: string}> $given */
             $given = $data['appliesTo'] ?? [];
             // label:<name> = value is the tag name:value, from before labels were tags.
-            $given = array_map(fn (array $rule) => str_starts_with($rule['field'], 'label:')
+            $given = array_map(fn (array $rule): array => str_starts_with($rule['field'], 'label:')
                 ? ['field' => 'tag', 'value' => (string) Tags::findOrCreate($workspace, substr($rule['field'], 6).':'.trim($rule['value']), 'appliesTo')->id]
                 : $rule, $given);
             $rules = MachinePolicies::rules($workspace, $given);

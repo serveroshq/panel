@@ -92,7 +92,7 @@ final class ListTemplates extends Tool
             'offset' => $offset,
             'more' => $offset + count($page) < count($matches),
             'categories' => ServiceTemplate::CATEGORIES,
-            'templates' => array_map(fn (ServiceTemplate $t) => self::row($t), $page),
+            'templates' => array_map(fn (ServiceTemplate $t): array => self::row($t), $page),
         ];
     }
 

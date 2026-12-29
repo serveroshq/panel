@@ -339,7 +339,7 @@ test('a merged pull request deploys where its repository already runs', function
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace, "/{$task->id}/runs/{$run->id}/deploy"))->assertSessionHasErrors('task');
 
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace, "/{$task->id}/runs/{$run->id}/merge"))->assertSessionHasNoErrors();
-    Http::assertSent(fn ($request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/pulls/7/merge') && $request['merge_method'] === 'squash');
+    Http::assertSent(fn ($request): bool => $request->method() === 'PUT' && str_ends_with($request->url(), '/pulls/7/merge') && $request['merge_method'] === 'squash');
 
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace, "/{$task->id}/runs/{$run->id}/deploy"))->assertSessionHasNoErrors();
     $deploy = DaemonJob::query()->where('kind', 'deploy')->where('state', 'queued')->sole();
@@ -438,7 +438,7 @@ test('a pull request the agent prints for another repository is ignored, never m
     agentRunWithPr($task, 'https://github.com/acme/../pull/7');
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace, "/{$task->id}/runs/{$run->id}/merge"))->assertSessionHasErrors('task');
 
-    Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
+    Http::assertNotSent(fn ($request): bool => $request->method() === 'PUT');
 });
 
 test('people who can only view see a task, but not what ran on the machine', function () {
@@ -487,7 +487,7 @@ test('merging one agent’s pull request closes the others from the same message
 
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace, "/{$task->id}/runs/{$first->id}/merge"))->assertSessionHasNoErrors();
 
-    Http::assertSent(fn ($request) => $request->method() === 'PATCH' && str_ends_with($request->url(), '/pulls/8') && $request['state'] === 'closed');
+    Http::assertSent(fn ($request): bool => $request->method() === 'PATCH' && str_ends_with($request->url(), '/pulls/8') && $request['state'] === 'closed');
     $this->actingAs($workspace->owner)->get(agentsUrl($workspace, "/{$task->id}"))
         ->assertInertia(fn (Assert $page) => $page->where('task.agents.0.prState', 'merged')->where('task.agents.1.prState', 'closed'));
 });
@@ -514,7 +514,7 @@ test('a pull request in the right repository but from another branch is refused'
     Cache::flush();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace, "/{$task->id}/runs/{$run->id}/merge"))->assertSessionHasErrors('task');
 
-    Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
+    Http::assertNotSent(fn ($request): bool => $request->method() === 'PUT');
 });
 
 test('waiting agents are dropped when whoever asked can no longer start them', function () {
@@ -605,7 +605,7 @@ test('the step feed is kept on the run as the machine’s log rolls over', funct
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
     $job = DaemonJob::query()->sole();
-    $step = fn (string $file) => '::serveros-step:: {"k":"read","t":"'.$file.'"}';
+    $step = fn (string $file): string => '::serveros-step:: {"k":"read","t":"'.$file.'"}';
     $job->forceFill(['state' => 'running', 'log' => [$step('a.php'), $step('b.php')]])->save();
     $this->actingAs($workspace->owner)->get(agentsUrl($workspace, "/{$task->id}"));
 

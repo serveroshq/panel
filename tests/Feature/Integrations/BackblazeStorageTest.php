@@ -363,7 +363,7 @@ test('disconnecting with the keys ticked deletes only the keys ServerOS made and
         ->and($this->b2->bucketNamed('serveros-acme-backups'))->not->toBeNull()
         ->and(BackupDestination::query()->count())->toBe(0)
         ->and($web->fresh()->backup_schedule)->toBe('off')
-        ->and(collect($this->b2->calls)->pluck('path')->filter(fn ($p) => str_contains($p, 'delete_bucket') || str_contains($p, 'delete_file'))->all())->toBe([])
+        ->and(collect($this->b2->calls)->pluck('path')->filter(fn ($p): bool => str_contains($p, 'delete_bucket') || str_contains($p, 'delete_file'))->all())->toBe([])
         ->and(Activity::query()->where('action', 'integration.disconnect')->sole()->meta['also'])->toBe('keys');
 });
 

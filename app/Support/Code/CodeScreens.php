@@ -57,7 +57,7 @@ final class CodeScreens
     {
         $export = self::export($workspace);
         $open = $export['projectModels']
-            ->sortByDesc(fn (Project $project) => [$project->created_at?->getTimestamp() ?? 0, $project->id])
+            ->sortByDesc(fn (Project $project): array => [$project->created_at?->getTimestamp() ?? 0, $project->id])
             ->first();
 
         return [
@@ -74,7 +74,7 @@ final class CodeScreens
             'repository' => self::repositoryProps(CodeRepository::of($workspace)),
             'defaults' => ['branch' => CodeRepository::BRANCH, 'folder' => CodeRepository::FOLDER],
             'canManage' => $user->can('manageMachines', $workspace),
-            'needsLook' => array_map(fn (array $item) => [
+            'needsLook' => array_map(fn (array $item): array => [
                 'title' => $item['title'],
                 'body' => $item['body'],
                 'icon' => $item['icon'],
@@ -123,7 +123,7 @@ final class CodeScreens
         $reads = app(CodeGitHub::class);
         $list = $reads->pullRequests($workspace, $repository);
         $props['error'] = $list['error'];
-        $props['pullRequests'] = array_map(fn (array $pull) => [
+        $props['pullRequests'] = array_map(fn (array $pull): array => [
             'number' => $pull['number'],
             'title' => $pull['title'],
             'author' => $pull['author'],
@@ -174,7 +174,7 @@ final class CodeScreens
             'commit' => substr($pull['sha'], 0, 7),
             'commitUrl' => $repository['url'].'/commit/'.$pull['sha'],
             'updated' => $pull['updated'],
-            'files' => array_map(fn (array $file) => [
+            'files' => array_map(fn (array $file): array => [
                 'path' => $file['path'],
                 'status' => $file['status'],
                 'additions' => $file['additions'],
@@ -188,7 +188,7 @@ final class CodeScreens
             'machines' => $export['machineModels']
                 ->filter(fn (Machine $machine) => $touched->has($machine->id))
                 ->sortByDesc(fn (Machine $machine) => $touched[$machine->id])
-                ->map(fn (Machine $machine) => [
+                ->map(fn (Machine $machine): array => [
                     'id' => $machine->id,
                     'name' => $machine->name,
                     'provider' => $machine->provider,
@@ -265,7 +265,7 @@ final class CodeScreens
             $push = DeployOnPush::setting($app->machine, $app->name);
             $branch = $push['on'] ? $push['branch'] : null;
             if ($branch === null) {
-                $listed = collect(app(GitHubApp::class)->repositoriesFor($workspace))->first(fn (array $found) => strcasecmp($found['name'], $repo) === 0);
+                $listed = collect(app(GitHubApp::class)->repositoriesFor($workspace))->first(fn (array $found): bool => strcasecmp($found['name'], $repo) === 0);
                 $branch = ($listed['branch'] ?? '') ?: null;
             }
         }
@@ -292,7 +292,7 @@ final class CodeScreens
         $chosen = $uid === null ? null : $projects->firstWhere('uid', $uid);
 
         return $chosen ?? $projects
-            ->sortByDesc(fn (Project $project) => [$project->created_at?->getTimestamp() ?? 0, $project->id])
+            ->sortByDesc(fn (Project $project): array => [$project->created_at?->getTimestamp() ?? 0, $project->id])
             ->first();
     }
 
@@ -311,7 +311,7 @@ final class CodeScreens
     private static function projectList(Workspace $workspace): array
     {
         return array_values(WorkspaceExport::projects($workspace)
-            ->map(fn (Project $project) => ['uid' => $project->uid, 'name' => $project->name])
+            ->map(fn (Project $project): array => ['uid' => $project->uid, 'name' => $project->name])
             ->all());
     }
 }

@@ -395,7 +395,7 @@ final class GitHubApp
             return [];
         }
 
-        $list = Cache::remember(self::repositoriesKey($workspace->id), 60, fn () => $this->listRepositories($workspace));
+        $list = Cache::remember(self::repositoriesKey($workspace->id), 60, fn (): array => $this->listRepositories($workspace));
         if (! $list['complete']) {
             Cache::forget(self::repositoriesKey($workspace->id));
         }
@@ -445,7 +445,7 @@ final class GitHubApp
             }
         }
 
-        usort($found, fn (array $a, array $b) => strcmp($b['pushed'], $a['pushed']));
+        usort($found, fn (array $a, array $b): int => strcmp($b['pushed'], $a['pushed']));
 
         return ['complete' => $complete, 'repositories' => $found];
     }
@@ -572,12 +572,12 @@ final class GitHubApp
         }
 
         $administered = collect($theirs)
-            ->filter(fn (array $repository) => ($repository['permissions']['admin'] ?? false) === true)
-            ->map(fn (array $repository) => (int) ($repository['id'] ?? 0))
+            ->filter(fn (array $repository): bool => ($repository['permissions']['admin'] ?? false) === true)
+            ->map(fn (array $repository): int => (int) ($repository['id'] ?? 0))
             ->all();
-        $ids = collect($all)->map(fn (array $repository) => (int) ($repository['id'] ?? 0))->unique()->sort();
+        $ids = collect($all)->map(fn (array $repository): int => (int) ($repository['id'] ?? 0))->unique()->sort();
 
-        return $ids->every(fn (int $id) => $id > 0 && in_array($id, $administered, true)) ? array_values($ids->all()) : null;
+        return $ids->every(fn (int $id): bool => $id > 0 && in_array($id, $administered, true)) ? array_values($ids->all()) : null;
     }
 
     /** @return list<array<string, mixed>>|null */
@@ -652,7 +652,7 @@ final class GitHubApp
             return false;
         }
 
-        return collect($repositories)->every(fn (mixed $repository) => is_array($repository) && $installation->allows((int) ($repository['id'] ?? 0)));
+        return collect($repositories)->every(fn (mixed $repository): bool => is_array($repository) && $installation->allows((int) ($repository['id'] ?? 0)));
     }
 
     private function asApp(): PendingRequest

@@ -69,7 +69,7 @@ final class AwsPrices
                         ['Type' => 'TERM_MATCH', 'Field' => 'capacitystatus', 'Value' => 'Used'],
                         ['Type' => 'ANY_OF', 'Field' => 'instanceType', 'Value' => implode(',', $chunk)],
                     ],
-                ], fn ($value) => $value !== null));
+                ], fn ($value): bool => $value !== null));
                 foreach ((array) ($body['PriceList'] ?? []) as $item) {
                     $product = is_string($item) ? json_decode($item, true) : $item;
                     $found = is_array($product) ? self::hourly($product) : null;

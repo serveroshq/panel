@@ -103,7 +103,7 @@ function workspaceUrlForExtensions(Workspace $workspace, string $path): string
 
 test('a package’s workspace routes get the workspace group’s binding and sign-in checks', function () {
     app(Extensions::class)->routes(Extensions::WORKSPACE, function () {
-        Route::get('extension-check', fn (Workspace $workspace) => "hello {$workspace->slug}")->name('workspace.extension-check');
+        Route::get('extension-check', fn (Workspace $workspace): string => "hello {$workspace->slug}")->name('workspace.extension-check');
     });
     reloadRoutesWithExtensions();
 
@@ -121,8 +121,8 @@ test('a package’s workspace routes get the workspace group’s binding and sig
 
 test('a package’s web and API routes load on the main domain and under /api', function () {
     $extensions = app(Extensions::class);
-    $extensions->routes(Extensions::WEB, fn () => Route::get('extension-web-check', fn () => 'web ok'));
-    $extensions->routes(Extensions::API, fn () => Route::get('extension-api-check', fn () => 'api ok'));
+    $extensions->routes(Extensions::WEB, fn () => Route::get('extension-web-check', fn (): string => 'web ok'));
+    $extensions->routes(Extensions::API, fn () => Route::get('extension-api-check', fn (): string => 'api ok'));
     reloadRoutesWithExtensions();
 
     $this->get('/extension-web-check')->assertOk()->assertSee('web ok');
@@ -131,7 +131,7 @@ test('a package’s web and API routes load on the main domain and under /api', 
 
 test('a package’s subdomain sites load ahead of the workspace subdomains, so their names never reach a workspace', function () {
     app(Extensions::class)->routes(Extensions::SUBDOMAINS, function () {
-        Route::domain('extension-site.'.config('app.domain'))->get('/', fn () => 'site ok');
+        Route::domain('extension-site.'.config('app.domain'))->get('/', fn (): string => 'site ok');
     });
     reloadRoutesWithExtensions();
 
@@ -139,7 +139,7 @@ test('a package’s subdomain sites load ahead of the workspace subdomains, so t
 });
 
 test('there are only the panel’s route slots', function () {
-    app(Extensions::class)->routes('docs', fn () => null);
+    app(Extensions::class)->routes('docs', fn (): null => null);
 })->throws(InvalidArgumentException::class);
 
 test('a page preloads from the panel’s own file, or else from the package that has it', function () {
@@ -169,7 +169,7 @@ test('workspace pages carry the sections and settings pages packages add, for wh
         group: 'workspace',
         components: ['workspace/Ledger'],
         after: 'members',
-        visible: fn (Workspace $workspace, ?User $user) => $user?->is($workspace->owner) === true,
+        visible: fn (Workspace $workspace, ?User $user): bool => $user?->is($workspace->owner) === true,
     ));
     $extensions->addSettingsItem(new SettingsItem(
         key: 'sso-extension',
@@ -180,7 +180,7 @@ test('workspace pages carry the sections and settings pages packages add, for wh
         component: 'workspace/settings/SsoExtension',
         keywords: 'saml oidc',
         sections: [['label' => 'Connections', 'anchor' => 'connections']],
-        visible: fn (Workspace $workspace) => $workspace->hasFeature(Feature::CustomDomains),
+        visible: fn (Workspace $workspace): bool => $workspace->hasFeature(Feature::CustomDomains),
     ));
 
     $pro = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -345,10 +345,10 @@ test('pages outside the workspace group get no upgrade link or package sections,
 
 test('a package can add props to a panel page and fields to each member', function () {
     $extensions = app(Extensions::class);
-    $extensions->addPageProps('workspace/settings/Members', fn (Request $request, ?Workspace $workspace) => [
+    $extensions->addPageProps('workspace/settings/Members', fn (Request $request, ?Workspace $workspace): array => [
         'ledgerNote' => "{$workspace?->slug} for {$request->user()?->name}",
     ]);
-    $extensions->addMemberProps(fn (Workspace $workspace, array $userIds) => array_fill_keys($userIds, ['ledger' => true]));
+    $extensions->addMemberProps(fn (Workspace $workspace, array $userIds): array => array_fill_keys($userIds, ['ledger' => true]));
 
     $workspace = Workspace::factory()->create();
 
@@ -412,15 +412,15 @@ test('signing up tells the packages about the new account before its workspace, 
 
     $ada = User::query()->where('email', 'ada@example.com')->firstOrFail();
     expect($hooks->seen)->toBe([['ada@example.com', 0]]);
-    Event::assertDispatched(WorkspaceCreated::class, fn (WorkspaceCreated $event) => $event->owner->is($ada) && $event->workspace->owner_id === $ada->id);
-    Queue::assertPushed(SendNtfy::class, fn (SendNtfy $push) => $push->title === 'New signup' && str_ends_with($push->message, ' from a test'));
+    Event::assertDispatched(WorkspaceCreated::class, fn (WorkspaceCreated $event): bool => $event->owner->is($ada) && $event->workspace->owner_id === $ada->id);
+    Queue::assertPushed(SendNtfy::class, fn (SendNtfy $push): bool => $push->title === 'New signup' && str_ends_with($push->message, ' from a test'));
 });
 
 test('a package’s website pages get its root view and their own asset version; with none, every page is the panel’s', function () {
     app()->instance(Extensions::class, $extensions = new Extensions);
     $middleware = app(HandleInertiaRequests::class);
     $request = Request::create('https://'.config('app.domain').'/somewhere');
-    $route = (new RoutingRoute('GET', 'somewhere', fn () => null))->name('site.page');
+    $route = (new RoutingRoute('GET', 'somewhere', fn (): null => null))->name('site.page');
     $request->setRouteResolver(fn () => $route);
 
     expect($middleware->rootView($request))->toBe('app')
@@ -433,21 +433,21 @@ test('a package’s website pages get its root view and their own asset version;
         ->and($middleware->shouldServerRender($request))->toBeTrue()
         ->and((string) $middleware->version($request))->toStartWith('marketing-');
 
-    $other = (new RoutingRoute('GET', 'elsewhere', fn () => null))->name('other');
+    $other = (new RoutingRoute('GET', 'elsewhere', fn (): null => null))->name('other');
     $request->setRouteResolver(fn () => $other);
     expect($middleware->rootView($request))->toBe('app');
 });
 
 test('two packages sharing a prop: the later one’s value, unless it lazily comes to nothing', function () {
     $extensions = new Extensions;
-    $extensions->addSharedProps(fn (Request $request) => ['notice' => fn () => 'first', 'name' => 'first', 'only' => 'first']);
-    $extensions->addSharedProps(fn (Request $request) => ['notice' => fn () => null, 'name' => 'second']);
+    $extensions->addSharedProps(fn (Request $request): array => ['notice' => fn (): string => 'first', 'name' => 'first', 'only' => 'first']);
+    $extensions->addSharedProps(fn (Request $request): array => ['notice' => fn (): null => null, 'name' => 'second']);
 
     $props = $extensions->sharedPropsFor(Request::create('/'));
     expect($props['notice']())->toBe('first')
         ->and($props['name'])->toBe('second')
         ->and($props['only'])->toBe('first');
 
-    $extensions->addSharedProps(fn (Request $request) => ['notice' => fn () => 'third']);
+    $extensions->addSharedProps(fn (Request $request): array => ['notice' => fn (): string => 'third']);
     expect($extensions->sharedPropsFor(Request::create('/'))['notice']())->toBe('third');
 });

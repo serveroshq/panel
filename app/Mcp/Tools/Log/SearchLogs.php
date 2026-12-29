@@ -51,7 +51,7 @@ final class SearchLogs extends Tool
 
     public function handle(McpContext $context, array $arguments): array
     {
-        return LogQuery::reachable($context->workspace, fn () => $this->search($context, $arguments));
+        return LogQuery::reachable($context->workspace, fn (): array => $this->search($context, $arguments));
     }
 
     /**
@@ -113,7 +113,7 @@ final class SearchLogs extends Tool
         $shipping = $page->isNotEmpty() || LogStore::entries($context->workspace)->whereIn('machine_id', $machines->modelKeys())->exists();
 
         return [
-            'entries' => $page->map(fn (LogEntry $line) => LogQuery::line($line, $names, $chars))->values()->all(),
+            'entries' => $page->map(fn (LogEntry $line): array => LogQuery::line($line, $names, $chars))->values()->all(),
             'count' => $page->count(),
             'more' => $more,
             'olderCursor' => $searchedTo ?? $page->first()?->id,
@@ -155,7 +155,7 @@ final class SearchLogs extends Tool
 
         return [
             'anchor' => $line->id,
-            'entries' => $lines->map(fn (LogEntry $l) => LogQuery::line($l, $names, $chars))->all(),
+            'entries' => $lines->map(fn (LogEntry $l): array => LogQuery::line($l, $names, $chars))->all(),
             'count' => $lines->count(),
             'more' => false,
             'olderCursor' => $lines->first()?->id,

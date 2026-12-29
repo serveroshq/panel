@@ -23,7 +23,7 @@ final class CloudRegions
             $all = $provider->regions($integration);
         } catch (IntegrationFailed $e) {
             $error = $e->getMessage();
-            $all = array_map(fn (string $name) => new ServerLocation($name, $name, ''), $chosen);
+            $all = array_map(fn (string $name): ServerLocation => new ServerLocation($name, $name, ''), $chosen);
         }
 
         $found = [];
@@ -37,7 +37,7 @@ final class CloudRegions
         }
 
         return [
-            'list' => array_map(fn (ServerLocation $region) => [
+            'list' => array_map(fn (ServerLocation $region): array => [
                 ...$region->toArray(),
                 'chosen' => in_array($region->name, $chosen, true),
                 'default' => $region->name === $default,

@@ -50,7 +50,7 @@ final class ListSiteTraffic extends Tool
             'collecting' => $collecting,
             'blocked' => $blocked,
             'countsWebServerSites' => ExistingSites::available($machine),
-            'sites' => array_map(fn (array $row) => [
+            'sites' => array_map(fn (array $row): array => [
                 ...$row,
                 'url' => $row['url'] === null ? null : $context->url($row['url']),
             ], SiteTraffic::sites($machine)),

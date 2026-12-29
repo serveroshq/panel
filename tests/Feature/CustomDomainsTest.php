@@ -94,7 +94,7 @@ test('connecting a domain asks Cloudflare and shows the records to add', functio
             ['type' => 'CNAME', 'name' => 'ops.acme.test', 'value' => 'customers.serveros.com'],
             ['type' => 'TXT', 'name' => '_cf-custom-hostname.ops.acme.test', 'value' => 'abc-123'],
         ]);
-    Http::assertSent(fn ($request) => $request['hostname'] === 'ops.acme.test' && $request['ssl']['method'] === 'http' && $request->hasHeader('Authorization', 'Bearer cf-token'));
+    Http::assertSent(fn ($request): bool => $request['hostname'] === 'ops.acme.test' && $request['ssl']['method'] === 'http' && $request->hasHeader('Authorization', 'Bearer cf-token'));
 
     $this->actingAs($workspace->owner)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('workspace/settings/Domains')
@@ -312,7 +312,7 @@ test('disconnecting removes the hostname from Cloudflare, and the subdomain is h
     $this->actingAs($workspace->owner)->delete('https://ops.acme.test/settings/domains/'.$domain->id)
         ->assertRedirect(Dashboard::url('acme', '/settings/domains'));
 
-    Http::assertSent(fn ($request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/custom_hostnames/'.$domain->cloudflare_id));
+    Http::assertSent(fn ($request): bool => $request->method() === 'DELETE' && str_ends_with($request->url(), '/custom_hostnames/'.$domain->cloudflare_id));
     expect(WorkspaceDomain::query()->count())->toBe(0)
         ->and($workspace->host())->toBe(Dashboard::host())
         ->and($workspace->url())->toBe(Dashboard::url('acme'));
@@ -332,7 +332,7 @@ test('status.{our domain} serves our own status page, when one is set', function
         ->component('status/Show')
         ->url('/')
         ->where('jsonUrl', "{$host}/status.json")
-        ->where('meta.image', fn (string $image) => str_starts_with($image, "{$host}/og.png?v=")));
+        ->where('meta.image', fn (string $image): bool => str_starts_with($image, "{$host}/og.png?v=")));
     $this->get("{$host}/status.json")->assertOk()->assertJsonPath('title', $workspace->name);
     $this->get("{$host}/status/serveros-qbml/badge.svg")->assertOk();
 });
@@ -416,7 +416,7 @@ test('account settings on a domain open on ours, and the dashboard stays there',
 test('a package’s account routes on a domain open on ours too', function () {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
-    Route::middleware('web')->get('/extension/account', fn () => 'here')->name('extension.account');
+    Route::middleware('web')->get('/extension/account', fn (): string => 'here')->name('extension.account');
     $main = rtrim(config('app.url'), '/');
 
     $this->actingAs($workspace->owner)->get('https://ops.acme.test/extension/account')->assertOk()->assertSee('here');
@@ -434,7 +434,7 @@ test('signing in on a domain doesn’t remember the browser', function () {
     $response = $this->post('https://ops.acme.test/login', ['email' => $user->email, 'password' => 'password', 'remember' => '1']);
 
     $this->assertAuthenticatedAs($user);
-    expect(collect($response->headers->getCookies())->contains(fn ($cookie) => str_starts_with($cookie->getName(), 'remember_web_')))->toBeFalse()
+    expect(collect($response->headers->getCookies())->contains(fn ($cookie): bool => str_starts_with($cookie->getName(), 'remember_web_')))->toBeFalse()
         ->and(session(BindCustomDomainSession::KEY))->toBe('ops.acme.test');
 });
 

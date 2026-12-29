@@ -109,11 +109,11 @@ final class MachineCloneCheck
         foreach ($from->traffic_sites['sites'] ?? [] as $site) {
             $served = [...$served, ...array_values(array_filter((array) ($site['names'] ?? []), 'is_string'))];
         }
-        $served = array_values(array_unique(array_filter(array_map(fn (string $d) => strtolower(trim($d)), $served), self::isHostname(...))));
+        $served = array_values(array_unique(array_filter(array_map(fn (string $d): string => strtolower(trim($d)), $served), self::isHostname(...))));
 
         $accounts = app(CloudflareDns::class)->accounts($from->workspace_id)->pluck('id');
         $cloudflare = $accounts->isEmpty() ? [] : array_values(array_unique(IntegrationDnsRecord::query()->where('machine_id', $from->id)
-            ->whereIn('integration_id', $accounts)->orderBy('hostname')->pluck('hostname')->map(fn ($h) => strtolower((string) $h))->all()));
+            ->whereIn('integration_id', $accounts)->orderBy('hostname')->pluck('hostname')->map(fn ($h): string => strtolower((string) $h))->all()));
         $tunnel = CloudflareTunnel::active($from);
 
         return [
@@ -127,7 +127,7 @@ final class MachineCloneCheck
     private static function domainWarnings(Machine $from, string $address): array
     {
         $domains = self::domains($from);
-        $list = fn (array $names) => implode(', ', array_slice($names, 0, 5)).(count($names) > 5 ? ', …' : '');
+        $list = fn (array $names): string => implode(', ', array_slice($names, 0, 5)).(count($names) > 5 ? ', …' : '');
         if ($domains['tunnel']) {
             return [self::say('Traffic keeps going through :from’s Cloudflare Tunnel, which moves with everything else, so DNS needs no change.', ['from' => $from->name])];
         }

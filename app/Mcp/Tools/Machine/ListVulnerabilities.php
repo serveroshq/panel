@@ -72,13 +72,13 @@ final class ListVulnerabilities extends Tool
             ->with('vulnerability')
             ->get();
         $findings = $all
-            ->filter(fn (MachineVulnerability $f) => match ($status) {
+            ->filter(fn (MachineVulnerability $f): bool => match ($status) {
                 'open' => $f->resolved_at === null,
                 'resolved' => $f->resolved_at !== null,
                 default => true,
             })
-            ->filter(fn (MachineVulnerability $f) => ! ($data['exploited'] ?? false) || $f->vulnerability->exploited)
-            ->filter(fn (MachineVulnerability $f) => blank($data['cve'] ?? null) || strcasecmp($f->vulnerability->cve, trim((string) $data['cve'])) === 0)
+            ->filter(fn (MachineVulnerability $f): bool => ! ($data['exploited'] ?? false) || $f->vulnerability->exploited)
+            ->filter(fn (MachineVulnerability $f): bool => blank($data['cve'] ?? null) || strcasecmp($f->vulnerability->cve, trim((string) $data['cve'])) === 0)
             ->filter(function (MachineVulnerability $f) use ($data) {
                 if (blank($data['severity'] ?? null)) {
                     return true;
@@ -89,8 +89,8 @@ final class ListVulnerabilities extends Tool
             });
 
         $byCve = $findings->groupBy('vulnerability_id')
-            ->map(fn (Collection $list) => ['vulnerability' => $list->first()->vulnerability, 'findings' => $list])
-            ->sortBy(fn (array $g) => [$g['vulnerability']->rank(), -($g['vulnerability']->cvss ?? 0), $g['vulnerability']->cve])
+            ->map(fn (Collection $list): array => ['vulnerability' => $list->first()->vulnerability, 'findings' => $list])
+            ->sortBy(fn (array $g): array => [$g['vulnerability']->rank(), -($g['vulnerability']->cvss ?? 0), $g['vulnerability']->cve])
             ->values();
 
         $offset = (int) ($data['offset'] ?? 0);
@@ -113,9 +113,9 @@ final class ListVulnerabilities extends Tool
             'count' => $page->count(),
             'offset' => $offset,
             'more' => $offset + $page->count() < $byCve->count(),
-            'vulnerabilities' => $page->map(fn (array $g) => [
+            'vulnerabilities' => $page->map(fn (array $g): array => [
                 ...self::present($g['vulnerability']),
-                'machines' => $g['findings']->sortBy(fn (MachineVulnerability $f) => $names[$f->machine_id] ?? '')->map(fn (MachineVulnerability $f) => [
+                'machines' => $g['findings']->sortBy(fn (MachineVulnerability $f) => $names[$f->machine_id] ?? '')->map(fn (MachineVulnerability $f): array => [
                     'id' => $f->machine_id,
                     'name' => $names[$f->machine_id] ?? null,
                     'package' => $f->source,

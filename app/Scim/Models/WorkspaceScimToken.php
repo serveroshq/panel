@@ -88,7 +88,7 @@ class WorkspaceScimToken extends Model
             'token_hash' => self::hash($secret),
             'token_prefix' => substr($secret, 0, 12),
             'created_by' => $by?->id,
-            'ceiling' => $by === null ? null : array_map(fn (WorkspacePermission $p) => $p->value, $workspace->permissionsOf($by)),
+            'ceiling' => $by === null ? null : array_map(fn (WorkspacePermission $p): string => $p->value, $workspace->permissionsOf($by)),
         ]);
 
         return [$token, $secret];

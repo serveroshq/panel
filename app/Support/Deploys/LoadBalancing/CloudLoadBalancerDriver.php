@@ -166,12 +166,12 @@ final class CloudLoadBalancerDriver extends LoadBalancerDriver
             );
         }
 
-        $unlinked = array_values(array_filter($targets, fn (LoadBalancerTarget $t) => $t->providerServerId === null));
+        $unlinked = array_values(array_filter($targets, fn (LoadBalancerTarget $t): bool => $t->providerServerId === null));
         $degradedNote = null;
         if ($unlinked !== [] && in_array($integration->provider, ['digitalocean', 'vultr'], true)) {
             $degradedNote = self::t('Some machines aren’t linked to this :provider account and were skipped: :names.', [
                 'provider' => $provider->name(),
-                'names' => implode(', ', array_map(fn (LoadBalancerTarget $t) => $t->name, $unlinked)),
+                'names' => implode(', ', array_map(fn (LoadBalancerTarget $t): string => $t->name, $unlinked)),
             ]);
         }
 
@@ -271,7 +271,7 @@ final class CloudLoadBalancerDriver extends LoadBalancerDriver
                 $regions = Cache::remember(
                     'integrations:lb:regions:'.$integration->id,
                     now()->addMinutes(10),
-                    fn () => $provider->loadBalancerRegions($integration),
+                    fn (): array => $provider->loadBalancerRegions($integration),
                 );
             } catch (IntegrationFailed) {
                 // Keep account selectable even if region listing transiently fails.
@@ -294,7 +294,7 @@ final class CloudLoadBalancerDriver extends LoadBalancerDriver
      */
     private function targets(Integration $integration, array $origins): array
     {
-        $machineIds = array_map(fn (LoadBalancerOrigin $o) => $o->machineId, $origins);
+        $machineIds = array_map(fn (LoadBalancerOrigin $o): int => $o->machineId, $origins);
         $linked = IntegrationServer::query()
             ->where('integration_id', $integration->id)
             ->whereIn('machine_id', $machineIds)

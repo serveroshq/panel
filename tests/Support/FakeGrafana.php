@@ -54,9 +54,9 @@ final class FakeGrafana
         if ($strict) {
             Http::preventStrayRequests();
         }
-        $routes = [self::OTLP_HOST.'/otlp/*' => fn (Request $request) => $fake->otlp($request)];
+        $routes = [self::OTLP_HOST.'/otlp/*' => fn (Request $request): PromiseInterface => $fake->otlp($request)];
         foreach ($hosts as $host) {
-            $routes["{$host}/api/*"] = fn (Request $request) => $fake->api($request);
+            $routes["{$host}/api/*"] = fn (Request $request): PromiseInterface => $fake->api($request);
         }
         Http::fake($routes);
 
@@ -74,7 +74,7 @@ final class FakeGrafana
     /** @return list<string> */
     public function called(): array
     {
-        return array_map(fn (array $call) => $call['method'].' '.$call['path'], $this->calls);
+        return array_map(fn (array $call): string => $call['method'].' '.$call['path'], $this->calls);
     }
 
     public function api(Request $request): PromiseInterface

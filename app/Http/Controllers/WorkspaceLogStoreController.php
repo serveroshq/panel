@@ -81,7 +81,7 @@ class WorkspaceLogStoreController extends Controller
             'added' => $created ?: null,
             'connection' => ! $created && $moved ?: null,
             'prune' => $store->wasChanged('prune') || $created ? $store->prune : null,
-        ], fn ($v) => $v !== null));
+        ], fn ($v): bool => $v !== null));
 
         return back();
     }

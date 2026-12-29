@@ -23,7 +23,7 @@ function auditHost(Workspace $workspace): string
 function activitySentences(Workspace $workspace): array
 {
     return Activity::query()->where('workspace_id', $workspace->id)->orderBy('id')->get()
-        ->map(fn (Activity $a) => ActivityLine::sentence($a))->all();
+        ->map(fn (Activity $a): string => ActivityLine::sentence($a))->all();
 }
 
 function viewAsOwner(Workspace $workspace): User

@@ -100,6 +100,6 @@ final class GetConnection extends Tool
                 'settings' => $references,
                 'note' => 'These point at a secret in the workspace’s OpenBao (bao://mount/secret#key), not a value. Give them to the app as they are: its machine fetches the value when it deploys. A connection URL built from one is left out, since ServerOS never has the value to put in it.',
             ],
-        ], fn (mixed $value) => $value !== null);
+        ], fn (mixed $value): bool => $value !== null);
     }
 }

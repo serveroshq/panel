@@ -61,7 +61,7 @@ test('deploy is permission checked, queued through the gateway, and updated by d
     $job = DaemonJob::query()->where('machine_id', $machine->id)->firstOrFail();
     expect($job->state)->toBe('queued');
     Http::assertSentCount(2);
-    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/commands')
+    Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/commands')
         && $request['id'] === $job->id
         && $request['command']['job']['type'] === 'deploy'
         && $request['command']['job']['port'] === 8080);
@@ -110,7 +110,7 @@ test('a deploy without a commit takes the default branch’s latest, and a branc
     $url = machineUrl($workspace, $machine).'/deploy';
     $payload = ['service' => 'my-app', 'repo' => 'https://github.com/example/my-app.git', 'port' => 8080, 'health_path' => '/'];
     $sentCommit = fn () => collect(Http::recorded())->map(fn ($pair) => $pair[0])
-        ->filter(fn ($request) => str_ends_with($request->url(), '/commands'))->last()['command']['job']['commit'];
+        ->filter(fn ($request): bool => str_ends_with($request->url(), '/commands'))->last()['command']['job']['commit'];
 
     $this->actingAs($workspace->owner)->postJson($url, $payload)->assertAccepted()->assertJsonPath('commit', str_repeat('b', 40));
     expect($sentCommit())->toBe(str_repeat('b', 40));
@@ -131,7 +131,7 @@ test('a removed service leaves the inventory at once, with the rest of its Compo
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
-    $container = fn (string $id, ?string $project) => ['key' => "docker:{$id}", 'name' => $id, 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, 'details' => array_filter(['managed' => 'true', 'compose_project' => $project])];
+    $container = fn (string $id, ?string $project): array => ['key' => "docker:{$id}", 'name' => $id, 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, 'details' => array_filter(['managed' => 'true', 'compose_project' => $project])];
     $machine->forceFill([
         'uid' => (string) Str::uuid(),
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
@@ -192,7 +192,7 @@ test('a finished deploy asks the daemon to rescan, so the services list catches 
 
     $rescan = DaemonJob::query()->where('kind', 'discover')->sole();
     expect($rescan->machine_id)->toBe($machine->id);
-    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/commands') && $request['command']['job'] === ['type' => 'discover']);
+    Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/commands') && $request['command']['job'] === ['type' => 'discover']);
 
     $this->actingAs($workspace->owner)->get(machineUrl($workspace, $machine))
         ->assertInertia(fn ($page) => $page->has('jobs', 1)->where('jobs.0.id', $job->id));

@@ -30,7 +30,7 @@ final class Placement
     public static function freePort(Machine $machine, int $port, array $avoid = []): int
     {
         $used = [...DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->get(['command'])
-            ->map(fn (DaemonJob $job) => (int) ($job->command['job']['port'] ?? 0))
+            ->map(fn (DaemonJob $job): int => (int) ($job->command['job']['port'] ?? 0))
             ->all(), ...$avoid];
         while (in_array($port, $used, true)) {
             $port++;
@@ -58,7 +58,7 @@ final class Placement
 
         $ports = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')
             ->whereIn('service', $services)->get(['command'])
-            ->map(fn (DaemonJob $job) => (int) ($job->command['job']['port'] ?? 0))
+            ->map(fn (DaemonJob $job): int => (int) ($job->command['job']['port'] ?? 0))
             ->all();
         foreach ($machine->inventory['listeners'] ?? [] as $listener) {
             if (is_array($listener) && isset($listener['port'])) {
@@ -66,9 +66,9 @@ final class Placement
             }
         }
 
-        $services = array_values(array_unique(array_filter($services, fn ($name) => is_string($name) && $name !== '')));
+        $services = array_values(array_unique(array_filter($services, fn ($name): bool => is_string($name) && $name !== '')));
         sort($services);
-        $ports = array_values(array_unique(array_filter($ports, fn (int $port) => $port > 0)));
+        $ports = array_values(array_unique(array_filter($ports, fn (int $port): bool => $port > 0)));
         sort($ports);
 
         return ['services' => $services, 'ports' => $ports];
@@ -124,6 +124,6 @@ final class Placement
             ->limit(20)
             ->get();
 
-        return $jobs->first(fn (DaemonJob $job) => AppDeploys::isApp($job->command['job'] ?? null)) ?? $jobs->first();
+        return $jobs->first(fn (DaemonJob $job): bool => AppDeploys::isApp($job->command['job'] ?? null)) ?? $jobs->first();
     }
 }

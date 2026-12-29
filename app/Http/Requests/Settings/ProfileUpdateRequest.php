@@ -37,7 +37,7 @@ class ProfileUpdateRequest extends FormRequest
         $changing = $this->input('email') !== $user->email;
         $rules = $this->profileRules($user->id);
         if (! $changing) {
-            $rules['email'] = array_values(array_filter($rules['email'], fn ($rule) => ! $rule instanceof UniqueEmail));
+            $rules['email'] = array_values(array_filter($rules['email'], fn ($rule): bool => ! $rule instanceof UniqueEmail));
         }
 
         return [

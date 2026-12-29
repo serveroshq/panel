@@ -5,6 +5,7 @@ namespace App\Support\Integrations\Chat;
 use App\Http\Controllers\MaintenanceController;
 use App\Models\Activity;
 use App\Models\ChatPost;
+use App\Models\DaemonJob;
 use App\Models\IntegrationServer;
 use App\Models\Machine;
 use App\Models\Monitor;
@@ -88,7 +89,7 @@ final class ChatCommands
             $problems[] = "{$monitor->name} is down".($monitor->last_error ? ": {$monitor->last_error}" : '');
         }
 
-        $reporting = $machines->filter(fn (Machine $m) => $m->isOnline())->count();
+        $reporting = $machines->filter(fn (Machine $m): bool => $m->isOnline())->count();
         $head = match (true) {
             $machines->isEmpty() && $monitors->isEmpty() => "{$workspace->name} has no machines or monitors yet.",
             $problems === [] => "All good in {$workspace->name}: ".self::count($machines->count(), 'machine').' reporting, '.self::count($monitors->count(), 'monitor').' up.',
@@ -128,7 +129,7 @@ final class ChatCommands
         }
         $monitors = $workspace->monitors()->where('machine_id', $machine->id)->orderBy('name')->get();
         if ($monitors->isNotEmpty()) {
-            $lines[] = 'Monitors: '.$monitors->map(fn (Monitor $m) => "{$m->name} ".($m->paused ? 'paused' : $m->status))->implode(', ');
+            $lines[] = 'Monitors: '.$monitors->map(fn (Monitor $m): string => "{$m->name} ".($m->paused ? 'paused' : $m->status))->implode(', ');
         }
         if ($machine->inMaintenance()) {
             $lines[] = 'In maintenance until '.$machine->maintenance_until?->toDayDateTimeString().' UTC, so it isn’t alerted.';
@@ -155,7 +156,7 @@ final class ChatCommands
         if ($monitor->paused) {
             return "{$monitor->name} is paused, so it isn’t checked. Resume it in ServerOS first.";
         }
-        if (! RateLimiter::attempt("chat-check:{$workspace->id}", 20, fn () => true)) {
+        if (! RateLimiter::attempt("chat-check:{$workspace->id}", 20, fn (): true => true)) {
             return 'That’s a lot of checks in a minute. Try again shortly.';
         }
 
@@ -236,7 +237,7 @@ final class ChatCommands
         if (! $machine instanceof Machine) {
             return 'That machine isn’t in this workspace any more.';
         }
-        $service = collect(AppReleases::visible($machine))->first(fn (array $s) => ($s['key'] ?? null) === $key);
+        $service = collect(AppReleases::visible($machine))->first(fn (array $s): bool => ($s['key'] ?? null) === $key);
         if ($service === null) {
             return "That service isn’t on {$machine->name} any more.";
         }
@@ -249,7 +250,7 @@ final class ChatCommands
         }
 
         try {
-            AuditContext::within(['via' => $chat], fn () => $this->queue->queue($machine, $user, 'service_action', ['type' => 'service_action', 'service' => $key, 'action' => 'restart'], $key));
+            AuditContext::within(['via' => $chat], fn (): DaemonJob => $this->queue->queue($machine, $user, 'service_action', ['type' => 'service_action', 'service' => $key, 'action' => 'restart'], $key));
         } catch (RuntimeException $e) {
             return $e->getMessage();
         }
@@ -311,9 +312,9 @@ final class ChatCommands
     {
         $down = array_keys((array) ($machine->alert_state['services']['down'] ?? []));
         $services = $machine->inventory['services'] ?? null;
-        $inventory = collect(is_array($services) ? $services : [])->filter(fn ($s) => is_array($s))->keyBy('key');
+        $inventory = collect(is_array($services) ? $services : [])->filter(fn ($s): bool => is_array($s))->keyBy('key');
 
-        return array_map(fn ($key) => is_array($service = $inventory->get($key)) ? (ServiceLabels::display($machine, $service) ?: (string) $key) : (string) $key, $down);
+        return array_map(fn ($key): string => is_array($service = $inventory->get($key)) ? (ServiceLabels::display($machine, $service) ?: (string) $key) : (string) $key, $down);
     }
 
     /**
@@ -354,7 +355,7 @@ final class ChatCommands
     private static function lines(string $head, array $lines, string $url): string
     {
         $more = count($lines) - self::MAX_LINES;
-        $shown = array_map(fn (string $line) => '• '.$line, array_slice($lines, 0, self::MAX_LINES));
+        $shown = array_map(fn (string $line): string => '• '.$line, array_slice($lines, 0, self::MAX_LINES));
         if ($more > 0) {
             $shown[] = "and {$more} more";
         }

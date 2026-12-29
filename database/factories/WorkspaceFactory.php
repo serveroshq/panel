@@ -30,7 +30,7 @@ class WorkspaceFactory extends Factory
 
     public function onPlan(Plan $plan, BillingInterval $interval = BillingInterval::Monthly): static
     {
-        return $this->state(fn () => [
+        return $this->state(fn (): array => [
             'plan' => $plan,
             'billing_interval' => $interval,
             'trial_ends_at' => null,
@@ -39,12 +39,12 @@ class WorkspaceFactory extends Factory
 
     public function welcoming(): static
     {
-        return $this->state(fn () => ['onboarded_at' => null]);
+        return $this->state(fn (): array => ['onboarded_at' => null]);
     }
 
     public function trialExpired(): static
     {
-        return $this->state(fn () => ['trial_ends_at' => now()->subDay()]);
+        return $this->state(fn (): array => ['trial_ends_at' => now()->subDay()]);
     }
 
     public function configure(): static

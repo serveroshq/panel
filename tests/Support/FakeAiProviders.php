@@ -46,11 +46,11 @@ final class FakeAiProviders
             Http::preventStrayRequests();
         }
         Http::fake([
-            'api.anthropic.com/*' => fn (Request $r) => $fake->handle('anthropic', $r),
-            'api.openai.com/*' => fn (Request $r) => $fake->handle('openai', $r),
-            'openrouter.ai/*' => fn (Request $r) => $fake->handle('openrouter', $r),
-            'ollama.acme.dev/*' => fn (Request $r) => $fake->handle('ollama', $r),
-            'ollama.internal:11434/*' => fn (Request $r) => $fake->handle('ollama', $r),
+            'api.anthropic.com/*' => fn (Request $r): PromiseInterface => $fake->handle('anthropic', $r),
+            'api.openai.com/*' => fn (Request $r): PromiseInterface => $fake->handle('openai', $r),
+            'openrouter.ai/*' => fn (Request $r): PromiseInterface => $fake->handle('openrouter', $r),
+            'ollama.acme.dev/*' => fn (Request $r): PromiseInterface => $fake->handle('ollama', $r),
+            'ollama.internal:11434/*' => fn (Request $r): PromiseInterface => $fake->handle('ollama', $r),
         ]);
 
         return $fake;
@@ -67,7 +67,7 @@ final class FakeAiProviders
     /** @return list<array{provider: string, method: string, url: string, path: string, headers: array<string, list<string>>, body: array<string, mixed>}> */
     public function callsTo(string $provider, ?string $path = null): array
     {
-        return array_values(array_filter($this->calls, fn (array $c) => $c['provider'] === $provider && ($path === null || $c['path'] === $path)));
+        return array_values(array_filter($this->calls, fn (array $c): bool => $c['provider'] === $provider && ($path === null || $c['path'] === $path)));
     }
 
     public function handle(string $provider, Request $request): PromiseInterface
@@ -125,7 +125,7 @@ final class FakeAiProviders
                 ['id' => 'openrouter/auto', 'name' => 'Auto Router', 'created' => 1700000000],
             ]]),
             'openrouter POST /api/v1/chat/completions', 'ollama POST /v1/chat/completions' => Http::response($this->completion($body)),
-            'ollama GET /api/tags' => Http::response(['models' => array_map(fn (array $m) => [...$m, 'model' => $m['name'], 'size' => 1000, 'digest' => 'abc'], $this->ollamaModels)]),
+            'ollama GET /api/tags' => Http::response(['models' => array_map(fn (array $m): array => [...$m, 'model' => $m['name'], 'size' => 1000, 'digest' => 'abc'], $this->ollamaModels)]),
             'ollama GET /api/version' => Http::response(['version' => '0.13.0']),
             default => Http::response(['error' => ['message' => 'Not found']], 404),
         };

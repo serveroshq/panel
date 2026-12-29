@@ -51,10 +51,10 @@ function urCheck(Machine $machine, array $packages): void
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'package_updates', 'state' => 'succeeded', 'log' => [],
         'command' => ['job' => ['type' => 'package_updates', 'apply' => false, 'security_only' => false]],
         'result' => ['manager' => 'apt', 'upgradable' => [], 'security' => [], 'reboot_required' => false, 'applied' => false, 'held' => [],
-            'packages' => collect($packages)->map(fn (array $p, string $name) => array_filter([
+            'packages' => collect($packages)->map(fn (array $p, string $name): array => array_filter([
                 'name' => $name, 'installed' => $p[0], 'candidate' => $p[1], 'security' => $p[2] ?? false, 'arch' => 'amd64',
                 'services' => $p[3] ?? null,
-            ], fn ($v) => $v !== null))->values()->all()],
+            ], fn ($v): bool => $v !== null))->values()->all()],
         'finished_at' => now(),
     ]);
     PackageUpdates::ingest($job);
@@ -79,7 +79,7 @@ function urPostgresMachine(Workspace $workspace, array $attributes = []): Machin
 
 function urSent(): array
 {
-    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))
+    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r): bool => str_ends_with($r->url(), '/commands'))
         ->map(fn ($r) => $r['command']['job'])->values()->all();
 }
 

@@ -291,7 +291,7 @@ final class OpenBaoClient extends ProviderClient
             'X-Vault-Token' => $this->token,
             'X-Vault-Namespace' => (string) $this->namespace,
             'X-Vault-Wrap-TTL' => $this->wrapTtl > 0 ? (string) $this->wrapTtl : '',
-        ], fn (string $value) => $value !== '');
+        ], fn (string $value): bool => $value !== '');
     }
 
     /**
@@ -421,6 +421,6 @@ final class OpenBaoClient extends ProviderClient
     /** @return list<string> */
     private static function strings(mixed $values): array
     {
-        return array_values(array_filter(is_array($values) ? $values : [], fn (mixed $value) => is_string($value) && $value !== ''));
+        return array_values(array_filter(is_array($values) ? $values : [], fn (mixed $value): bool => is_string($value) && $value !== ''));
     }
 }

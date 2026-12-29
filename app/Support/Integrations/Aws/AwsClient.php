@@ -253,7 +253,7 @@ final class AwsClient extends ProviderClient
 
         return parent::request()
             ->withBody($call['body'], $call['type'])
-            ->withHeaders(array_filter(['Accept' => $call['accept'], 'X-Amz-Target' => $call['target']], fn (?string $value) => $value !== null))
+            ->withHeaders(array_filter(['Accept' => $call['accept'], 'X-Amz-Target' => $call['target']], fn (?string $value): bool => $value !== null))
             ->withRequestMiddleware(fn (RequestInterface $request): RequestInterface => $signer->sign($request, $call['region'], $call['service'], now()));
     }
 
@@ -326,7 +326,7 @@ final class AwsClient extends ProviderClient
             'service' => $service,
             'region' => $region,
             'url' => 'https://'.$service.'.'.$region.'.amazonaws.com',
-            'body' => implode('&', array_map(fn (string $key, string $value) => AwsSigner::encode($key).'='.AwsSigner::encode($value), array_keys($fields), $fields)),
+            'body' => implode('&', array_map(fn (string $key, string $value): string => AwsSigner::encode($key).'='.AwsSigner::encode($value), array_keys($fields), $fields)),
             'type' => 'application/x-www-form-urlencoded; charset=utf-8',
             'accept' => 'text/xml',
             'target' => null,
@@ -388,9 +388,9 @@ final class AwsClient extends ProviderClient
         if ($children === []) {
             return trim($element->textContent);
         }
-        $listed = array_filter($children, fn (DOMElement $child) => in_array($child->localName, ['item', 'member'], true));
+        $listed = array_filter($children, fn (DOMElement $child): bool => in_array($child->localName, ['item', 'member'], true));
         if (count($listed) === count($children)) {
-            return array_map(fn (DOMElement $child) => self::node($child), $children);
+            return array_map(fn (DOMElement $child): array|string => self::node($child), $children);
         }
         $out = [];
         foreach ($children as $child) {

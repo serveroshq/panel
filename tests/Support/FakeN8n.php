@@ -50,8 +50,8 @@ final class FakeN8n
         }
         $routes = [];
         foreach ($hosts as $host) {
-            $routes["{$host}/api/v1/*"] = fn (Request $request) => $fake->api($request);
-            $routes["{$host}/webhook/*"] = fn (Request $request) => $fake->webhook($request);
+            $routes["{$host}/api/v1/*"] = fn (Request $request): PromiseInterface => $fake->api($request);
+            $routes["{$host}/webhook/*"] = fn (Request $request): PromiseInterface => $fake->webhook($request);
         }
         Http::fake($routes);
 
@@ -123,8 +123,8 @@ final class FakeN8n
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $method === null || $call['method'] === $method),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $method === null || $call['method'] === $method),
         ));
     }
 

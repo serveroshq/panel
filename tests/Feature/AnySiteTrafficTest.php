@@ -35,7 +35,7 @@ function anySiteMachine(string $daemon = '0.1.1-pre.48', bool $collecting = true
 {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
-    $service = fn (string $key, string $name, string $kind, array $extra = []) => ['key' => $key, 'name' => $name, 'kind' => $kind, 'manager' => str_starts_with($key, 'docker:') ? 'docker' : 'systemd', 'status' => 'running', 'ports' => [], 'details' => [], ...$extra];
+    $service = fn (string $key, string $name, string $kind, array $extra = []): array => ['key' => $key, 'name' => $name, 'kind' => $kind, 'manager' => str_starts_with($key, 'docker:') ? 'docker' : 'systemd', 'status' => 'running', 'ports' => [], 'details' => [], ...$extra];
     $machine->forceFill([
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
@@ -257,7 +257,7 @@ test('an app’s own log file can be counted and stopped', function () {
 
     // Once the daemon reports it, the app's page shows it, and it can be stopped.
     $sites = $machine->traffic_sites['sites'];
-    $machine->forceFill(['traffic_sites' => ExistingSites::stored([...array_map(fn (array $s) => [...$s, 'upstream_ports' => $s['ports'], 'upstream_containers' => $s['apps'], 'catch_all' => $s['catchAll']], $sites), ['site' => 'log.other', 'server' => 'log', 'names' => ['other'], 'logs' => ['/var/www2/storage/access.log'], 'manual' => true]])])->save();
+    $machine->forceFill(['traffic_sites' => ExistingSites::stored([...array_map(fn (array $s): array => [...$s, 'upstream_ports' => $s['ports'], 'upstream_containers' => $s['apps'], 'catch_all' => $s['catchAll']], $sites), ['site' => 'log.other', 'server' => 'log', 'names' => ['other'], 'logs' => ['/var/www2/storage/access.log'], 'manual' => true]])])->save();
     $this->actingAs($workspace->owner)->get($base."/machines/{$machine->id}/services/systemd:other.service/traffic")
         ->assertInertia(fn ($page) => $page->has('siteTraffic.sites', 1)->where('siteTraffic.sites.0.where', 'Log file'));
     $removed = $this->actingAs($workspace->owner)->deleteJson($base."/machines/{$machine->id}/traffic/files/log.other")->assertStatus(202)->json('jobId');
@@ -289,7 +289,7 @@ test('list_site_traffic, get_site_traffic and change_site_logging cover every ki
     $done = mcpCall($workspace, $write, 'change_site_logging', ['machine' => 'web-1', 'site' => 'caddy.quiet.test', 'action' => 'start', 'confirm' => 'caddy.quiet.test']);
     expect($done['error'])->toBeFalse($done['text'])
         ->and($done['data']['applied'])->toBeTrue()
-        ->and(DaemonJob::query()->where('kind', 'traffic_logging')->latest('created_at')->get()->contains(fn (DaemonJob $j) => $j->command['job']['apply'] === true))->toBeTrue();
+        ->and(DaemonJob::query()->where('kind', 'traffic_logging')->latest('created_at')->get()->contains(fn (DaemonJob $j): bool => $j->command['job']['apply'] === true))->toBeTrue();
 
     $refused = mcpCall($workspace, $write, 'change_site_logging', ['machine' => 'web-1', 'site' => 'nginx-web.quiet.test', 'action' => 'start']);
     expect($refused['error'])->toBeTrue()->and($refused['text'])->toContain('container web');

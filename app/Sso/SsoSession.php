@@ -71,6 +71,6 @@ final class SsoSession
             return [];
         }
 
-        return array_filter($flows, fn ($flow) => is_array($flow) && (int) ($flow['at'] ?? 0) > now()->getTimestamp() - self::FLOW_SECONDS);
+        return array_filter($flows, fn ($flow): bool => is_array($flow) && (int) ($flow['at'] ?? 0) > now()->getTimestamp() - self::FLOW_SECONDS);
     }
 }

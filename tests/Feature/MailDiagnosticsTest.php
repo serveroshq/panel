@@ -20,13 +20,13 @@ use Symfony\Component\Mailer\Transport\AbstractTransport;
 beforeEach(function () {
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 });
 
 function brokenMailer(string $error = 'Connection could not be established with host "smtp.example.com:587"'): void
 {
-    Mail::extend('broken', fn () => new class($error) extends AbstractTransport
+    Mail::extend('broken', fn (): object => new class($error) extends AbstractTransport
     {
         public function __construct(private string $error)
         {
@@ -94,7 +94,7 @@ test('the log mailer is reported as not sending', function () {
 test('a test email goes to the admin who asked, and counts as the last send', function () {
     $workspace = Workspace::factory()->create();
     $transport = new ArrayTransport;
-    Mail::extend('memory', fn () => $transport);
+    Mail::extend('memory', fn (): ArrayTransport => $transport);
     config()->set('mail.mailers.memory', ['transport' => 'memory']);
     config()->set('mail.default', 'memory');
 

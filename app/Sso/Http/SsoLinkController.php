@@ -110,7 +110,7 @@ class SsoLinkController extends Controller
         $this->throttle($user, $field);
 
         if ($field === 'recovery_code') {
-            $recovery = collect($user->recoveryCodes())->first(fn (string $code) => hash_equals($code, (string) $data['recovery_code']));
+            $recovery = collect($user->recoveryCodes())->first(fn (string $code): bool => hash_equals($code, (string) $data['recovery_code']));
             if (! is_string($recovery)) {
                 $this->wrong($user, 'code');
 

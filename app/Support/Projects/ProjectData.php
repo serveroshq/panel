@@ -100,7 +100,7 @@ class ProjectData
             return;
         }
         $container = collect(Placement::containers($node->machine, $node->name))
-            ->first(fn (array $service) => str_starts_with((string) ($service['key'] ?? ''), 'docker:'));
+            ->first(fn (array $service): bool => str_starts_with((string) ($service['key'] ?? ''), 'docker:'));
         if ($container === null) {
             $wait("Waiting for {$node->machine->name} to report {$node->name}’s container.");
 
@@ -267,7 +267,7 @@ class ProjectData
         }
         $read = self::SOURCE_SETTINGS[(string) $origin->template] ?? [];
 
-        return array_values(array_filter($read, fn (string $name) => SecretReferences::isReference($env[$name] ?? null)));
+        return array_values(array_filter($read, fn (string $name): bool => SecretReferences::isReference($env[$name] ?? null)));
     }
 
     public static function command(string $template): string

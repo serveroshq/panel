@@ -32,7 +32,7 @@ class WorkspaceAiController extends Controller
         $uses = app(AiProviders::class)->forFeature($workspace, AiFeatures::FIXES);
 
         return [
-            'providers' => array_values(collect(AiProviders::PROVIDERS)->map(fn (array $p, string $provider) => [
+            'providers' => array_values(collect(AiProviders::PROVIDERS)->map(fn (array $p, string $provider): array => [
                 'provider' => $provider,
                 'label' => $p['label'],
                 'defaultModel' => $p['model'],

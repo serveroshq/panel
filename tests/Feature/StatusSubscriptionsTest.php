@@ -51,7 +51,7 @@ test('a visitor subscribes, confirms from the email, and the page offers it', fu
     $this->postJson('/status/web-one/subscribe', ['email' => 'Ada@Example.com'])->assertAccepted();
     $subscriber = $page->subscribers()->sole();
     expect($subscriber->email)->toBe('ada@example.com')->and($subscriber->confirmed_at)->toBeNull();
-    Mail::assertQueued(StatusSubscribeConfirm::class, fn ($mail) => $mail->hasTo('ada@example.com') && $mail->pageTitle === 'Shop status');
+    Mail::assertQueued(StatusSubscribeConfirm::class, fn ($mail): bool => $mail->hasTo('ada@example.com') && $mail->pageTitle === 'Shop status');
 
     $this->postJson('/status/web-one/subscribe', ['email' => 'ada@example.com'])->assertAccepted();
     Mail::assertQueuedCount(1);
@@ -74,7 +74,7 @@ test('a full page turns new subscribers away', function () {
     Mail::fake();
     [, , $page] = subscriptionsSetup();
     $page->machine->workspace->forceFill(['plan' => Plan::Pro])->save();
-    StatusSubscriber::query()->insert(array_map(fn (int $i) => [
+    StatusSubscriber::query()->insert(array_map(fn (int $i): array => [
         'subscribable_type' => StatusPage::class, 'subscribable_id' => $page->id,
         'email' => "p{$i}@example.com", 'token' => Str::random(48), 'created_at' => now(), 'updated_at' => now(),
     ], range(1, Plan::Pro->statusSubscriberLimit())));
@@ -94,16 +94,16 @@ test('incidents email confirmed subscribers once each, never the unconfirmed or 
 
     $incident = StatusIncidents::open($workspace, $machine, $workspace->owner, 'Checkout is failing', 'major', 'investigating', 'Looking into it.');
     Mail::assertQueued(StatusPageUpdate::class, 2);
-    Mail::assertQueued(StatusPageUpdate::class, fn ($mail) => $mail->hasTo('both@example.com') && $mail->subjectLine === 'Checkout is failing' && $mail->state === 'Investigating');
+    Mail::assertQueued(StatusPageUpdate::class, fn ($mail): bool => $mail->hasTo('both@example.com') && $mail->subjectLine === 'Checkout is failing' && $mail->state === 'Investigating');
     Mail::assertQueued(StatusPageUpdate::class, fn ($mail) => $mail->hasTo('fleet@example.com'));
 
     StatusIncidents::update($incident, $workspace->owner, 'resolved', 'Fixed.');
-    Mail::assertQueued(StatusPageUpdate::class, fn ($mail) => $mail->subjectLine === 'Resolved: Checkout is failing');
+    Mail::assertQueued(StatusPageUpdate::class, fn ($mail): bool => $mail->subjectLine === 'Resolved: Checkout is failing');
 
     Mail::fake();
     StatusIncidents::open($workspace, null, $workspace->owner, 'Slow emails', 'degraded', 'monitoring', 'Late.');
     Mail::assertQueued(StatusPageUpdate::class, 2);
-    Mail::assertQueued(StatusPageUpdate::class, fn ($mail) => $mail->hasTo('both@example.com') && $mail->pageTitle === $workspace->name);
+    Mail::assertQueued(StatusPageUpdate::class, fn ($mail): bool => $mail->hasTo('both@example.com') && $mail->pageTitle === $workspace->name);
 });
 
 test('a monitor the page shows going down and coming back emails subscribers, except in maintenance', function () {
@@ -115,10 +115,10 @@ test('a monitor the page shows going down and coming back emails subscribers, ex
     foreach (range(1, Monitor::CONFIRM_AFTER) as $_) {
         $runner->apply($monitor->fresh(), ProbeResult::fail('Timed out'));
     }
-    Mail::assertQueued(StatusPageUpdate::class, fn ($mail) => $mail->hasTo('ada@example.com') && $mail->subjectLine === 'Shop is down');
+    Mail::assertQueued(StatusPageUpdate::class, fn ($mail): bool => $mail->hasTo('ada@example.com') && $mail->subjectLine === 'Shop is down');
 
     $runner->apply($monitor->fresh(), new ProbeResult(true, 90, 200));
-    Mail::assertQueued(StatusPageUpdate::class, fn ($mail) => $mail->subjectLine === 'Shop is back up');
+    Mail::assertQueued(StatusPageUpdate::class, fn ($mail): bool => $mail->subjectLine === 'Shop is back up');
 
     Mail::fake();
     $machine->forceFill(['maintenance_until' => now()->addHour()])->save();

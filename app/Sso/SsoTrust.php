@@ -24,7 +24,7 @@ final class SsoTrust
 
         return [
             ...(filled($connection->idp_entity_id) ? ['entity:'.$connection->idp_entity_id] : []),
-            ...array_map(fn (string $certificate) => 'certificate:'.hash('sha256', $certificate), $connection->idp_certificates ?? []),
+            ...array_map(fn (string $certificate): string => 'certificate:'.hash('sha256', $certificate), $connection->idp_certificates ?? []),
         ];
     }
 

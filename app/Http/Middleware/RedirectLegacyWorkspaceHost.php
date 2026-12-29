@@ -33,6 +33,6 @@ class RedirectLegacyWorkspaceHost
 
     private static function routedHost(string $host): bool
     {
-        return collect(Router::getRoutes()->getRoutes())->contains(fn (Route $route) => $route->getDomain() === $host);
+        return collect(Router::getRoutes()->getRoutes())->contains(fn (Route $route): bool => $route->getDomain() === $host);
     }
 }

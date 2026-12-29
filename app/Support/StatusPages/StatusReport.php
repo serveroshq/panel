@@ -98,8 +98,8 @@ final class StatusReport
             }
         }
 
-        $inventory = array_filter($machine->inventory['services'] ?? [], fn ($s) => is_array($s) && is_string($s['key'] ?? null) && ! ServiceLabels::isHidden($machine, $s));
-        $friendly = self::friendlyNames(array_column(array_map(fn (array $s) => [$s['key'], (string) ($s['name'] ?? $s['key'])], $inventory), 1, 0));
+        $inventory = array_filter($machine->inventory['services'] ?? [], fn ($s): bool => is_array($s) && is_string($s['key'] ?? null) && ! ServiceLabels::isHidden($machine, $s));
+        $friendly = self::friendlyNames(array_column(array_map(fn (array $s): array => [$s['key'], (string) ($s['name'] ?? $s['key'])], $inventory), 1, 0));
 
         $rows = [];
         foreach ($inventory as $service) {
@@ -137,7 +137,7 @@ final class StatusReport
         $services = $this->services();
         $days = self::days();
 
-        $components = array_map(fn (array $service) => [
+        $components = array_map(fn (array $service): array => [
             'key' => $service['key'],
             'label' => $service['label'],
             'status' => $service['status'],
@@ -149,10 +149,10 @@ final class StatusReport
         foreach ($components as $component) {
             $sections[$component['group'] ?? ''][] = $component;
         }
-        uksort($sections, fn ($a, $b) => [$a === '', $a] <=> [$b === '', $b]);
+        uksort($sections, fn ($a, $b): int => [$a === '', $a] <=> [$b === '', $b]);
 
         $monitors = $this->monitors();
-        $component = fn (array $row) => [
+        $component = fn (array $row): array => [
             'key' => $row['key'],
             'label' => $row['label'],
             'status' => $row['status'],
@@ -160,7 +160,7 @@ final class StatusReport
             'responseMs' => $row['status'] === self::OPERATIONAL ? $row['monitor']->last_response_ms : null,
             'uptime' => $page->show_uptime ? self::monitorUptime($row['monitor'], $days) : null,
         ];
-        $main = array_values(array_filter($monitors, fn (array $row) => $row['section'] === null));
+        $main = array_values(array_filter($monitors, fn (array $row): bool => $row['section'] === null));
         $own = [];
         foreach ($monitors as $row) {
             if ($row['section'] !== null) {
@@ -172,7 +172,7 @@ final class StatusReport
         if ($monitors !== []) {
             $lead = [];
             if ($monitorComponents !== []) {
-                $named = $sections === [] && $own === [] ? null : (collect($main)->every(fn ($r) => $r['monitor']->type === 'http') ? 'Websites' : 'Endpoints');
+                $named = $sections === [] && $own === [] ? null : (collect($main)->every(fn ($r): bool => $r['monitor']->type === 'http') ? 'Websites' : 'Endpoints');
                 $lead[$named ?? ''] = $monitorComponents;
             }
             if (isset($sections['']) && ($lead !== [] || $own !== []) && count($sections) === 1) {
@@ -185,7 +185,7 @@ final class StatusReport
             $components = [...$monitorComponents, ...array_merge([], ...array_values($own)), ...$components];
         }
 
-        $percents = array_values(array_filter(array_map(fn ($c) => $c['uptime']['percent'] ?? null, $components), fn ($p) => $p !== null));
+        $percents = array_values(array_filter(array_map(fn ($c) => $c['uptime']['percent'] ?? null, $components), fn ($p): bool => $p !== null));
 
         return [
             'title' => $page->title ?: $machine->name,
@@ -203,12 +203,12 @@ final class StatusReport
             },
             'overall' => self::withNotices($this->overall(array_column($services, 'status'), array_column($monitors, 'status')), $notices = self::notices(StatusIncident::query()->where('machine_id', $machine->id))),
             'server' => $machine->isOnline() ? self::OPERATIONAL : self::UNKNOWN,
-            'sections' => array_map(fn ($name, $items) => ['name' => $name === '' ? null : $name, 'components' => $items], array_keys($sections), array_values($sections)),
+            'sections' => array_map(fn ($name, $items): array => ['name' => $name === '' ? null : $name, 'components' => $items], array_keys($sections), array_values($sections)),
             'uptimePercent' => $percents === [] ? null : round(array_sum($percents) / count($percents), 2),
             'days' => $page->show_uptime ? $days : [],
             'updatedAt' => ($machine->inventory_scanned_at ?? $machine->last_seen_at)?->toIso8601String(),
             'checkedAt' => $machine->last_seen_at?->toIso8601String(),
-            'incidents' => $monitors === [] ? null : self::incidents(array_column(array_map(fn ($r) => [$r['monitor']->id, $r['label']], $monitors), 1, 0)),
+            'incidents' => $monitors === [] ? null : self::incidents(array_column(array_map(fn ($r): array => [$r['monitor']->id, $r['label']], $monitors), 1, 0)),
             'upcoming' => self::upcoming([$machine]),
             'notices' => $notices,
         ];
@@ -226,7 +226,7 @@ final class StatusReport
             ->latest('started_at')
             ->limit(10)
             ->get()
-            ->map(fn (StatusIncident $incident) => $incident->toReport($withMachine))
+            ->map(fn (StatusIncident $incident): array => $incident->toReport($withMachine))
             ->all());
     }
 
@@ -261,7 +261,7 @@ final class StatusReport
      */
     public static function upcoming(array $machines): array
     {
-        $names = collect($machines)->mapWithKeys(fn (Machine $m) => [$m->id => $m->name]);
+        $names = collect($machines)->mapWithKeys(fn (Machine $m): array => [$m->id => $m->name]);
 
         return array_values(MaintenanceWindow::query()
             ->whereIn('machine_id', $names->keys())
@@ -269,7 +269,7 @@ final class StatusReport
             ->upcoming()
             ->limit(10)
             ->get()
-            ->map(fn (MaintenanceWindow $w) => [
+            ->map(fn (MaintenanceWindow $w): array => [
                 'startsAt' => $w->starts_at->toIso8601String(),
                 'endsAt' => $w->ends_at->toIso8601String(),
                 'reason' => $w->reason,
@@ -290,7 +290,7 @@ final class StatusReport
             ->latest('started_at')
             ->limit(20)
             ->get()
-            ->map(fn (MonitorIncident $incident) => [
+            ->map(fn (MonitorIncident $incident): array => [
                 'label' => $labels[$incident->monitor_id],
                 'startedAt' => $incident->started_at->toIso8601String(),
                 'resolvedAt' => $incident->resolved_at?->toIso8601String(),
@@ -320,7 +320,7 @@ final class StatusReport
      */
     public function overall(array $statuses, array $monitors = []): array
     {
-        $monitors = array_values(array_filter($monitors, fn ($s) => $s !== self::UNKNOWN));
+        $monitors = array_values(array_filter($monitors, fn ($s): bool => $s !== self::UNKNOWN));
 
         $machine = $this->page->machine;
         if ($machine->inMaintenance() && $machine->maintenance_public) {
@@ -338,8 +338,8 @@ final class StatusReport
         }
         $statuses = [...$statuses, ...$monitors];
 
-        $down = count(array_filter($statuses, fn ($s) => $s === self::DOWN));
-        $degraded = count(array_filter($statuses, fn ($s) => $s === self::DEGRADED));
+        $down = count(array_filter($statuses, fn ($s): bool => $s === self::DOWN));
+        $degraded = count(array_filter($statuses, fn ($s): bool => $s === self::DEGRADED));
 
         return match (true) {
             $statuses === [] => ['status' => self::OPERATIONAL, 'label' => 'All systems operational'],

@@ -78,7 +78,7 @@ test('asking the agent starts an investigation in the background', function () {
 
     $fix = AgentFix::query()->sole();
     expect($fix->only(['state', 'service_key', 'service_name', 'note']))->toBe(['state' => 'investigating', 'service_key' => 'docker:shop', 'service_name' => 'shop', 'note' => 'The shop is down']);
-    Queue::assertPushed(DiagnoseFix::class, fn (DiagnoseFix $job) => $job->fixId === $fix->id);
+    Queue::assertPushed(DiagnoseFix::class, fn (DiagnoseFix $job): bool => $job->fixId === $fix->id);
     expect(Activity::query()->where('action', 'fix.start')->exists())->toBeTrue();
 });
 
@@ -109,11 +109,11 @@ test('the agent reads the logs and state, and only steps from the allowlist surv
     expect($fix->state)->toBe('needs_approval')
         ->and($fix->title)->toBe('shop was killed for using too much memory')
         ->and($fix->confidence)->toBe('high')
-        ->and(collect($fix->actions)->map(fn ($a) => [$a['type'], $a['service']])->all())->toBe([['start', 'docker:shop'], ['command', 'docker:shop']])
+        ->and(collect($fix->actions)->map(fn ($a): array => [$a['type'], $a['service']])->all())->toBe([['start', 'docker:shop'], ['command', 'docker:shop']])
         ->and($fix->evidence['logs'][0])->toContain('Out of memory')
         ->and($fix->evidence['service']['details']['exit_code'])->toBe('137');
 
-    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'api.groq.com')
+    Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'api.groq.com')
         && $r['response_format'] === ['type' => 'json_object']
         && str_contains($r['messages'][1]['content'], 'Out of memory')
         && str_contains($r['messages'][0]['content'], '- command: Run a shell command inside a managed container'));

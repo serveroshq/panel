@@ -514,7 +514,7 @@ test('review 203-4: read-only volumes, shared storage and coordinated rollouts w
     // A release has it, but not this machine's: then updating helps.
     config()->set('daemon.coordinated_rollout_since', '0.1.1-pre.99');
     $this->actingAs($plain['workspace']->owner)->putJson($plain['url'], ['mode' => 'manual', 'replicas' => 2, 'coordinated_rollout' => true])
-        ->assertUnprocessable()->assertJsonPath('errors.coordinated_rollout.0', fn (string $m) => str_contains($m, 'serverosd update'));
+        ->assertUnprocessable()->assertJsonPath('errors.coordinated_rollout.0', fn (string $m): bool => str_contains($m, 'serverosd update'));
     config()->set('daemon.coordinated_rollout_since', null);
 
     // No job carries one of them to a daemon without it.

@@ -81,7 +81,7 @@ final class GitLabClient extends ProviderClient
     {
         $message = $response->json('message') ?? $response->json('error_description') ?? $response->json('error');
         if (is_array($message)) {
-            $message = collect($message)->flatten()->filter(fn ($line) => is_string($line))->implode(' ');
+            $message = collect($message)->flatten()->filter(fn ($line): bool => is_string($line))->implode(' ');
         }
 
         return is_string($message) && $message !== '' ? (string) preg_replace('/^\d{3} /', '', $message) : null;

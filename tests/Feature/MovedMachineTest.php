@@ -66,8 +66,8 @@ function movedCommands(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))
-        ->map(fn (GatewayRequest $r) => ['machine' => explode('/', $r->url())[4] ?? '', 'job' => json_decode($r->body(), true)['command']['job']])
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))
+        ->map(fn (GatewayRequest $r): array => ['machine' => explode('/', $r->url())[4] ?? '', 'job' => json_decode($r->body(), true)['command']['job']])
         ->values()
         ->all();
 }
@@ -91,7 +91,7 @@ test('moving a machine takes it out of its old workspace’s projects, fixes, ro
         ->and($target->refresh()->state)->toBe('skipped')
         ->and($window->refresh()->state)->toBe('cancelled');
 
-    $network = collect(movedCommands())->filter(fn ($c) => $c['job']['type'] === 'network');
+    $network = collect(movedCommands())->filter(fn ($c): bool => $c['job']['type'] === 'network');
     expect($network->firstWhere('machine', $web->uid)['job']['action'])->toBe('down')
         ->and($network->firstWhere('machine', $db->uid)['job']['peers'])->toBe([]);
 });

@@ -14,7 +14,7 @@ function selfHostedForOwnerCommand(): void
 {
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements => new SelfHostedEntitlements);
 }
 
 function pipeInPassword(string $password): void

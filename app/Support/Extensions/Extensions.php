@@ -228,9 +228,9 @@ final class Extensions
     {
         $groups = [];
         foreach (AdminNavItem::GROUPS as $group) {
-            $items = array_filter($this->adminNav, fn (AdminNavItem $item) => $item->group === $group && $item->visibleTo($user));
+            $items = array_filter($this->adminNav, fn (AdminNavItem $item): bool => $item->group === $group && $item->visibleTo($user));
             if ($items !== []) {
-                $groups[] = ['key' => $group, 'items' => array_map(fn (AdminNavItem $item) => $item->toArray(), AdminNavItem::arrange(array_values($items)))];
+                $groups[] = ['key' => $group, 'items' => array_map(fn (AdminNavItem $item): array => $item->toArray(), AdminNavItem::arrange(array_values($items)))];
             }
         }
 
@@ -347,8 +347,8 @@ final class Extensions
     public function navFor(Workspace $workspace, ?User $user): array
     {
         return array_values(array_map(
-            fn (NavItem $item) => $item->toArray(),
-            array_filter($this->navItems, fn (NavItem $item) => $item->visibleTo($workspace, $user)),
+            fn (NavItem $item): array => $item->toArray(),
+            array_filter($this->navItems, fn (NavItem $item): bool => $item->visibleTo($workspace, $user)),
         ));
     }
 
@@ -356,8 +356,8 @@ final class Extensions
     public function settingsFor(Workspace $workspace, ?User $user): array
     {
         return array_values(array_map(
-            fn (SettingsItem $item) => $item->toArray(),
-            array_filter($this->settingsItems, fn (SettingsItem $item) => $item->visibleTo($workspace, $user)),
+            fn (SettingsItem $item): array => $item->toArray(),
+            array_filter($this->settingsItems, fn (SettingsItem $item): bool => $item->visibleTo($workspace, $user)),
         ));
     }
 

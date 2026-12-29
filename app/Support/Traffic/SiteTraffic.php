@@ -84,16 +84,16 @@ final class SiteTraffic
             ->groupBy('slot')
             ->toBase()
             ->get()
-            ->keyBy(fn (object $row) => (int) $row->slot);
+            ->keyBy(fn (object $row): int => (int) $row->slot);
 
-        $weighted = fn (mixed $sum, mixed $weight) => (float) $weight > 0 ? round((float) $sum / (float) $weight, 1) : null;
+        $weighted = fn (mixed $sum, mixed $weight): ?float => (float) $weight > 0 ? round((float) $sum / (float) $weight, 1) : null;
         $series = [];
         $started = false;
         for ($ts = $first; $ts <= $now; $ts += $step) {
             $row = $slots->get($ts);
             $started = $started || $row !== null;
             // Before the first visit there's nothing to say; after it, a gap is a quiet spell.
-            $count = fn (string $key) => $row !== null ? (int) $row->{$key} : ($started ? 0 : null);
+            $count = fn (string $key): ?int => $row !== null ? (int) $row->{$key} : ($started ? 0 : null);
             $series[] = [
                 'ts' => $ts,
                 'requests' => $count('requests'),
@@ -111,7 +111,7 @@ final class SiteTraffic
         $totals = TrafficRollup::combine($base()->get(['requests', 'status_2xx', 'status_3xx', 'status_4xx', 'status_5xx', 'bytes', 'visitors', 'p50_ms', 'p95_ms', 'paths', 'referrers']), self::TOP);
         $requests = $totals['requests'];
         /** @param  list<array{0: string, 1: int}>  $pairs */
-        $share = fn (array $pairs) => array_values(array_map(fn (array $pair) => [
+        $share = fn (array $pairs): array => array_values(array_map(fn (array $pair): array => [
             'name' => $pair[0],
             'requests' => $pair[1],
             'share' => $requests > 0 ? round(min(1, $pair[1] / $requests), 4) : 0.0,
@@ -158,7 +158,7 @@ final class SiteTraffic
             ->selectRaw('sum(requests) as requests, sum(status_5xx) as errors, sum(status_4xx) as client_errors, sum(visitors) as visitors')
             ->toBase()
             ->get()
-            ->mapWithKeys(fn (object $row) => [(string) $row->site => [
+            ->mapWithKeys(fn (object $row): array => [(string) $row->site => [
                 'requests' => (int) $row->requests,
                 'errors' => (int) $row->errors,
                 'clientErrors' => (int) $row->client_errors,
@@ -232,7 +232,7 @@ final class SiteTraffic
         }
 
         // Busiest first; sites with no log after the ones counted.
-        usort($rows, fn (array $a, array $b) => [$a['unlogged'] !== null, $b['requests'], $a['name']] <=> [$b['unlogged'] !== null, $a['requests'], $b['name']]);
+        usort($rows, fn (array $a, array $b): int => [$a['unlogged'] !== null, $b['requests'], $a['name']] <=> [$b['unlogged'] !== null, $a['requests'], $b['name']]);
 
         return $rows;
     }

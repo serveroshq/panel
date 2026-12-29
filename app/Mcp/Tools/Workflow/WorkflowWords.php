@@ -26,7 +26,7 @@ final class WorkflowWords
     {
         $event = (string) ($rules['event'] ?? 'manual');
         $label = WorkflowReference::label($event);
-        $filled = fn (string $key) => isset($rules[$key]) && $rules[$key] !== '';
+        $filled = fn (string $key): bool => isset($rules[$key]) && $rules[$key] !== '';
         $machine = $filled('machine_id') ? $this->machineName($rules['machine_id']) : null;
 
         return match ($event) {
@@ -179,6 +179,6 @@ final class WorkflowWords
     /** @return list<int> */
     public function monitorIds(): array
     {
-        return array_map(fn ($m) => (int) $m['id'], $this->options['monitors']);
+        return array_map(fn ($m): int => (int) $m['id'], $this->options['monitors']);
     }
 }

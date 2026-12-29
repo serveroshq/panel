@@ -39,7 +39,7 @@ class OAuthAuthorizeController extends Controller
         $state = $request->query('state');
         $state = is_string($state) ? Str::limit($state, 1000, '') : null;
         // Anyone can register a client, so before consent only send errors back to apps we know or to this computer.
-        $back = fn (string $error, string $description) => OAuth::knownApp($redirect) !== null || $this->isLocal($redirect)
+        $back = fn (string $error, string $description): Response => OAuth::knownApp($redirect) !== null || $this->isLocal($redirect)
             ? $this->redirectTo($redirect, ['error' => $error, 'error_description' => $description, 'state' => $state])
             : $this->problem("This app sent a sign-in request ServerOS can’t use. {$description} Try connecting again from the app.");
 
@@ -152,7 +152,7 @@ class OAuthAuthorizeController extends Controller
     {
         $nonce = Str::random(40);
         $pending = collect($this->pending($http))
-            ->filter(fn (array $r) => $r['expires'] > now()->getTimestamp())
+            ->filter(fn (array $r): bool => $r['expires'] > now()->getTimestamp())
             ->take(-9)
             ->put($nonce, [...$request, 'expires' => now()->addMinutes(15)->getTimestamp()]);
         $http->session()->put(self::SESSION, $pending->all());
@@ -191,7 +191,7 @@ class OAuthAuthorizeController extends Controller
     /** @param  array<string, string|null>  $params */
     private function redirectTo(string $uri, array $params): Response
     {
-        $params = array_filter([...$params, 'iss' => OAuth::issuer()], fn ($v) => $v !== null && $v !== '');
+        $params = array_filter([...$params, 'iss' => OAuth::issuer()], fn ($v): bool => $v !== null && $v !== '');
         $url = $uri.(str_contains($uri, '?') ? '&' : '?').http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 
         return request()->header('X-Inertia') ? Inertia::location($url) : redirect()->away($url);

@@ -36,7 +36,7 @@ function supportBundleSelfHosted(): void
 {
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 }
 
@@ -89,7 +89,7 @@ test('the bundle has versions, drivers, health checks and the end of the log', f
     supportBundleSelfHosted();
     Cache::forever(Heartbeat::Scheduler->value, now()->subMinute()->getTimestamp());
     $workspace = Workspace::factory()->create();
-    file_put_contents($this->logFile, implode("\n", array_map(fn (int $n) => "[2026-11-30 10:00:00] production.INFO: line {$n}", range(1, 600)))."\n");
+    file_put_contents($this->logFile, implode("\n", array_map(fn (int $n): string => "[2026-11-30 10:00:00] production.INFO: line {$n}", range(1, 600)))."\n");
 
     $files = supportBundleFiles($this->actingAs($workspace->owner)->get($workspace->url().'/settings/support-bundle'));
 
@@ -116,7 +116,7 @@ test('the bundle has versions, drivers, health checks and the end of the log', f
 
 test('the gateway check says when it is unreachable or not set up', function () {
     Http::swap(new Factory);
-    Http::fake(['127.0.0.1:8090/*' => fn () => throw new ConnectionException('Connection refused')]);
+    Http::fake(['127.0.0.1:8090/*' => fn (): never => throw new ConnectionException('Connection refused')]);
     $bundle = new SupportBundle(new Redactor);
 
     expect($bundle->summary()['health']['gateway'])->toMatchArray(['configured' => true, 'reachable' => false]);

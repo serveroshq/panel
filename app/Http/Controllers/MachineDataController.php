@@ -56,7 +56,7 @@ class MachineDataController extends Controller
         $rules = ($machine->log_skip ?? LogSkipRules::none())['services'];
         $services = array_values(array_unique(array_filter(
             array_map('strval', $data['services']),
-            fn (string $service) => collect($rules)->contains(fn (string $rule) => LogSkipRules::matchesService($rule, $service)),
+            fn (string $service) => collect($rules)->contains(fn (string $rule): bool => LogSkipRules::matchesService($rule, $service)),
         )));
         if ($services === []) {
             throw ValidationException::withMessages(['services' => 'None of those services are skipped on '.$machine->name.' any more.']);
@@ -127,7 +127,7 @@ class MachineDataController extends Controller
         if (count($kinds) === count(MachineDataEraser::KINDS)) {
             return 'collected data';
         }
-        $words = array_map(fn (string $kind) => match ($kind) {
+        $words = array_map(fn (string $kind): string => match ($kind) {
             MachineDataEraser::LOGS => 'logs',
             MachineDataEraser::METRICS => 'usage history',
             default => 'discovered services',

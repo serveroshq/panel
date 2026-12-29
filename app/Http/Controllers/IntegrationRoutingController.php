@@ -46,7 +46,7 @@ class IntegrationRoutingController extends Controller
         $integration->forceFill(['settings' => $settings])->save();
         Activity::record($workspace, 'integration.routing', $integration->label, null, $request->user(), [
             'provider' => $provider->name(),
-            'changed' => array_keys(array_filter($settings, fn ($value, $key) => ($before[$key] ?? null) != $value, ARRAY_FILTER_USE_BOTH)),
+            'changed' => array_keys(array_filter($settings, fn ($value, $key): bool => ($before[$key] ?? null) != $value, ARRAY_FILTER_USE_BOTH)),
         ]);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Saved. :provider gets what you picked from now on.', ['provider' => $provider->name()])]);
 

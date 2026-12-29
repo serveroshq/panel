@@ -60,9 +60,9 @@ final class PanelOffsite
                 $bytes += strlen($piece);
                 // A full part goes once more follows it, so the last part is never empty.
                 while (strlen($buffer) > $this->partBytes) {
-                    $uploadId ??= $this->retry(fn () => $bucket->startUpload($key));
+                    $uploadId ??= $this->retry(fn (): string => $bucket->startUpload($key));
                     $number = count($etags) + 1;
-                    $etags[$number] = $this->retry(fn () => $bucket->uploadPart($key, $uploadId, $number, substr($buffer, 0, $this->partBytes)));
+                    $etags[$number] = $this->retry(fn (): string => $bucket->uploadPart($key, $uploadId, $number, substr($buffer, 0, $this->partBytes)));
                     $buffer = substr($buffer, $this->partBytes);
                 }
             }, $public, function (string $chunk, bool $last) use ($tar): void {
@@ -76,7 +76,7 @@ final class PanelOffsite
                 $this->retry(fn () => $bucket->put($key, $buffer));
             } else {
                 $number = count($etags) + 1;
-                $etags[$number] = $this->retry(fn () => $bucket->uploadPart($key, $uploadId, $number, $buffer));
+                $etags[$number] = $this->retry(fn (): string => $bucket->uploadPart($key, $uploadId, $number, $buffer));
                 // Tried again like each part, so a passing error here doesn't waste the parts sent.
                 try {
                     $this->retry(function () use ($bucket, $key, $uploadId, $etags): void {
@@ -114,7 +114,7 @@ final class PanelOffsite
         $sent = self::object($bucket, $folder, $stamp);
         $prefix = $bucket->key($folder);
         $pattern = '#^'.preg_quote($prefix, '#').'/\d{8}-\d{6}\.tar\.enc$#';
-        $ours = array_values(array_filter($bucket->keys($prefix.'/'), fn (string $k) => preg_match($pattern, $k) === 1));
+        $ours = array_values(array_filter($bucket->keys($prefix.'/'), fn (string $k): bool => preg_match($pattern, $k) === 1));
         if (! in_array($sent, $ours, true)) {
             throw new RuntimeException("{$stamp}.tar.enc isn’t at the destination, so no older backups were removed.");
         }

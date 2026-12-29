@@ -49,7 +49,7 @@ class Environments
         $copies = [];
         $skipped = [];
         $dropped = [];
-        $nodes = $source->nodes()->with('machine')->get()->sortBy(fn (ProjectNode $node) => $node->isApp() ? 1 : 0);
+        $nodes = $source->nodes()->with('machine')->get()->sortBy(fn (ProjectNode $node): int => $node->isApp() ? 1 : 0);
         foreach ($nodes as $node) {
             $machine = $machines[$node->machine_id] ?? $node->machine;
             if ($node->machine->workspace_id !== $project->workspace_id || $machine->workspace_id !== $project->workspace_id) {
@@ -127,7 +127,7 @@ class Environments
         }
         if ($left->isNotEmpty()) {
             Activity::system($project->workspace, 'project.environment_leftovers', $project->name, meta: [
-                'names' => $left->map(fn (ProjectNode $node) => "{$node->name} on {$node->machine->name}")->all(),
+                'names' => $left->map(fn (ProjectNode $node): string => "{$node->name} on {$node->machine->name}")->all(),
             ]);
         }
         $environment->delete();
@@ -245,7 +245,7 @@ class Environments
 
         return $from->nodes()->where('kind', 'app')->with('machine')->get()
             ->map(function (ProjectNode $copy) use ($targets) {
-                $target = $targets->first(fn (ProjectNode $t) => $t->id === $copy->origin_id || $t->origin_id === $copy->id);
+                $target = $targets->first(fn (ProjectNode $t): bool => $t->id === $copy->origin_id || $t->origin_id === $copy->id);
 
                 return $target === null ? null : [$copy, $target];
             })
@@ -308,7 +308,7 @@ class Environments
         $spec = (array) $last->command['job'];
         $name = Placement::freeName($machine, "{$node->name}-{$suffix}");
         $env = array_map('strval', (array) ($spec['env'] ?? []));
-        $dropped = array_map('strval', array_keys(array_filter($env, fn (string $value, string $key) => $this->pointsAtOriginal($node, $key, $value), ARRAY_FILTER_USE_BOTH)));
+        $dropped = array_map('strval', array_keys(array_filter($env, fn (string $value, string $key): bool => $this->pointsAtOriginal($node, $key, $value), ARRAY_FILTER_USE_BOTH)));
         $spec['service'] = $name;
         $spec['domains'] = [];
         $spec['env'] = (object) array_diff_key($env, array_flip($dropped));
@@ -356,8 +356,8 @@ class Environments
             ->with('machine')
             ->get()
             ->flatMap(fn (ProjectNode $resource) => collect((array) (Deploys::lastDeploy($resource->machine, $resource->name)?->command['job']['env'] ?? []))
-                ->filter(fn ($value, $key) => preg_match('/PASSWORD|SECRET|KEY|TOKEN/', (string) $key) === 1 && strlen((string) $value) >= 6)
-                ->map(fn ($value) => (string) $value)
+                ->filter(fn ($value, $key): bool => preg_match('/PASSWORD|SECRET|KEY|TOKEN/', (string) $key) === 1 && strlen((string) $value) >= 6)
+                ->map(fn ($value): string => (string) $value)
                 ->values())
             ->unique()
             ->values()
@@ -382,7 +382,7 @@ class Environments
             ->where('service', $node->name)->whereIn('state', ['queued', 'running'])->exists();
         $containers = array_values(array_filter(
             Placement::containers($node->machine, $node->name),
-            fn (array $service) => str_starts_with((string) ($service['key'] ?? ''), 'docker:'),
+            fn (array $service): bool => str_starts_with((string) ($service['key'] ?? ''), 'docker:'),
         ));
         if ($containers === [] && ! $pending) {
             return true;

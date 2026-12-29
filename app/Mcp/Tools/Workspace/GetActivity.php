@@ -106,7 +106,7 @@ final class GetActivity extends Tool
         $hasMore = $entries->count() > $limit;
 
         return [
-            'entries' => $page->map(fn (Activity $a) => $this->entry($a, $details))->values()->all(),
+            'entries' => $page->map(fn (Activity $a): array => $this->entry($a, $details))->values()->all(),
             'hasMore' => $hasMore,
             'nextCursor' => $hasMore ? $page->last()->id : null,
             'keepDays' => $workspace->activityRetentionDays(),

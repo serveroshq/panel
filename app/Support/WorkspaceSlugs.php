@@ -33,7 +33,7 @@ class WorkspaceSlugs
 
     public static function routePattern(): string
     {
-        $reserved = implode('|', array_map(fn (string $word) => preg_quote($word, '#'), self::RESERVED));
+        $reserved = implode('|', array_map(fn (string $word): string => preg_quote($word, '#'), self::RESERVED));
 
         return '(?!(?:'.$reserved.')(?![a-z0-9-]))[a-z0-9](?:[a-z0-9-]*[a-z0-9])?';
     }
@@ -121,7 +121,7 @@ class WorkspaceSlugs
         for ($attempt = 0; $attempt < 5 && $suggestions->count() < $count; $attempt++) {
             $candidates = $this->candidatesFor($base, $attempt)
                 ->reject(fn (string $slug) => $suggestions->contains($slug))
-                ->filter(fn (string $slug) => strlen($slug) <= self::MAX_LENGTH
+                ->filter(fn (string $slug): bool => strlen($slug) <= self::MAX_LENGTH
                     && preg_match(self::PATTERN, $slug)
                     && ! in_array($slug, self::RESERVED, true))
                 ->unique()
@@ -141,13 +141,13 @@ class WorkspaceSlugs
         $friendly = $attempt === 0 ? ['hq', 'team', 'labs', 'ops', 'cloud'] : [];
 
         $numbered = collect(range(1, 4))->map(
-            fn () => (string) random_int(10 ** ($attempt + 1), 10 ** ($attempt + 2) - 1),
+            fn (): string => (string) random_int(10 ** ($attempt + 1), 10 ** ($attempt + 2) - 1),
         );
 
         return collect($friendly)
             ->merge($attempt === 0 ? [now()->format('Y')] : [])
             ->merge($numbered)
-            ->map(fn (string $suffix) => $this->withSuffix($base, $suffix));
+            ->map(fn (string $suffix): string => $this->withSuffix($base, $suffix));
     }
 
     private function withSuffix(string $base, string $suffix): string

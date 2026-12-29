@@ -32,7 +32,7 @@ final class Workflows
             return $matches->first();
         }
         if ($matches->count() > 1) {
-            throw new ToolError("Several workflows are called “{$reference}”: ".$matches->map(fn (Workflow $w) => "#{$w->id}")->implode(', ').'. Use the id.');
+            throw new ToolError("Several workflows are called “{$reference}”: ".$matches->map(fn (Workflow $w): string => "#{$w->id}")->implode(', ').'. Use the id.');
         }
 
         $close = (clone $query)->whereRaw('lower(name) like ?', ['%'.mb_strtolower($reference).'%'])->orderBy('name')->limit(5)->pluck('name');
@@ -86,9 +86,9 @@ final class Workflows
      */
     public static function problems(array $problems, array $graph): array
     {
-        $titles = collect($graph['nodes'])->mapWithKeys(fn (array $n) => [$n['id'] => (string) ($n['title'] !== '' ? $n['title'] : $n['kind'])]);
+        $titles = collect($graph['nodes'])->mapWithKeys(fn (array $n): array => [$n['id'] => (string) ($n['title'] !== '' ? $n['title'] : $n['kind'])]);
 
-        return array_values(collect($problems)->map(fn (string $problem, string|int $id) => [
+        return array_values(collect($problems)->map(fn (string $problem, string|int $id): array => [
             'step' => $id === '' ? null : (string) $id,
             'title' => $id === '' ? null : ($titles[$id] ?? null),
             'problem' => $problem,
@@ -98,7 +98,7 @@ final class Workflows
     /** @param  list<array{step: string|null, title: string|null, problem: string}>  $problems */
     public static function problemText(array $problems): string
     {
-        return collect($problems)->map(fn (array $p) => ($p['step'] === null ? '' : "{$p['step']} (“{$p['title']}”): ").$p['problem'])->implode(' ');
+        return collect($problems)->map(fn (array $p): string => ($p['step'] === null ? '' : "{$p['step']} (“{$p['title']}”): ").$p['problem'])->implode(' ');
     }
 
     /** @return Closure(string, mixed, Closure): void */

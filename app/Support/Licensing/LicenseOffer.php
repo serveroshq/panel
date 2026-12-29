@@ -32,7 +32,7 @@ final class LicenseOffer
                 $prices[] = ['machines' => $machines, 'price' => $price, 'label' => self::format($price)];
             }
         }
-        usort($prices, fn (array $a, array $b) => $a['machines'] <=> $b['machines']);
+        usort($prices, fn (array $a, array $b): int => $a['machines'] <=> $b['machines']);
 
         return $prices;
     }

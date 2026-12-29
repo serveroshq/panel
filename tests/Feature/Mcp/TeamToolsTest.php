@@ -157,7 +157,7 @@ test('viewers can list members but may not change anything', function () {
 
     $data = mcpCall($workspace, $key, 'list_members')['data'];
     expect($data['canManageMembers'])->toBeFalse()
-        ->and(collect($data['members'])->every(fn (array $m) => ! $m['canChangeRole'] && ! $m['canRemove']))->toBeTrue();
+        ->and(collect($data['members'])->every(fn (array $m): bool => ! $m['canChangeRole'] && ! $m['canRemove']))->toBeTrue();
 
     expect(mcpCall($workspace, $key, 'change_member_role', ['member' => $member->email, 'role' => 'admin'])['text'])->toContain('doesn’t allow that')
         ->and(mcpCall($workspace, $key, 'remove_member', ['member' => $member->email, 'confirm' => $member->email])['text'])->toContain('doesn’t allow that')

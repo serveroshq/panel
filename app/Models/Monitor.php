@@ -136,7 +136,7 @@ class Monitor extends Model
         $daily[$day] = [$checks + 1, $passed + ($ok ? 1 : 0), $total + ($ok ? (int) $ms : 0)];
 
         $cutoff = $at->copy()->subDays(self::DAYS - 1)->toDateString();
-        $daily = array_filter($daily, fn (string $d) => $d >= $cutoff, ARRAY_FILTER_USE_KEY);
+        $daily = array_filter($daily, fn (string $d): bool => $d >= $cutoff, ARRAY_FILTER_USE_KEY);
         ksort($daily);
 
         $this->daily = $daily;

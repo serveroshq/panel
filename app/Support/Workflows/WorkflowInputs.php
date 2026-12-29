@@ -21,20 +21,20 @@ final class WorkflowInputs
             ->whereNotNull('service')->select(['machine_id', 'service'])->distinct()->get()->groupBy('machine_id');
 
         return [
-            'machines' => array_values($machines->map(fn (Machine $m) => [
+            'machines' => array_values($machines->map(fn (Machine $m): array => [
                 'id' => $m->id,
                 'name' => $m->name,
                 'services' => self::services($m),
                 'deploys' => array_values(($deploys[$m->id] ?? collect())->map(fn (DaemonJob $job) => $job->service)->filter()->unique()->all()),
             ])->all()),
-            'monitors' => array_values($workspace->monitors()->orderBy('name')->get(['id', 'name'])->map(fn (Monitor $m) => ['id' => $m->id, 'name' => $m->name])->all()),
-            'projects' => array_values($workspace->projects()->with('environments')->orderBy('name')->get()->map(fn (Project $p) => [
+            'monitors' => array_values($workspace->monitors()->orderBy('name')->get(['id', 'name'])->map(fn (Monitor $m): array => ['id' => $m->id, 'name' => $m->name])->all()),
+            'projects' => array_values($workspace->projects()->with('environments')->orderBy('name')->get()->map(fn (Project $p): array => [
                 'id' => $p->id,
                 'name' => $p->name,
-                'environments' => array_values($p->environments->whereNull('pull_request')->map(fn (ProjectEnvironment $e) => ['id' => $e->id, 'name' => $e->name, 'source' => $e->source_id])->values()->all()),
+                'environments' => array_values($p->environments->whereNull('pull_request')->map(fn (ProjectEnvironment $e): array => ['id' => $e->id, 'name' => $e->name, 'source' => $e->source_id])->values()->all()),
             ])->all()),
             'n8n' => array_values($workspace->integrations()->where('provider', 'n8n')->orderBy('label')->get()
-                ->map(fn (Integration $i) => ['id' => $i->id, 'label' => $i->label, 'failing' => $i->status === Integration::FAILING])->all()),
+                ->map(fn (Integration $i): array => ['id' => $i->id, 'label' => $i->label, 'failing' => $i->status === Integration::FAILING])->all()),
         ];
     }
 
@@ -46,7 +46,7 @@ final class WorkflowInputs
         $machine = isset($rules['machine_id']) && $rules['machine_id'] !== '' ? (clone $machines)->find((int) $rules['machine_id']) : null;
         $machine ??= (clone $machines)->orderBy('name')->first();
         $services = $machine?->inventory['services'] ?? [];
-        $service = collect(is_array($services) ? $services : [])->first(fn ($s) => is_array($s) && (($rules['service'] ?? '') === '' || in_array($rules['service'], [$s['key'] ?? null, $s['name'] ?? null], true)));
+        $service = collect(is_array($services) ? $services : [])->first(fn ($s): bool => is_array($s) && (($rules['service'] ?? '') === '' || in_array($rules['service'], [$s['key'] ?? null, $s['name'] ?? null], true)));
 
         return array_filter([
             'test' => true,
@@ -58,7 +58,7 @@ final class WorkflowInputs
                 : ($service['name'] ?? null),
             'outcome' => $workflow->trigger === 'deploy.finished' ? 'succeeded' : null,
             'ref' => $workflow->trigger === 'webhook' ? 'refs/heads/main' : null,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 
     /** @return list<array{key: string, name: string, managed: bool, container: bool}> */

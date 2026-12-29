@@ -68,7 +68,7 @@ final class MachineMetadata
 
         $after = ['provider' => $machine->provider, 'region' => $machine->region, 'tier' => $machine->tier];
 
-        return array_keys(array_filter($after, fn ($value, $field) => $value !== $before[$field], ARRAY_FILTER_USE_BOTH));
+        return array_keys(array_filter($after, fn ($value, $field): bool => $value !== $before[$field], ARRAY_FILTER_USE_BOTH));
     }
 
     /** @param  array<string, mixed>|null  $facts */
@@ -100,7 +100,7 @@ final class MachineMetadata
     public static function inUse(Workspace $workspace): array
     {
         $machines = $workspace->machines()->get(['provider', 'region', 'tier']);
-        $distinct = fn (string $field) => array_values($machines->pluck($field)->filter(fn ($v) => is_string($v) && $v !== '')->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->all());
+        $distinct = fn (string $field): array => array_values($machines->pluck($field)->filter(fn ($v): bool => is_string($v) && $v !== '')->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->all());
 
         return [
             'providers' => $distinct('provider'),

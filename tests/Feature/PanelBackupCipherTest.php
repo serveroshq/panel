@@ -35,19 +35,19 @@ test('a backup opens only whole and unchanged, and only with its own key', funct
     $otherVersion = $locked;
     $otherVersion[4] = "\x02";
 
-    expect(fn () => SealedBackups::open($changed, $made['key']))->toThrow(RuntimeException::class, 'The backup is damaged, or was changed after it was made.')
-        ->and(fn () => SealedBackups::open(substr($locked, 0, -1), $made['key']))->toThrow(RuntimeException::class, 'The backup is damaged, or was changed after it was made.')
-        ->and(fn () => SealedBackups::open($headerOnly, $made['key']))->toThrow(RuntimeException::class, 'The backup ends early: it’s incomplete.')
-        ->and(fn () => SealedBackups::open($firstChunk, $made['key']))->toThrow(RuntimeException::class, 'The backup ends early: it’s incomplete.')
-        ->and(fn () => SealedBackups::open($locked.'x', $made['key']))->toThrow(RuntimeException::class, 'The backup is damaged, or was changed after it was made.')
-        ->and(fn () => SealedBackups::open($otherVersion, $made['key']))->toThrow(RuntimeException::class, 'This isn’t an encrypted ServerOS backup.')
-        ->and(fn () => SealedBackups::open('a plain tar', $made['key']))->toThrow(RuntimeException::class, 'This isn’t an encrypted ServerOS backup.')
-        ->and(fn () => SealedBackups::open($locked, 'not-a-key'))->toThrow(RuntimeException::class, 'That isn’t a recovery key.')
-        ->and(fn () => SealedBackups::open($locked, PanelBackupCipher::makeKey()['key']))->toThrow(RuntimeException::class, 'This backup was locked with another recovery key ('.PanelBackupCipher::fingerprint($made['public']).'). Use the key that was made for it.');
+    expect(fn (): string => SealedBackups::open($changed, $made['key']))->toThrow(RuntimeException::class, 'The backup is damaged, or was changed after it was made.')
+        ->and(fn (): string => SealedBackups::open(substr($locked, 0, -1), $made['key']))->toThrow(RuntimeException::class, 'The backup is damaged, or was changed after it was made.')
+        ->and(fn (): string => SealedBackups::open($headerOnly, $made['key']))->toThrow(RuntimeException::class, 'The backup ends early: it’s incomplete.')
+        ->and(fn (): string => SealedBackups::open($firstChunk, $made['key']))->toThrow(RuntimeException::class, 'The backup ends early: it’s incomplete.')
+        ->and(fn (): string => SealedBackups::open($locked.'x', $made['key']))->toThrow(RuntimeException::class, 'The backup is damaged, or was changed after it was made.')
+        ->and(fn (): string => SealedBackups::open($otherVersion, $made['key']))->toThrow(RuntimeException::class, 'This isn’t an encrypted ServerOS backup.')
+        ->and(fn (): string => SealedBackups::open('a plain tar', $made['key']))->toThrow(RuntimeException::class, 'This isn’t an encrypted ServerOS backup.')
+        ->and(fn (): string => SealedBackups::open($locked, 'not-a-key'))->toThrow(RuntimeException::class, 'That isn’t a recovery key.')
+        ->and(fn (): string => SealedBackups::open($locked, PanelBackupCipher::makeKey()['key']))->toThrow(RuntimeException::class, 'This backup was locked with another recovery key ('.PanelBackupCipher::fingerprint($made['public']).'). Use the key that was made for it.');
 
     // A last piece that's full: anything after it is still refused.
     $full = SealedBackups::lock(random_bytes(2 * PanelBackupCipher::CHUNK), $made['public']);
-    expect(fn () => SealedBackups::open($full.'x', $made['key']))->toThrow(RuntimeException::class, 'The backup has more after its end, so it was changed after it was made.');
+    expect(fn (): string => SealedBackups::open($full.'x', $made['key']))->toThrow(RuntimeException::class, 'The backup has more after its end, so it was changed after it was made.');
 });
 
 test('a check that stops encrypting leaves nothing that opens as a whole backup', function () {
@@ -71,7 +71,7 @@ test('a check that stops encrypting leaves nothing that opens as a whole backup'
 
     expect($stopped)->toBe('not a whole tar');
     expect($seen)->toBe([[PanelBackupCipher::CHUNK, false], [5, true]])
-        ->and(fn () => SealedBackups::open($locked, $made['key']))->toThrow(RuntimeException::class, 'The backup ends early: it’s incomplete.');
+        ->and(fn (): string => SealedBackups::open($locked, $made['key']))->toThrow(RuntimeException::class, 'The backup ends early: it’s incomplete.');
 });
 
 test('panel:backup-decrypt opens a backup with the key on the first line, and writes nothing else', function () {

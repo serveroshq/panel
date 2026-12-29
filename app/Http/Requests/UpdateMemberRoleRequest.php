@@ -24,7 +24,7 @@ class UpdateMemberRoleRequest extends FormRequest
     {
         return [
             'role' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
-                $fixed = array_map(fn (WorkspaceRole $role) => $role->value, WorkspaceRole::assignable());
+                $fixed = array_map(fn (WorkspaceRole $role): string => $role->value, WorkspaceRole::assignable());
                 if (! in_array($value, $fixed, true) && ! preg_match('/^custom:\d+$/', (string) $value)) {
                     $fail('Pick a role.');
                 }

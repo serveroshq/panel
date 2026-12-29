@@ -31,7 +31,7 @@ class DeploySourceController extends Controller
         ]);
 
         $userId = $request->user()->id;
-        $source = Cache::lock("deploy-sources:user:{$userId}", 10)->block(5, fn () => Cache::lock("deploy-sources:workspace:{$workspace->id}", 10)->block(5, fn () => $this->stage($workspace, $userId, $data['filename'], (int) $data['size'])));
+        $source = Cache::lock("deploy-sources:user:{$userId}", 10)->block(5, fn () => Cache::lock("deploy-sources:workspace:{$workspace->id}", 10)->block(5, fn (): DeploySource => $this->stage($workspace, $userId, $data['filename'], (int) $data['size'])));
         File::ensureDirectoryExists($source->directory());
 
         return response()->json(['id' => $source->token, 'chunk' => DeploySource::CHUNK_BYTES], 201);
@@ -91,7 +91,7 @@ class DeploySourceController extends Controller
 
     private function stage(Workspace $workspace, int $userId, string $filename, int $size): DeploySource
     {
-        $recent = fn (string $column, int $id) => (int) DeploySource::query()
+        $recent = fn (string $column, int $id): int => (int) DeploySource::query()
             ->where($column, $id)
             ->where('created_at', '>', now()->subHours(DeploySource::KEEP_HOURS))
             ->sum('size');

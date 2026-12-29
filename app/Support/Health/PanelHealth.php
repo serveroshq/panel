@@ -32,7 +32,7 @@ final class PanelHealth
         }
 
         /** @var Certificate */
-        return Cache::remember(self::CERTIFICATE, now()->addHour(), fn () => self::checkCertificate((string) config('app.url')));
+        return Cache::remember(self::CERTIFICATE, now()->addHour(), fn (): array => self::checkCertificate((string) config('app.url')));
     }
 
     /** @return ($fresh is true ? Gateway|null : Gateway|array{status: 'pending'}|null) */

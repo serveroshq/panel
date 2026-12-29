@@ -33,7 +33,7 @@ final class FakeLinear
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['api.linear.app/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['api.linear.app/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }

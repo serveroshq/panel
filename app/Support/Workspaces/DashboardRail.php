@@ -35,7 +35,7 @@ final class DashboardRail
         $total = $machines->count() < self::LIMIT ? $machines->count() : $workspace->countedMachines()->count();
 
         return [
-            'machines' => array_values($machines->map(fn (Machine $machine) => [
+            'machines' => array_values($machines->map(fn (Machine $machine): array => [
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'state' => self::state($machine),

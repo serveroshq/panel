@@ -29,7 +29,7 @@ final class MachineVitals
      */
     public function count(array $readings): array
     {
-        usort($readings, fn (array $a, array $b) => $a['ts'] <=> $b['ts']);
+        usort($readings, fn (array $a, array $b): int => $a['ts'] <=> $b['ts']);
         $from = $this->at;
         $moved = ['rx' => 0, 'tx' => 0];
         $newest = null;
@@ -73,7 +73,7 @@ final class MachineVitals
             ];
             $gap = $from === null ? null : $newest['ts'] - $from;
             if ($gap !== 0) {
-                $rate = fn (?int $bytes) => $bytes === null || $gap === null || $gap > self::RATE_GAP ? null : (int) round($bytes / $gap);
+                $rate = fn (?int $bytes): ?int => $bytes === null || $gap === null || $gap > self::RATE_GAP ? null : (int) round($bytes / $gap);
                 $this->changes['net_rx_rate'] = $rate($moved['rx']);
                 $this->changes['net_tx_rate'] = $rate($moved['tx']);
             }

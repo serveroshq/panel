@@ -37,7 +37,7 @@ final class ScimResources
         $resource['userName'] = $scim->user_name;
         $resource += $stored;
         $resource['active'] = $scim->active;
-        $resource['groups'] = $scim->groups()->orderBy('display_name')->get()->map(fn (ScimGroup $group) => [
+        $resource['groups'] = $scim->groups()->orderBy('display_name')->get()->map(fn (ScimGroup $group): array => [
             'value' => $group->uuid,
             'display' => $group->display_name,
             '$ref' => Scim::baseUrl($workspace).'/Groups/'.$group->uuid,
@@ -58,7 +58,7 @@ final class ScimResources
         }
         $resource['displayName'] = $group->display_name;
         if ($members) {
-            $resource['members'] = $group->members()->orderBy('user_name')->get()->map(fn (ScimUser $member) => [
+            $resource['members'] = $group->members()->orderBy('user_name')->get()->map(fn (ScimUser $member): array => [
                 'value' => $member->uuid,
                 'display' => $member->user_name,
                 '$ref' => Scim::baseUrl($workspace).'/Users/'.$member->uuid,
@@ -181,6 +181,6 @@ final class ScimResources
             return array_map(fn ($item) => is_array($item) ? self::keep($item, $subs, $only) : $item, $value);
         }
 
-        return array_filter($value, fn ($v, $k) => in_array(strtolower((string) $k), $subs, true) === $only, ARRAY_FILTER_USE_BOTH);
+        return array_filter($value, fn ($v, $k): bool => in_array(strtolower((string) $k), $subs, true) === $only, ARRAY_FILTER_USE_BOTH);
     }
 }

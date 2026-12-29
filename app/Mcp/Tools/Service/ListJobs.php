@@ -82,7 +82,7 @@ final class ListJobs extends Tool
             'total' => $total,
             'offset' => $offset,
             'limit' => $limit,
-            'jobs' => $jobs->map(fn (DaemonJob $job) => ServiceView::job($context, $job, 3))->all(),
+            'jobs' => $jobs->map(fn (DaemonJob $job): array => ServiceView::job($context, $job, 3))->all(),
         ];
     }
 

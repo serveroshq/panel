@@ -57,8 +57,8 @@ final class GetWorkspace extends Tool
                 'email' => $context->user->email,
                 'role' => $workspace->roleOf($context->user)?->label(),
                 'can' => array_values(array_map(
-                    fn (WorkspacePermission $p) => $p->value,
-                    array_filter(WorkspacePermission::cases(), fn (WorkspacePermission $p) => $context->can($p)),
+                    fn (WorkspacePermission $p): string => $p->value,
+                    array_filter(WorkspacePermission::cases(), fn (WorkspacePermission $p): bool => $context->can($p)),
                 )),
             ],
             'connection' => [
@@ -75,7 +75,7 @@ final class GetWorkspace extends Tool
                 'monitors' => $workspace->monitors()->count(),
                 'workflows' => $workspace->workflows()->count(),
                 'statusPages' => StatusPage::query()->whereIn('machine_id', $machines->modelKeys())->count() + ($workspace->fleetStatusPage ? 1 : 0),
-                'needsAttention' => count(array_filter($this->health->issues($workspace, $machines), fn (array $issue) => $issue['severity'] !== WorkspaceHealth::NOTICE)),
+                'needsAttention' => count(array_filter($this->health->issues($workspace, $machines), fn (array $issue): bool => $issue['severity'] !== WorkspaceHealth::NOTICE)),
             ],
         ];
     }

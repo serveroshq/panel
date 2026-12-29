@@ -19,6 +19,6 @@ final class Rules
      */
     public static function given(array $arguments): array
     {
-        return array_filter($arguments, fn (mixed $value) => $value !== null && ! (is_string($value) && trim($value) === ''));
+        return array_filter($arguments, fn (mixed $value): bool => $value !== null && ! (is_string($value) && trim($value) === ''));
     }
 }

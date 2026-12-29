@@ -58,7 +58,7 @@ final class ServerlessDeploys
             return $running;
         }
 
-        $deployment = $this->numbered($app, fn (int $number) => [
+        $deployment = $this->numbered($app, fn (int $number): array => [
             'number' => $number,
             'state' => ServerlessDeployment::QUEUED,
             'trigger' => $trigger,
@@ -222,7 +222,7 @@ final class ServerlessDeploys
                 if ($app->live_deployment_id === $to->id) {
                     throw new RuntimeException(__('Deploy #:number is live already.', ['number' => $to->number]));
                 }
-                $back = $this->numbered($app, fn (int $number) => [
+                $back = $this->numbered($app, fn (int $number): array => [
                     'number' => $number,
                     'state' => ServerlessDeployment::ACTIVATING,
                     'trigger' => ServerlessDeployment::ROLLBACK,
@@ -268,7 +268,7 @@ final class ServerlessDeploys
      */
     public function destroy(ServerlessApp $app): bool
     {
-        return $this->locked($app->id, 30, fn () => $app->target()->destroy($app->refresh()));
+        return $this->locked($app->id, 30, fn (): bool => $app->target()->destroy($app->refresh()));
     }
 
     /** Stops a deploy that hasn't gone live. */

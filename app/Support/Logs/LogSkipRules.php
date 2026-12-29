@@ -24,8 +24,8 @@ final class LogSkipRules
     public static function fromInput(array $input): array
     {
         $services = array_values(array_unique(array_filter(
-            array_map(fn ($s) => trim((string) $s), (array) ($input['services'] ?? [])),
-            fn (string $s) => $s !== '',
+            array_map(fn ($s): string => trim((string) $s), (array) ($input['services'] ?? [])),
+            fn (string $s): bool => $s !== '',
         )));
 
         $patterns = [];
@@ -90,13 +90,13 @@ final class LogSkipRules
      */
     public static function added(array $before, array $after): array
     {
-        $had = array_map(fn (string $s) => mb_strtolower($s), $before['services']);
-        $key = fn (array $rule) => mb_strtolower((string) $rule['service'])."\0".$rule['pattern'];
+        $had = array_map(fn (string $s): string => mb_strtolower($s), $before['services']);
+        $key = fn (array $rule): string => mb_strtolower((string) $rule['service'])."\0".$rule['pattern'];
         $hadPatterns = array_map($key, $before['patterns']);
 
         return [
-            'services' => array_values(array_filter($after['services'], fn (string $s) => ! in_array(mb_strtolower($s), $had, true))),
-            'patterns' => array_values(array_filter($after['patterns'], fn (array $rule) => ! in_array($key($rule), $hadPatterns, true))),
+            'services' => array_values(array_filter($after['services'], fn (string $s): bool => ! in_array(mb_strtolower($s), $had, true))),
+            'patterns' => array_values(array_filter($after['patterns'], fn (array $rule): bool => ! in_array($key($rule), $hadPatterns, true))),
         ];
     }
 

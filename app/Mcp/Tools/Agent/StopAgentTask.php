@@ -78,7 +78,7 @@ final class StopAgentTask extends Tool
             throw new ToolError("confirm doesn’t match. It must be the task’s title exactly: “{$task->title}”. Nothing was stopped.");
         }
 
-        $stopped = $context->within(fn () => $this->tasks->stop($task, $context->user));
+        $stopped = $context->within(fn (): int => $this->tasks->stop($task, $context->user));
         $context->record('agent.stop', $task->title, $task->machine, ['stopped' => $stopped]);
 
         return [

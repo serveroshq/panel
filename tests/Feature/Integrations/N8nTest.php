@@ -120,7 +120,7 @@ test('connecting n8n lists its workflows with the API key, keeps the key encrypt
         ->and($integration->meta)->toBe(['instance' => 'https://acme.app.n8n.cloud', 'workflows' => 2, 'active' => 1, 'webhooks' => 1])
         ->and($n8n->called())->toBe(['GET workflows'])
         ->and($n8n->calls[0]['query'])->toMatchArray(['limit' => '250', 'excludePinnedData' => 'true']);
-    Http::assertSent(fn (HttpRequest $r) => $r->hasHeader('X-N8N-API-KEY', FakeN8n::KEY) && str_starts_with($r->url(), 'https://acme.app.n8n.cloud/api/v1/'));
+    Http::assertSent(fn (HttpRequest $r): bool => $r->hasHeader('X-N8N-API-KEY', FakeN8n::KEY) && str_starts_with($r->url(), 'https://acme.app.n8n.cloud/api/v1/'));
 
     $activity = Activity::query()->where('action', 'integration.connect')->sole();
     expect(ActivityLine::sentence($activity))->toBe($workspace->owner->name.' connected acme.app.n8n.cloud (n8n)')
@@ -189,7 +189,7 @@ test('a key n8n turns down is never saved, and only people who manage machines c
 
 test('the webhook ServerOS calls is read from the workflow’s nodes, as n8n builds its production URL', function () {
     $instance = 'https://acme.app.n8n.cloud';
-    $hook = fn (array $parameters, array $node = []) => N8nWorkflows::webhook([
+    $hook = fn (array $parameters, array $node = []): array => N8nWorkflows::webhook([
         'name' => 'Webhook', 'type' => 'n8n-nodes-base.webhook', 'webhookId' => 'abc-123', 'parameters' => $parameters, ...$node,
     ], 'wf1', $instance);
 
@@ -252,7 +252,7 @@ test('a workflow step that doesn’t wait posts what happened to the webhook and
         ->and($sent['body']['monitor'])->toMatchArray(['id' => $monitor->id, 'name' => 'Shop', 'status' => 'down', 'last_error' => 'Timed out', 'target' => 'https://shop.example.com'])
         ->and($sent['body'])->not->toHaveKey('callback_url')
         ->and(json_encode($sent['body']))->not->toContain(FakeN8n::KEY);
-    Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/webhook/') && ! $r->hasHeader('X-N8N-API-KEY'));
+    Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), '/webhook/') && ! $r->hasHeader('X-N8N-API-KEY'));
 });
 
 test('a step that waits for the answer exposes it to later steps, and a check can branch on it', function () {

@@ -336,7 +336,7 @@ class AssistantAgent
             $this->runCall($call, $approved);
         } catch (Throwable $e) {
             report($e);
-            $answered = collect(array_slice($this->chat['messages'], $before))->contains(fn (array $m) => $m['role'] === 'tool' && $m['id'] === $call['id']);
+            $answered = collect(array_slice($this->chat['messages'], $before))->contains(fn (array $m): bool => $m['role'] === 'tool' && $m['id'] === $call['id']);
             if (! $answered) {
                 $this->chat['messages'][] = ['role' => 'tool', 'id' => $call['id'], 'name' => $call['name'], 'content' => 'Error: something went wrong running this. It may or may not have happened: check before trying again.'];
             }
@@ -414,7 +414,7 @@ class AssistantAgent
         $sent = microtime(true);
         while (! in_array($job->state, McpContext::FINISHED, true) && microtime(true) < $deadline && ! connection_aborted()) {
             $phase = Str::ucfirst(str_replace('_', ' ', (string) ($job->phase ?: $job->state)));
-            $log = array_values(array_filter(array_map(fn (string $line) => trim($line), $job->log ?? [])));
+            $log = array_values(array_filter(array_map(fn (string $line): string => trim($line), $job->log ?? [])));
             $now = $phase.'…'.($log !== [] ? ' '.Str::limit((string) end($log), 90) : '');
             if ($now !== $shown) {
                 ($this->emit)(['type' => 'result', 'id' => $callId, 'ok' => true, 'state' => 'running', 'summary' => $now]);
@@ -460,8 +460,8 @@ class AssistantAgent
      */
     private static function withoutNoise(array $job): array
     {
-        $noise = fn (mixed $line) => is_string($line) && preg_match('/^\s*(\[[^\]]+\]\s*)?PHP (Deprecated|Notice|Warning):|^DEPRECATED: The legacy builder|^\s*(Install the buildx|https:\/\/docs\.docker\.com\/go\/buildx)/', $line) === 1;
-        $clean = fn (array $lines) => array_values(array_slice(array_filter($lines, fn ($line) => ! $noise($line)), -30));
+        $noise = fn (mixed $line): bool => is_string($line) && preg_match('/^\s*(\[[^\]]+\]\s*)?PHP (Deprecated|Notice|Warning):|^DEPRECATED: The legacy builder|^\s*(Install the buildx|https:\/\/docs\.docker\.com\/go\/buildx)/', $line) === 1;
+        $clean = fn (array $lines): array => array_values(array_slice(array_filter($lines, fn ($line): bool => ! $noise($line)), -30));
 
         if (is_array($job['log'] ?? null)) {
             $job['log'] = $clean($job['log']);
@@ -550,7 +550,7 @@ class AssistantAgent
      */
     private function loadTools(array $arguments): array
     {
-        $names = array_values(array_filter(array_map('strval', (array) ($arguments['names'] ?? [])), fn ($n) => $n !== ''));
+        $names = array_values(array_filter(array_map('strval', (array) ($arguments['names'] ?? [])), fn ($n): bool => $n !== ''));
         $loaded = $missing = [];
         foreach (array_slice($names, 0, 8) as $name) {
             $tool = $this->registry->find($name);
@@ -704,7 +704,7 @@ class AssistantAgent
         $actions = app(ProjectActions::class);
         $machines = $workspace->machines()->orderBy('name')->limit(25)->get()
             ->map(function (Machine $m) use ($actions) {
-                $deployed = $actions->deployed($m)->take(15)->map(fn (array $d) => "{$d['name']} ({$d['kind']})")->implode(', ');
+                $deployed = $actions->deployed($m)->take(15)->map(fn (array $d): string => "{$d['name']} ({$d['kind']})")->implode(', ');
 
                 return "- #{$m->id} {$m->name} ({$m->environment->value}, {$m->services_count} services".($m->last_seen_at?->gt(now()->subMinutes(5)) ? '' : ', offline').')'
                     .($deployed !== '' ? "\n  ServerOS deployed: {$deployed}" : '');
@@ -717,8 +717,8 @@ class AssistantAgent
         if (preg_match('#^/projects/([a-z0-9]{6,20})#', (string) $path, $m) === 1
             && ($project = $workspace->projects()->where('uid', $m[1])->first()) !== null) {
             $project->load(['nodes.machine', 'links.app', 'links.resource']);
-            $parts = $project->nodes->map(fn (ProjectNode $n) => "{$n->name} ({$n->kind}, on {$n->machine->name}, ".(ProjectActions::status($n->machine, $n->name) ?? 'gone').')')->implode('; ') ?: 'nothing yet';
-            $links = $project->links->map(fn (ProjectLink $l) => "{$l->app->name} → {$l->resource->name} ({$l->state})")->implode('; ') ?: 'none';
+            $parts = $project->nodes->map(fn (ProjectNode $n): string => "{$n->name} ({$n->kind}, on {$n->machine->name}, ".(ProjectActions::status($n->machine, $n->name) ?? 'gone').')')->implode('; ') ?: 'nothing yet';
+            $links = $project->links->map(fn (ProjectLink $l): string => "{$l->app->name} → {$l->resource->name} ({$l->state})")->implode('; ') ?: 'none';
             $page = "\n- That's the project {$project->name} (id {$project->uid}). Its parts: {$parts}. Connections: {$links}.";
         }
         if ($page === '' && preg_match('#/machines/(\d+)(?:/|$)#', (string) $path, $m) === 1
@@ -743,7 +743,7 @@ class AssistantAgent
         }
         $catalogue = implode("\n", $groups);
 
-        $asked = array_values(array_filter($this->chat['messages'], fn (array $m) => $m['role'] === 'user'));
+        $asked = array_values(array_filter($this->chat['messages'], fn (array $m): bool => $m['role'] === 'user'));
         $question = implode("\n", array_column(array_slice($asked, -2), 'content'));
         $budget = self::DOCS_CHARS;
         $docs = collect($this->docs->search($question, 2))->map(function (array $page) use (&$budget) {
@@ -817,7 +817,7 @@ PROMPT;
             if ($messages[$i]['role'] !== 'user' || $refs === []) {
                 continue;
             }
-            $numbers = implode(', ', array_map(fn (int $n) => (string) ($n + 1), $refs));
+            $numbers = implode(', ', array_map(fn (int $n): string => (string) ($n + 1), $refs));
             if (! $sees) {
                 $messages[$i]['content'] .= "\n\n(ServerOS: they attached ".count($refs).' image(s) here, but this model can’t see images. Tell them, and say a Claude or OpenAI model can: they pick one from the model menu.)';
             } elseif ($sent < self::IMAGE_MESSAGES_SENT) {
@@ -886,7 +886,7 @@ PROMPT;
      */
     private static function sealed(array $chat, bool $seal): array
     {
-        $calls = fn (array $calls): array => array_map(fn (array $call) => ['arguments' => self::seal($call['arguments'] ?? [], $seal)] + $call, $calls);
+        $calls = fn (array $calls): array => array_map(fn (array $call): array => ['arguments' => self::seal($call['arguments'] ?? [], $seal)] + $call, $calls);
         $chat['pending'] = $calls($chat['pending'] ?? []);
         foreach ($chat['messages'] ?? [] as $i => $m) {
             if (isset($m['calls'])) {

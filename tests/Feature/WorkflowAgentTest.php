@@ -121,10 +121,10 @@ test('an agent step runs in its container with the prompt, the repo and a read-o
         ->and($spec['env']['SERVEROS_AGENT_PROMPT'])->toStartWith('Fix the failing build of shop.')
         ->and($spec['env']['SERVEROS_AGENT_PROMPT'])->toContain('ServerOS pushes a branch and opens a pull request');
 
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/access_tokens')
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/access_tokens')
         && $r['permissions'] === ['contents' => 'read', 'metadata' => 'read']
         && $r['repositories'] === ['shop']);
-    Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/access_tokens') && ($r['permissions']['contents'] ?? null) === 'write');
+    Http::assertNotSent(fn (Request $r): bool => str_ends_with($r->url(), '/access_tokens') && ($r['permissions']['contents'] ?? null) === 'write');
 
     expect(AgentSpec::script())->toContain('env -u GIT_TOKEN -u SERVEROS_GH_TOKEN -u GH_TOKEN')
         ->not->toContain('export GIT_TOKEN')
@@ -144,7 +144,7 @@ function agentChangeLog(array $files, string $base): array
         '::serveros-summary::',
         'Pinned left-pad.',
         '::serveros-changes:: '.hash('sha256', $payload).' '.count($chunks),
-        ...array_map(fn (string $c) => '::serveros-change:: '.$c, $chunks),
+        ...array_map(fn (string $c): string => '::serveros-change:: '.$c, $chunks),
     ];
 }
 
@@ -180,14 +180,14 @@ test('ServerOS opens the agent’s pull request itself, so no token that can wri
         ->and($run->steps['fix']['message'])->toBe('Opened https://github.com/acme/shop/pull/9 (Claude Code, claude-haiku-5-5)')
         ->and($run->steps['fix']['pr'])->toBe('https://github.com/acme/shop/pull/9');
 
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/git/blobs') && $r->hasHeader('Authorization', 'Bearer ghs_write') && $r['content'] === base64_encode("{}\n"));
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/git/trees') && $r['base_tree'] === 'basetree'
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/git/blobs') && $r->hasHeader('Authorization', 'Bearer ghs_write') && $r['content'] === base64_encode("{}\n"));
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/git/trees') && $r['base_tree'] === 'basetree'
         && $r['tree'] === [['path' => 'package.json', 'mode' => '100644', 'type' => 'blob', 'sha' => 'blob1'], ['path' => 'old.txt', 'mode' => '100644', 'type' => 'blob', 'sha' => null]]);
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/git/commits') && $r->method() === 'POST' && $r['parents'] === [$base] && str_starts_with($r['message'], 'Fix builds: changes from the agent'));
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/git/refs') && $r['ref'] === "refs/heads/serveros/agent-{$run->id}-fix" && $r['sha'] === 'commit3');
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/pulls') && $r['base'] === 'main' && $r['head'] === "serveros/agent-{$run->id}-fix"
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/git/commits') && $r->method() === 'POST' && $r['parents'] === [$base] && str_starts_with($r['message'], 'Fix builds: changes from the agent'));
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/git/refs') && $r['ref'] === "refs/heads/serveros/agent-{$run->id}-fix" && $r['sha'] === 'commit3');
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/pulls') && $r['base'] === 'main' && $r['head'] === "serveros/agent-{$run->id}-fix"
         && str_contains($r['body'], 'Pinned left-pad.') && str_contains($r['body'], 'npm test') && str_contains($r['body'], '2 files changed'));
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Agent: https://github.com/acme/shop/pull/9');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'Agent: https://github.com/acme/shop/pull/9');
 });
 
 test('without the GitHub App on the repository, the agent pushes with the container’s own token as before', function () {
@@ -222,11 +222,11 @@ test('a change that comes back damaged, or touches .git, opens no pull request',
     $run = WorkflowRun::query()->sole();
     expect($run->state)->toBe('failed')
         ->and($run->steps['fix']['message'])->toContain('in a form ServerOS can’t read');
-    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/pulls') || str_contains($r->url(), '/git/'));
+    Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), '/pulls') || str_contains($r->url(), '/git/'));
 
     $broken = agentChangeLog([['path' => 'a.txt', 'mode' => '100644', 'content' => base64_encode('x')]], str_repeat('a', 40));
     array_pop($broken);
-    expect(fn () => AgentSpec::changes(new DaemonJob(['log' => $broken])))->toThrow(RuntimeException::class, 'whole');
+    expect(fn (): array => AgentSpec::changes(new DaemonJob(['log' => $broken])))->toThrow(RuntimeException::class, 'whole');
 });
 
 test('the workspace’s AI key only goes to agents in workflows last saved by an owner or admin', function () {
@@ -247,7 +247,7 @@ test('the workspace’s AI key only goes to agents in workflows last saved by an
     $this->travel(5)->minutes();
     $machine->forceFill(['last_seen_at' => now()])->save();
     app(WorkflowEngine::class)->start($workflow->fresh(), 'manual', 'Run by hand', [], $workspace->owner);
-    expect(DaemonJob::query()->latest('created_at')->get()->first(fn ($j) => isset($j->command['job']['env']['ANTHROPIC_API_KEY']))?->command['job']['env']['ANTHROPIC_API_KEY'])->toBe('sk-ant-theirs');
+    expect(DaemonJob::query()->latest('created_at')->get()->first(fn ($j): bool => isset($j->command['job']['env']['ANTHROPIC_API_KEY']))?->command['job']['env']['ANTHROPIC_API_KEY'])->toBe('sk-ant-theirs');
 });
 
 test('the model, setup and check go to the agent, and the prompt asks it to pass the check', function () {
@@ -296,7 +296,7 @@ test('when the agent finishes, its pull request and summary go to the run and to
         ->and($run->steps['fix']['summary'])->toBe("The build failed because composer.lock was out of date.\nI ran composer update --lock.")
         ->and(collect($run->logs)->pluck('message')->all())->toContain('The build failed because composer.lock was out of date.');
 
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Agent: https://github.com/acme/shop/pull/7');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'Agent: https://github.com/acme/shop/pull/7');
 });
 
 test('an agent that fails leaves by failed with what its script said', function () {
@@ -409,7 +409,7 @@ function agentShotLog(string $name, int $parts = 0): array
 
     return [
         "::serveros-shot:: {$name}.jpg ".hash('sha256', $payload).' '.($parts ?: count($chunks)),
-        ...array_map(fn (string $c) => '::serveros-shot-part:: '.$c, $chunks),
+        ...array_map(fn (string $c): string => '::serveros-shot-part:: '.$c, $chunks),
     ];
 }
 
@@ -446,7 +446,7 @@ test('screenshots the agent took of its change go in the pull request and on its
         ->and($shots[0]['name'])->toBe('Checkout total')
         ->and($shots[0]['url'])->toStartWith('https://serveros.test/storage/agent-shots/'.$run->id.'/')
         ->and(Storage::disk('public')->allFiles('agent-shots/'.$run->id))->toHaveCount(1);
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/pulls')
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/pulls')
         && str_contains($r['body'], '<img src="'.$shots[0]['url'].'" alt="Checkout total" width="640">'));
 });
 

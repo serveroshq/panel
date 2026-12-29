@@ -108,7 +108,7 @@ final class SentryProvider extends Provider implements DeliversEvents
                     ];
                 }
             }
-            usort($list, fn (array $a, array $b) => strcasecmp($a['name'], $b['name']));
+            usort($list, fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
 
             return $list;
         });
@@ -131,7 +131,7 @@ final class SentryProvider extends Provider implements DeliversEvents
     public function newIssues(Integration $integration, string $version, ?string $projectId): ?int
     {
         try {
-            $release = $this->client($integration)->get($this->org($integration).'releases/'.rawurlencode($version).'/', array_filter(['project' => $projectId, 'health' => 0], fn ($v) => $v !== null && $v !== ''));
+            $release = $this->client($integration)->get($this->org($integration).'releases/'.rawurlencode($version).'/', array_filter(['project' => $projectId, 'health' => 0], fn ($v): bool => $v !== null && $v !== ''));
         } catch (IntegrationFailed $e) {
             if ($e->reason === IntegrationFailed::NOT_FOUND) {
                 return null;
@@ -190,7 +190,7 @@ final class SentryProvider extends Provider implements DeliversEvents
                 'url' => $event->input('url'),
                 'projects' => [$project],
                 'dateFinished' => $event->input('finished_at'),
-            ], fn ($v) => $v !== null && $v !== ''));
+            ], fn ($v): bool => $v !== null && $v !== ''));
             $steps(['deploy' => true]);
         }
 
@@ -219,8 +219,8 @@ final class SentryProvider extends Provider implements DeliversEvents
             'version' => $version,
             'projects' => [$project],
             'ref' => $commit,
-            'commits' => $commit !== null && $repo !== null ? [array_filter(['id' => $commit, 'repository' => $repo, 'message' => $event->input('message')], fn ($v) => $v !== null && $v !== '')] : null,
-        ], fn ($v) => $v !== null && $v !== '');
+            'commits' => $commit !== null && $repo !== null ? [array_filter(['id' => $commit, 'repository' => $repo, 'message' => $event->input('message')], fn ($v): bool => $v !== null && $v !== '')] : null,
+        ], fn ($v): bool => $v !== null && $v !== '');
 
         try {
             $client->post($org.'releases/', $body);

@@ -69,7 +69,7 @@ final class UpdateMachineGroup extends Tool
         }
 
         $tag = MachineGroups::find($context, $data['group']);
-        $current = $tag->machines()->pluck('machines.id')->map(fn ($id) => (int) $id)->all();
+        $current = $tag->machines()->pluck('machines.id')->map(fn ($id): int => (int) $id)->all();
         $ids = isset($data['machines']) ? MachineGroups::machines($context, $data['machines'])->pluck('id')->all() : $current;
         $added = MachineGroups::machines($context, $data['add'] ?? [])->pluck('id')->all();
         $removed = MachineGroups::machines($context, $data['remove'] ?? [])->pluck('id')->all();
@@ -81,7 +81,7 @@ final class UpdateMachineGroup extends Tool
         $policy = array_key_exists('policy', $data) ? MachineGroups::policy($context, $data['policy']) : false;
         MachineGroups::save($context, $tag, $ids, $policy);
 
-        $sorted = fn (array $list): array => collect($list)->map(fn ($id) => (int) $id)->sort()->values()->all();
+        $sorted = fn (array $list): array => collect($list)->map(fn ($id): int => (int) $id)->sort()->values()->all();
         $regrouped = $sorted($current) !== $sorted($ids);
         $repolicied = $policy !== false && $policy !== $policyBefore;
         if ($renamed) {

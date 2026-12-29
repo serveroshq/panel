@@ -187,7 +187,7 @@ final class AppNodes
 
         return $project->members()->where('state', 'up')->where('machine_id', '!=', $entry->id)->with('machine')->get()
             ->map(fn (ProjectMachine $member) => $member->machine)
-            ->filter(fn (?Machine $machine) => $machine !== null && $machine->workspace_id === $entry->workspace_id)
+            ->filter(fn (?Machine $machine): bool => $machine !== null && $machine->workspace_id === $entry->workspace_id)
             ->values();
     }
 
@@ -228,13 +228,13 @@ final class AppNodes
     /** Copies running on other machines. */
     public static function replicas(Machine $entry, string $app): int
     {
-        return (int) self::rows($entry, $app)->filter(fn (AppRemote $row) => ! in_array($row->state, ['failed', 'lost'], true))->sum('replicas');
+        return (int) self::rows($entry, $app)->filter(fn (AppRemote $row): bool => ! in_array($row->state, ['failed', 'lost'], true))->sum('replicas');
     }
 
     /** A step under way for the app on another machine. */
     public static function busy(Machine $entry, string $app): bool
     {
-        return self::rows($entry, $app)->contains(fn (AppRemote $row) => $row->busy());
+        return self::rows($entry, $app)->contains(fn (AppRemote $row): bool => $row->busy());
     }
 
     /**
@@ -248,7 +248,7 @@ final class AppNodes
         $rows = self::rows($entry, $app);
         $project = $rows->isEmpty() ? null : self::project($entry, $app);
         $addresses = $project === null ? collect() : $project->members()->get()
-            ->mapWithKeys(fn (ProjectMachine $member) => [$member->machine_id => $member->setRelation('project', $project)->address()]);
+            ->mapWithKeys(fn (ProjectMachine $member): array => [$member->machine_id => $member->setRelation('project', $project)->address()]);
         $remote = [];
         foreach ($rows as $row) {
             $address = $addresses->get($row->node_machine_id);
@@ -283,7 +283,7 @@ final class AppNodes
         $apps = ProjectNode::query()->where('project_id', $projectId)->get(['machine_id', 'name']);
         $ports = [];
         foreach (AppRemote::query()->where('node_machine_id', $nodeId)->get() as $row) {
-            if (! $apps->contains(fn (ProjectNode $node) => $node->machine_id === $row->machine_id && $node->name === $row->service)) {
+            if (! $apps->contains(fn (ProjectNode $node): bool => $node->machine_id === $row->machine_id && $node->name === $row->service)) {
                 continue;
             }
             $ports = [...$ports, ...($row->ports ?? []), ...($row->pending_ports ?? []), ...($row->old_ports ?? [])];
@@ -301,7 +301,7 @@ final class AppNodes
     public function setTarget(Machine $entry, string $app, Machine $node, int $target, User $user): ?DaemonJob
     {
         try {
-            return self::locked($entry, $app, fn () => $this->setTargetNow($entry, $app, $node, $target, $user), 10);
+            return self::locked($entry, $app, fn (): ?DaemonJob => $this->setTargetNow($entry, $app, $node, $target, $user), 10);
         } catch (LockTimeoutException) {
             throw new RuntimeException(ScalingReason::of(':app’s copies on :machine are still changing.', ['app' => $app, 'machine' => $node->name])->translated());
         }
@@ -406,7 +406,7 @@ final class AppNodes
     private static function listed(Machine $entry): void
     {
         $since = now()->subDay()->getTimestamp();
-        $ids = array_filter([...self::listedAt(), $entry->id => now()->getTimestamp()], fn (int $at) => $at >= $since);
+        $ids = array_filter([...self::listedAt(), $entry->id => now()->getTimestamp()], fn (int $at): bool => $at >= $since);
         Cache::put('app-nodes:listed', $ids, now()->addDay());
     }
 
@@ -423,7 +423,7 @@ final class AppNodes
     {
         $since = now()->subDay()->getTimestamp();
 
-        return array_keys(array_filter(self::listedAt(), fn (int $at) => $at >= $since));
+        return array_keys(array_filter(self::listedAt(), fn (int $at): bool => $at >= $since));
     }
 
     /** The list of copies on its way to the entry's proxy, if one is. */
@@ -431,7 +431,7 @@ final class AppNodes
     {
         return DaemonJob::query()->where('machine_id', $entry->id)->where('service', $app)->where('kind', 'upstreams')
             ->whereIn('state', ['queued', 'running'])->where('created_at', '>=', now()->subMinutes(30))->latest()->get()
-            ->first(fn (DaemonJob $job) => ! $job->isStale());
+            ->first(fn (DaemonJob $job): bool => ! $job->isStale());
     }
 
     /**
@@ -784,7 +784,7 @@ final class AppNodes
     public function networkFinished(DaemonJob $network, User $user): void
     {
         $apps = AppRemote::query()->where('job_id', $network->id)->whereIn('state', ['exposing', 'roll_exposing'])->with('machine')->get()
-            ->unique(fn (AppRemote $row) => $row->machine_id.'|'.$row->service);
+            ->unique(fn (AppRemote $row): string => $row->machine_id.'|'.$row->service);
         foreach ($apps as $first) {
             try {
                 self::locked($first->machine, $first->service, fn () => $this->networkFinishedFor($network, $first->machine, $first->service, $user));
@@ -800,7 +800,7 @@ final class AppNodes
         // Staged first only where every machine's daemon can take a staged
         // release back (`retire` with `rollback`) if another fails.
         $coordinated = AppScaling::setting($entry, $app)['coordinatedRollout']
-            && self::rows($entry, $app)->every(fn (AppRemote $r) => DaemonJobQueue::canCoordinateRollout($r->node));
+            && self::rows($entry, $app)->every(fn (AppRemote $r): bool => DaemonJobQueue::canCoordinateRollout($r->node));
         $rollReleaseIds = [];
 
         foreach (AppRemote::query()->where('job_id', $network->id)->where('machine_id', $entry->id)->where('service', $app)
@@ -898,7 +898,7 @@ final class AppNodes
         $rows = AppRemote::query()->whereNotIn('state', ['failed', 'lost'])->with(['machine.workspace.owner', 'node'])->get();
         if (self::panelLate()) {
             $why = ScalingReason::of('Holding steady: the panel went a while without hearing from any machine, which points at the panel, not them. Their copies stay in the proxy until it hears from them again.');
-            foreach ($rows->filter(fn (AppRemote $row) => ! $row->node->isReporting())->unique(fn (AppRemote $row) => $row->machine_id.'|'.$row->service) as $row) {
+            foreach ($rows->filter(fn (AppRemote $row): bool => ! $row->node->isReporting())->unique(fn (AppRemote $row): string => $row->machine_id.'|'.$row->service) as $row) {
                 $total = AppScaling::total($row->machine, $row->service);
                 AppScaling::record($row->machine, $row->service, 'hold', $total, $total, $why);
             }
@@ -907,10 +907,10 @@ final class AppNodes
         }
 
         $changed = 0;
-        foreach ($rows->groupBy(fn (AppRemote $row) => $row->machine_id.'|'.$row->service) as $group) {
+        foreach ($rows->groupBy(fn (AppRemote $row): string => $row->machine_id.'|'.$row->service) as $group) {
             $first = $group->first();
             try {
-                $changed += self::locked($first->machine, $first->service, fn () => $this->checkRows(array_values(array_map('intval', $group->modelKeys()))), 5);
+                $changed += self::locked($first->machine, $first->service, fn (): int => $this->checkRows(array_values(array_map('intval', $group->modelKeys()))), 5);
             } catch (LockTimeoutException) {
                 // A step of the app is under way: next minute.
             }
@@ -919,7 +919,7 @@ final class AppNodes
         $changed += $this->retryOwed();
         $changed += $this->settle();
 
-        foreach (AppRemote::query()->where('state', 'replacing')->with('machine.workspace.owner')->get()->unique(fn (AppRemote $row) => $row->machine_id.'|'.$row->service) as $row) {
+        foreach (AppRemote::query()->where('state', 'replacing')->with('machine.workspace.owner')->get()->unique(fn (AppRemote $row): string => $row->machine_id.'|'.$row->service) as $row) {
             $user = $row->machine->workspace?->owner;
             if ($user !== null) {
                 try {
@@ -1157,7 +1157,7 @@ final class AppNodes
 
         $sent = 0;
         $owed = AppRemote::query()->where('proxy_owed', true)->whereNull('job_id')->with('machine.workspace.owner')->get()
-            ->map(fn (AppRemote $row) => [$row->machine, $row->service]);
+            ->map(fn (AppRemote $row): array => [$row->machine, $row->service]);
         // A list out of date once the last one sent is over: copies taken
         // away while it was on its way, and it never finished, or the one
         // after it couldn't be sent.
@@ -1167,11 +1167,11 @@ final class AppNodes
         $lists = $entries === [] ? collect() : DaemonJob::query()->whereIn('machine_id', $entries)->where('created_at', '>=', now()->subDay())
             ->where('kind', 'upstreams')->whereNotNull('service')
             ->with('machine.workspace.owner')->orderByDesc('created_at')->get()
-            ->unique(fn (DaemonJob $job) => $job->machine_id.'|'.$job->service)
-            ->filter(fn (DaemonJob $job) => ! $job->isActive() || $job->isStale() || $job->created_at?->lt(now()->subMinutes(30)))
-            ->reject(fn (DaemonJob $job) => self::sentNow($job, $job->machine, (string) $job->service))
-            ->map(fn (DaemonJob $job) => [$job->machine, (string) $job->service]);
-        foreach ($owed->concat($lists)->unique(fn (array $pair) => $pair[0]->id.'|'.$pair[1]) as [$entry, $app]) {
+            ->unique(fn (DaemonJob $job): string => $job->machine_id.'|'.$job->service)
+            ->filter(fn (DaemonJob $job): bool => ! $job->isActive() || $job->isStale() || $job->created_at?->lt(now()->subMinutes(30)))
+            ->reject(fn (DaemonJob $job): bool => self::sentNow($job, $job->machine, (string) $job->service))
+            ->map(fn (DaemonJob $job): array => [$job->machine, (string) $job->service]);
+        foreach ($owed->concat($lists)->unique(fn (array $pair): string => $pair[0]->id.'|'.$pair[1]) as [$entry, $app]) {
             $user = $entry->workspace?->owner;
             if ($user === null || $this->queue->unavailable($entry, 'upstreams') !== null || self::pushing($entry, $app) !== null) {
                 continue;
@@ -1253,13 +1253,13 @@ final class AppNodes
             return;
         }
         $since = $waiting->min(fn (AppRemote $row) => $row->updated_at?->getTimestamp() ?? 0);
-        $busy = $rows->contains(fn (AppRemote $row) => $row->state !== 'replacing' && $row->busy()) || AppScaling::pending($entry, $app) !== null;
+        $busy = $rows->contains(fn (AppRemote $row): bool => $row->state !== 'replacing' && $row->busy()) || AppScaling::pending($entry, $app) !== null;
         if ($busy && $since >= now()->subSeconds(self::REPLACE_WITHIN)->getTimestamp()) {
             return;
         }
         // Copies that failed or were lost since they began waiting.
         $failed = $busy
-            || $rows->contains(fn (AppRemote $row) => in_array($row->state, ['failed', 'lost'], true) && ($row->failed_at?->getTimestamp() ?? 0) >= $since)
+            || $rows->contains(fn (AppRemote $row): bool => in_array($row->state, ['failed', 'lost'], true) && ($row->failed_at?->getTimestamp() ?? 0) >= $since)
             || DaemonJob::query()->where('machine_id', $entry->id)->where('service', $app)->where('kind', 'scale')
                 ->whereIn('state', ['failed', 'refused'])->where('created_at', '>=', date('Y-m-d H:i:s', $since))->exists();
         foreach ($waiting as $row) {
@@ -1429,7 +1429,7 @@ final class AppNodes
                 }
             }
             $here = AppRemote::query()->where('node_machine_id', $machine->id)->with(['machine', 'node'])->get()
-                ->groupBy(fn (AppRemote $row) => $row->machine_id.'|'.$row->service);
+                ->groupBy(fn (AppRemote $row): string => $row->machine_id.'|'.$row->service);
             foreach ($here as $rows) {
                 $entry = $rows->first()->machine;
                 $app = $rows->first()->service;
@@ -1593,7 +1593,7 @@ final class AppNodes
     {
         return DaemonJob::query()->where('machine_id', $entry->id)->where('service', $app)->whereIn('kind', ['deploy', 'rollback'])
             ->where('state', 'succeeded')->orderByDesc('finished_at')->orderByDesc('created_at')->limit(20)->get()
-            ->first(fn (DaemonJob $job) => $job->kind === 'rollback' || AppDeploys::isApp($job->command['job'] ?? null));
+            ->first(fn (DaemonJob $job): bool => $job->kind === 'rollback' || AppDeploys::isApp($job->command['job'] ?? null));
     }
 
     /**
@@ -1683,7 +1683,7 @@ final class AppNodes
         // Its latest release there decides: copies' deploys go as TRIGGER.
         $last = DaemonJob::query()->whereIn('machine_id', $ids)->where('service', $app)->whereIn('kind', ['deploy', 'release'])
             ->where('state', 'succeeded')->orderByDesc('created_at')->get(['machine_id', 'trigger', 'created_at'])
-            ->unique('machine_id')->mapWithKeys(fn (DaemonJob $job) => [$job->machine_id => $job->trigger]);
+            ->unique('machine_id')->mapWithKeys(fn (DaemonJob $job): array => [$job->machine_id => $job->trigger]);
         $named = ProjectNode::query()->whereIn('machine_id', $ids)->where('name', $app)->pluck('machine_id')->all();
         $others = $entry === null ? [] : AppRemote::query()->whereIn('node_machine_id', $ids)->where('service', $app)
             ->where('machine_id', '!=', $entry->id)->pluck('node_machine_id')->all();

@@ -58,7 +58,7 @@ class WorkspaceStatusPageController extends Controller
                 'live' => $page->exists && $page->live(),
             ],
             'machines' => $workspace->machines()->whereNotNull('uid')->with('statusPage')->orderBy('name')->get()
-                ->map(fn (Machine $machine) => [
+                ->map(fn (Machine $machine): array => [
                     'id' => $machine->id,
                     'name' => $machine->name,
                     'online' => $machine->isOnline(),
@@ -67,7 +67,7 @@ class WorkspaceStatusPageController extends Controller
             'tags' => Tags::forPage($workspace),
             'components' => $page->exists ? FleetStatusReport::components($page) : [],
             'monitors' => Monitor::query()->where('workspace_id', $workspace->id)->whereNull('machine_id')->orderBy('name')->get()
-                ->map(fn (Monitor $monitor) => [
+                ->map(fn (Monitor $monitor): array => [
                     'id' => $monitor->id,
                     'name' => $monitor->name,
                     'target' => $monitor->type === 'http' ? $monitor->url : "{$monitor->host}:{$monitor->port}",
@@ -177,18 +177,18 @@ class WorkspaceStatusPageController extends Controller
      */
     public static function cleanLayout(array $layout): ?array
     {
-        $sections = array_values(array_filter(array_map(fn (array $section) => [
+        $sections = array_values(array_filter(array_map(fn (array $section): array => [
             'name' => trim((string) ($section['name'] ?? '')),
             'components' => array_values(array_unique(array_map('strval', $section['components'] ?? []))),
-        ], $layout['sections'] ?? []), fn (array $section) => $section['components'] !== []));
-        $headings = array_filter(array_map(fn ($h) => trim((string) $h), $layout['headings'] ?? []), fn (string $h) => $h !== '');
+        ], $layout['sections'] ?? []), fn (array $section): bool => $section['components'] !== []));
+        $headings = array_filter(array_map(fn ($h): string => trim((string) $h), $layout['headings'] ?? []), fn (string $h): bool => $h !== '');
         $order = array_values(array_unique(array_map('intval', $layout['order'] ?? [])));
 
         return $sections === [] && $headings === [] && $order === [] ? null : array_filter([
             'sections' => $sections,
             'headings' => $headings,
             'order' => $order,
-        ], fn ($v) => $v !== []);
+        ], fn ($v): bool => $v !== []);
     }
 
     private function draft(Workspace $workspace): WorkspaceStatusPage

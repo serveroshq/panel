@@ -53,13 +53,13 @@ final class ListMembers extends Tool
         $query = Team::members($workspace);
         Team::search($query, $data['search'] ?? null);
         $total = (clone $query)->count();
-        $members = $query->limit($limit)->get()->map(fn (User $member) => Team::memberRow($member, $context, $customRoles, $canManage))->all();
+        $members = $query->limit($limit)->get()->map(fn (User $member): array => Team::memberRow($member, $context, $customRoles, $canManage))->all();
 
         $invites = $workspace->invitations()->with('inviter:id,name')->latest()->latest('id');
         if (($search = trim((string) ($data['search'] ?? ''))) !== '') {
             $invites->whereRaw('lower(email) like ?', ['%'.mb_strtolower($search).'%']);
         }
-        $invitations = $invites->limit(self::MAX_LIMIT)->get()->map(fn (WorkspaceInvitation $i) => Team::invitationRow($i, $customRoles))->all();
+        $invitations = $invites->limit(self::MAX_LIMIT)->get()->map(fn (WorkspaceInvitation $i): array => Team::invitationRow($i, $customRoles))->all();
 
         return [
             'workspace' => $workspace->name,

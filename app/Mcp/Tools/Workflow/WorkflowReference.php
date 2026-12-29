@@ -123,7 +123,7 @@ final class WorkflowReference
                     'Machine work (restart, deploy, command, agent, backup, copy_data, promote) runs as whoever last saved the workflow, with their permissions; their save makes it so.',
                 ],
             ],
-            'events' => array_map(fn (string $event) => [
+            'events' => array_map(fn (string $event): array => [
                 'event' => $event,
                 'label' => self::EVENT_WORDS[$event][0],
                 'description' => self::EVENT_WORDS[$event][1],
@@ -136,7 +136,7 @@ final class WorkflowReference
                     default => null,
                 },
             ], WorkflowSteps::EVENTS),
-            'kinds' => array_map(fn (string $kind) => [
+            'kinds' => array_map(fn (string $kind): array => [
                 'kind' => $kind,
                 'label' => WorkflowText::kindLabel($kind),
                 'does' => self::STEP_WORDS[$kind][0],
@@ -148,7 +148,7 @@ final class WorkflowReference
                         : self::stepRules($kind))),
                 'note' => self::stepNote($kind),
             ], array_keys(WorkflowSteps::PORTS)),
-            'conditions' => array_map(fn (string $condition) => [
+            'conditions' => array_map(fn (string $condition): array => [
                 'condition' => $condition,
                 'label' => self::CONDITION_WORDS[$condition],
                 'rules' => (object) self::conditionRules($condition),
@@ -256,10 +256,10 @@ final class WorkflowReference
      */
     private static function stepRules(string $kind): array
     {
-        $machine = fn (bool $all = false) => self::rule('string|integer', 'The machine: its id'
+        $machine = fn (bool $all = false): array => self::rule('string|integer', 'The machine: its id'
             .', or “@trigger” for the machine the trigger was about (triggers: '.implode(', ', self::MACHINE_EVENTS).')'
             .($all ? ', or “@all” for every machine' : '').'.', true);
-        $service = fn (string $which) => self::rule('string', $which, true);
+        $service = fn (string $which): array => self::rule('string', $which, true);
 
         return match ($kind) {
             'redeploy' => [
@@ -430,6 +430,6 @@ final class WorkflowReference
             'min' => $min,
             'max' => $max,
             'description' => $description,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 }

@@ -43,7 +43,7 @@ final readonly class NewServer
             'public_keys' => $this->publicKeys,
             'address' => $this->address,
             'gateway' => $this->gateway,
-        ], fn ($value) => $value !== null && $value !== []);
+        ], fn ($value): bool => $value !== null && $value !== []);
     }
 
     /** @param  array<string, mixed>  $data */

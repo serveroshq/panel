@@ -65,7 +65,7 @@ final class ScalingReason
         $valid = [];
         foreach (is_array($parts) ? $parts : [] as $part) {
             if (is_array($part) && is_string($part[0] ?? null)) {
-                $valid[] = [$part[0], array_filter(is_array($part[1] ?? null) ? $part[1] : [], fn ($v) => is_string($v) || is_int($v) || is_float($v))];
+                $valid[] = [$part[0], array_filter(is_array($part[1] ?? null) ? $part[1] : [], fn ($v): bool => is_string($v) || is_int($v) || is_float($v))];
             }
         }
 
@@ -74,6 +74,6 @@ final class ScalingReason
 
     private function render(?string $locale): string
     {
-        return implode(' ', array_map(fn (array $part) => (string) __($part[0], $part[1], $locale), $this->parts));
+        return implode(' ', array_map(fn (array $part): string => (string) __($part[0], $part[1], $locale), $this->parts));
     }
 }

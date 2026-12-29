@@ -30,7 +30,7 @@ function sentComposeJob(): ?array
 {
     $command = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->first(fn (GatewayRequest $request) => str_ends_with($request->url(), '/commands'));
+        ->first(fn (GatewayRequest $request): bool => str_ends_with($request->url(), '/commands'));
 
     return $command === null ? null : json_decode($command->body(), true)['command']['job'];
 }

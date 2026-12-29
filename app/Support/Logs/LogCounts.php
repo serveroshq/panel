@@ -53,7 +53,7 @@ final class LogCounts
         // Lines older than the roll-up sums again change an hour that's already summed.
         $resum = self::currentHour() - self::REDO_HOURS * self::HOUR;
         if ($rows !== [] && min(array_column($rows, 'logged_at')) < $resum) {
-            self::resum(array_values(array_filter($rows, fn (array $row) => $row['logged_at'] < $resum)), $connection);
+            self::resum(array_values(array_filter($rows, fn (array $row): bool => $row['logged_at'] < $resum)), $connection);
         }
     }
 

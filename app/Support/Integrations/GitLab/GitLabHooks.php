@@ -146,7 +146,7 @@ final class GitLabHooks
      */
     public function removed(Machine $machine, string $key, array $before, array $inventory): bool
     {
-        $gone = collect((array) ($before['services'] ?? []))->first(fn ($service) => is_array($service) && ($service['key'] ?? null) === $key);
+        $gone = collect((array) ($before['services'] ?? []))->first(fn ($service): bool => is_array($service) && ($service['key'] ?? null) === $key);
         $release = is_array($gone) ? AppReleases::parse($gone['name'] ?? null) : null;
         if ($release === null) {
             return false;
@@ -211,7 +211,7 @@ final class GitLabHooks
     public function projects(Integration $integration): array
     {
         $instance = GitLabRepositories::instanceOf($integration);
-        $hooks = GitLabProjectHook::query()->where('integration_id', $integration->id)->get()->keyBy(fn (GitLabProjectHook $hook) => strtolower($hook->project));
+        $hooks = GitLabProjectHook::query()->where('integration_id', $integration->id)->get()->keyBy(fn (GitLabProjectHook $hook): string => strtolower($hook->project));
         $client = GitLabRepositories::client($integration);
         $projects = [];
 
@@ -251,7 +251,7 @@ final class GitLabHooks
     private function row(Integration $integration, string $path): ?GitLabProjectHook
     {
         return GitLabProjectHook::query()->where('integration_id', $integration->id)->get()
-            ->first(fn (GitLabProjectHook $hook) => strcasecmp($hook->project, $path) === 0);
+            ->first(fn (GitLabProjectHook $hook): bool => strcasecmp($hook->project, $path) === 0);
     }
 
     /** @param  array<string, string|int>  $replace */

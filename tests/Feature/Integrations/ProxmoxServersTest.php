@@ -269,7 +269,7 @@ test('a token Proxmox turns down, or one that can’t see VMs, is never saved, a
     expect($integration->label)->toBe('pve1')
         ->and($integration->meta['missing'])->toBe('VM.Snapshot, VM.Monitor');
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
-        ->assertInertia(fn (Assert $page) => $page->where('integration.facts', fn ($facts) => collect($facts)->contains(['label' => 'Cluster', 'value' => 'Single node'])
+        ->assertInertia(fn (Assert $page) => $page->where('integration.facts', fn ($facts): bool => collect($facts)->contains(['label' => 'Cluster', 'value' => 'Single node'])
             && collect($facts)->contains(['label' => 'Missing privileges', 'value' => 'VM.Snapshot, VM.Monitor'])));
 });
 
@@ -507,7 +507,7 @@ test('restart reboots the VM, power cycle stops it and starts it once the stop i
     $pve->failNext('POST', 'nodes/pve1/qemu/100/status/reboot', 403, ['message' => "Permission check failed (/vms/100, VM.PowerMgmt)\n"]);
     $this->actingAs($workspace->owner)->postJson(pveUrl($machine, '/reboot'))
         ->assertJsonValidationErrors(['form' => 'This token isn’t allowed to do that in Proxmox (Permission check failed (/vms/100, VM.PowerMgmt)). Give it a role with that privilege, like PVEVMAdmin on /.']);
-    expect(collect($pve->called('POST'))->filter(fn (string $c) => str_ends_with($c, '/reboot'))->count())->toBe(3);
+    expect(collect($pve->called('POST'))->filter(fn (string $c): bool => str_ends_with($c, '/reboot'))->count())->toBe(3);
 });
 
 test('snapshots are the VM’s own, newest first, named from what was typed, and deleted by VM and name', function () {
@@ -558,7 +558,7 @@ test('Proxmox’s own errors on reads aren’t tried again, but a node it can’
     $pve->failNext('GET', 'cluster/resources', 596, ['message' => "Connection timed out\n"]);
     expect(app(CloudServers::class)->sync($integration)->count())->toBe(1)
         ->and($pve->called('GET'))->toContain('GET cluster/resources');
-    expect(collect($pve->called('GET'))->filter(fn (string $c) => $c === 'GET cluster/resources')->count())->toBe(2);
+    expect(collect($pve->called('GET'))->filter(fn (string $c): bool => $c === 'GET cluster/resources')->count())->toBe(2);
 
     $pve->calls = [];
     $pve->failNext('GET', 'cluster/resources', 500, ['message' => "cluster not ready - no quorum?\n"]);

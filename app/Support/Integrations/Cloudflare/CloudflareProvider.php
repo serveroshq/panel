@@ -101,7 +101,7 @@ final class CloudflareProvider extends Provider
         }
 
         /** @var list<Zone> */
-        return Cache::remember($key, now()->addMinutes(self::ZONES_MINUTES), fn () => self::zonesFrom($this->client($integration)));
+        return Cache::remember($key, now()->addMinutes(self::ZONES_MINUTES), fn (): array => self::zonesFrom($this->client($integration)));
     }
 
     public function client(Integration $integration): CloudflareClient
@@ -130,7 +130,7 @@ final class CloudflareProvider extends Provider
                 ];
             }
         }
-        usort($zones, fn (array $a, array $b) => strcmp($a['name'], $b['name']));
+        usort($zones, fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 
         return $zones;
     }

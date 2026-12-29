@@ -44,7 +44,7 @@ class ImageUpdates
             ->where('last_seen_at', '>=', now()->subWeek())
             ->with('workspace')
             ->get()
-            ->filter(fn (Machine $machine) => DaemonJobQueue::canManageImages($machine) && self::containers($machine) !== [])
+            ->filter(fn (Machine $machine): bool => DaemonJobQueue::canManageImages($machine) && self::containers($machine) !== [])
             ->values();
     }
 
@@ -88,8 +88,8 @@ class ImageUpdates
 
         // Asking the registries is the slow part, so it happens before
         // anything is written: a machine removed meanwhile is skipped.
-        $deployed = array_map(fn (array $container) => AppReleases::retired($machine, ['name' => $container['name']]) ? null : ImageDeploy::ofContainer($machine, $container['name']), $containers);
-        $found = array_map(fn (array $container, ?array $image) => $this->compare($container, $logins, $image), $containers, $deployed);
+        $deployed = array_map(fn (array $container): ?array => AppReleases::retired($machine, ['name' => $container['name']]) ? null : ImageDeploy::ofContainer($machine, $container['name']), $containers);
+        $found = array_map(fn (array $container, ?array $image): array => $this->compare($container, $logins, $image), $containers, $deployed);
 
         return DB::transaction(function () use ($machine, $containers, $found, $deployed) {
             if (! Machine::query()->whereKey($machine->id)->lockForUpdate()->exists()) {
@@ -254,10 +254,10 @@ class ImageUpdates
             ->whereNull('resolved_at')
             ->with('vulnerability:id,cve,severity,exploited')
             ->get()
-            ->groupBy(fn (ImageVulnerability $v) => $v->machine_id.'|'.$v->image_id);
+            ->groupBy(fn (ImageVulnerability $v): string => $v->machine_id.'|'.$v->image_id);
         $updating = DaemonJob::query()->whereIn('machine_id', $machines->pluck('id'))->whereIn('kind', ['image_update', 'deploy'])
             ->whereIn('state', ['queued', 'running'])->get(['id', 'machine_id', 'service', 'kind'])
-            ->keyBy(fn (DaemonJob $job) => $job->machine_id.'|'.($job->kind === 'deploy' ? 'app:' : '').$job->service);
+            ->keyBy(fn (DaemonJob $job): string => $job->machine_id.'|'.($job->kind === 'deploy' ? 'app:' : '').$job->service);
         $byId = $machines->keyBy('id');
         $order = ['available' => 0, 'unknown' => 1, 'current' => 2, 'local' => 3];
 
@@ -282,13 +282,13 @@ class ImageUpdates
                         ?? (($release = AppReleases::parse($row->container)) === null ? null : $updating->get($row->machine_id.'|app:'.$release['app'])))?->id,
                     'vulnerabilities' => [
                         'total' => $found->count(),
-                        'critical' => $severities->filter(fn ($s) => $s === 'critical')->count(),
-                        'high' => $severities->filter(fn ($s) => $s === 'high')->count(),
+                        'critical' => $severities->filter(fn ($s): bool => $s === 'critical')->count(),
+                        'high' => $severities->filter(fn ($s): bool => $s === 'high')->count(),
                         'exploited' => $found->filter(fn (ImageVulnerability $v) => $v->vulnerability->exploited)->count(),
                     ],
                 ];
             })
-            ->sortBy(fn (array $row) => [$order[$row['state']] ?? 9, $row['vulnerabilities']['total'] > 0 ? 0 : 1, $row['container']])
+            ->sortBy(fn (array $row): array => [$order[$row['state']] ?? 9, $row['vulnerabilities']['total'] > 0 ? 0 : 1, $row['container']])
             ->all());
     }
 }

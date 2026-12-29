@@ -216,7 +216,7 @@ final class SlackProvider extends Provider implements ConnectsWithOAuth, HasAcco
                 break;
             }
         }
-        usort($channels, fn (array $a, array $b) => strcmp($a['name'], $b['name']));
+        usort($channels, fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
         Cache::put($key, $channels, now()->addMinutes(self::CHANNELS_MINUTES));
 
         return $channels;
@@ -232,7 +232,7 @@ final class SlackProvider extends Provider implements ConnectsWithOAuth, HasAcco
 
     public function settings(Integration $integration, array $data): array
     {
-        $wanted = array_filter([$data['alerts'] ?? null, $data['deploys'] ?? null], fn ($v) => is_string($v) && $v !== '');
+        $wanted = array_filter([$data['alerts'] ?? null, $data['deploys'] ?? null], fn ($v): bool => is_string($v) && $v !== '');
         $channels = collect($wanted === [] ? [] : $this->channels($integration, fresh: true))->keyBy('id');
         $out = [];
         foreach (self::PURPOSES as $purpose) {
@@ -286,14 +286,14 @@ final class SlackProvider extends Provider implements ConnectsWithOAuth, HasAcco
             'deploys' => self::channel($integration, 'deploys'),
             'command' => SlackApp::COMMAND,
             'emailLinking' => self::emailLinking($integration),
-            'people' => array_values($this->people($integration)->map(fn (ChatIdentity $identity) => [
+            'people' => array_values($this->people($integration)->map(fn (ChatIdentity $identity): array => [
                 'id' => $identity->id,
                 'slack' => $identity->external_name,
                 'member' => $identity->user->name,
                 'avatar' => $identity->user->avatar,
                 'since' => $identity->created_at?->toIso8601String(),
             ])->all()),
-            'posts' => self::posts($integration, fn (ChatPost $post) => SlackBlocks::permalink($teamUrl, $post->destination, (string) $post->message_id)),
+            'posts' => self::posts($integration, fn (ChatPost $post): ?string => SlackBlocks::permalink($teamUrl, $post->destination, (string) $post->message_id)),
         ];
     }
 
@@ -315,7 +315,7 @@ final class SlackProvider extends Provider implements ConnectsWithOAuth, HasAcco
     public static function posts(Integration $integration, callable $link): array
     {
         return array_values(ChatPost::query()->where('integration_id', $integration->id)->latest('id')->limit(15)->get()
-            ->map(fn (ChatPost $post) => [
+            ->map(fn (ChatPost $post): array => [
                 'id' => $post->id,
                 'subject' => $post->subject,
                 'event' => $post->event,

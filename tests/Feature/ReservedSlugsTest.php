@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\Route as Router;
 
 test('every fixed first path segment on the dashboard host is a reserved workspace slug', function () {
     $taken = collect(Router::getRoutes()->getRoutes())
-        ->filter(fn (Route $route) => in_array($route->getDomain(), [null, Dashboard::host()], true) && ! str_starts_with($route->uri(), '{'))
-        ->map(fn (Route $route) => explode('/', $route->uri(), 2)[0])
-        ->filter(fn (string $segment) => strlen($segment) >= WorkspaceSlugs::MIN_LENGTH && strlen($segment) <= WorkspaceSlugs::MAX_LENGTH
+        ->filter(fn (Route $route): bool => in_array($route->getDomain(), [null, Dashboard::host()], true) && ! str_starts_with($route->uri(), '{'))
+        ->map(fn (Route $route): string => explode('/', $route->uri(), 2)[0])
+        ->filter(fn (string $segment): bool => strlen($segment) >= WorkspaceSlugs::MIN_LENGTH && strlen($segment) <= WorkspaceSlugs::MAX_LENGTH
             && preg_match(WorkspaceSlugs::PATTERN, $segment) === 1 && ! str_starts_with($segment, 'livewire-'))
         ->unique()->sort()->values();
 

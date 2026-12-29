@@ -24,7 +24,7 @@ final class GitLabRepositories
     public function accounts(Workspace $workspace): Collection
     {
         return $workspace->integrations()->where('provider', self::PROVIDER)->orderBy('created_at')->orderBy('id')->get()
-            ->sortBy(fn (Integration $integration) => $integration->status === Integration::CONNECTED ? 0 : 1)
+            ->sortBy(fn (Integration $integration): int => $integration->status === Integration::CONNECTED ? 0 : 1)
             ->values();
     }
 
@@ -111,7 +111,7 @@ final class GitLabRepositories
     /** Whether the address is a project on the instance of one of the workspace's GitLab accounts, without asking GitLab. */
     public function onConnectedInstance(Workspace $workspace, mixed $url): bool
     {
-        return is_string($url) && $this->accounts($workspace)->contains(fn (Integration $integration) => self::parse(self::instanceOf($integration), $url) !== null);
+        return is_string($url) && $this->accounts($workspace)->contains(fn (Integration $integration): bool => self::parse(self::instanceOf($integration), $url) !== null);
     }
 
     private function canSee(Integration $integration, string $path): bool
@@ -163,7 +163,7 @@ final class GitLabRepositories
                 'error' => $error,
             ];
         }
-        usort($repositories, fn (array $a, array $b) => strcmp($b['pushed'], $a['pushed']));
+        usort($repositories, fn (array $a, array $b): int => strcmp($b['pushed'], $a['pushed']));
 
         return ['accounts' => $out, 'repositories' => $repositories];
     }
@@ -175,7 +175,7 @@ final class GitLabRepositories
      */
     public function projects(Integration $integration): array
     {
-        return Cache::remember("gitlab:projects:{$integration->id}", 60, fn () => $this->fetchProjects($integration));
+        return Cache::remember("gitlab:projects:{$integration->id}", 60, fn (): array => $this->fetchProjects($integration));
     }
 
     /**

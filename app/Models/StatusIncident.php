@@ -86,7 +86,7 @@ class StatusIncident extends Model
             'machine' => $withMachine ? $this->machine?->name : null,
             'startedAt' => $this->started_at->toIso8601String(),
             'resolvedAt' => $this->resolved_at?->toIso8601String(),
-            'updates' => array_values($this->updates->map(fn (StatusIncidentUpdate $u) => [
+            'updates' => array_values($this->updates->map(fn (StatusIncidentUpdate $u): array => [
                 'state' => $u->state,
                 'message' => $u->message,
                 'at' => ($u->created_at ?? now())->toIso8601String(),

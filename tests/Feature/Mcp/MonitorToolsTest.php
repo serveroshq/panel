@@ -481,7 +481,7 @@ test('alert settings never give the webhook back, and change as the dialog does'
     mcpCall($workspace, $key, 'update_alert_settings', ['webhook' => '', 'email' => true]);
     expect($workspace->fresh())->alert_webhook_url->toBeNull()->alert_email->toBeTrue();
 
-    $metas = Activity::query()->where('action', 'alerts.update')->orderBy('id')->get()->map(fn ($a) => [$a->meta['email'], $a->meta['webhook'], $a->meta['via']])->all();
+    $metas = Activity::query()->where('action', 'alerts.update')->orderBy('id')->get()->map(fn ($a): array => [$a->meta['email'], $a->meta['webhook'], $a->meta['via']])->all();
     expect($metas)->toBe([[false, true, 'mcp'], [false, true, 'mcp'], [true, false, 'mcp']]);
 });
 
@@ -493,7 +493,7 @@ test('send_test_alert posts to the webhook given or the saved one', function () 
 
     $given = mcpCall($workspace, $key, 'send_test_alert', ['webhook' => 'https://hooks.slack.com/services/T/B/x']);
     expect($given['data'])->toMatchArray(['ok' => true, 'error' => null, 'webhook' => 'given', 'host' => 'hooks.slack.com']);
-    Http::assertSent(fn (HttpRequest $r) => $r->url() === 'https://hooks.slack.com/services/T/B/x' && $r['event'] === 'test' && str_contains($r['text'], 'alerts for Acme will arrive here'));
+    Http::assertSent(fn (HttpRequest $r): bool => $r->url() === 'https://hooks.slack.com/services/T/B/x' && $r['event'] === 'test' && str_contains($r['text'], 'alerts for Acme will arrive here'));
 
     $workspace->forceFill(['alert_webhook_url' => 'https://hooks.example.com/broken'])->save();
     $saved = mcpCall($workspace, $key, 'send_test_alert');

@@ -74,7 +74,7 @@ final class FileJobs
                 $places[$place['path']] ??= $place;
             }
         }
-        usort($places, fn (array $a, array $b) => strcasecmp($a['label'], $b['label']));
+        usort($places, fn (array $a, array $b): int => strcasecmp($a['label'], $b['label']));
 
         return $places;
     }

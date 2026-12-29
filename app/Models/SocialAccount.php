@@ -23,7 +23,7 @@ class SocialAccount extends Model
     {
         return array_values(array_filter(
             self::PROVIDERS,
-            fn (string $provider) => filled(config("services.{$provider}.client_id")) && filled(config("services.{$provider}.client_secret")),
+            fn (string $provider): bool => filled(config("services.{$provider}.client_id")) && filled(config("services.{$provider}.client_secret")),
         ));
     }
 

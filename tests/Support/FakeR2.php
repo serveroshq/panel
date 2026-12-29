@@ -62,8 +62,8 @@ final class FakeR2
             Http::preventStrayRequests();
         }
         Http::fake([
-            'api.cloudflare.com/*' => fn (Request $request) => $fake->handle($request),
-            '*.r2.cloudflarestorage.com/*' => fn (Request $request) => $fake->s3($request),
+            'api.cloudflare.com/*' => fn (Request $request): PromiseInterface => $fake->handle($request),
+            '*.r2.cloudflarestorage.com/*' => fn (Request $request): PromiseInterface => $fake->s3($request),
         ]);
 
         return $fake;
@@ -101,7 +101,7 @@ final class FakeR2
     /** @return list<string> */
     public function called(): array
     {
-        return array_values(array_map(fn (array $call) => $call['method'].' '.$call['path'], $this->calls));
+        return array_values(array_map(fn (array $call): string => $call['method'].' '.$call['path'], $this->calls));
     }
 
     /** @return array<string, mixed>|null */
@@ -164,7 +164,7 @@ final class FakeR2
     private function route(string $method, string $path, array $body, array $query, string $jurisdiction, array $token): PromiseInterface
     {
         if ($path === 'accounts') {
-            return self::ok(array_map(fn (string $id, string $name) => ['id' => $id, 'name' => $name], array_keys($token['accounts']), $token['accounts']), ['page' => 1, 'per_page' => 50, 'total_pages' => 1]);
+            return self::ok(array_map(fn (string $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($token['accounts']), $token['accounts']), ['page' => 1, 'per_page' => 50, 'total_pages' => 1]);
         }
         if ($path === 'graphql') {
             return $this->graphql($body, $token);
@@ -188,7 +188,7 @@ final class FakeR2
         return match (true) {
             $method === 'GET' && count($parts) === 4 => self::ok(['buckets' => array_values(array_filter(
                 $this->buckets,
-                fn (array $b) => $b['jurisdiction'] === $jurisdiction && (! isset($query['name_contains']) || str_contains($b['name'], $query['name_contains'])),
+                fn (array $b): bool => $b['jurisdiction'] === $jurisdiction && (! isset($query['name_contains']) || str_contains($b['name'], $query['name_contains'])),
             ))], ['cursor' => '', 'per_page' => (int) ($query['per_page'] ?? 20)]),
             $method === 'POST' && count($parts) === 4 => $this->createBucket($body, $jurisdiction),
             $method === 'PUT' && count($parts) === 6 && $parts[5] === 'lifecycle' => $this->setLifecycle($parts[4], $jurisdiction, $body),
@@ -241,7 +241,7 @@ final class FakeR2
                 ['id' => 'fakegroupr2bucketitemread0000001', 'name' => 'Workers R2 Storage Bucket Item Read', 'scopes' => ['com.cloudflare.edge.r2.bucket']],
             ];
 
-            return self::ok(array_values(array_filter($groups, fn (array $g) => ! isset($query['name']) || $g['name'] === $query['name'])));
+            return self::ok(array_values(array_filter($groups, fn (array $g): bool => ! isset($query['name']) || $g['name'] === $query['name'])));
         }
         if ($method === 'POST' && $rest === '') {
             $id = 'faker2tokenid'.str_pad((string) $this->next++, 4, '0', STR_PAD_LEFT);

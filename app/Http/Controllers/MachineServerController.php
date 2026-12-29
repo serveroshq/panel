@@ -16,6 +16,7 @@ use App\Support\Integrations\Servers\ServerOperations;
 use App\Support\Integrations\Servers\ServerRules;
 use App\Support\Integrations\Servers\ServerSize;
 use App\Support\Integrations\Servers\ServerType;
+use App\Support\Integrations\Servers\SizeLimits;
 use App\Support\Integrations\Servers\SizesFreely;
 use App\Support\Integrations\Servers\Snapshot;
 use App\Support\Machines\MachineMoves;
@@ -98,7 +99,7 @@ class MachineServerController extends Controller
         return response()->json([
             'server' => $server->toArray(),
             'current' => $current === null ? null : self::typeProps($current, $server->location, $manager->rules()->resizeDisk === ServerRules::DISK_KEPT ? $server->diskGb : null),
-            'types' => array_map(fn (ServerType $type) => self::typeProps($type, $server->location), $types),
+            'types' => array_map(fn (ServerType $type): array => self::typeProps($type, $server->location), $types),
             'currency' => $currency,
             'needsPowerOff' => $manager->rules()->resizeNeedsPowerOff,
             'rules' => $manager->rules()->toArray(),
@@ -120,7 +121,7 @@ class MachineServerController extends Controller
 
         $server = Server::fromArray($row->details ?? []);
         $allowed = $this->call(fn () => $manager->resizeTypes($row->integration, $server));
-        $type = collect($allowed)->first(fn (ServerType $t) => $t->name === $data['type']);
+        $type = collect($allowed)->first(fn (ServerType $t): bool => $t->name === $data['type']);
         if ($type === null) {
             throw ValidationException::withMessages(['type' => __('This server can’t move to that type. Pick another from the list.')]);
         }
@@ -150,7 +151,7 @@ class MachineServerController extends Controller
         }
 
         $server = Server::fromArray($row->details ?? []);
-        $limits = $this->call(fn () => $manager->sizeLimits($row->integration, $server));
+        $limits = $this->call(fn (): SizeLimits => $manager->sizeLimits($row->integration, $server));
         $size = new ServerSize((int) $data['cores'], round((float) $data['memory_gb'], 2), (int) $data['disk_gb']);
         $errors = array_filter([
             'cores' => $size->cores > $limits->maxCores ? __('Its host has :count cores, so it can’t have more.', ['count' => $limits->maxCores]) : null,
@@ -184,7 +185,7 @@ class MachineServerController extends Controller
             return response()->json(['error' => $e->getMessage()], 422);
         }
 
-        return response()->json(['snapshots' => array_map(fn (Snapshot $s) => $s->toArray(), $snapshots)])->header('Cache-Control', 'no-store');
+        return response()->json(['snapshots' => array_map(fn (Snapshot $s): array => $s->toArray(), $snapshots)])->header('Cache-Control', 'no-store');
     }
 
     #[Audited]
@@ -204,7 +205,7 @@ class MachineServerController extends Controller
     public function deleteSnapshot(Request $request, Workspace $workspace, Machine $machine, string $snapshot): JsonResponse
     {
         [$row, $manager] = $this->linked($workspace, $machine, Capability::Snapshots);
-        $found = collect($this->call(fn () => $manager->snapshots($row->integration, $row->server_id)))->first(fn (Snapshot $s) => $s->id === $snapshot);
+        $found = collect($this->call(fn () => $manager->snapshots($row->integration, $row->server_id)))->first(fn (Snapshot $s): bool => $s->id === $snapshot);
         abort_if($found === null, 404);
         if ($found->status === 'creating') {
             throw ValidationException::withMessages(['form' => __('It’s still being taken. Delete it once it’s ready.')]);

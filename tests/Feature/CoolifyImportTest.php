@@ -195,9 +195,9 @@ test('Coolify is read through its API, with what each app, database and service 
         ->credentials->toBeNull()
         ->and($import->snapshot['warnings'])->toBe([]);
 
-    Http::assertSent(fn ($request) => $request->url() === 'https://coolify.example.com/api/v1/applications/app_web/envs'
+    Http::assertSent(fn ($request): bool => $request->url() === 'https://coolify.example.com/api/v1/applications/app_web/envs'
         && $request->header('Authorization') === ['Bearer cl_good']);
-    Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+    Http::assertNotSent(fn ($request): bool => $request->method() !== 'GET');
 
     $preview = Imports::preview($import);
     $rows = collect($preview['rows'])->keyBy('key');
@@ -239,14 +239,14 @@ test('moving a Coolify import deploys next to Coolify, with its env, and points 
 
     $deploys = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (ClientRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->filter(fn (ClientRequest $request): bool => str_ends_with($request->url(), '/commands'))
         ->map(fn (ClientRequest $request) => json_decode($request->body(), true)['command']['job'] ?? null)
-        ->filter(fn ($job) => is_array($job) && ($job['type'] ?? null) === 'deploy')
+        ->filter(fn ($job): bool => is_array($job) && ($job['type'] ?? null) === 'deploy')
         ->keyBy('service');
 
     // The app on Coolify's other server waits for it to join; the rest move, databases first, without domains.
     expect($deploys->keys()->all())->toBe(['shop-db', 'shop-cache', 'sessions', 'events', 'queue', 'shop-web', 'api', 'shop-tools'])
-        ->and($deploys->every(fn (array $job) => ($job['domains'] ?? []) === []))->toBeTrue()
+        ->and($deploys->every(fn (array $job): bool => ($job['domains'] ?? []) === []))->toBeTrue()
         ->and($deploys['shop-db']['env'])->toMatchArray(['POSTGRES_USER' => 'shop', 'POSTGRES_PASSWORD' => 'pg-secret', 'POSTGRES_DB' => 'shop'])
         // Each runs ServerOS's own template, with Coolify's password and Coolify's tag of the image.
         ->and($deploys['shop-cache']['env'])->toMatchArray(['VALKEY_PASSWORD' => 'cache-pw'])

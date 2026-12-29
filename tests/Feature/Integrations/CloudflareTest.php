@@ -98,7 +98,7 @@ function cflareFinish(Machine $machine, DaemonJob $job, string $state = 'succeed
 /** The machine runs a container for each app, as its inventory says. */
 function cflareContainers(Machine $machine, array $apps): void
 {
-    $machine->forceFill(['inventory' => ['services' => array_map(fn (string $app) => [
+    $machine->forceFill(['inventory' => ['services' => array_map(fn (string $app): array => [
         'key' => "docker:serveros-{$app}-abcdefabcdef", 'name' => "serveros-{$app}-abcdefabcdef", 'kind' => 'container', 'status' => 'running',
     ], $apps)]])->save();
 }
@@ -139,7 +139,7 @@ test('connecting Cloudflare checks the token, lists its zones and keeps the toke
         ->and(DB::table('integrations')->value('credentials'))->not->toContain(FakeCloudflare::TOKEN)
         ->and($cloudflare->called())->toBe(['GET user/tokens/verify', 'GET zones'])
         ->and($cloudflare->writes())->toBe([]);
-    Http::assertSent(fn ($request) => ! str_contains($request->url(), 'cloudflare.com') || $request->hasHeader('Authorization', 'Bearer '.FakeCloudflare::TOKEN));
+    Http::assertSent(fn ($request): bool => ! str_contains($request->url(), 'cloudflare.com') || $request->hasHeader('Authorization', 'Bearer '.FakeCloudflare::TOKEN));
     expect(ActivityLine::sentence(Activity::query()->where('action', 'integration.connect')->sole()))->toBe($workspace->owner->name.' connected Acme (Cloudflare)');
 
     $page = $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))->assertOk();
@@ -491,7 +491,7 @@ test('only the Compose container that publishes the last successful deploy’s p
     $failed->update(['state' => 'failed', 'command' => ['job' => [...$failed->command['job'], 'compose_file' => 'compose.yaml', 'port' => 9000]]]);
     app(CloudflareDns::class)->point($machine, 'demo', ['demo.example.com']);
 
-    $container = fn (string $name, string $project, array $ports) => [
+    $container = fn (string $name, string $project, array $ports): array => [
         'key' => "docker:{$name}", 'name' => "{$project}-{$name}-1", 'kind' => 'container', 'manager' => 'compose',
         'status' => 'running', 'ports' => $ports, 'details' => ['compose_project' => $project],
     ];

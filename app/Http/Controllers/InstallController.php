@@ -242,7 +242,7 @@ class InstallController extends Controller
                 'APP_DOMAIN' => $host,
                 'SESSION_DOMAIN' => $local ? 'null' : '.'.$host,
                 'SESSION_SECURE_COOKIE' => str_starts_with($url, 'https://') ? 'true' : 'false',
-            ], fn (string $value, string $key) => ! $this->env->managedElsewhere($key), ARRAY_FILTER_USE_BOTH);
+            ], fn (string $value, string $key): bool => ! $this->env->managedElsewhere($key), ARRAY_FILTER_USE_BOTH);
             $this->save($values);
             config(['app.url' => $url, 'app.domain' => $host]);
         }
@@ -431,7 +431,7 @@ class InstallController extends Controller
 
     private function databaseEditable(): bool
     {
-        return $this->env->writable() && collect(DatabaseSetup::KEYS)->doesntContain(fn (string $key) => $this->env->managedElsewhere($key));
+        return $this->env->writable() && collect(DatabaseSetup::KEYS)->doesntContain(fn (string $key): bool => $this->env->managedElsewhere($key));
     }
 
     private function addressEditable(): bool
@@ -441,7 +441,7 @@ class InstallController extends Controller
 
     private function mailEditable(): bool
     {
-        return $this->env->writable() && collect(MailSetup::KEYS)->doesntContain(fn (string $key) => $this->env->managedElsewhere($key));
+        return $this->env->writable() && collect(MailSetup::KEYS)->doesntContain(fn (string $key): bool => $this->env->managedElsewhere($key));
     }
 
     private function databaseValidator(Request $request): \Illuminate\Validation\Validator
@@ -563,7 +563,7 @@ class InstallController extends Controller
                 'username' => $driver === 'sqlite' ? null : ($connection['username'] ?? null),
             ],
             'hasPassword' => filled($connection['password'] ?? null),
-            'drivers' => collect(['pgsql', 'mysql', 'sqlite'])->mapWithKeys(fn (string $driver) => [$driver => extension_loaded(DatabaseSetup::EXTENSIONS[$driver])])->all(),
+            'drivers' => collect(['pgsql', 'mysql', 'sqlite'])->mapWithKeys(fn (string $driver): array => [$driver => extension_loaded(DatabaseSetup::EXTENSIONS[$driver])])->all(),
             'sqlitePath' => database_path('database.sqlite'),
         ];
     }

@@ -34,7 +34,7 @@ class MachineResource extends JsonResource
         AppReleases::preload($machines);
         self::$scans ??= new \WeakMap;
 
-        $candidates = $machines->filter(fn (Machine $machine) => $machine->uid !== null
+        $candidates = $machines->filter(fn (Machine $machine): bool => $machine->uid !== null
             && $machine->last_seen_at !== null
             && $machine->inventory !== null);
 
@@ -173,7 +173,7 @@ class MachineResource extends JsonResource
         $findings = null;
         if ($recent) {
             $report = app(SecurityScan::class)->report($this->resource, $scan);
-            $findings = count(array_filter($report['checks'], fn (array $c) => in_array($c['state'], ['warn', 'issue'], true)));
+            $findings = count(array_filter($report['checks'], fn (array $c): bool => in_array($c['state'], ['warn', 'issue'], true)));
         }
 
         return ['setup' => null, 'setupFindings' => $findings];

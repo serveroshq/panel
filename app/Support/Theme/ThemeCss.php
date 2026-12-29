@@ -22,7 +22,7 @@ final class ThemeCss
         $own = array_filter([
             parse_url((string) config('app.url'), PHP_URL_HOST),
             parse_url((string) config('filesystems.disks.public.url'), PHP_URL_HOST),
-        ], fn ($host) => is_string($host) && $host !== '');
+        ], fn ($host): bool => is_string($host) && $host !== '');
 
         return array_values(array_unique([...self::FONT_HOSTS, ...array_map('strtolower', $own)]));
     }

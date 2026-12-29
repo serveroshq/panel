@@ -40,7 +40,7 @@ class AgentRuns
             'token' => $context->token?->id,
             'reason' => self::reason($reason),
             'approval' => $ask ? ['state' => 'pending'] : null,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 
     /**
@@ -79,7 +79,7 @@ class AgentRuns
             'fix' => $agent['fix'] ?? null,
             'task' => $agent['task'] ?? null,
             'approved_by' => ($agent['approval']['state'] ?? null) === 'approved' ? ($agent['approval']['byName'] ?? null) : null,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 
     public static function reason(?string $reason): ?string
@@ -194,11 +194,11 @@ class AgentRuns
             $this->lockWaiting($run);
             $why = self::reason($why);
             $agent = $run->agent ?? [];
-            $agent['approval'] = array_filter(['state' => 'declined', 'by' => $user->id, 'byName' => $user->name, 'at' => now()->toIso8601String(), 'why' => $why], fn ($v) => $v !== null);
+            $agent['approval'] = array_filter(['state' => 'declined', 'by' => $user->id, 'byName' => $user->name, 'at' => now()->toIso8601String(), 'why' => $why], fn ($v): bool => $v !== null);
             $run->forceFill(['state' => 'cancelled', 'agent' => $agent, 'finished_at' => now()]);
             $this->engine->log($run, null, 'warning', "Declined by {$user->name}".($why !== null ? ": {$why}" : '.'));
             $run->save();
-            Activity::record($run->workflow->workspace_id, 'workflow.decline', $run->workflow->name, null, $user, array_filter(['run' => $run->id, 'why' => $why, ...self::meta($agent)], fn ($v) => $v !== null));
+            Activity::record($run->workflow->workspace_id, 'workflow.decline', $run->workflow->name, null, $user, array_filter(['run' => $run->id, 'why' => $why, ...self::meta($agent)], fn ($v): bool => $v !== null));
         });
     }
 

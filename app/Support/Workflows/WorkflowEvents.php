@@ -58,7 +58,7 @@ class WorkflowEvents
      */
     private function matches(array $rules, array $data): bool
     {
-        $filled = fn (string $key) => isset($rules[$key]) && $rules[$key] !== '';
+        $filled = fn (string $key): bool => isset($rules[$key]) && $rules[$key] !== '';
 
         if ($filled('machine_id') && (int) $rules['machine_id'] !== (int) ($data['machine_id'] ?? 0)) {
             return false;

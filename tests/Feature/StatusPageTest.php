@@ -22,7 +22,7 @@ function statusMachine(?Plan $plan = Plan::Pro): array
     $factory = Workspace::factory();
     $workspace = ($plan ? $factory->onPlan($plan) : $factory->trialExpired())->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'Web One']);
-    $service = fn ($key, $name, $status) => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => [], 'confidence' => 90];
+    $service = fn ($key, $name, $status): array => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => [], 'confidence' => 90];
     $machine->forceFill([
         'uid' => (string) Str::uuid(),
         'last_seen_at' => now(),
@@ -355,7 +355,7 @@ test('machines on a live fleet page have their uptime counted', function () {
 });
 
 test('the fleet headline counts services, not machines', function () {
-    $machine = fn (string $status, array $components) => ['status' => $status, 'label' => '', 'components' => $components];
+    $machine = fn (string $status, array $components): array => ['status' => $status, 'label' => '', 'components' => $components];
 
     expect(FleetStatusReport::overall([$machine('down', ['operational', 'operational', 'down'])])['label'])->toBe('Partial outage')
         ->and(FleetStatusReport::overall([$machine('down', ['down']), $machine('down', ['down'])])['label'])->toBe('Major outage')
@@ -417,7 +417,7 @@ test('a public page gives Discord a component embed with each service; a private
 });
 
 test('the Discord embed stays under its size limit however many services there are, and says how many it left out', function () {
-    $component = fn (int $i) => ['key' => "docker:{$i}", 'label' => "A long service name number {$i} [beta] *", 'status' => 'operational', 'group' => null, 'uptime' => ['percent' => 99.95]];
+    $component = fn (int $i): array => ['key' => "docker:{$i}", 'label' => "A long service name number {$i} [beta] *", 'status' => 'operational', 'group' => null, 'uptime' => ['percent' => 99.95]];
     $report = [
         'title' => 'Acme </script> status', 'overall' => ['status' => 'operational', 'label' => 'All systems operational'],
         'notice' => null, 'uptimePercent' => 99.9, 'updatedAt' => now()->toIso8601String(),
@@ -524,7 +524,7 @@ test('a new status page starts empty, and machines on the fleet page show as the
     $fleet->save();
 
     $sections = collect((new FleetStatusReport($fleet->fresh()))->toArray()['sections'])
-        ->map(fn ($s) => [$s['name'], array_column($s['components'], 'label')])->all();
+        ->map(fn ($s): array => [$s['name'], array_column($s['components'], 'label')])->all();
 
     expect($sections)->toBe([['Database', ['Server']], ['Web One', ['Server']]]);
 });
@@ -552,7 +552,7 @@ function statusFleetMachine(Workspace $workspace, string $name, array $services)
 {
     $machine = Machine::factory()->for($workspace)->create(['name' => $name]);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'inventory' => ['services' => array_map(
-        fn (string $key, string $service) => ['key' => $key, 'name' => $service, 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90],
+        fn (string $key, string $service): array => ['key' => $key, 'name' => $service, 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90],
         array_keys($services), array_values($services),
     ), 'listeners' => []]])->save();
 
@@ -562,7 +562,7 @@ function statusFleetMachine(Workspace $workspace, string $name, array $services)
 function fleetSections(WorkspaceStatusPage $page): array
 {
     return collect((new FleetStatusReport($page->fresh()))->toArray()['sections'])
-        ->map(fn ($s) => [$s['name'], array_column($s['components'], 'label')])->all();
+        ->map(fn ($s): array => [$s['name'], array_column($s['components'], 'label')])->all();
 }
 
 test('a service can show on the page only while there’s a problem', function () {

@@ -21,7 +21,7 @@ final class SsoSessionTracker
             'connection_id' => $connection->id,
             'user_id' => $user->id,
             'session_id' => $request->session()->getId(),
-            ...array_map(fn ($value) => is_string($value) && $value !== '' ? $value : null, $ids),
+            ...array_map(fn ($value): ?string => is_string($value) && $value !== '' ? $value : null, $ids),
         ]);
         $request->session()->put(SsoSession::TRACKED, $tracked->id);
 

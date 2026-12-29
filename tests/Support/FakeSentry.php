@@ -32,7 +32,7 @@ final class FakeSentry
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['sentry.io/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['sentry.io/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -48,7 +48,7 @@ final class FakeSentry
     /** @return list<string> */
     public function called(): array
     {
-        return array_map(fn (array $c) => $c['method'].' '.$c['path'], $this->calls);
+        return array_map(fn (array $c): string => $c['method'].' '.$c['path'], $this->calls);
     }
 
     /** @return array<string, mixed>|null */
@@ -113,7 +113,7 @@ final class FakeSentry
         }
         $version = (string) ($body['version'] ?? '');
         if (isset($this->releases[$version])) {
-            $this->releases[$version]['projects'] = array_values(array_unique([...$this->releases[$version]['projects'], ...array_map(fn ($p) => ['id' => $p === 'api' ? '11' : '12', 'slug' => $p, 'newGroups' => 0], (array) $body['projects'])], SORT_REGULAR));
+            $this->releases[$version]['projects'] = array_values(array_unique([...$this->releases[$version]['projects'], ...array_map(fn ($p): array => ['id' => $p === 'api' ? '11' : '12', 'slug' => $p, 'newGroups' => 0], (array) $body['projects'])], SORT_REGULAR));
 
             return Http::response($this->releases[$version], 208);
         }
@@ -121,7 +121,7 @@ final class FakeSentry
             'version' => $version,
             'ref' => $body['ref'] ?? null,
             'commits' => $body['commits'] ?? [],
-            'projects' => array_map(fn ($p) => ['id' => $p === 'api' ? '11' : '12', 'slug' => $p, 'newGroups' => 0], (array) ($body['projects'] ?? [])),
+            'projects' => array_map(fn ($p): array => ['id' => $p === 'api' ? '11' : '12', 'slug' => $p, 'newGroups' => 0], (array) ($body['projects'] ?? [])),
             'deploys' => [],
             'dateReleased' => null,
             'newGroups' => 0,

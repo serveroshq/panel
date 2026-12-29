@@ -50,7 +50,7 @@ final class GrafanaDashboards
                 'cloud' => str_starts_with($source['uid'], 'grafanacloud-') || str_starts_with((string) ($source['name'] ?? ''), 'grafanacloud-'),
             ];
         }
-        usort($sources, fn (array $a, array $b) => [! $a['cloud'], ! $a['isDefault'], $a['name']] <=> [! $b['cloud'], ! $b['isDefault'], $b['name']]);
+        usort($sources, fn (array $a, array $b): int => [! $a['cloud'], ! $a['isDefault'], $a['name']] <=> [! $b['cloud'], ! $b['isDefault'], $b['name']]);
 
         return $sources;
     }
@@ -101,8 +101,8 @@ final class GrafanaDashboards
         $all = 'workspace="'.$workspace->slug.'"';
         $sel = '{'.$all.',machine=~"$machine"}';
         $id = 0;
-        $target = fn (string $expr, string $legend, int $i = 0, array $extra = []) => ['datasource' => $ds, 'refId' => chr(65 + $i), 'expr' => $expr, 'legendFormat' => $legend, ...$extra];
-        $grid = fn (int $x, int $y, int $w, int $h) => ['x' => $x, 'y' => $y, 'w' => $w, 'h' => $h];
+        $target = fn (string $expr, string $legend, int $i = 0, array $extra = []): array => ['datasource' => $ds, 'refId' => chr(65 + $i), 'expr' => $expr, 'legendFormat' => $legend, ...$extra];
+        $grid = fn (int $x, int $y, int $w, int $h): array => ['x' => $x, 'y' => $y, 'w' => $w, 'h' => $h];
         $series = function (string $title, array $targets, string $unit, array $pos, array $defaults = []) use ($ds, &$id) {
             return [
                 'id' => ++$id,

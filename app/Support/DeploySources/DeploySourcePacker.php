@@ -148,7 +148,7 @@ class DeploySourcePacker
 
     private function skipped(string $name): bool
     {
-        $segments = array_filter(explode('/', $name), fn ($segment) => $segment !== '');
+        $segments = array_filter(explode('/', $name), fn ($segment): bool => $segment !== '');
         $file = end($segments) ?: '';
 
         foreach ($segments as $segment) {

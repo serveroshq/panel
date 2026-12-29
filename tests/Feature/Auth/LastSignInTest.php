@@ -20,7 +20,7 @@ beforeEach(function () {
 
 function lastSignInCookie($response): ?string
 {
-    $cookie = collect($response->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === LastSignIn::COOKIE);
+    $cookie = collect($response->headers->getCookies())->first(fn ($cookie): bool => $cookie->getName() === LastSignIn::COOKIE);
 
     return $cookie === null ? null : decrypt($cookie->getValue(), false);
 }
@@ -64,7 +64,7 @@ test('Google and GitHub sign-ins are remembered by name', function (string $prov
 
 test('through the code prompt, Google still counts as Google and a recovery code as the password', function () {
     $codes = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $codes->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $codes->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $codes);
     $user = User::factory()->withTwoFactor()->create(['email' => 'ada@example.com']);
     signsInWith('google');

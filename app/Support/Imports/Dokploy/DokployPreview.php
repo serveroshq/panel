@@ -67,7 +67,7 @@ final class DokployPreview
     public function __construct(private readonly array $snapshot, Workspace $workspace, private readonly ?Machine $machine, array $own = [], private readonly array $pinned = [], private readonly string $platform = 'Dokploy')
     {
         $this->names = $machine === null ? [] : array_values(array_unique([...array_diff(Placement::taken($machine)['services'], $own), ...array_values($pinned)]));
-        $this->domains = $machine === null ? [] : array_filter(array_column(Placement::domains($machine), 'app', 'domain'), fn (string $app) => ! in_array($app, $own, true));
+        $this->domains = $machine === null ? [] : array_filter(array_column(Placement::domains($machine), 'app', 'domain'), fn (string $app): bool => ! in_array($app, $own, true));
         foreach ($workspace->githubInstallations()->get() as $installation) {
             $login = strtolower($installation->account_login);
             // One unlimited installation for the account is enough.
@@ -77,7 +77,7 @@ final class DokployPreview
         $machines = $workspace->machines()->get(['id', 'name', 'ip_address']);
         foreach ($snapshot['servers'] as $server) {
             $this->serverNames[$server['id']] = $server['name'];
-            $match = $server['ip'] === null ? null : $machines->first(fn (Machine $m) => $m->ip_address === $server['ip']);
+            $match = $server['ip'] === null ? null : $machines->first(fn (Machine $m): bool => $m->ip_address === $server['ip']);
             if ($match !== null) {
                 $this->joined[$server['id']] = $match;
             }
@@ -100,10 +100,10 @@ final class DokployPreview
             }
         }
         $rows = $this->addresses($rows, $services);
-        $count = fn (string $state) => count(array_filter($rows, fn (array $row) => $row['state'] === $state));
+        $count = fn (string $state): int => count(array_filter($rows, fn (array $row): bool => $row['state'] === $state));
         $counts = ['ready' => $count(self::READY), 'input' => $count(self::INPUT), 'skip' => $count(self::SKIP)];
         $warnings = $this->snapshot['warnings'];
-        if (collect($rows)->contains(fn (array $row) => in_array($row['kind'], ['application', 'compose'], true) && $row['state'] !== self::SKIP)) {
+        if (collect($rows)->contains(fn (array $row): bool => in_array($row['kind'], ['application', 'compose'], true) && $row['state'] !== self::SKIP)) {
             // Its databases here are new, but what it reaches outside the machine is the one Dokploy's copy uses.
             $warnings[] = self::t('A moved app runs next to :platform’s copy with the same env, so both copies use anything outside the machine at once: a managed database, a queue, S3, scheduled jobs, mail.', ['platform' => $this->platform]);
         }
@@ -112,8 +112,8 @@ final class DokployPreview
             'rows' => $rows,
             'counts' => $counts,
             'projects' => count($this->snapshot['projects']),
-            'domains' => array_sum(array_map(fn (array $row) => count($row['domains']), $rows)),
-            'databases' => count(array_filter($rows, fn (array $row) => isset(self::DATABASES[$row['kind']]))),
+            'domains' => array_sum(array_map(fn (array $row): int => count($row['domains']), $rows)),
+            'databases' => count(array_filter($rows, fn (array $row): bool => isset(self::DATABASES[$row['kind']]))),
             'warnings' => $warnings,
         ];
     }
@@ -242,8 +242,8 @@ final class DokployPreview
             'target' => $target,
             'state' => $state,
             'notes' => [
-                ...array_map(fn (string $text) => ['tone' => 'bad', 'text' => $text], $blocked),
-                ...array_map(fn (string $text) => ['tone' => 'input', 'text' => $text], $needs),
+                ...array_map(fn (string $text): array => ['tone' => 'bad', 'text' => $text], $blocked),
+                ...array_map(fn (string $text): array => ['tone' => 'input', 'text' => $text], $needs),
                 ...$notes,
             ],
             'domains' => array_values(array_unique(array_map(self::address(...), $service['domains']))),
@@ -300,7 +300,7 @@ final class DokployPreview
                 $taken[$address][$i] = $target;
                 if (in_array($host, $whole, true)) {
                     // One app answers the domain and the path: Dokploy can send them to different ports or containers of it.
-                    $main = collect($service['domains'])->first(fn (array $d) => $d['host'] === $host && $d['path'] === '/');
+                    $main = collect($service['domains'])->first(fn (array $d): bool => $d['host'] === $host && $d['path'] === '/');
                     if ($main !== null && ($main['port'] !== $domain['port'] || $main['service'] !== $domain['service'])) {
                         $notes[$i][] = $this->t('On :platform, :address goes to another part of this app. Here all of :domain goes to one port of it.', $says);
                     }
@@ -327,9 +327,9 @@ final class DokployPreview
         }
 
         foreach ($rows as $i => $row) {
-            $first = count(array_filter($row['notes'], fn (array $note) => in_array($note['tone'], ['bad', 'input'], true)));
-            array_splice($row['notes'], $first, 0, array_map(fn (string $text) => ['tone' => 'input', 'text' => $text], array_values(array_unique($needs[$i] ?? []))));
-            $row['notes'] = [...$row['notes'], ...array_map(fn (string $text) => ['tone' => 'warn', 'text' => $text], $notes[$i] ?? [])];
+            $first = count(array_filter($row['notes'], fn (array $note): bool => in_array($note['tone'], ['bad', 'input'], true)));
+            array_splice($row['notes'], $first, 0, array_map(fn (string $text): array => ['tone' => 'input', 'text' => $text], array_values(array_unique($needs[$i] ?? []))));
+            $row['notes'] = [...$row['notes'], ...array_map(fn (string $text): array => ['tone' => 'warn', 'text' => $text], $notes[$i] ?? [])];
             if ($row['state'] === self::READY && isset($needs[$i])) {
                 $row['state'] = self::INPUT;
             }
@@ -351,7 +351,7 @@ final class DokployPreview
      */
     private static function hosts(array $service, bool $whole): array
     {
-        return array_values(array_unique(array_column(array_filter($service['domains'], fn (array $d) => ($d['path'] === '/') === $whole), 'host')));
+        return array_values(array_unique(array_column(array_filter($service['domains'], fn (array $d): bool => ($d['path'] === '/') === $whole), 'host')));
     }
 
     /** @param  array{host: string, path: string}  $domain */

@@ -120,7 +120,7 @@ function glGatewayCommands(): array
 {
     return collect(Http::recorded())
         ->map(fn ($pair) => $pair[0])
-        ->filter(fn (HttpRequest $r) => str_ends_with($r->url(), '/commands'))
+        ->filter(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/commands'))
         ->map(fn (HttpRequest $r) => $r['command']['job'] ?? [])
         ->values()
         ->all();
@@ -139,7 +139,7 @@ test('connecting gitlab.com checks the token with GitLab and keeps it encrypted'
         ->and($integration->meta)->toBe(['username' => 'liam', 'instance' => 'https://gitlab.com', 'scopes' => 'read_api, read_repository', 'hooks' => false])
         ->and($gitlab->called('GET'))->toBe(['GET user', 'GET personal_access_tokens/self'])
         ->and(collect($gitlab->calls)->pluck('host')->unique()->all())->toBe(['gitlab.com']);
-    Http::assertSent(fn (HttpRequest $r) => $r->hasHeader('PRIVATE-TOKEN', FakeGitLab::TOKEN) && str_starts_with($r->url(), 'https://gitlab.com/api/v4/'));
+    Http::assertSent(fn (HttpRequest $r): bool => $r->hasHeader('PRIVATE-TOKEN', FakeGitLab::TOKEN) && str_starts_with($r->url(), 'https://gitlab.com/api/v4/'));
 
     $activity = Activity::query()->where('action', 'integration.connect')->sole();
     expect(ActivityLine::sentence($activity))->toBe($workspace->owner->name.' connected liam (GitLab)')
@@ -230,7 +230,7 @@ test('the deploy dialog lists the projects of every GitLab account, newest first
         ->and($body['accounts'])->toBe([['id' => $account->id, 'login' => 'liam', 'label' => 'liam', 'host' => 'gitlab.com', 'connectedBy' => $workspace->owner->name, 'error' => null]])
         ->and(array_column($body['repositories'], 'name'))->toBe(['acme/tools/docs', 'acme/shop'])
         ->and($body['repositories'][0])->toMatchArray(['url' => 'https://gitlab.com/acme/tools/docs', 'private' => true, 'visibility' => 'internal', 'branch' => 'trunk', 'provider' => 'gitlab', 'account' => $account->id]);
-    Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/api/v4/projects?') && str_contains($r->url(), 'membership=true') && str_contains($r->url(), 'min_access_level=20'));
+    Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), '/api/v4/projects?') && str_contains($r->url(), 'membership=true') && str_contains($r->url(), 'min_access_level=20'));
 
     $this->actingAs($workspace->owner)->getJson($workspace->url('/gitlab/branches?repo='.urlencode('https://gitlab.com/acme/tools/docs.git')))
         ->assertOk()->assertJson(['branches' => ['trunk']]);

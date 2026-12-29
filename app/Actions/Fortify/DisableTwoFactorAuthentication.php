@@ -62,6 +62,6 @@ class DisableTwoFactorAuthentication extends FortifyDisableTwoFactorAuthenticati
         }
         $recovery = $user->two_factor_recovery_codes !== null ? (array) $user->recoveryCodes() : [];
 
-        return collect($recovery)->contains(fn (mixed $known) => is_string($known) && hash_equals($known, $code));
+        return collect($recovery)->contains(fn (mixed $known): bool => is_string($known) && hash_equals($known, $code));
     }
 }

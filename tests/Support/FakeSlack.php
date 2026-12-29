@@ -55,7 +55,7 @@ final class FakeSlack
         }
         config()->set('services.slack_app', ['client_id' => 'fake-client-id', 'client_secret' => 'fake-client-secret', 'signing_secret' => self::SECRET]);
         Http::fake([
-            'slack.com/api/*' => fn (Request $request) => $fake->handle($request),
+            'slack.com/api/*' => fn (Request $request): PromiseInterface => $fake->handle($request),
             'hooks.slack.com/*' => function (Request $request) use ($fake) {
                 $fake->responses[] = ['url' => $request->url(), 'body' => (array) $request->data()];
 
@@ -82,7 +82,7 @@ final class FakeSlack
     /** @return list<array<string, mixed>> */
     public function posted(string $method = 'chat.postMessage'): array
     {
-        return array_values(array_map(fn (array $c) => $c['args'], array_filter($this->calls, fn (array $c) => $c['method'] === $method)));
+        return array_values(array_map(fn (array $c) => $c['args'], array_filter($this->calls, fn (array $c): bool => $c['method'] === $method)));
     }
 
     /** @return list<string> every action_id on a message's buttons */

@@ -65,10 +65,10 @@ test('the Logs page reads lines, services and the chart from the workspace\'s ow
             ->has('lines', 2)
             ->where('lines.0.message', 'from their database')
             ->where('lines.1.message', 'their nginx failed')
-            ->where('services', fn ($services) => collect($services)->pluck('name')->sort()->values()->all() === ['nginx.service', 'umami-umami-1'])
+            ->where('services', fn ($services): bool => collect($services)->pluck('name')->sort()->values()->all() === ['nginx.service', 'umami-umami-1'])
             ->missing('histogram')
             ->loadDeferredProps(fn (Assert $reload) => $reload
-                ->where('histogram.buckets', fn ($buckets) => collect($buckets)->last()['lines'] === 2 && collect($buckets)->last()['error'] === 1)));
+                ->where('histogram.buckets', fn ($buckets): bool => collect($buckets)->last()['lines'] === 2 && collect($buckets)->last()['error'] === 1)));
 
     $this->actingAs($workspace->owner)->get(lsrUrl($workspace).'?q=nginx')
         ->assertInertia(fn (Assert $page) => $page->has('lines', 1)->where('lines.0.message', 'their nginx failed'));
@@ -143,10 +143,10 @@ test('an own store that doesn\'t answer still opens the page, empty, and says wh
         ->assertInertia(fn (Assert $page) => $page
             ->where('logStore.external', true)
             ->where('logStore.status', 'unreachable')
-            ->where('logStore.error', fn (?string $error) => $error !== null && $error !== '')
+            ->where('logStore.error', fn (?string $error): bool => $error !== null && $error !== '')
             ->has('lines', 0)
             ->loadDeferredProps(fn (Assert $reload) => $reload
-                ->where('histogram.buckets', fn ($buckets) => collect($buckets)->sum('lines') === 0)));
+                ->where('histogram.buckets', fn ($buckets): bool => collect($buckets)->sum('lines') === 0)));
 
     expect($store->fresh()->status)->toBe('unreachable')
         ->and($store->fresh()->last_error)->not->toBeNull();

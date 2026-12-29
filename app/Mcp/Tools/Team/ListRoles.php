@@ -31,35 +31,35 @@ final class ListRoles extends Tool
         $workspace = $context->workspace;
         $hasStaff = $workspace->hasStaffRoles();
         $hasCustom = $workspace->hasCustomRoles();
-        $permission = fn (WorkspacePermission $p) => ['value' => $p->value, 'label' => $p->label()];
+        $permission = fn (WorkspacePermission $p): array => ['value' => $p->value, 'label' => $p->label()];
 
-        $memberships = $workspace->members()->get(['users.id'])->map(fn ($m) => [
+        $memberships = $workspace->members()->get(['users.id'])->map(fn ($m): array => [
             'role' => $m->pivot->role,
             'custom' => $m->pivot->custom_role_id,
         ]);
         $customCounts = $memberships->whereNotNull('custom')->countBy('custom');
         $builtInCounts = $memberships
-            ->filter(fn (array $m) => ! $hasCustom || $m['custom'] === null)
+            ->filter(fn (array $m): bool => ! $hasCustom || $m['custom'] === null)
             ->countBy('role');
 
-        $roles = array_map(fn (WorkspaceRole $role) => [
+        $roles = array_map(fn (WorkspaceRole $role): array => [
             'value' => $role->value,
             'label' => $role->label(),
             'description' => $role->description(),
-            'permissions' => array_values(array_map($permission, array_filter($role->permissions(), fn (WorkspacePermission $p) => in_array($p, WorkspacePermission::offered(), true)))),
+            'permissions' => array_values(array_map($permission, array_filter($role->permissions(), fn (WorkspacePermission $p): bool => in_array($p, WorkspacePermission::offered(), true)))),
             'assignable' => $role !== WorkspaceRole::Owner,
             'available' => $role === WorkspaceRole::Owner || ! $role->isStaffRole() || $hasStaff,
             'members' => (int) ($builtInCounts[$role->value] ?? 0),
         ], WorkspaceRole::cases());
 
-        $customRoles = $workspace->customRoles()->get()->map(fn (WorkspaceCustomRole $role) => [
+        $customRoles = $workspace->customRoles()->get()->map(fn (WorkspaceCustomRole $role): array => [
             'value' => "custom:{$role->id}",
             'id' => $role->id,
             'name' => $role->name,
             'description' => $role->description,
             'permissions' => array_values(array_map($permission, array_filter(
                 WorkspacePermission::cases(),
-                fn (WorkspacePermission $p) => $role->grants($p),
+                fn (WorkspacePermission $p): bool => $role->grants($p),
             ))),
             'inUse' => $hasCustom,
             'members' => (int) ($customCounts[$role->id] ?? 0),

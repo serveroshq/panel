@@ -21,7 +21,7 @@ function installPingEvent(): ?Event
     require base_path('routes/console.php');
 
     return collect(app(Schedule::class)->events())
-        ->first(fn (Event $event) => str_contains((string) $event->command, 'install:ping'));
+        ->first(fn (Event $event): bool => str_contains((string) $event->command, 'install:ping'));
 }
 
 /** @return array{0: string, 1: array<string, mixed>} */
@@ -36,7 +36,7 @@ function installPingShown(): array
 
 test('serveros.com never schedules the install ping', function () {
     expect(collect(app(Schedule::class)->events())
-        ->contains(fn (Event $event) => str_contains((string) $event->command, 'install:ping')))->toBeFalse();
+        ->contains(fn (Event $event): bool => str_contains((string) $event->command, 'install:ping')))->toBeFalse();
 
     expect(installPingEvent())->toBeNull();
 });
@@ -150,7 +150,7 @@ test('install:ping sends the payload as JSON to serveros.com', function () {
     $this->artisan('install:ping')->expectsOutput('Sent.')->assertSuccessful();
 
     Http::assertSentCount(1);
-    Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
         && $request->url() === InstallPing::DEFAULT_URL
         && $request->data() === InstallPing::payload()
         && $request->header('User-Agent') === ['ServerOS install ping']);
@@ -162,7 +162,7 @@ test('the address can be changed', function () {
 
     $this->artisan('install:ping')->assertSuccessful();
 
-    Http::assertSent(fn (Request $request) => $request->url() === 'https://telemetry.example.test/ping');
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://telemetry.example.test/ping');
 });
 
 test('serveros.com, or an install with telemetry off, sends nothing even when asked', function () {
@@ -184,19 +184,19 @@ test('a ping that fails is logged and never fails anything', function (Closure $
     $this->artisan('install:ping')->expectsOutputToContain($error)->assertSuccessful();
     expect(InstallPing::send())->toContain($error);
 
-    Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => str_starts_with($message, 'Install ping:') && str_contains($message, $error))->twice();
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_starts_with($message, 'Install ping:') && str_contains($message, $error))->twice();
 })->with([
-    'unreachable' => [fn () => fn () => throw new ConnectionException('Connection timed out'), 'Connection timed out'],
-    'an error' => [fn () => fn () => Http::response('down', 503), 'answered 503'],
+    'unreachable' => [fn (): Closure => fn (): never => throw new ConnectionException('Connection timed out'), 'Connection timed out'],
+    'an error' => [fn (): Closure => fn () => Http::response('down', 503), 'answered 503'],
 ]);
 
 test('packages add numbers or yes/no answers, and nothing else', function () {
     $extensions = app(Extensions::class);
-    $extensions->addInstallStat('licensed', fn () => true);
-    $extensions->addInstallStat('sso_workspaces', fn () => 2);
-    $extensions->addInstallStat('negative', fn () => -1);
-    $extensions->addInstallStat('words', fn () => 'acme.example.com');
-    $extensions->addInstallStat('broken', fn () => throw new RuntimeException('nope'));
+    $extensions->addInstallStat('licensed', fn (): true => true);
+    $extensions->addInstallStat('sso_workspaces', fn (): int => 2);
+    $extensions->addInstallStat('negative', fn (): int => -1);
+    $extensions->addInstallStat('words', fn (): string => 'acme.example.com');
+    $extensions->addInstallStat('broken', fn (): never => throw new RuntimeException('nope'));
 
     $payload = InstallPing::payload();
 
@@ -205,6 +205,6 @@ test('packages add numbers or yes/no answers, and nothing else', function () {
         ->and($payload)->not->toHaveKeys(['negative', 'words', 'broken'])
         ->and(array_keys($payload))->toBe([...InstallPing::FIELDS, 'sso_workspaces']);
 
-    expect(fn () => $extensions->addInstallStat('machines', fn () => 1))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => $extensions->addInstallStat('Host Name', fn () => 1))->toThrow(InvalidArgumentException::class);
+    expect(fn () => $extensions->addInstallStat('machines', fn (): int => 1))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $extensions->addInstallStat('Host Name', fn (): int => 1))->toThrow(InvalidArgumentException::class);
 });

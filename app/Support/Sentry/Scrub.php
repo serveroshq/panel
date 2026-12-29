@@ -72,7 +72,7 @@ final class Scrub
 
     public static function text(string $text): string
     {
-        $text = (string) preg_replace_callback('/(SQL: )(.*)\)$/s', fn (array $m) => $m[1].self::sqlValues($m[2]).')', $text);
+        $text = (string) preg_replace_callback('/(SQL: )(.*)\)$/s', fn (array $m): string => $m[1].self::sqlValues($m[2]).')', $text);
 
         foreach (self::PATTERNS as [$pattern, $replacement]) {
             $text = (string) preg_replace($pattern, $replacement, $text);

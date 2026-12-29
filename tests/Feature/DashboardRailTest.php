@@ -20,7 +20,7 @@ test('on the new dashboard, every page shows the workspace’s machines in the s
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('rail.more', 0)
-            ->where('rail.machines', fn ($machines) => collect($machines)->map(fn ($machine) => [$machine['name'], $machine['state']])->all() === [
+            ->where('rail.machines', fn ($machines): bool => collect($machines)->map(fn ($machine): array => [$machine['name'], $machine['state']])->all() === [
                 ['a-online', 'online'],
                 ['b-offline', 'offline'],
                 ['c-restart', 'restart'],

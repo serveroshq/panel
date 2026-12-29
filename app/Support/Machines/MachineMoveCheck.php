@@ -84,7 +84,7 @@ final class MachineMoveCheck
             $inApps = [...$inApps, ...$copy['services']];
         }
 
-        if (array_filter($apps, fn (array $app) => $app['data'] !== []) !== []) {
+        if (array_filter($apps, fn (array $app): bool => $app['data'] !== []) !== []) {
             if (! DaemonJobQueue::canReceiveMoves($to)) {
                 $blocking[] = self::say(':to’s daemon is too old to receive apps’ data. It updates itself, or run “sudo serverosd update” on it.', ['to' => $to->name]);
             }
@@ -136,7 +136,7 @@ final class MachineMoveCheck
 
         return [
             'ready' => $blocking === [],
-            'apps' => array_map(fn (array $app) => [
+            'apps' => array_map(fn (array $app): array => [
                 'name' => $app['name'],
                 'source' => $app['source'],
                 'domains' => $app['domains'],

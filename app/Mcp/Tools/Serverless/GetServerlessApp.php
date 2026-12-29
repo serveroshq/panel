@@ -55,8 +55,8 @@ final class GetServerlessApp extends Tool
                 'madeAtProvider' => $props['resources'],
             ],
             'deploys' => $app->deployments()->with('user:id,name')->latest('id')->limit(20)->get()
-                ->map(fn (ServerlessDeployment $d) => ServerlessAppRef::deployment($d, $app))->values()->all(),
-            'domains' => $app->domains()->orderBy('id')->get()->map(fn (ServerlessDomain $d) => ServerlessProps::domain($d))->values()->all(),
+                ->map(fn (ServerlessDeployment $d): array => ServerlessAppRef::deployment($d, $app))->values()->all(),
+            'domains' => $app->domains()->orderBy('id')->get()->map(fn (ServerlessDomain $d): array => ServerlessProps::domain($d))->values()->all(),
             'page' => $context->url('/serverless/'.$app->id),
         ];
     }

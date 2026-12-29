@@ -102,12 +102,12 @@ test('restarting sends the stale services, leaves Docker out unless named, and r
     PackageUpdates::ingest(finishedCheck($machine, afterLibcUpdate()));
 
     $jobId = $this->actingAs($workspace->owner)->postJson("{$url}/updates/restart")->assertAccepted()->json('jobId');
-    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/commands')
+    Http::assertSent(fn ($r): bool => str_ends_with($r->url(), '/commands')
         && $r['command']['job'] == ['type' => 'restart_stale', 'units' => ['nginx.service', 'cron.service'], 'systemd' => true]);
     expect(Activity::query()->where('action', 'machine.restart_services')->sole()->meta)->toMatchArray(['services' => ['nginx', 'cron']]);
 
     $this->actingAs($workspace->owner)->postJson("{$url}/updates/restart", ['include' => ['docker.service']])->assertAccepted();
-    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/commands')
+    Http::assertSent(fn ($r): bool => str_ends_with($r->url(), '/commands')
         && ($r['command']['job']['units'] ?? null) === ['nginx.service', 'cron.service', 'docker.service']);
 
     DaemonJob::query()->whereKey($jobId)->update(['state' => 'succeeded', 'result' => json_encode([
@@ -141,7 +141,7 @@ test('nothing to restart, an older daemon or a viewer gets no restart', function
     $this->actingAs($viewer)->postJson("{$url}/updates/restart")->assertForbidden();
 
     $this->actingAs($workspace->owner)->postJson("{$url}/updates/restart", ['include' => ['--force; reboot']])->assertUnprocessable();
-    Http::assertNotSent(fn ($r) => ($r['command']['job']['type'] ?? null) === 'restart_stale');
+    Http::assertNotSent(fn ($r): bool => ($r['command']['job']['type'] ?? null) === 'restart_stale');
 });
 
 test('a report from an older daemon drops the kept list, so a reboot it asks for shows', function () {

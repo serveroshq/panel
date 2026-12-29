@@ -26,7 +26,7 @@ class ServiceTemplateCatalog
             $templates[$slug] = ServiceTemplate::fromArray($slug, require $path);
         }
 
-        uasort($templates, fn (ServiceTemplate $a, ServiceTemplate $b) => [
+        uasort($templates, fn (ServiceTemplate $a, ServiceTemplate $b): int => [
             array_search($a->category, ServiceTemplate::CATEGORIES, true), $a->name,
         ] <=> [
             array_search($b->category, ServiceTemplate::CATEGORIES, true), $b->name,
@@ -38,7 +38,7 @@ class ServiceTemplateCatalog
     /** @return list<array{slug: string, name: string, icon: string, category: string, description: string, fromRepo: bool, cloudflareUrl: string|null}> */
     public function forMarketing(): array
     {
-        return array_values(array_map(fn (ServiceTemplate $template) => [
+        return array_values(array_map(fn (ServiceTemplate $template): array => [
             'slug' => $template->slug,
             'name' => $template->name,
             'icon' => $template->icon,
@@ -85,7 +85,7 @@ class ServiceTemplateCatalog
             $matches[] = [[$rank, $featured === false ? PHP_INT_MAX : $featured, mb_strlen($name), $name], $template];
         }
 
-        usort($matches, fn (array $a, array $b) => $a[0] <=> $b[0]);
+        usort($matches, fn (array $a, array $b): int => $a[0] <=> $b[0]);
 
         return array_slice(array_column($matches, 1), 0, $limit);
     }
@@ -100,6 +100,6 @@ class ServiceTemplateCatalog
      */
     public function toPageProps(?Machine $machine = null): array
     {
-        return array_values(array_map(fn (ServiceTemplate $t) => $t->toPageProps($machine), $this->all()));
+        return array_values(array_map(fn (ServiceTemplate $t): array => $t->toPageProps($machine), $this->all()));
     }
 }

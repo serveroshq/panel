@@ -102,13 +102,13 @@ final class GetApp extends Tool
             'site' => $fromCode ? array_diff_key(SiteSwitches::props($machine, $app, $domains), ['job' => true]) : null,
             'limits' => $fromCode && $live !== null ? AppVersionController::limitsProps($machine, $live) : null,
             'database' => $fromCode && $live !== null ? AppVersionController::databaseProps($machine, $live) : null,
-            'rollback' => $fromCode ? array_map(fn (array $v) => [
+            'rollback' => $fromCode ? array_map(fn (array $v): array => [
                 'commit' => $v['commit'],
                 'live' => $v['live'],
                 'withData' => $v['restore'] !== [],
                 'dataFrom' => $v['dataAt'],
             ], AppVersions::for($machine, $app)) : [],
-            'recentDeploys' => $recent->map(fn (DaemonJob $job) => Deploys::present($job, $context, $liveIds))->values()->all(),
+            'recentDeploys' => $recent->map(fn (DaemonJob $job): array => Deploys::present($job, $context, $liveIds))->values()->all(),
             'build' => ($latest = AppDeploys::spec($machine, $app)) === null ? null : BuildSettings::fromSpec($latest)->toArray(AppSettings::managedNames($machine, $app)),
             'branch' => $fromCode && ! Deploys::fromUpload($repo) ? DeployOnPush::setting($machine, $app)['branch'] : null,
             'lastFailure' => AppDeploys::lastFailure($machine, $app),
@@ -129,8 +129,8 @@ final class GetApp extends Tool
         }
 
         return array_values($context->services($machine)
-            ->filter(fn (array $s) => ($s['details']['compose_project'] ?? null) === "serveros-{$app}")
-            ->map(fn (array $s) => Present::service($machine, $context->describeService($machine, $s), $context))
+            ->filter(fn (array $s): bool => ($s['details']['compose_project'] ?? null) === "serveros-{$app}")
+            ->map(fn (array $s): array => Present::service($machine, $context->describeService($machine, $s), $context))
             ->all());
     }
 
@@ -147,7 +147,7 @@ final class GetApp extends Tool
 
         return array_values(DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $app)->where('state', 'succeeded')
             ->with('user:id,name')->latest()->limit(10)->get()
-            ->filter(fn (DaemonJob $job) => AppDeploys::isApp($job->command['job'] ?? null))
+            ->filter(fn (DaemonJob $job): bool => AppDeploys::isApp($job->command['job'] ?? null))
             ->map(function (DaemonJob $job) use ($containers, $live): array {
                 $commit = (string) ($job->command['job']['commit'] ?? '');
                 $repo = (string) ($job->command['job']['repo'] ?? '');

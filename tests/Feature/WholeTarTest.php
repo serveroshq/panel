@@ -50,7 +50,7 @@ function isWholeTar(string $bytes): bool
 
 test('a pax header gives the size of the file after it, as for one of 8 GiB or more', function () {
     $data = tarData();
-    $pax = fn (string $size) => paxHeader(paxRecord('path', 'database.dump').paxRecord('size', $size));
+    $pax = fn (string $size): string => paxHeader(paxRecord('path', 'database.dump').paxRecord('size', $size));
     // A size too big for the header leaves 0 there; the pax header has the real one.
     $file = tarHeader('database.dump', '0', sprintf("%011o\0", 0));
 
@@ -86,7 +86,7 @@ test('a pax header that canâ€™t be read turns the tar down, even when the fileâ€
 
 test('a base-256 size, as GNU tar writes for 8 GiB or more, is read', function () {
     $data = tarData();
-    $base256 = fn (int $size) => tarHeader('database.dump', '0', "\x80\0\0\0".pack('J', $size));
+    $base256 = fn (int $size): string => tarHeader('database.dump', '0', "\x80\0\0\0".pack('J', $size));
 
     expect(isWholeTar($base256(2048).$data.tarEnd()))->toBeTrue()
         ->and(isWholeTar($base256(2048).substr($data, 0, 1536).tarEnd()))->toBeFalse()
@@ -97,8 +97,8 @@ test('a size too big to add the padding to is turned down, not overflowed', func
     // 2^64 + 2048: cut to 64 bits, it would read as 2048.
     expect(isWholeTar(tarHeader('database.dump', '0', "\x80\0\0\x01".pack('J', 2048)).tarData().tarEnd()))->toBeFalse();
 
-    $base256 = fn (int $size) => tarHeader('database.dump', '0', "\x80\0\0\0".pack('J', $size));
-    $pax = fn (string $size) => paxHeader(paxRecord('size', $size)).tarHeader('database.dump', '0', sprintf("%011o\0", 0));
+    $base256 = fn (int $size): string => tarHeader('database.dump', '0', "\x80\0\0\0".pack('J', $size));
+    $pax = fn (string $size): string => paxHeader(paxRecord('size', $size)).tarHeader('database.dump', '0', sprintf("%011o\0", 0));
 
     foreach ([
         $base256(PHP_INT_MAX), $base256(PHP_INT_MAX - 510), $base256(PHP_INT_MAX - 511), tarHeader('database.dump', '0', "\x80".str_repeat("\xff", 11)),

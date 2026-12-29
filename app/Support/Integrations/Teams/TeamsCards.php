@@ -66,7 +66,7 @@ final class TeamsCards
             $body[] = ['type' => 'TextBlock', 'text' => self::plain($line), 'wrap' => true, 'spacing' => 'Small'];
         }
         if ($facts !== []) {
-            $body[] = ['type' => 'FactSet', 'facts' => array_map(fn (array $f) => ['title' => self::plain($f['title']), 'value' => self::plain($f['value'])], $facts)];
+            $body[] = ['type' => 'FactSet', 'facts' => array_map(fn (array $f): array => ['title' => self::plain($f['title']), 'value' => self::plain($f['value'])], $facts)];
         }
 
         return [
@@ -80,7 +80,7 @@ final class TeamsCards
                     'version' => self::VERSION,
                     'msteams' => ['width' => 'Full'],
                     'body' => $body,
-                    'actions' => array_values(array_map(fn (array $link) => ['type' => 'Action.OpenUrl', 'title' => $link[0], 'url' => $link[1]], array_filter($links, fn (array $l) => str_starts_with($l[1], 'https://') || str_starts_with($l[1], 'http://')))),
+                    'actions' => array_values(array_map(fn (array $link): array => ['type' => 'Action.OpenUrl', 'title' => $link[0], 'url' => $link[1]], array_filter($links, fn (array $l): bool => str_starts_with($l[1], 'https://') || str_starts_with($l[1], 'http://')))),
                 ],
             ]],
         ];

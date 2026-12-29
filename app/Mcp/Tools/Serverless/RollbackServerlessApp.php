@@ -7,6 +7,7 @@ use App\Mcp\Schema;
 use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Mcp\ToolError;
+use App\Models\ServerlessDeployment;
 use App\Support\Serverless\ServerlessDeploys;
 use RuntimeException;
 
@@ -63,7 +64,7 @@ final class RollbackServerlessApp extends Tool
             throw new ToolError("This puts deploy #{$to->number} of {$app->name} live again. Ask the person first, then pass confirm set to “{$app->slug}” exactly.");
         }
         try {
-            $back = $context->within(fn () => $this->deploys->rollback($app, $to, $context->user));
+            $back = $context->within(fn (): ServerlessDeployment => $this->deploys->rollback($app, $to, $context->user));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }

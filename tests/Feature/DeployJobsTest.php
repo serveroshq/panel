@@ -41,7 +41,7 @@ test('a deploy the person stopped waiting on still records how it really ended',
 
     $this->actingAs($workspace->owner)->postJson($workspace->url()."/machines/{$machine->id}/jobs/{$job->id}/abandon")->assertOk();
     expect($job->fresh()->state)->toBe('cancelled');
-    Http::assertSent(fn (GatewayRequest $r) => str_ends_with($r->url(), '/control') && $r['control']['type'] === 'cancel_job');
+    Http::assertSent(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/control') && $r['control']['type'] === 'cancel_job');
 
     // Word that's not the end is still ignored; the end isn't.
     deployJobUpdate($machine, $job->id, ['state' => 'running', 'log' => ['still going']]);

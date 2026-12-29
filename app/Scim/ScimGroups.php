@@ -55,8 +55,8 @@ final class ScimGroups
         $current = array_filter([
             'displayName' => $group->display_name,
             'externalId' => $group->external_id,
-        ], fn ($v) => $v !== null);
-        $current['members'] = $group->members()->pluck('uuid')->map(fn (string $id) => ['value' => $id])->all();
+        ], fn ($v): bool => $v !== null);
+        $current['members'] = $group->members()->pluck('uuid')->map(fn (string $id): array => ['value' => $id])->all();
 
         $patched = ScimPatch::apply($current, $body, ['displayName']);
         $members = ScimFilter::get($patched, 'members');
@@ -109,7 +109,7 @@ final class ScimGroups
     /** @param  list<int>  $members */
     private static function sync(ScimGroup $group, array $members, bool $record): void
     {
-        $current = $group->members()->pluck('scim_users.id')->map(fn ($id) => (int) $id)->all();
+        $current = $group->members()->pluck('scim_users.id')->map(fn ($id): int => (int) $id)->all();
         $added = array_values(array_diff($members, $current));
         $removed = array_values(array_diff($current, $members));
         if ($added === [] && $removed === []) {
@@ -201,6 +201,6 @@ final class ScimGroups
             throw ScimException::invalidValue('No user here has the id '.$missing[0].'. Provision people before adding them to groups.');
         }
 
-        return array_values($found->map(fn ($id) => (int) $id)->all());
+        return array_values($found->map(fn ($id): int => (int) $id)->all());
     }
 }

@@ -247,7 +247,7 @@ function agiHandedBack(string $output): array
 function agiCanRunAsRoot(): bool
 {
     return PHP_OS_FAMILY === 'Linux' && function_exists('posix_geteuid') && posix_geteuid() === 0
-        && collect(['git', 'setpriv', 'node'])->every(fn (string $bin) => trim((string) shell_exec("command -v {$bin} 2>/dev/null")) !== '');
+        && collect(['git', 'setpriv', 'node'])->every(fn (string $bin): bool => trim((string) shell_exec("command -v {$bin} 2>/dev/null")) !== '');
 }
 
 test('the script never runs git as root in the run’s checkout', function () {
@@ -261,9 +261,9 @@ test('the script never runs git as root in the run’s checkout', function () {
         ->and($own[1] ?? '')->toContain('--git-dir="$ctl/origin.git"');
 
     // Every other git is the clone before the run starts, or ServerOS's own copy.
-    $lines = collect(explode("\n", $script))->filter(fn (string $line) => preg_match('/(^|[\s;&|(])git\s+-/', $line) === 1)
-        ->reject(fn (string $line) => str_contains($line, '$as_agent git ') || str_contains($line, '--git-dir="$ctl/origin.git"'))
-        ->reject(fn (string $line) => str_contains($line, ' clone -q ') || str_contains($line, ' ls-remote '));
+    $lines = collect(explode("\n", $script))->filter(fn (string $line): bool => preg_match('/(^|[\s;&|(])git\s+-/', $line) === 1)
+        ->reject(fn (string $line): bool => str_contains($line, '$as_agent git ') || str_contains($line, '--git-dir="$ctl/origin.git"'))
+        ->reject(fn (string $line): bool => str_contains($line, ' clone -q ') || str_contains($line, ' ls-remote '));
     expect($lines->values()->all())->toBe([]);
 });
 
@@ -297,7 +297,7 @@ test('a filter the run leaves in its checkout runs as the run’s own user, with
     expect($code2)->toBe(0, $out2)
         ->and(agiHandedBack($out2))->toBe(['README.md'])
         ->and(file_exists("{$base}/proof/next-run.txt"))->toBeFalse();
-})->skip(fn () => ! agiCanRunAsRoot(), 'Needs root on Linux with git, setpriv and node, as the agent container has.');
+})->skip(fn (): bool => ! agiCanRunAsRoot(), 'Needs root on Linux with git, setpriv and node, as the agent container has.');
 
 test('a push from the container goes from ServerOS’s own copy of the clone, not the run’s checkout', function () {
     [$workspace, $machine] = agiWorkspace();
@@ -327,4 +327,4 @@ test('a push from the container goes from ServerOS’s own copy of the clone, no
         ->and(file_exists("{$base}/opt-agent/bin/git"))->toBeFalse()
         ->and(file_exists("{$base}/view/helper.txt") ? (string) file_get_contents("{$base}/view/helper.txt") : '')->not->toContain(AGI_CONTAINER_TOKEN)->not->toContain('uid=0')
         ->and(file_get_contents("{$base}/view/run-{$run->id}.txt"))->toContain("uid={$uid}\n");
-})->skip(fn () => ! agiCanRunAsRoot(), 'Needs root on Linux with git, setpriv and node, as the agent container has.');
+})->skip(fn (): bool => ! agiCanRunAsRoot(), 'Needs root on Linux with git, setpriv and node, as the agent container has.');

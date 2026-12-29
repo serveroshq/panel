@@ -235,7 +235,7 @@ class AiProviders
         }
 
         /** @var list<ModelOption> $models */
-        return $models ?: array_map(fn (string $id, string $label) => ['id' => $id, 'label' => $label], array_keys(self::FALLBACK_MODELS[$provider] ?? []), self::FALLBACK_MODELS[$provider] ?? []);
+        return $models ?: array_map(fn (string $id, string $label): array => ['id' => $id, 'label' => $label], array_keys(self::FALLBACK_MODELS[$provider] ?? []), self::FALLBACK_MODELS[$provider] ?? []);
     }
 
     /** @return list<ModelOption> */
@@ -290,9 +290,9 @@ class AiProviders
             $when = $model['created'] ?? $model['created_at'] ?? $model['modified_at'] ?? null;
             $models[] = ['id' => $id, 'label' => $label, 'created' => is_numeric($when) ? (int) $when : (is_string($when) ? (int) strtotime($when) : 0)];
         }
-        usort($models, fn (array $a, array $b) => $b['created'] <=> $a['created']);
+        usort($models, fn (array $a, array $b): int => $b['created'] <=> $a['created']);
 
-        return array_map(fn (array $m) => ['id' => $m['id'], 'label' => $m['label']], $models);
+        return array_map(fn (array $m): array => ['id' => $m['id'], 'label' => $m['label']], $models);
     }
 
     private function anthropic(string $key, int $timeout): PendingRequest
@@ -404,7 +404,7 @@ class AiProviders
                         'max_output_tokens' => $maxTokens * 2,
                         'text' => $json ? ['format' => ['type' => 'json_object']] : null,
                         'store' => false,
-                    ], fn ($v) => $v !== null)),
+                    ], fn ($v): bool => $v !== null)),
                 default => Http::withToken($ai['key'])->connectTimeout(10)->timeout(90)
                     ->post('https://api.groq.com/openai/v1/chat/completions', array_filter([
                         'model' => $ai['model'],
@@ -414,7 +414,7 @@ class AiProviders
                         'include_reasoning' => false,
                         'response_format' => $json ? ['type' => 'json_object'] : null,
                         'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
-                    ], fn ($v) => $v !== null)),
+                    ], fn ($v): bool => $v !== null)),
             };
         } catch (ConnectionException) {
             throw new RuntimeException("Couldn’t reach {$who}. Try again in a minute.");
@@ -436,7 +436,7 @@ class AiProviders
 
     private static function anthropicText(Response $response): string
     {
-        return implode('', array_map(fn ($c) => is_array($c) && ($c['type'] ?? null) === 'text' ? (string) ($c['text'] ?? '') : '', (array) $response->json('content', [])));
+        return implode('', array_map(fn ($c): string => is_array($c) && ($c['type'] ?? null) === 'text' ? (string) ($c['text'] ?? '') : '', (array) $response->json('content', [])));
     }
 
     private function openaiJsonText(Response $response): string
@@ -527,11 +527,11 @@ class AiProviders
                 'organization' => self::header($response, 'anthropic-organization-id'),
                 'workspace' => self::header($response, 'anthropic-workspace-id'),
                 'models' => count($listed),
-            ], fn ($v) => $v !== null), 'models' => $listed],
+            ], fn ($v): bool => $v !== null), 'models' => $listed],
             'openai' => ['meta' => array_filter([
                 'organization' => self::header($response, 'openai-organization'),
                 'models' => count($listed),
-            ], fn ($v) => $v !== null), 'models' => $listed],
+            ], fn ($v): bool => $v !== null), 'models' => $listed],
             'openrouter' => $this->openRouterAccount($key, $response),
             'ollama' => $this->ollamaAccount($key, (string) $url, $response),
             default => ['meta' => ['models' => count($listed)], 'models' => $listed],
@@ -560,7 +560,7 @@ class AiProviders
             'usage_monthly' => is_numeric($data['usage_monthly'] ?? null) ? round((float) $data['usage_monthly'], 2) : null,
             'free_tier' => is_bool($data['is_free_tier'] ?? null) ? $data['is_free_tier'] : null,
             'models' => $models === [] ? null : count($models),
-        ], fn ($v) => $v !== null), 'models' => $models];
+        ], fn ($v): bool => $v !== null), 'models' => $models];
     }
 
     /**
@@ -585,7 +585,7 @@ class AiProviders
             'version' => $version,
             'host' => CompatibleEndpoint::host($url),
             'models' => count($models),
-        ], fn ($v) => $v !== null), 'models' => $models];
+        ], fn ($v): bool => $v !== null), 'models' => $models];
     }
 
     private static function header(Response $response, string $name): ?string

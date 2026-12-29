@@ -75,7 +75,7 @@ class SecurityDiscord
             ->orderByDesc('cvss')
             ->limit(200)
             ->get()
-            ->filter(fn (Vulnerability $v) => Vulnerabilities::watched($v->products) || $v->findings()->exists())
+            ->filter(fn (Vulnerability $v): bool => Vulnerabilities::watched($v->products) || $v->findings()->exists())
             ->all());
     }
 

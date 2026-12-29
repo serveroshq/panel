@@ -15,6 +15,7 @@ use App\Support\Activity\ActivityLine;
 use App\Support\Auth\GoogleTeamAccess;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -81,7 +82,7 @@ test('a connection signs in only emails on its own domains', function () {
     [$requestId, $relay] = ssoSamlStart($this, $workspace, '?connection='.$saml->uid);
     ssoSamlPost($this, $saml, ssoSamlResponse($saml, ['inResponseTo' => $requestId]), $relay)
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $m) => str_contains($m, 'isn’t on a domain Okta signs in for'));
+        ->assertSessionHas('oauth_error', fn (string $m): bool => str_contains($m, 'isn’t on a domain Okta signs in for'));
     $this->assertGuest();
 
     [$requestId, $relay] = ssoSamlStart($this, $workspace, '?connection='.$saml->uid);
@@ -206,7 +207,7 @@ function ownHttpFakes(): void
 
 function metadataXml(array $certs, string $entity = SSO_IDP_ENTITY): string
 {
-    $descriptors = implode('', array_map(fn ($c) => '<md:KeyDescriptor use="signing"><ds:KeyInfo><ds:X509Data><ds:X509Certificate>'.$c.'</ds:X509Certificate></ds:X509Data></ds:KeyInfo></md:KeyDescriptor>', $certs));
+    $descriptors = implode('', array_map(fn ($c): string => '<md:KeyDescriptor use="signing"><ds:KeyInfo><ds:X509Data><ds:X509Certificate>'.$c.'</ds:X509Certificate></ds:X509Data></ds:KeyInfo></md:KeyDescriptor>', $certs));
 
     return '<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" entityID="'.$entity.'"><md:IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">'
         .$descriptors
@@ -347,7 +348,7 @@ test('answers bigger than 1 MB are refused, and no proxy from the environment is
         return Http::response(str_repeat('x', SsoHttp::MAX_BYTES + 1));
     });
 
-    expect(fn () => SsoHttp::get('https://idp.example.com/metadata'))->toThrow(SsoException::class, 'more than ServerOS reads')
+    expect(fn (): Response => SsoHttp::get('https://idp.example.com/metadata'))->toThrow(SsoException::class, 'more than ServerOS reads')
         ->and($options['proxy'])->toBe(['no' => ['*']])
         ->and($options['progress'])->toBeCallable();
     expect(fn () => $options['progress'](SsoHttp::MAX_BYTES + 1, 0))->toThrow(SsoException::class);
@@ -404,7 +405,7 @@ test('a redirect to a private address isn’t followed', function () {
         '*' => Http::response('secret'),
     ]);
 
-    expect(fn () => SsoHttp::get('https://idp.example.com/metadata'))->toThrow(SsoException::class);
+    expect(fn (): Response => SsoHttp::get('https://idp.example.com/metadata'))->toThrow(SsoException::class);
     Http::assertSentCount(1);
 });
 

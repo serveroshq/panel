@@ -53,7 +53,7 @@ final class DeployServerlessApp extends Tool
         $data = $this->validate($arguments, ['app' => ['required', 'string', 'max:100'], 'commit' => ['nullable', 'string', 'regex:/^[0-9a-f]{7,40}$/']]);
         $app = ServerlessAppRef::find($context, $data['app']);
         try {
-            $deployment = $context->within(fn () => $this->deploys->deploy($app, $context->user, ServerlessDeployment::MANUAL, $data['commit'] ?? null));
+            $deployment = $context->within(fn (): ServerlessDeployment => $this->deploys->deploy($app, $context->user, ServerlessDeployment::MANUAL, $data['commit'] ?? null));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }

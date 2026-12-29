@@ -31,11 +31,11 @@ class DaemonConnectController extends Controller
 
         return response()->json([
             'defaultPolicyId' => $default->id,
-            'policies' => $policies->map(fn (MachinePolicy $policy) => $policy->toPageProps())->values(),
+            'policies' => $policies->map(fn (MachinePolicy $policy): array => $policy->toPageProps())->values(),
             'tags' => Tags::forPage($workspace),
             'clouds' => $workspace->integrations()->orderBy('label')->get()
-                ->filter(fn (Integration $integration) => app(IntegrationProviders::class)->find($integration->provider)?->can(Capability::Servers) === true)
-                ->map(fn (Integration $integration) => [
+                ->filter(fn (Integration $integration): bool => app(IntegrationProviders::class)->find($integration->provider)?->can(Capability::Servers) === true)
+                ->map(fn (Integration $integration): array => [
                     'id' => $integration->id,
                     'provider' => $integration->provider,
                     'name' => $integration->provider()->name(),

@@ -108,7 +108,7 @@ final class McpAnalytics
             'timestamp' => (int) floor(microtime(true) * 1000),
             'environment' => app()->environment(),
             'websiteId' => config('services.databuddy.website_id') ?: null,
-        ], fn (mixed $value) => $value !== null);
+        ], fn (mixed $value): bool => $value !== null);
     }
 
     /**
@@ -120,7 +120,7 @@ final class McpAnalytics
         if ($error !== null && is_string($error['message'] ?? null)) {
             return $error['message'];
         }
-        $text = array_values(array_filter($texts, fn (string $text) => trim($text) !== ''))[0] ?? null;
+        $text = array_values(array_filter($texts, fn (string $text): bool => trim($text) !== ''))[0] ?? null;
         if ($text === null) {
             return 'The tool returned an error without a message';
         }
@@ -155,7 +155,7 @@ final class McpAnalytics
                 ->acceptJson()
                 ->asJson()
                 ->timeout(5)
-                ->retry(self::ATTEMPTS, fn (int $attempt) => (int) (500 * 2 ** ($attempt - 1) * (0.5 + mt_rand() / mt_getrandmax())), fn (Throwable $e) => $e instanceof ConnectionException
+                ->retry(self::ATTEMPTS, fn (int $attempt): int => (int) (500 * 2 ** ($attempt - 1) * (0.5 + mt_rand() / mt_getrandmax())), fn (Throwable $e): bool => $e instanceof ConnectionException
                     || ($e instanceof RequestException && ($e->response->status() === 429 || $e->response->serverError())), throw: false)
                 ->post(self::ENDPOINT, $calls);
         } catch (Throwable $e) {

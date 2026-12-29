@@ -51,7 +51,7 @@ test('the session killer deletes the session file with the file driver', functio
 
 test('the session killer forgets the key with a cache-backed driver (redis, memcached)', function () {
     $store = Cache::store('array');
-    app('session')->extend('cachey', fn () => new CacheBasedSessionHandler($store, 120));
+    app('session')->extend('cachey', fn (): CacheBasedSessionHandler => new CacheBasedSessionHandler($store, 120));
     config()->set('session.driver', 'cachey');
     app('session')->forgetDrivers();
     $store->put('victim-session', 'payload', 600);
@@ -304,7 +304,7 @@ function ssoLogoutToken(array $claims = [], string $kid = 'key-1', array $header
         'events' => ['http://schemas.openid.net/event/backchannel-logout' => new stdClass],
     ];
 
-    return JWT::encode(array_filter($claims, fn ($v) => $v !== null), ssoOidcKeys($kid)['private'], 'RS256', $kid, $header);
+    return JWT::encode(array_filter($claims, fn ($v): bool => $v !== null), ssoOidcKeys($kid)['private'], 'RS256', $kid, $header);
 }
 
 test('a back-channel logout token ends the matching sessions', function () {
@@ -351,16 +351,16 @@ test('logout tokens that don’t check out get a 400 and end nothing', function 
 
     expect(TrackedSsoSession::query()->count())->toBe(1);
 })->with([
-    'signed with a key the provider doesn’t have' => [fn () => ssoLogoutToken(kid: 'stranger')],
-    'another issuer' => [fn () => ssoLogoutToken(['iss' => 'https://evil.example.com'])],
-    'another audience' => [fn () => ssoLogoutToken(['aud' => 'someone-else'])],
-    'no logout event' => [fn () => ssoLogoutToken(['events' => ['http://example.com/other' => new stdClass]])],
-    'a nonce' => [fn () => ssoLogoutToken(['nonce' => 'n'])],
-    'neither sid nor sub' => [fn () => ssoLogoutToken(['sid' => null])],
-    'too old' => [fn () => ssoLogoutToken(['iat' => now()->subHour()->getTimestamp()])],
-    'no jti' => [fn () => ssoLogoutToken(['jti' => null])],
-    'not a JWT' => [fn () => 'nope'],
-    'alg none' => [fn () => rtrim(strtr(base64_encode('{"alg":"none"}'), '+/', '-_'), '=').'.'.rtrim(strtr(base64_encode(json_encode(['iss' => SSO_ISSUER, 'aud' => 'serveros-client'])), '+/', '-_'), '=').'.'],
+    'signed with a key the provider doesn’t have' => [fn (): string => ssoLogoutToken(kid: 'stranger')],
+    'another issuer' => [fn (): string => ssoLogoutToken(['iss' => 'https://evil.example.com'])],
+    'another audience' => [fn (): string => ssoLogoutToken(['aud' => 'someone-else'])],
+    'no logout event' => [fn (): string => ssoLogoutToken(['events' => ['http://example.com/other' => new stdClass]])],
+    'a nonce' => [fn (): string => ssoLogoutToken(['nonce' => 'n'])],
+    'neither sid nor sub' => [fn (): string => ssoLogoutToken(['sid' => null])],
+    'too old' => [fn (): string => ssoLogoutToken(['iat' => now()->subHour()->getTimestamp()])],
+    'no jti' => [fn (): string => ssoLogoutToken(['jti' => null])],
+    'not a JWT' => [fn (): string => 'nope'],
+    'alg none' => [fn (): string => rtrim(strtr(base64_encode('{"alg":"none"}'), '+/', '-_'), '=').'.'.rtrim(strtr(base64_encode(json_encode(['iss' => SSO_ISSUER, 'aud' => 'serveros-client'])), '+/', '-_'), '=').'.'],
 ]);
 
 test('the same logout token works once', function () {
@@ -419,11 +419,11 @@ test('a logout query naming a field twice is refused, so the value checked is th
     expect(TrackedSsoSession::query()->count())->toBe(1);
     $this->assertAuthenticated();
 })->with([
-    'twice' => [fn (string $url, string $evil) => $url.'&SAMLRequest='.$evil],
-    'encoded name' => [fn (string $url, string $evil) => $url.'&SAML%52equest='.$evil],
-    'as an array' => [fn (string $url, string $evil) => $url.'&SAMLRequest[]='.$evil],
-    'relay state twice' => [fn (string $url, string $evil) => $url.'&RelayState=other'],
-    'request and response' => [fn (string $url, string $evil) => $url.'&SAMLResponse='.$evil],
+    'twice' => [fn (string $url, string $evil): string => $url.'&SAMLRequest='.$evil],
+    'encoded name' => [fn (string $url, string $evil): string => $url.'&SAML%52equest='.$evil],
+    'as an array' => [fn (string $url, string $evil): string => $url.'&SAMLRequest[]='.$evil],
+    'relay state twice' => [fn (string $url, string $evil): string => $url.'&RelayState=other'],
+    'request and response' => [fn (string $url, string $evil): string => $url.'&SAMLResponse='.$evil],
 ]);
 
 test('a posted LogoutRequest signed with SHA-1 is refused', function () {

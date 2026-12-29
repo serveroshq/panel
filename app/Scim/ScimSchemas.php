@@ -59,7 +59,7 @@ final class ScimSchemas
     /** @return list<array<string, mixed>> */
     public static function schemas(Workspace $workspace): array
     {
-        $schema = fn (string $id, string $name, string $description, array $attributes) => [
+        $schema = fn (string $id, string $name, string $description, array $attributes): array => [
             'schemas' => [Scim::SCHEMA],
             'id' => $id,
             'name' => $name,
@@ -162,6 +162,6 @@ final class ScimSchemas
             'subAttributes' => $sub ?: null,
             'canonicalValues' => $canonical ?: null,
             'referenceTypes' => $type === 'reference' ? ['uri'] : null,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
     }
 }

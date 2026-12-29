@@ -84,7 +84,7 @@ final class ListDeploys extends Tool
         $live = self::liveIds($jobs);
 
         return [
-            'deploys' => $jobs->map(fn (DaemonJob $job) => Deploys::present($job, $context, $live[$job->machine_id] ?? []))->values()->all(),
+            'deploys' => $jobs->map(fn (DaemonJob $job): array => Deploys::present($job, $context, $live[$job->machine_id] ?? []))->values()->all(),
             'more' => $more,
             'nextBefore' => $more ? $jobs->last()?->id : null,
         ];
@@ -97,7 +97,7 @@ final class ListDeploys extends Tool
     public static function liveIds(Collection $jobs): array
     {
         $live = [];
-        foreach ($jobs->unique(fn (DaemonJob $job) => $job->machine_id.'/'.$job->service) as $job) {
+        foreach ($jobs->unique(fn (DaemonJob $job): string => $job->machine_id.'/'.$job->service) as $job) {
             if (is_string($job->service) && ($deploy = Deploys::lastDeploy($job->machine, $job->service)) !== null) {
                 $live[$job->machine_id][$job->service] = $deploy->id;
             }

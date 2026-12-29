@@ -179,7 +179,7 @@ class DevAgents extends Command
             ['id' => AgentTasks::NODE, 'kind' => 'agent', 'x' => -200, 'y' => 200, 'title' => $title, 'description' => '', 'rules' => array_filter([
                 'machine_id' => $machine->id, 'service' => $service, 'agent' => $agentKind, 'model' => $model, 'prompt' => $prompt, 'repo' => $repo,
                 'branch' => '{{data.base}}', 'pull_request' => $pullRequest, 'pr_title' => $title, 'minutes' => 20,
-            ], fn ($v) => $v !== null)],
+            ], fn ($v): bool => $v !== null)],
         ], 'edges' => [['id' => 'e1', 'source' => 'trigger', 'port' => 'out', 'target' => AgentTasks::NODE]]]);
 
         $workflow = $workspace->workflows()->create([
@@ -217,7 +217,7 @@ class DevAgents extends Command
                 'summary' => $summary !== '' ? $summary : null,
                 'pr' => $pr,
                 'model' => $state === 'running' ? null : $usedModel,
-            ], fn ($v) => $v !== null);
+            ], fn ($v): bool => $v !== null);
             $run = $workflow->runs()->create([
                 'user_id' => $user->id,
                 'state' => $state,
@@ -225,7 +225,7 @@ class DevAgents extends Command
                     'task' => $task->id, 'attempt' => $i + 1, 'turn' => $follow !== null ? "follow-{$i}" : 'first', 'by' => $user->name,
                     'after' => $after, 'notes' => $follow['notes'] ?? null, 'previous' => $follow !== null ? ['state' => 'succeeded'] : null,
                     'base' => $after !== null ? "serveros/agent-{$after}-agent" : 'main',
-                ], fn ($v) => $v !== null)],
+                ], fn ($v): bool => $v !== null)],
                 'graph' => $graph,
                 'steps' => ['trigger' => ['state' => 'succeeded', 'startedAt' => $started->getTimestamp(), 'finishedAt' => $started->getTimestamp()], AgentTasks::NODE => $step],
                 'frontier' => [],
@@ -288,7 +288,7 @@ class DevAgents extends Command
      */
     private static function steps(string $title, string $state, int $i): array
     {
-        $plan = fn (array $todos) => ['k' => 'plan', 'todos' => array_map(fn ($t) => ['t' => $t[0], 's' => $t[1]], $todos)];
+        $plan = fn (array $todos): array => ['k' => 'plan', 'todos' => array_map(fn ($t): array => ['t' => $t[0], 's' => $t[1]], $todos)];
         $done = $state !== 'running';
         $script = match (true) {
             str_starts_with($title, 'Coupon') => [
@@ -344,7 +344,7 @@ class DevAgents extends Command
             ],
         };
 
-        return array_map(fn (array $step) => AgentSpec::STEP.' '.json_encode($step), $script);
+        return array_map(fn (array $step): string => AgentSpec::STEP.' '.json_encode($step), $script);
     }
 
     /** @return list<array{path: string, status: string, additions: int, deletions: int, patch: string|null}> */

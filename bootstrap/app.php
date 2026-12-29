@@ -98,7 +98,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->report(fn (TransportExceptionInterface $e) => MailHealth::record($e));
 
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*', 'scim/*') || $request->expectsJson(),
+            fn (Request $request): bool => $request->is('api/*', 'scim/*') || $request->expectsJson(),
         );
 
         $exceptions->render(fn (Throwable $e, Request $request) => app(Extensions::class)->renderException($e, $request));
@@ -116,5 +116,5 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->json(['error' => ['type' => $type, 'message' => $message]], $e->getStatusCode(), $e->getHeaders());
         });
 
-        $exceptions->respond(fn (Response $response, Throwable $e, Request $request) => ErrorPage::respond($response, $request));
+        $exceptions->respond(fn (Response $response, Throwable $e, Request $request): Response => ErrorPage::respond($response, $request));
     })->create();

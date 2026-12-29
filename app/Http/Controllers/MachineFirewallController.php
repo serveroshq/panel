@@ -78,6 +78,6 @@ class MachineFirewallController extends Controller
             ->where('kind', 'firewall_rule')
             ->whereIn('state', ['queued', 'running'])
             ->get()
-            ->contains(fn (DaemonJob $job) => ! $job->isStale());
+            ->contains(fn (DaemonJob $job): bool => ! $job->isStale());
     }
 }

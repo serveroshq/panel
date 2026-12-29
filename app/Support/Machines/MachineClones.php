@@ -453,7 +453,7 @@ final class MachineClones
     {
         $clone = self::clone($move);
         $result = $job->result ?? [];
-        $int = fn (string $key) => is_numeric($result[$key] ?? null) ? (int) $result[$key] : null;
+        $int = fn (string $key): ?int => is_numeric($result[$key] ?? null) ? (int) $result[$key] : null;
         $stats = ['bytes' => $int('bytes'), 'files' => $int('files'), 'seconds' => $int('seconds')];
 
         if ($step === 'receiver') {
@@ -678,14 +678,14 @@ final class MachineClones
 
         if ($state === 'sent') {
             $sent = DaemonJob::query()->whereKey($jobs)->get();
-            if ($sent->contains(fn (DaemonJob $j) => $j->isActive() && ! $this->overdue($j))) {
+            if ($sent->contains(fn (DaemonJob $j): bool => $j->isActive() && ! $this->overdue($j))) {
                 return ['state' => 'sent', 'jobs' => $jobs];
             }
             // One that never got there is sent again.
-            if ($sent->count() < count($jobs) || $sent->contains(fn (DaemonJob $j) => in_array($j->state, ['refused', 'queued', 'running'], true))) {
+            if ($sent->count() < count($jobs) || $sent->contains(fn (DaemonJob $j): bool => in_array($j->state, ['refused', 'queued', 'running'], true))) {
                 $state = 'waiting';
             } else {
-                $failed = $sent->first(fn (DaemonJob $j) => $j->state !== 'succeeded');
+                $failed = $sent->first(fn (DaemonJob $j): bool => $j->state !== 'succeeded');
 
                 return ['state' => 'done', 'jobs' => $jobs, 'error' => $failed === null ? null : mb_substr((string) ($failed->error['message'] ?? self::say('The job didn’t finish.')), 0, 500)];
             }
@@ -828,7 +828,7 @@ final class MachineClones
             }
             $records = IntegrationDnsRecord::query()->where('machine_id', $id)->get(['service', 'hostname'])->groupBy('service');
             foreach ($records as $service => $rows) {
-                PointCloudflareDomains::dispatch($id, (string) $service, array_values($rows->pluck('hostname')->map(fn ($h) => (string) $h)->all()));
+                PointCloudflareDomains::dispatch($id, (string) $service, array_values($rows->pluck('hostname')->map(fn ($h): string => (string) $h)->all()));
             }
         });
     }

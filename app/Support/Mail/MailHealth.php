@@ -63,7 +63,7 @@ class MailHealth
         $default = (string) config('mail.default');
         $transport = self::transport($default);
         $routes = in_array($transport, ['failover', 'roundrobin'], true)
-            ? array_map(fn (string $name) => self::route($name), array_values(array_map('strval', (array) config("mail.mailers.{$default}.mailers", []))))
+            ? array_map(fn (string $name): array => self::route($name), array_values(array_map('strval', (array) config("mail.mailers.{$default}.mailers", []))))
             : [self::route($default)];
         $lastSent = Cache::get(self::LAST_SENT);
 
@@ -71,12 +71,12 @@ class MailHealth
             'mailer' => $default,
             'transport' => $transport,
             'routes' => $routes,
-            'delivers' => collect($routes)->contains(fn (array $route) => ! in_array($route['transport'], ['log', 'array', ''], true)),
+            'delivers' => collect($routes)->contains(fn (array $route): bool => ! in_array($route['transport'], ['log', 'array', ''], true)),
             'from' => ((string) config('mail.from.address')) ?: null,
             // Redis (and some other stores) return the timestamp as a numeric string rather than an int.
             'lastSentAt' => is_numeric($lastSent) ? now()->setTimestamp((int) $lastSent)->toIso8601String() : null,
             'failures' => array_values(MailFailure::query()->latest('id')->limit(self::SHOWN)->get()
-                ->map(fn (MailFailure $failure) => [
+                ->map(fn (MailFailure $failure): array => [
                     'id' => $failure->id,
                     'mailer' => $failure->mailer,
                     'error' => $failure->error,
@@ -113,7 +113,7 @@ class MailHealth
                 $candidates[] = $mailer['url'] ?? null;
             }
         }
-        $secrets = array_values(array_unique(array_filter($candidates, fn (mixed $secret) => is_string($secret) && strlen($secret) >= 4)));
+        $secrets = array_values(array_unique(array_filter($candidates, fn (mixed $secret): bool => is_string($secret) && strlen($secret) >= 4)));
 
         return $secrets === [] ? $message : str_replace($secrets, '[hidden]', $message);
     }

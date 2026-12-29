@@ -27,7 +27,7 @@ test('a new workspace gets the guide on every page, with no step to choose a pla
         ->get(guideUrl($workspace, '/machines'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('setupGuide.percent', 0)
-            ->where('setupGuide.groups', fn ($groups) => collect($groups)->pluck('key')->all() === ['connect', 'safe', 'team'])
+            ->where('setupGuide.groups', fn ($groups): bool => collect($groups)->pluck('key')->all() === ['connect', 'safe', 'team'])
             ->where('setupGuide.groups.0.locked', null));
 });
 
@@ -76,7 +76,7 @@ test('the sidebar keeps the guide while steps are left, even once it is hidden',
 
     $this->actingAs($workspace->owner)
         ->get(guideUrl($workspace))
-        ->assertInertia(fn (Assert $page) => $page->where('setupGuide', null)->where('setupStepsLeft', fn (int $left) => $left > 0));
+        ->assertInertia(fn (Assert $page) => $page->where('setupGuide', null)->where('setupStepsLeft', fn (int $left): bool => $left > 0));
 });
 
 test('the sidebar drops the guide once every step is done', function () {

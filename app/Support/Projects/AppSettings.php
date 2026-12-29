@@ -41,7 +41,7 @@ class AppSettings
         sort($names);
 
         return [
-            'names' => array_map(fn (string $name) => [
+            'names' => array_map(fn (string $name): array => [
                 'name' => $name,
                 'from' => $from[$name] ?? null,
                 'build' => $flags[$name]['build'],
@@ -71,7 +71,7 @@ class AppSettings
      */
     public function writeApp(Machine $machine, string $name, array $set, array $remove, User $user): array
     {
-        $fail = fn (string $message) => throw ValidationException::withMessages(['settings' => $message]);
+        $fail = fn (string $message): never => throw ValidationException::withMessages(['settings' => $message]);
 
         $last = self::lastDeploy($machine, $name);
         $spec = self::specOf($machine, $name);

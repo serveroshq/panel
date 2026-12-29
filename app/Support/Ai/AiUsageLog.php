@@ -94,11 +94,11 @@ final class AiUsageLog
         }
         $order = array_flip([...array_keys(AiFeatures::ALL), AiFeatures::TEST, AiFeatures::OTHER]);
         $models = array_values(array_map(function (array $m) use ($order): array {
-            uksort($m['features'], fn (string $a, string $b) => ($order[$a] ?? 99) <=> ($order[$b] ?? 99));
+            uksort($m['features'], fn (string $a, string $b): int => ($order[$a] ?? 99) <=> ($order[$b] ?? 99));
 
             return [...$m, 'features' => array_values($m['features'])];
         }, $byModel));
-        usort($models, fn (array $a, array $b) => ($b['input'] + $b['output']) <=> ($a['input'] + $a['output']));
+        usort($models, fn (array $a, array $b): int => ($b['input'] + $b['output']) <=> ($a['input'] + $a['output']));
 
         return [
             'days' => $days,

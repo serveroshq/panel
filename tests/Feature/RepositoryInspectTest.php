@@ -78,7 +78,7 @@ test('a repository that isn’t on GitHub is read by the machine, and the dialog
     $job = DaemonJob::query()->findOrFail($answer->json('jobId'));
     expect($job->kind)->toBe('repo_inspect')
         ->and($job->command['job'])->toBe(['type' => 'repo_inspect', 'repo' => 'https://gitlab.com/acme/shop', 'ref' => 'develop', 'base_dir' => 'apps/web']);
-    Http::assertSent(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands') && $r['command']['job']['type'] === 'repo_inspect');
+    Http::assertSent(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands') && $r['command']['job']['type'] === 'repo_inspect');
 
     $job->forceFill(['state' => 'succeeded', 'result' => [
         'commit' => str_repeat('e', 40), 'ref' => 'develop', 'default_branch' => 'main', 'truncated' => false,

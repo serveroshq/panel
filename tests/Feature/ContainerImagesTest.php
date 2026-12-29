@@ -141,7 +141,7 @@ test('private images are checked with the workspace’s registry login, and neve
         ->and($rows['private-1']->error)->toContain('Settings › Registries')
         ->and($rows['internal-1']->state)->toBe('unknown')
         ->and($rows['internal-1']->error)->toContain('private network');
-    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'registry.internal'));
+    Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), 'registry.internal'));
 
     $workspace->containerRegistries()->create(['host' => 'ghcr.io', 'username' => 'bot', 'password' => 'secret', 'user_id' => $workspace->owner_id]);
     app(ImageUpdates::class)->check($machine);
@@ -170,7 +170,7 @@ test('updating a container queues the update with the registry logins, and its r
     $job = DaemonJob::query()->findOrFail($queued[$db->id]);
     expect($job->kind)->toBe('image_update')
         ->and($job->command['job'])->toBe(['type' => 'image_update', 'service' => 'docker:abc000000000']);
-    Http::assertSent(fn (Request $r) => str_contains($r->url(), '127.0.0.1:8090') && ($r['command']['job']['registries'][0]['password'] ?? null) === 'hub-token');
+    Http::assertSent(fn (Request $r): bool => str_contains($r->url(), '127.0.0.1:8090') && ($r['command']['job']['registries'][0]['password'] ?? null) === 'hub-token');
     expect(Activity::query()->where('action', 'service.image_update')->value('meta'))->toBe(['image' => 'postgres:16']);
 
     // Asking again while it runs doesn't queue a second one.
@@ -290,7 +290,7 @@ test('an image’s packages are matched against OSV, keeping only what its distr
     Http::fake([
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
         'api.osv.dev/v1/querybatch' => fn (Request $r) => Http::response(['results' => array_map(
-            fn (array $q) => ['vulns' => $q['package']['name'] === 'openssl' ? [['id' => 'DEBIAN-CVE-2026-1111'], ['id' => 'DEBIAN-CVE-2026-2222']] : []],
+            fn (array $q): array => ['vulns' => $q['package']['name'] === 'openssl' ? [['id' => 'DEBIAN-CVE-2026-1111'], ['id' => 'DEBIAN-CVE-2026-2222']] : []],
             $r['queries'],
         )]),
         'api.osv.dev/v1/vulns/DEBIAN-CVE-2026-1111' => Http::response(['id' => 'DEBIAN-CVE-2026-1111', 'upstream' => ['CVE-2026-1111'], 'summary' => 'OpenSSL overflow',

@@ -80,7 +80,7 @@ final class AddAgents extends Tool
         }
 
         try {
-            $asked = $context->within(fn () => $this->tasks->request($task, $context->user, (int) ($data['agents'] ?? 1), $data['notes'] ?? null, $after, $data['when'] ?? 'now'));
+            $asked = $context->within(fn (): array => $this->tasks->request($task, $context->user, (int) ($data['agents'] ?? 1), $data['notes'] ?? null, $after, $data['when'] ?? 'now'));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }

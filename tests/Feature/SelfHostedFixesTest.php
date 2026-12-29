@@ -54,7 +54,7 @@ function fixesResolver(array $addresses, array $cnames = []): void
 
 test('a package’s tool guard refuses a tool through MCP and the REST API alike, and leaves the tool listed', function () {
     $workspace = Workspace::factory()->create();
-    app(Extensions::class)->addToolGuard(fn (Tool $tool, McpContext $context) => $tool->name() === 'update_workspace' ? 'Not today.' : null);
+    app(Extensions::class)->addToolGuard(fn (Tool $tool, McpContext $context): ?string => $tool->name() === 'update_workspace' ? 'Not today.' : null);
 
     $call = mcpCall($workspace, mcpKey($workspace), 'update_workspace', ['name' => 'Renamed']);
     expect($call['error'])->toBeTrue()->and($call['text'])->toContain('Not today.')
@@ -72,7 +72,7 @@ test('a package’s head tags go in the page’s head, and there are none withou
     $login = 'https://'.config('app.domain').'/login';
     $before = (string) $this->get($login)->getContent();
 
-    app(Extensions::class)->addHeadTag(fn (array $page) => $page['component'] === 'auth/Login' ? '<meta name="x-test" content="yes">' : null);
+    app(Extensions::class)->addHeadTag(fn (array $page): ?string => $page['component'] === 'auth/Login' ? '<meta name="x-test" content="yes">' : null);
     $html = (string) $this->get($login)->getContent();
 
     expect($html)->toContain('<meta name="x-test" content="yes">')

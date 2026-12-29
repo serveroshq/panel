@@ -137,7 +137,7 @@ class TrafficRollup extends Model
             ->selectRaw('bucket - (bucket % 3600) as hour')
             ->distinct()
             ->pluck('hour')
-            ->map(fn ($hour) => (int) $hour)
+            ->map(fn ($hour): int => (int) $hour)
             ->sort()
             ->values();
 
@@ -147,8 +147,8 @@ class TrafficRollup extends Model
                 ->where('bucket', '>=', $hour)
                 ->where('bucket', '<', $hour + 3600)
                 ->get(['id', 'machine_id', 'site', ...self::COUNTERS, 'p50_ms', 'p95_ms', 'paths', 'referrers', 'rolled'])
-                ->groupBy(fn (self $row) => $row->machine_id.'|'.$row->site)
-                ->filter(fn ($rows) => $rows->contains(fn (self $row) => ! $row->rolled));
+                ->groupBy(fn (self $row): string => $row->machine_id.'|'.$row->site)
+                ->filter(fn ($rows) => $rows->contains(fn (self $row): bool => ! $row->rolled));
 
             $rows = [];
             $ids = [];

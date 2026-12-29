@@ -57,13 +57,13 @@ function dcInteract(FakeDiscord $discord, array $interaction): TestResponse
     $body = (string) json_encode(['id' => (string) Str::uuid(), 'application_id' => FakeDiscord::APP, 'token' => 'fake-interaction-token', 'version' => 1, ...$interaction]);
     $headers = [...$discord->sign($body), 'CONTENT_TYPE' => 'application/json'];
 
-    return test()->call('POST', '/api/discord/interactions', [], [], [], collect($headers)->mapWithKeys(fn ($v, $k) => [$k === 'CONTENT_TYPE' ? $k : 'HTTP_'.strtoupper(str_replace('-', '_', $k)) => $v])->all(), $body);
+    return test()->call('POST', '/api/discord/interactions', [], [], [], collect($headers)->mapWithKeys(fn ($v, $k): array => [$k === 'CONTENT_TYPE' ? $k : 'HTTP_'.strtoupper(str_replace('-', '_', $k)) => $v])->all(), $body);
 }
 
 function dcCommand(string $name, array $options = [], string $user = '9001', string $channel = FakeDiscord::ALERTS): array
 {
     return ['type' => 2, 'guild_id' => FakeDiscord::GUILD, 'channel_id' => $channel, 'member' => ['user' => ['id' => $user, 'username' => 'dana', 'global_name' => 'Dana L']],
-        'data' => ['name' => $name, 'type' => 1, 'options' => array_map(fn ($k, $v) => ['name' => $k, 'value' => $v, 'type' => is_int($v) ? 4 : 3], array_keys($options), $options)]];
+        'data' => ['name' => $name, 'type' => 1, 'options' => array_map(fn ($k, $v): array => ['name' => $k, 'value' => $v, 'type' => is_int($v) ? 4 : 3], array_keys($options), $options)]];
 }
 
 function dcButton(string $customId, string $user = '9001'): array

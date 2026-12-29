@@ -108,7 +108,7 @@ final class ImageDeploy
         $live = AppReleases::live($machine)[$app] ?? null;
         $deploys = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $app)
             ->where('state', 'succeeded')->latest()->limit(30)->get();
-        $job = ($live === null ? null : $deploys->first(fn (DaemonJob $job) => str_starts_with((string) ($job->command['job']['commit'] ?? ''), $live)))
+        $job = ($live === null ? null : $deploys->first(fn (DaemonJob $job): bool => str_starts_with((string) ($job->command['job']['commit'] ?? ''), $live)))
             ?? $deploys->first();
         $found = $job === null ? null : self::of((array) ($job->command['job'] ?? []));
 
@@ -128,7 +128,7 @@ final class ImageDeploy
         }
         $job = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', $release['app'])
             ->where('state', 'succeeded')->latest()->limit(30)->get()
-            ->first(fn (DaemonJob $job) => str_starts_with((string) ($job->command['job']['commit'] ?? ''), $release['commit']));
+            ->first(fn (DaemonJob $job): bool => str_starts_with((string) ($job->command['job']['commit'] ?? ''), $release['commit']));
         $found = $job === null ? null : self::of((array) ($job->command['job'] ?? []));
 
         return $found === null ? null : ['app' => $release['app'], ...$found];

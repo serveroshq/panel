@@ -47,7 +47,7 @@ test('the server’s own messages come in the chosen language', function () {
     $this->withCredentials()
         ->withUnencryptedCookie(SetLocale::COOKIE, 'es')
         ->postJson('/locale', ['locale' => ''])
-        ->assertJsonPath('errors.locale.0', fn (string $message) => str_contains($message, 'obligatorio'));
+        ->assertJsonPath('errors.locale.0', fn (string $message): bool => str_contains($message, 'obligatorio'));
 });
 
 test('Hindi is offered, and its messages come in Hindi', function () {
@@ -57,7 +57,7 @@ test('Hindi is offered, and its messages come in Hindi', function () {
     $this->withCredentials()
         ->withUnencryptedCookie(SetLocale::COOKIE, 'hi')
         ->postJson('/locale', ['locale' => ''])
-        ->assertJsonPath('errors.locale.0', fn (string $message) => str_contains($message, 'आवश्यक'));
+        ->assertJsonPath('errors.locale.0', fn (string $message): bool => str_contains($message, 'आवश्यक'));
 });
 
 test('Korean is offered, and its messages come in Korean', function () {
@@ -67,7 +67,7 @@ test('Korean is offered, and its messages come in Korean', function () {
     $this->withCredentials()
         ->withUnencryptedCookie(SetLocale::COOKIE, 'ko')
         ->postJson('/locale', ['locale' => ''])
-        ->assertJsonPath('errors.locale.0', fn (string $message) => str_contains($message, '필수'));
+        ->assertJsonPath('errors.locale.0', fn (string $message): bool => str_contains($message, '필수'));
 });
 
 test('no translation has text damaged in its encoding', function () {
@@ -83,7 +83,7 @@ test('no translation has text damaged in its encoding', function () {
 });
 
 test('every language has the same strings as the others', function () {
-    $keys = fn (string $code) => array_keys(json_decode((string) file_get_contents(lang_path("{$code}.json")), true));
+    $keys = fn (string $code): array => array_keys(json_decode((string) file_get_contents(lang_path("{$code}.json")), true));
     $spanish = $keys('es');
 
     foreach (array_keys(config('app.locales')) as $code) {
@@ -110,7 +110,7 @@ test('Simplified Chinese is offered, and browser Chinese maps to zh-CN', functio
     $this->withCredentials()
         ->withUnencryptedCookie(SetLocale::COOKIE, 'zh-CN')
         ->postJson('/locale', ['locale' => ''])
-        ->assertJsonPath('errors.locale.0', fn (string $message) => str_contains($message, '不能为空'));
+        ->assertJsonPath('errors.locale.0', fn (string $message): bool => str_contains($message, '不能为空'));
 });
 
 test('Traditional Chinese is not read as Simplified', function (string $tag) {

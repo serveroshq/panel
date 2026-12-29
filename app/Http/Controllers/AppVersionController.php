@@ -50,7 +50,7 @@ class AppVersionController extends Controller
             ->where('state', 'succeeded')
             ->latest()
             ->get()
-            ->first(fn (DaemonJob $job) => AppDeploys::isApp($job->command['job'] ?? null));
+            ->first(fn (DaemonJob $job): bool => AppDeploys::isApp($job->command['job'] ?? null));
     }
 
     #[Audited]
@@ -138,7 +138,7 @@ class AppVersionController extends Controller
             'remove.*' => ['string', 'max:128'],
         ]);
 
-        $set = array_map(fn ($value) => (string) $value, (array) ($data['set'] ?? []));
+        $set = array_map(fn ($value): string => (string) $value, (array) ($data['set'] ?? []));
         $changed = $settings->writeApp($machine, $service, $set, array_values(array_map('strval', (array) ($data['remove'] ?? []))), $request->user());
         if ($changed === []) {
             AuditContext::nothingChanged();
@@ -157,7 +157,7 @@ class AppVersionController extends Controller
         $spec = AppDeploys::spec($machine, $service);
         abort_if($spec === null, 404, 'This service wasn’t deployed from code.');
 
-        $databases = array_map(fn (array $s) => ServiceLabels::identity($s), AppDatabase::candidates($machine));
+        $databases = array_map(fn (array $s): string => ServiceLabels::identity($s), AppDatabase::candidates($machine));
         $data = $request->validate([
             'snapshot_before' => ['sometimes', 'boolean'],
             'database' => ['sometimes', 'string', Rule::in(['auto', 'none', ...$databases])],
@@ -190,7 +190,7 @@ class AppVersionController extends Controller
             $hooks->sync($workspace);
         }
 
-        $changed = array_diff_key(array_filter($settings[$service], fn ($value, $key) => ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH), ['push_user_id' => true]);
+        $changed = array_diff_key(array_filter($settings[$service], fn ($value, $key): bool => ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH), ['push_user_id' => true]);
         if ($changed !== []) {
             Activity::record($workspace, 'app.settings', $service, $machine, meta: $changed);
         } else {
@@ -211,7 +211,7 @@ class AppVersionController extends Controller
         if ($changed['job'] === null) {
             AuditContext::nothingChanged();
         } else {
-            Activity::record($workspace, 'app.limits', $service, $machine, meta: array_filter($changed['limits'], fn ($value) => $value !== null));
+            Activity::record($workspace, 'app.limits', $service, $machine, meta: array_filter($changed['limits'], fn ($value): bool => $value !== null));
         }
 
         return response()->json(['limits' => AppLimits::setting($machine, $service), 'jobId' => $changed['job']?->id]);
@@ -236,7 +236,7 @@ class AppVersionController extends Controller
         return [
             'setting' => AppDatabase::setting($machine, (string) $deploy->service),
             'current' => $current === null ? null : ['name' => ltrim((string) $current['name'], '/'), 'display' => ServiceLabels::display($machine, $current)],
-            'options' => array_map(fn (array $s) => ['value' => ServiceLabels::identity($s), 'label' => ServiceLabels::display($machine, $s)], AppDatabase::candidates($machine)),
+            'options' => array_map(fn (array $s): array => ['value' => ServiceLabels::identity($s), 'label' => ServiceLabels::display($machine, $s)], AppDatabase::candidates($machine)),
         ];
     }
 
@@ -289,7 +289,7 @@ class AppVersionController extends Controller
             return [];
         }
         $pattern = DeployRequest::hostPattern($main);
-        $mentions = fn (array $values) => array_keys(array_filter($values, fn ($value) => is_string($value) && preg_match($pattern, $value) === 1));
+        $mentions = fn (array $values): array => array_keys(array_filter($values, fn ($value): bool => is_string($value) && preg_match($pattern, $value) === 1));
 
         $names = $mentions($deploy->command['job']['env'] ?? []);
         foreach ($mentions($deploy->command['job']['files'] ?? []) as $file) {

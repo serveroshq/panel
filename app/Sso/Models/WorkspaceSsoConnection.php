@@ -226,9 +226,9 @@ class WorkspaceSsoConnection extends Model
         $held = $this->workspace->permissionsOf($actor);
         if (! $afresh) {
             $ceiling = $this->ceiling();
-            $held = array_values(array_filter($held, fn (WorkspacePermission $p) => in_array($p, $ceiling, true)));
+            $held = array_values(array_filter($held, fn (WorkspacePermission $p): bool => in_array($p, $ceiling, true)));
         }
-        $this->ceiling = array_map(fn (WorkspacePermission $p) => $p->value, $held);
+        $this->ceiling = array_map(fn (WorkspacePermission $p): string => $p->value, $held);
     }
 
     public function defaultRole(): RoleChoice
@@ -337,7 +337,7 @@ class WorkspaceSsoConnection extends Model
             'scopes' => $this->scopes,
             'idpEntityId' => $this->idp_entity_id,
             'idpSsoUrl' => $this->idp_sso_url,
-            'idpCertificates' => array_map(fn (string $cert) => self::describeCertificate($cert), $this->idp_certificates ?? []),
+            'idpCertificates' => array_map(fn (string $cert): array => self::describeCertificate($cert), $this->idp_certificates ?? []),
             'idpMetadataUrl' => $this->idp_metadata_url,
             'signRequests' => $this->sign_requests,
             'wantAssertionsSigned' => $this->want_assertions_signed,
@@ -374,7 +374,7 @@ class WorkspaceSsoConnection extends Model
     {
         $body = (string) preg_replace('/-----(BEGIN|END) CERTIFICATE-----|\s+/', '', $pem);
         $der = (string) base64_decode($body, true);
-        $pairs = fn (string $hex) => implode(':', str_split(strtoupper($hex), 2));
+        $pairs = fn (string $hex): string => implode(':', str_split(strtoupper($hex), 2));
 
         return self::describeCertificate($body) + [
             'sha1' => $pairs(hash('sha1', $der)),

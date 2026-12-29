@@ -79,7 +79,7 @@ final class UpdateDashboardTheme extends Tool
         $data = $this->validate($arguments, [
             'css' => ['nullable', 'string', 'max:'.ThemeCss::MAX_BYTES, 'required_without_all:template,changes,palette'],
             'palette' => ['nullable', 'array'],
-            'palette.light' => ['nullable', 'array', Rule::requiredIf(fn () => is_array($arguments['palette'] ?? null) && ! isset($arguments['palette']['dark']))],
+            'palette.light' => ['nullable', 'array', Rule::requiredIf(fn (): bool => is_array($arguments['palette'] ?? null) && ! isset($arguments['palette']['dark']))],
             'palette.dark' => ['nullable', 'array'],
             ...self::colourRules('light'),
             ...self::colourRules('dark'),
@@ -145,7 +145,7 @@ final class UpdateDashboardTheme extends Tool
     /** @return array<string, mixed> */
     private function modeSchema(string $description): array
     {
-        $colour = fn (string $what) => Schema::string("Hex colour: {$what}", maxLength: 7);
+        $colour = fn (string $what): array => Schema::string("Hex colour: {$what}", maxLength: 7);
 
         return Schema::object([
             'background' => $colour('the page'),
@@ -174,7 +174,7 @@ final class UpdateDashboardTheme extends Tool
 
         return array_filter(
             array_intersect_key($colours, array_flip(ThemeBuilder::COLOURS)),
-            fn ($value) => is_string($value) && $value !== '',
+            fn ($value): bool => is_string($value) && $value !== '',
         );
     }
 

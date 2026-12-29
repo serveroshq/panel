@@ -83,10 +83,10 @@ class IntegrationAccountController extends Controller
             'managesServers' => $provider->managesServers(),
             'canMakeServers' => $provider->can(Capability::CreateServers) && (bool) config('daemon.install_ready'),
             'canImport' => (bool) config('daemon.install_ready'),
-            'servers' => $provider->managesServers() ? Inertia::defer(fn () => $this->servers($integration, $clouds)) : null,
+            'servers' => $provider->managesServers() ? Inertia::defer(fn (): array => $this->servers($integration, $clouds)) : null,
             'cloudflare' => $provider instanceof CloudflareProvider ? Inertia::defer(fn () => app(CloudflareDns::class)->accountProps($integration)) : null,
-            'projects' => $provider instanceof HostsRepositories ? Inertia::defer(fn () => $provider->projects($integration)) : null,
-            'regions' => $provider instanceof ChoosesRegions ? Inertia::defer(fn () => CloudRegions::props($integration, $provider)) : null,
+            'projects' => $provider instanceof HostsRepositories ? Inertia::defer(fn (): array => $provider->projects($integration)) : null,
+            'regions' => $provider instanceof ChoosesRegions ? Inertia::defer(fn (): array => CloudRegions::props($integration, $provider)) : null,
             'tailscale' => $provider instanceof TailscaleProvider ? Inertia::defer(fn () => app(TailscaleDevices::class)->accountProps($integration)) : null,
             'netbird' => $provider instanceof NetbirdProvider ? Inertia::defer(fn () => app(NetbirdDevices::class)->accountProps($integration)) : null,
             'dockerHub' => $provider instanceof DockerHubProvider ? Inertia::defer(fn () => app(DockerHubApps::class)->accountProps($integration)) : null,
@@ -96,9 +96,9 @@ class IntegrationAccountController extends Controller
                 'mount' => (string) ($integration->meta['mount'] ?? ''),
                 'kv' => (int) ($integration->meta['kv'] ?? 2) === 1 ? 1 : 2,
             ] : null,
-            'account' => $provider instanceof HasAccountPage ? Inertia::defer(fn () => $provider->accountPage($integration)) : null,
+            'account' => $provider instanceof HasAccountPage ? Inertia::defer(fn (): array => $provider->accountPage($integration)) : null,
             'operations' => $integration->operations()->latest('id')->limit(8)->get()
-                ->map(fn (IntegrationOperation $op) => ServerOperations::props($op))->all(),
+                ->map(fn (IntegrationOperation $op): array => ServerOperations::props($op))->all(),
             ...AccountPage::props($integration, $provider),
         ]);
     }
@@ -123,9 +123,9 @@ class IntegrationAccountController extends Controller
             $names['credentials.'.$field->key] = mb_strtolower($field->label);
         }
         $data = $request->validate($rules, [], $names);
-        $credentials = array_map(fn ($value) => trim((string) $value), (array) ($data['credentials'] ?? []));
+        $credentials = array_map(fn ($value): string => trim((string) $value), (array) ($data['credentials'] ?? []));
         $fields = $built->fields();
-        $first = 'credentials.'.(collect($fields)->first(fn (ConnectField $field) => $field->secret)->key ?? $fields[0]->key ?? 'token');
+        $first = 'credentials.'.(collect($fields)->first(fn (ConnectField $field): bool => $field->secret)->key ?? $fields[0]->key ?? 'token');
 
         if (! $built->multipleAccounts() && $workspace->integrations()->where('provider', $provider)->exists()) {
             throw ValidationException::withMessages([$first => __(':provider is connected already. Disconnect it first to connect another account.', ['provider' => $built->name()])]);
@@ -298,7 +298,7 @@ class IntegrationAccountController extends Controller
                 return [
                     'id' => $row->id,
                     ...$server->toArray(),
-                    'can' => array_map(fn (Capability $c) => $c->value, CloudServers::capabilities($integration, $server)),
+                    'can' => array_map(fn (Capability $c): string => $c->value, CloudServers::capabilities($integration, $server)),
                     'machine' => $row->machine === null ? null : [
                         'id' => $row->machine->id,
                         'name' => $row->machine->name,

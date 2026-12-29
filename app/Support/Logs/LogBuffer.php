@@ -99,13 +99,13 @@ final class LogBuffer
 
     public static function forgetMachine(int $workspaceId, int $machineId): int
     {
-        return self::forget($workspaceId, fn (array $row) => $row['machine_id'] === $machineId);
+        return self::forget($workspaceId, fn (array $row): bool => $row['machine_id'] === $machineId);
     }
 
     /** @param  list<string>  $services */
     public static function forgetServices(int $workspaceId, int $machineId, array $services): int
     {
-        return self::forget($workspaceId, fn (array $row) => $row['machine_id'] === $machineId && in_array($row['service'], $services, true));
+        return self::forget($workspaceId, fn (array $row): bool => $row['machine_id'] === $machineId && in_array($row['service'], $services, true));
     }
 
     /** @param  callable(LogRow): bool  $goes */
@@ -120,7 +120,7 @@ final class LogBuffer
             $removed = 0;
             foreach (array_keys($meta['counts']) as $index) {
                 $segment = self::segment($workspaceId, $index);
-                $kept = array_values(array_filter($segment, fn (array $row) => ! $goes($row)));
+                $kept = array_values(array_filter($segment, fn (array $row): bool => ! $goes($row)));
                 if (count($kept) === count($segment)) {
                     continue;
                 }

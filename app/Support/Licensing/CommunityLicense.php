@@ -24,7 +24,7 @@ final class CommunityLicense
             group: 'workspace',
             component: 'workspace/settings/CommunityLicense',
             keywords: 'serveros business license key community edition official image domains log storage status page',
-            visible: fn (Workspace $workspace, ?User $user) => self::shown() && $user?->can('manageSettings', $workspace) === true,
+            visible: fn (Workspace $workspace, ?User $user): bool => self::shown() && $user?->can('manageSettings', $workspace) === true,
         ));
     }
 
@@ -37,8 +37,8 @@ final class CommunityLicense
     public static function paidFeatures(): array
     {
         return array_values(array_map(
-            fn (Feature $feature) => $feature->value,
-            array_filter(Feature::cases(), fn (Feature $feature) => ! in_array($feature, SelfHostedEntitlements::FREE_FEATURES, true)),
+            fn (Feature $feature): string => $feature->value,
+            array_filter(Feature::cases(), fn (Feature $feature): bool => ! in_array($feature, SelfHostedEntitlements::FREE_FEATURES, true)),
         ));
     }
 }

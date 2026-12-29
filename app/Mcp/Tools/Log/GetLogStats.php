@@ -39,7 +39,7 @@ final class GetLogStats extends Tool
 
     public function handle(McpContext $context, array $arguments): array
     {
-        return LogQuery::reachable($context->workspace, fn () => $this->stats($context, $arguments));
+        return LogQuery::reachable($context->workspace, fn (): array => $this->stats($context, $arguments));
     }
 
     /**
@@ -106,7 +106,7 @@ final class GetLogStats extends Tool
         $ranked = collect($services)
             ->sortBy([['error', 'desc'], ['warn', 'desc'], ['lines', 'desc'], ['service', 'asc']])
             ->values()
-            ->map(fn (array $s) => [
+            ->map(fn (array $s): array => [
                 ...$s,
                 'lastAt' => self::iso($s['lastAt']),
                 'lastErrorAt' => self::iso($s['lastErrorAt']),

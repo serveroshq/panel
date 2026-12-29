@@ -63,9 +63,9 @@ final class ListMonitors extends Tool
             ->when(($data['status'] ?? null) === 'paused', fn ($q) => $q->where('paused', true))
             ->when(isset($data['status']) && $data['status'] !== 'paused', fn ($q) => $q->where('paused', false)->where('status', $data['status']))
             ->get()
-            ->filter(fn (Monitor $m) => $query === '' || collect([$m->name, $m->url, $m->host])
-                ->contains(fn ($v) => $v !== null && str_contains(mb_strtolower($v), $query)))
-            ->filter(fn (Monitor $m) => ! isset($data['muted']) || $m->muted() === (bool) $data['muted'])
+            ->filter(fn (Monitor $m): bool => $query === '' || collect([$m->name, $m->url, $m->host])
+                ->contains(fn ($v): bool => $v !== null && str_contains(mb_strtolower($v), $query)))
+            ->filter(fn (Monitor $m): bool => ! isset($data['muted']) || $m->muted() === (bool) $data['muted'])
             ->values();
 
         $page = $monitors->slice($offset, $limit)->values();
@@ -76,7 +76,7 @@ final class ListMonitors extends Tool
             'count' => $page->count(),
             'offset' => $offset,
             'more' => $offset + $page->count() < $monitors->count(),
-            'monitors' => $page->map(fn (Monitor $m) => Monitors::row($m, $context))->all(),
+            'monitors' => $page->map(fn (Monitor $m): array => Monitors::row($m, $context))->all(),
             'plan' => [
                 'monitors' => $workspace->monitors()->count(),
                 'monitorLimit' => $workspace->monitorLimit(),

@@ -29,7 +29,7 @@ final class FixActions
     public static function clean(mixed $steps, Machine $machine): array
     {
         $services = collect(is_array($machine->inventory['services'] ?? null) ? $machine->inventory['services'] : [])
-            ->filter(fn ($s) => is_array($s) && is_string($s['key'] ?? null))
+            ->filter(fn ($s): bool => is_array($s) && is_string($s['key'] ?? null))
             ->keyBy('key');
         $workflows = null;
 
@@ -86,7 +86,7 @@ final class FixActions
     public static function workflows(Workspace $workspace): Collection
     {
         return $workspace->workflows()->where('internal', false)->where('agent_access', '!=', AgentAccess::OFF)->orderBy('name')->limit(30)->get()
-            ->filter(fn (Workflow $w) => AgentAccess::of($w) !== AgentAccess::OFF && WorkflowSteps::problems(WorkflowSteps::clean($w->graph), $workspace) === [])
+            ->filter(fn (Workflow $w): bool => AgentAccess::of($w) !== AgentAccess::OFF && WorkflowSteps::problems(WorkflowSteps::clean($w->graph), $workspace) === [])
             ->keyBy('id');
     }
 

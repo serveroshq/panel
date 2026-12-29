@@ -108,7 +108,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
 
     public function servers(Integration $integration): array
     {
-        return array_map(fn (array $droplet) => $this->toServer($droplet), $this->client($integration)->all('droplets', 'droplets'));
+        return array_map(fn (array $droplet): Server => $this->toServer($droplet), $this->client($integration)->all('droplets', 'droplets'));
     }
 
     public function server(Integration $integration, string $id): ?Server
@@ -136,7 +136,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
                     $locations[] = $this->toLocation($region);
                 }
             }
-            $open = array_map(fn (ServerLocation $l) => $l->name, $locations);
+            $open = array_map(fn (ServerLocation $l): string => $l->name, $locations);
 
             $types = [];
             foreach ($client->all('sizes', 'sizes') as $size) {
@@ -145,7 +145,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
                     $types[] = $made;
                 }
             }
-            usort($types, fn (ServerType $a, ServerType $b) => [$a->cpu !== 'shared', $a->cores, $a->memoryGb, $a->diskGb, $a->name] <=> [$b->cpu !== 'shared', $b->cores, $b->memoryGb, $b->diskGb, $b->name]);
+            usort($types, fn (ServerType $a, ServerType $b): int => [$a->cpu !== 'shared', $a->cores, $a->memoryGb, $a->diskGb, $a->name] <=> [$b->cpu !== 'shared', $b->cores, $b->memoryGb, $b->diskGb, $b->name]);
 
             $images = [];
             foreach ($client->all('images', 'images', ['type' => 'distribution']) as $image) {
@@ -154,7 +154,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
                 }
             }
 
-            $keys = array_map(fn (array $k) => new SshKey((string) ($k['id'] ?? ''), (string) ($k['name'] ?? ''), isset($k['fingerprint']) ? (string) $k['fingerprint'] : null), $client->all('account/keys', 'ssh_keys'));
+            $keys = array_map(fn (array $k): SshKey => new SshKey((string) ($k['id'] ?? ''), (string) ($k['name'] ?? ''), isset($k['fingerprint']) ? (string) $k['fingerprint'] : null), $client->all('account/keys', 'ssh_keys'));
 
             return (new ServerPlans($locations, $types, $this->toImages($images), $keys, 'USD'))->toArray();
         }));
@@ -167,7 +167,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
             'region' => $server->location,
             'size' => $server->type,
             'image' => $server->image,
-            'ssh_keys' => array_map(fn (string $id) => ctype_digit($id) ? (int) $id : $id, $server->keys),
+            'ssh_keys' => array_map(fn (string $id): int|string => ctype_digit($id) ? (int) $id : $id, $server->keys),
             'ipv6' => true,
             'backups' => false,
             'user_data' => $userData,
@@ -191,7 +191,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
     // A droplet's disk never shrinks, so it can only move to sizes with a disk at least as big.
     public function resizeTypes(Integration $integration, Server $server): array
     {
-        return array_values(array_filter($this->plans($integration)->types, fn (ServerType $type) => $type->name !== $server->type
+        return array_values(array_filter($this->plans($integration)->types, fn (ServerType $type): bool => $type->name !== $server->type
             && in_array($server->location, $type->locations, true)
             && $type->diskGb >= $server->diskGb));
     }
@@ -254,7 +254,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
             }
         }
 
-        $done = array_map(fn (array $s) => new Snapshot(
+        $done = array_map(fn (array $s): Snapshot => new Snapshot(
             id: (string) ($s['id'] ?? ''),
             name: (string) ($s['name'] ?? ''),
             status: 'available',
@@ -262,7 +262,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
             diskGb: isset($s['min_disk_size']) ? (int) $s['min_disk_size'] : null,
             createdAt: isset($s['created_at']) ? (string) $s['created_at'] : null,
         ), $client->all($path.'/snapshots', 'snapshots'));
-        usort($done, fn (Snapshot $a, Snapshot $b) => strcmp((string) $b->createdAt, (string) $a->createdAt));
+        usort($done, fn (Snapshot $a, Snapshot $b): int => strcmp((string) $b->createdAt, (string) $a->createdAt));
 
         return [...$taking, ...$done];
     }
@@ -394,7 +394,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
     {
         $os = fn (array $image): string => strtolower((string) ($image['distribution'] ?? ''));
         $version = fn (array $image): string => preg_match('/^(\d+(?:\.\d+)?)/', (string) ($image['name'] ?? ''), $m) === 1 ? $m[1] : '0';
-        usort($images, fn (array $a, array $b) => array_search($os($a), self::SYSTEMS, true) <=> array_search($os($b), self::SYSTEMS, true)
+        usort($images, fn (array $a, array $b): int => array_search($os($a), self::SYSTEMS, true) <=> array_search($os($b), self::SYSTEMS, true)
             ?: version_compare($version($b), $version($a)));
 
         $lts = null;
@@ -404,7 +404,7 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
             }
         }
 
-        return array_map(fn (array $image) => new ServerImage(
+        return array_map(fn (array $image): ServerImage => new ServerImage(
             id: (string) $image['slug'],
             label: trim(($image['distribution'] ?? '').' '.($image['name'] ?? '')),
             os: $os($image),
@@ -416,9 +416,9 @@ final class DigitalOceanProvider extends Provider implements ManagesLoadBalancer
 
     public function loadBalancerRegions(Integration $integration): array
     {
-        $rows = array_filter($this->client($integration)->all('regions', 'regions'), fn (array $r) => (bool) ($r['available'] ?? true));
+        $rows = array_filter($this->client($integration)->all('regions', 'regions'), fn (array $r): bool => (bool) ($r['available'] ?? true));
 
-        return array_values(array_filter(array_map(fn (array $r) => is_string($r['slug'] ?? null)
+        return array_values(array_filter(array_map(fn (array $r): ?array => is_string($r['slug'] ?? null)
             ? ['id' => $r['slug'], 'name' => (string) ($r['name'] ?? $r['slug'])]
             : null, $rows)));
     }

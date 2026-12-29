@@ -26,7 +26,7 @@ class TagController extends Controller
             'workspace' => $workspace->toPageProps(),
             'canManage' => Gate::allows('manageMachines', $workspace),
             'colors' => Tags::COLORS,
-            'tags' => array_map(fn (array $tag) => [
+            'tags' => array_map(fn (array $tag): array => [
                 ...$tag,
                 'machines' => $usage[$tag['id']]['machines'] ?? 0,
                 'projects' => $usage[$tag['id']]['projects'] ?? 0,
@@ -146,7 +146,7 @@ class TagController extends Controller
                 'count' => $changed,
                 'added' => implode(', ', [...($set?->pluck('name')->all() ?? []), ...$add->pluck('name')->all()]),
                 'removed' => implode(', ', $remove->pluck('name')->all()),
-            ], fn ($value) => $value !== ''));
+            ], fn ($value): bool => $value !== ''));
         }
 
         return back();

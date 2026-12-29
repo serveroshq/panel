@@ -88,7 +88,7 @@ test('a machine failing every check scores 0, worst first, with the details to s
 });
 
 test('the score is out of what was checked, so unknown checks cost nothing', function () {
-    $check = fn (string $severity, string $status) => ['key' => 'x', 'severity' => $severity, 'status' => $status, 'params' => []];
+    $check = fn (string $severity, string $status): array => ['key' => 'x', 'severity' => $severity, 'status' => $status, 'params' => []];
 
     expect(Posture::score([$check('high', 'pass'), $check('medium', 'fail'), $check('low', 'pass'), $check('high', 'unknown')]))->toBe(75)
         ->and(Posture::score([$check('low', 'unknown')]))->toBe(0);
@@ -218,7 +218,7 @@ test('an exposed database fails here exactly when the machine page warns about i
     ], ['backend' => 'ufw', 'installed' => true, 'active' => true, 'ports' => [['port' => 6379, 'proto' => 'tcp', 'exposure' => 'blocked']]]);
 
     foreach ([$open, $closed] as $machine) {
-        $warned = collect(app(WorkspaceHealth::class)->forMachine($machine))->contains(fn (array $i) => str_contains($i['id'], '-exposed-'));
+        $warned = collect(app(WorkspaceHealth::class)->forMachine($machine))->contains(fn (array $i): bool => str_contains($i['id'], '-exposed-'));
         expect(postureChecks(Posture::report($machine))['exposed']['status'])->toBe($warned ? 'fail' : 'pass');
     }
     expect(postureChecks(Posture::report($open))['exposed']['status'])->toBe('fail');

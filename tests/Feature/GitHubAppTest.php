@@ -86,12 +86,12 @@ test('a private repository says how to connect GitHub, or to share it', function
     $this->actingAs($workspace->owner)
         ->postJson(workspaceUrl($workspace, '/services/detect'), ['repository' => 'acme/secret-app'])
         ->assertUnprocessable()
-        ->assertJsonPath('errors.repository.0', fn (string $m) => str_contains($m, 'connect GitHub in Settings'));
+        ->assertJsonPath('errors.repository.0', fn (string $m): bool => str_contains($m, 'connect GitHub in Settings'));
 
     $workspace->githubInstallations()->create(['installation_id' => 9, 'account_login' => 'acme']);
     $this->actingAs($workspace->owner)
         ->postJson(workspaceUrl($workspace, '/services/detect'), ['repository' => 'acme/secret-app'])
-        ->assertJsonPath('errors.repository.0', fn (string $m) => str_contains($m, 'shared with ServerOS'));
+        ->assertJsonPath('errors.repository.0', fn (string $m): bool => str_contains($m, 'shared with ServerOS'));
 });
 
 test('a private deploy goes with a fresh token that is never stored', function () {
@@ -110,7 +110,7 @@ test('a private deploy goes with a fresh token that is never stored', function (
         'type' => 'deploy', 'service' => 'api', 'repo' => 'https://github.com/acme/secret-app.git', 'commit' => str_repeat('b', 40),
     ]);
 
-    Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/commands') && ($r['command']['job']['repo_token'] ?? null) === 'ghs_deploy');
+    Http::assertSent(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/commands') && ($r['command']['job']['repo_token'] ?? null) === 'ghs_deploy');
     expect(DaemonJob::query()->findOrFail($job->id)->command['job'])->not->toHaveKey('repo_token');
 });
 
@@ -303,7 +303,7 @@ test('the slug works even when the whole public link was pasted', function () {
 /** @return list<array<string, mixed>> */
 function githubRepositories(string $owner, int ...$ids): array
 {
-    return array_map(fn (int $id) => [
+    return array_map(fn (int $id): array => [
         'id' => $id, 'full_name' => "{$owner}/repo-{$id}", 'private' => $id === 1, 'default_branch' => 'main', 'pushed_at' => "2026-01-0{$id}T00:00:00Z",
     ], $ids);
 }
@@ -393,7 +393,7 @@ test('branches come with the workspace’s token, or the operator’s for a publ
             ? Http::response(['token' => 'ghs_read'], 201) : Http::response([], 422),
         'api.github.com/repos/acme/secret-app/branches*' => fn (HttpRequest $r) => ! $r->hasHeader('Authorization', 'Bearer ghs_read')
             ? Http::response([], 404)
-            : Http::response((int) $r['page'] === 1 ? array_map(fn ($i) => ['name' => "b{$i}"], range(1, 100)) : [['name' => 'zzz']]),
+            : Http::response((int) $r['page'] === 1 ? array_map(fn ($i): array => ['name' => "b{$i}"], range(1, 100)) : [['name' => 'zzz']]),
         'api.github.com/repos/someone/public-app' => Http::response(['private' => false, 'visibility' => 'public']),
         'api.github.com/repos/someone/public-app/branches*' => Http::response([['name' => 'main'], ['name' => 'dev']]),
         'api.github.com/repos/operator/private-app' => Http::response(['private' => true, 'visibility' => 'private']),
@@ -408,7 +408,7 @@ test('branches come with the workspace’s token, or the operator’s for a publ
         ->and($branches('operator/private-app'))->toBe([])
         ->and($branches('operator/odd-app'))->toBe([]);
 
-    Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'someone/public-app/branches') && $r->hasHeader('Authorization', 'Bearer ghp_operator'));
-    Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'private-app/branches') || str_contains($r->url(), 'odd-app/branches'));
+    Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), 'someone/public-app/branches') && $r->hasHeader('Authorization', 'Bearer ghp_operator'));
+    Http::assertNotSent(fn (HttpRequest $r): bool => str_contains($r->url(), 'private-app/branches') || str_contains($r->url(), 'odd-app/branches'));
     $this->actingAs($workspace->owner)->getJson(workspaceUrl($workspace, '/github/repositories/acme/../branches'))->assertNotFound();
 });

@@ -195,7 +195,7 @@ final class TemplateDeployment
         $files = $this->template->files;
         $php = $this->input['php'] ?? null;
         if (is_string($php) && in_array($php, RepositoryDetector::PHP_VERSIONS, true)) {
-            $files = array_map(fn (string $file) => (string) preg_replace('#serversideup/php:\d+\.\d+-#', "serversideup/php:{$php}-", $file), $files);
+            $files = array_map(fn (string $file): string => (string) preg_replace('#serversideup/php:\d+\.\d+-#', "serversideup/php:{$php}-", $file), $files);
         }
         if (($tag = $this->tag()) !== null && isset($files['compose.yaml'])) {
             $files['compose.yaml'] = self::retag($this->template, $files['compose.yaml'], $tag);
@@ -277,7 +277,7 @@ final class TemplateDeployment
 
     public static function usesPhp(ServiceTemplate $template): bool
     {
-        return collect($template->files)->contains(fn (string $file) => str_contains($file, 'serversideup/php:'));
+        return collect($template->files)->contains(fn (string $file): bool => str_contains($file, 'serversideup/php:'));
     }
 
     private const PUBLIC_ENV = '/^(NEXT_PUBLIC_|VITE_|NUXT_PUBLIC_|PUBLIC_|REACT_APP_|EXPO_PUBLIC_)/';

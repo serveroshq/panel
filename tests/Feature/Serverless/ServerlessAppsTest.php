@@ -76,7 +76,7 @@ function slSent(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (HttpRequest $r) => str_starts_with($r->url(), 'http://127.0.0.1:8090/') && isset($r->data()['command']))
+        ->filter(fn (HttpRequest $r): bool => str_starts_with($r->url(), 'http://127.0.0.1:8090/') && isset($r->data()['command']))
         ->map(fn (HttpRequest $r) => json_decode((string) json_encode($r->data()['command']), true))
         ->values()
         ->all();
@@ -275,7 +275,7 @@ test('rolling back on Cloudflare points the Worker at the earlier version, as a 
     $this->actingAs($workspace->owner)->post($workspace->url().'/serverless/'.$app->id.'/deploys/'.$old->id.'/rollback')
         ->assertSessionHasNoErrors();
 
-    Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST'
+    Http::assertSent(fn (HttpRequest $r): bool => $r->method() === 'POST'
         && str_ends_with($r->url(), '/workers/scripts/shop/deployments')
         && $r['versions'] === [['version_id' => 'ver-old', 'percentage' => 100]]
         && $r->header('Authorization')[0] === 'Bearer '.SL_CF_TOKEN);
@@ -318,7 +318,7 @@ test('removing an app deletes its Worker at Cloudflare, then the app', function 
 
     $this->actingAs($workspace->owner)->delete($workspace->url().'/serverless/'.$app->id)->assertRedirect();
 
-    Http::assertSent(fn (HttpRequest $r) => $r->method() === 'DELETE' && str_contains($r->url(), '/workers/scripts/shop?force=true'));
+    Http::assertSent(fn (HttpRequest $r): bool => $r->method() === 'DELETE' && str_contains($r->url(), '/workers/scripts/shop?force=true'));
     expect(ServerlessApp::query()->count())->toBe(0)
         ->and(Activity::query()->where('action', 'serverless.removed')->exists())->toBeTrue();
 });
@@ -330,7 +330,7 @@ test('removing an app can leave what it made at the provider alone', function ()
 
     $this->actingAs($workspace->owner)->delete($workspace->url().'/serverless/'.$app->id, ['atProvider' => false])->assertRedirect();
 
-    Queue::assertPushed(RemoveServerlessApp::class, fn (RemoveServerlessApp $job) => $job->appId === $app->id && $job->atProvider === false);
+    Queue::assertPushed(RemoveServerlessApp::class, fn (RemoveServerlessApp $job): bool => $job->appId === $app->id && $job->atProvider === false);
     expect($app->refresh()->state)->toBe(ServerlessApp::REMOVING);
 });
 

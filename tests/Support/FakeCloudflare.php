@@ -53,7 +53,7 @@ final class FakeCloudflare
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['api.cloudflare.com/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['api.cloudflare.com/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -103,15 +103,15 @@ final class FakeCloudflare
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $method === null || $call['method'] === $method),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $method === null || $call['method'] === $method),
         ));
     }
 
     /** @return list<string> writes: anything but GET */
     public function writes(): array
     {
-        return array_values(array_filter($this->called(), fn (string $call) => ! str_starts_with($call, 'GET ')));
+        return array_values(array_filter($this->called(), fn (string $call): bool => ! str_starts_with($call, 'GET ')));
     }
 
     /** @return array<string, mixed>|null */
@@ -179,7 +179,7 @@ final class FakeCloudflare
             ($parts[0] === 'zones') && ! isset($this->zones[$zoneId]) => Http::response(self::error(7003, 'Could not route to /zones/'.$zoneId.', perhaps your object identifier is invalid?'), 404),
             $method === 'GET' && count($parts) === 3 && $parts[2] === 'dns_records' => $this->page(array_values(array_filter(
                 $this->records[$zoneId],
-                fn (array $r) => (! isset($query['name.exact']) || $r['name'] === $query['name.exact']) && (! isset($query['type']) || $r['type'] === $query['type']),
+                fn (array $r): bool => (! isset($query['name.exact']) || $r['name'] === $query['name.exact']) && (! isset($query['type']) || $r['type'] === $query['type']),
             )), $query),
             $method === 'POST' && count($parts) === 3 && $parts[2] === 'dns_records' => $this->create($zoneId, $body),
             $method === 'PATCH' && count($parts) === 4 && $parts[2] === 'dns_records' => $this->update($zoneId, $parts[3], $body),
@@ -194,7 +194,7 @@ final class FakeCloudflare
     /** @param  array<string, mixed>  $body */
     private function create(string $zoneId, array $body): PromiseInterface
     {
-        $clash = collect($this->records[$zoneId])->first(fn (array $r) => $r['name'] === $body['name']
+        $clash = collect($this->records[$zoneId])->first(fn (array $r): bool => $r['name'] === $body['name']
             && (($body['type'] === 'CNAME') !== ($r['type'] === 'CNAME')));
         if ($clash !== null) {
             return Http::response(self::error(81053, 'An A, AAAA, or CNAME record with that host already exists.'), 400);

@@ -69,7 +69,7 @@ final readonly class ServerPlans
             'location' => $this->location($location) === null ? self::t('Pick a location from the list.') : null,
             'type' => $picked === null || ! in_array($location, $picked->locations, true) ? self::t('That server type can’t be made in this location. Pick another.') : null,
             'image' => $system === null || ($picked !== null && $system->architecture !== $picked->architecture) ? self::t('That system doesn’t run on this server type. Pick another.') : null,
-            'keys' => array_diff($keys, array_map(fn (SshKey $key) => $key->id, $this->keys)) !== [] ? self::t('One of the SSH keys isn’t in this project any more.') : null,
+            'keys' => array_diff($keys, array_map(fn (SshKey $key): string => $key->id, $this->keys)) !== [] ? self::t('One of the SSH keys isn’t in this project any more.') : null,
         ]);
     }
 
@@ -84,8 +84,8 @@ final readonly class ServerPlans
         $list = fn (string $key): array => array_values(array_filter((array) ($data[$key] ?? []), 'is_array'));
 
         return new self(
-            array_map(fn (array $l) => new ServerLocation((string) ($l['name'] ?? ''), (string) ($l['city'] ?? ''), (string) ($l['country'] ?? ''), isset($l['zone']) ? (string) $l['zone'] : null), $list('locations')),
-            array_map(fn (array $t) => new ServerType(
+            array_map(fn (array $l): ServerLocation => new ServerLocation((string) ($l['name'] ?? ''), (string) ($l['city'] ?? ''), (string) ($l['country'] ?? ''), isset($l['zone']) ? (string) $l['zone'] : null), $list('locations')),
+            array_map(fn (array $t): ServerType => new ServerType(
                 (string) ($t['name'] ?? ''),
                 (string) ($t['label'] ?? ''),
                 (int) ($t['cores'] ?? 0),
@@ -95,10 +95,10 @@ final readonly class ServerPlans
                 (string) ($t['architecture'] ?? 'x86'),
                 (string) ($t['storage'] ?? 'local'),
                 array_values(array_map('strval', (array) ($t['locations'] ?? []))),
-                array_map(fn ($p) => ['monthly' => (float) ($p['monthly'] ?? 0), 'hourly' => (float) ($p['hourly'] ?? 0)], (array) ($t['prices'] ?? [])),
+                array_map(fn ($p): array => ['monthly' => (float) ($p['monthly'] ?? 0), 'hourly' => (float) ($p['hourly'] ?? 0)], (array) ($t['prices'] ?? [])),
             ), $list('types')),
-            array_map(fn (array $i) => ServerImage::fromArray($i), $list('images')),
-            array_map(fn (array $k) => new SshKey((string) ($k['id'] ?? ''), (string) ($k['name'] ?? ''), isset($k['fingerprint']) ? (string) $k['fingerprint'] : null), $list('keys')),
+            array_map(fn (array $i): ServerImage => ServerImage::fromArray($i), $list('images')),
+            array_map(fn (array $k): SshKey => new SshKey((string) ($k['id'] ?? ''), (string) ($k['name'] ?? ''), isset($k['fingerprint']) ? (string) $k['fingerprint'] : null), $list('keys')),
             (string) ($data['currency'] ?? 'EUR'),
         );
     }
@@ -107,10 +107,10 @@ final readonly class ServerPlans
     public function toArray(): array
     {
         return [
-            'locations' => array_map(fn (ServerLocation $l) => $l->toArray(), $this->locations),
-            'types' => array_map(fn (ServerType $t) => $t->toArray(), $this->types),
-            'images' => array_map(fn (ServerImage $i) => $i->toArray(), $this->images),
-            'keys' => array_map(fn (SshKey $k) => $k->toArray(), $this->keys),
+            'locations' => array_map(fn (ServerLocation $l): array => $l->toArray(), $this->locations),
+            'types' => array_map(fn (ServerType $t): array => $t->toArray(), $this->types),
+            'images' => array_map(fn (ServerImage $i): array => $i->toArray(), $this->images),
+            'keys' => array_map(fn (SshKey $k): array => $k->toArray(), $this->keys),
             'currency' => $this->currency,
         ];
     }

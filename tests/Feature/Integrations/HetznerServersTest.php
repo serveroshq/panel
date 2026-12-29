@@ -200,7 +200,7 @@ test('resizing shuts the server down, changes its type and starts it again', fun
     $hetzner->calls = [];
     $this->actingAs($workspace->owner)->postJson(hzMachineUrl($machine, '/resize'), ['type' => 'cx32'])->assertCreated();
 
-    expect(array_values(array_filter($hetzner->called('POST'), fn ($c) => str_contains($c, '/actions/'))))->toBe([
+    expect(array_values(array_filter($hetzner->called('POST'), fn ($c): bool => str_contains($c, '/actions/'))))->toBe([
         'POST servers/42/actions/shutdown',
         'POST servers/42/actions/change_type',
         'POST servers/42/actions/poweron',

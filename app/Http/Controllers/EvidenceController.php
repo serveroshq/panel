@@ -39,7 +39,7 @@ class EvidenceController extends Controller
             'available' => $available,
             'period' => $period,
             'framework' => $framework,
-            'frameworks' => collect(EvidencePack::FRAMEWORKS)->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values(),
+            'frameworks' => collect(EvidencePack::FRAMEWORKS)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values(),
             'from' => $pack->from->toIso8601String(),
             'to' => $pack->to->toIso8601String(),
             'earliest' => EvidencePack::earliest()->toDateString(),
@@ -48,7 +48,7 @@ class EvidenceController extends Controller
             'controls' => EvidenceControls::for($framework),
             'summary' => $available ? $pack->summary() : null,
             'access' => $available ? $pack->accessItems() : [],
-            'reviews' => $available ? AccessReview::query()->where('workspace_id', $workspace->id)->latest('id')->limit(10)->get()->map(fn (AccessReview $r) => [
+            'reviews' => $available ? AccessReview::query()->where('workspace_id', $workspace->id)->latest('id')->limit(10)->get()->map(fn (AccessReview $r): array => [
                 'id' => $r->id,
                 'at' => $r->created_at->toIso8601String(),
                 'by' => $r->reviewer_name,
@@ -108,7 +108,7 @@ class EvidenceController extends Controller
                 'note' => is_array($choice) && is_string($choice['note'] ?? null) && $choice['note'] !== '' ? $choice['note'] : null,
             ];
         }
-        $removed = count(array_filter($items, fn (array $i) => $i['decision'] === 'remove'));
+        $removed = count(array_filter($items, fn (array $i): bool => $i['decision'] === 'remove'));
 
         AccessReview::query()->create([
             'workspace_id' => $workspace->id,

@@ -80,7 +80,7 @@ final class TelegramChat extends ThreadedChat
     private static function keyboard(ChatAlert $alert, ChatPost $post, array $actions, bool $link = true): array
     {
         $rows = [];
-        $buttons = array_map(fn (ChatAction $action) => ['text' => $alert->label($action), 'callback_data' => "{$action->value}:{$post->id}"], $actions);
+        $buttons = array_map(fn (ChatAction $action): array => ['text' => $alert->label($action), 'callback_data' => "{$action->value}:{$post->id}"], $actions);
         if ($buttons !== []) {
             $rows[] = $buttons;
         }

@@ -113,7 +113,7 @@ final class VultrProvider extends Provider implements ManagesLoadBalancers, Mana
     {
         $regions = $this->regions($integration);
 
-        return array_map(fn (array $instance) => $this->toServer($instance, $regions), $this->client($integration)->all('instances', 'instances'));
+        return array_map(fn (array $instance): Server => $this->toServer($instance, $regions), $this->client($integration)->all('instances', 'instances'));
     }
 
     public function server(Integration $integration, string $id): ?Server
@@ -143,7 +143,7 @@ final class VultrProvider extends Provider implements ManagesLoadBalancers, Mana
                     $types[] = $made;
                 }
             }
-            usort($types, fn (ServerType $a, ServerType $b) => [$a->cpu !== 'shared', $a->cores, $a->memoryGb, $a->diskGb, $a->name] <=> [$b->cpu !== 'shared', $b->cores, $b->memoryGb, $b->diskGb, $b->name]);
+            usort($types, fn (ServerType $a, ServerType $b): int => [$a->cpu !== 'shared', $a->cores, $a->memoryGb, $a->diskGb, $a->name] <=> [$b->cpu !== 'shared', $b->cores, $b->memoryGb, $b->diskGb, $b->name]);
 
             $images = [];
             foreach ($client->all('os', 'os') as $os) {
@@ -152,7 +152,7 @@ final class VultrProvider extends Provider implements ManagesLoadBalancers, Mana
                 }
             }
 
-            $keys = array_map(fn (array $k) => new SshKey((string) ($k['id'] ?? ''), (string) ($k['name'] ?? '')), $client->all('ssh-keys', 'ssh_keys'));
+            $keys = array_map(fn (array $k): SshKey => new SshKey((string) ($k['id'] ?? ''), (string) ($k['name'] ?? '')), $client->all('ssh-keys', 'ssh_keys'));
 
             return (new ServerPlans($locations, $types, $this->toImages($images), $keys, 'USD'))->toArray();
         }));
@@ -187,7 +187,7 @@ final class VultrProvider extends Provider implements ManagesLoadBalancers, Mana
         $upgrades = $this->client($integration)->get('instances/'.rawurlencode($server->id).'/upgrades', ['type' => 'plans']);
         $allowed = array_map('strval', (array) ($upgrades['upgrades']['plans'] ?? []));
 
-        return array_values(array_filter($this->plans($integration)->types, fn (ServerType $type) => $type->name !== $server->type
+        return array_values(array_filter($this->plans($integration)->types, fn (ServerType $type): bool => $type->name !== $server->type
             && in_array($type->name, $allowed, true)
             && in_array($server->location, $type->locations, true)));
     }
@@ -250,8 +250,8 @@ final class VultrProvider extends Provider implements ManagesLoadBalancers, Mana
 
     public function snapshots(Integration $integration, string $serverId): array
     {
-        $snapshots = array_map(fn (array $s) => $this->toSnapshot($s), $this->client($integration)->all('snapshots', 'snapshots'));
-        usort($snapshots, fn (Snapshot $a, Snapshot $b) => strcmp((string) $b->createdAt, (string) $a->createdAt));
+        $snapshots = array_map(fn (array $s): Snapshot => $this->toSnapshot($s), $this->client($integration)->all('snapshots', 'snapshots'));
+        usort($snapshots, fn (Snapshot $a, Snapshot $b): int => strcmp((string) $b->createdAt, (string) $a->createdAt));
 
         return $snapshots;
     }
@@ -286,7 +286,7 @@ final class VultrProvider extends Provider implements ManagesLoadBalancers, Mana
      */
     private function regions(Integration $integration): array
     {
-        $rows = Cache::remember("integrations:{$integration->id}:regions", now()->addDay(), fn (): array => array_map(fn (array $r) => (new ServerLocation(
+        $rows = Cache::remember("integrations:{$integration->id}:regions", now()->addDay(), fn (): array => array_map(fn (array $r): array => (new ServerLocation(
             (string) ($r['id'] ?? ''),
             (string) ($r['city'] ?? $r['id'] ?? ''),
             (string) ($r['country'] ?? ''),
@@ -377,7 +377,7 @@ final class VultrProvider extends Provider implements ManagesLoadBalancers, Mana
     {
         $os = fn (array $image): string => strtolower((string) ($image['family'] ?? ''));
         $version = fn (array $image): string => preg_match('/(\d+(?:\.\d+)?)/', (string) ($image['name'] ?? ''), $m) === 1 ? $m[1] : '0';
-        usort($images, fn (array $a, array $b) => array_search($os($a), self::SYSTEMS, true) <=> array_search($os($b), self::SYSTEMS, true)
+        usort($images, fn (array $a, array $b): int => array_search($os($a), self::SYSTEMS, true) <=> array_search($os($b), self::SYSTEMS, true)
             ?: version_compare($version($b), $version($a)));
 
         $lts = null;
@@ -387,7 +387,7 @@ final class VultrProvider extends Provider implements ManagesLoadBalancers, Mana
             }
         }
 
-        return array_map(fn (array $image) => new ServerImage(
+        return array_map(fn (array $image): ServerImage => new ServerImage(
             id: (string) $image['id'],
             label: (string) ($image['name'] ?? ''),
             os: $os($image),
@@ -421,7 +421,7 @@ final class VultrProvider extends Provider implements ManagesLoadBalancers, Mana
     {
         $rows = $this->client($integration)->all('regions', 'regions');
 
-        return array_values(array_filter(array_map(fn (array $r) => is_string($r['id'] ?? null)
+        return array_values(array_filter(array_map(fn (array $r): ?array => is_string($r['id'] ?? null)
             ? ['id' => $r['id'], 'name' => trim(((string) ($r['city'] ?? $r['id'])).' ('.$r['id'].')')]
             : null, $rows)));
     }

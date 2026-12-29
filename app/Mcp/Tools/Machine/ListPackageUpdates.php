@@ -59,16 +59,16 @@ final class ListPackageUpdates extends Tool
         $names = $machines->pluck('name', 'id');
         $search = mb_strtolower(trim((string) ($data['query'] ?? '')));
         $packages = collect(UpdatesController::packages($machines, $rows))
-            ->filter(fn (array $p) => ! ($data['security'] ?? false) || $p['security'])
-            ->filter(fn (array $p) => $search === '' || str_contains(mb_strtolower($p['name']), $search))
+            ->filter(fn (array $p): bool => ! ($data['security'] ?? false) || $p['security'])
+            ->filter(fn (array $p): bool => $search === '' || str_contains(mb_strtolower($p['name']), $search))
             ->values();
 
         $offset = (int) ($data['offset'] ?? 0);
         $page = $packages->slice($offset, (int) ($data['limit'] ?? 100))->values();
-        $machineRef = fn (int $id) => ['id' => $id, 'name' => $names[$id] ?? null];
+        $machineRef = fn (int $id): array => ['id' => $id, 'name' => $names[$id] ?? null];
 
         $checked = $machines->whereNotNull('updates_checked_at');
-        $perMachine = fn (MachinePackageUpdate $row) => $row->machine_id.'|'.$row->name;
+        $perMachine = fn (MachinePackageUpdate $row): string => $row->machine_id.'|'.$row->name;
 
         return [
             'summary' => [
@@ -85,11 +85,11 @@ final class ListPackageUpdates extends Tool
             'count' => $page->count(),
             'offset' => $offset,
             'more' => $offset + $page->count() < $packages->count(),
-            'packages' => $page->map(fn (array $p) => [
+            'packages' => $page->map(fn (array $p): array => [
                 'name' => $p['name'],
                 'security' => $p['security'],
                 'machines' => array_map($machineRef, $p['machineIds']),
-                'versions' => array_map(fn (array $v) => [
+                'versions' => array_map(fn (array $v): array => [
                     'version' => $v['version'],
                     'osRelease' => $v['release'],
                     'os' => $v['os'],
@@ -98,7 +98,7 @@ final class ListPackageUpdates extends Tool
                 'installed' => $p['installed'],
                 'heldOn' => array_map($machineRef, $p['heldOn']),
             ])->all(),
-            'machines' => $machines->map(fn (Machine $m) => [
+            'machines' => $machines->map(fn (Machine $m): array => [
                 'id' => $m->id,
                 'name' => $m->name,
                 ...MachineView::updateSummary($m),

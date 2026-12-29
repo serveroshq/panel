@@ -13,7 +13,7 @@ function useEdition(string $edition): void
 {
     config(['serveros.edition' => $edition]);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => $edition === 'self-hosted' ? new SelfHostedEntitlements : new PlanEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements|PlanEntitlements => $edition === 'self-hosted' ? new SelfHostedEntitlements : new PlanEntitlements);
 }
 
 test('serveros.com is the default edition, where the plan decides', function () {

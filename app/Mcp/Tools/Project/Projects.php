@@ -80,8 +80,8 @@ final class Projects
             'name' => $project->name,
             'tags' => $project->tags()->pluck('name')->all(),
             'url' => $context->url("/projects/{$project->uid}"),
-            'environments' => $project->environments->map(fn (ProjectEnvironment $e) => ['id' => $e->id, 'name' => $e->name])->values()->all(),
-            'parts' => $project->nodes->map(fn (ProjectNode $node) => [
+            'environments' => $project->environments->map(fn (ProjectEnvironment $e): array => ['id' => $e->id, 'name' => $e->name])->values()->all(),
+            'parts' => $project->nodes->map(fn (ProjectNode $node): array => [
                 'id' => $node->id,
                 'name' => $node->name,
                 'kind' => $node->kind,
@@ -90,7 +90,7 @@ final class Projects
                 'machine' => ['id' => $node->machine_id, 'name' => $node->machine->name],
                 'status' => ProjectActions::status($node->machine, $node->name),
             ])->values()->all(),
-            'connections' => $project->links->map(fn (ProjectLink $link) => [
+            'connections' => $project->links->map(fn (ProjectLink $link): array => [
                 'id' => $link->id,
                 'app' => $link->app->name,
                 'resource' => $link->resource->name,
@@ -98,7 +98,7 @@ final class Projects
                 'error' => $link->error,
                 'settings' => $link->env ?? [],
             ])->values()->all(),
-            'network' => $project->members->map(fn (ProjectMachine $member) => [
+            'network' => $project->members->map(fn (ProjectMachine $member): array => [
                 'machine' => $member->machine->name,
                 'state' => $member->state,
                 'error' => $member->error,

@@ -97,7 +97,7 @@ class AgentUndo
     /** @throws RuntimeException */
     public function undo(WorkflowRun $run, string $nodeId, string $kind, User $user): DaemonJob
     {
-        $option = collect(self::options($run))->first(fn (array $o) => $o['node'] === $nodeId && $o['kind'] === $kind);
+        $option = collect(self::options($run))->first(fn (array $o): bool => $o['node'] === $nodeId && $o['kind'] === $kind);
         $node = collect($run->graph['nodes'] ?? [])->firstWhere('id', $nodeId);
         if ($option === null || ! is_array($node)) {
             throw new RuntimeException('That can’t be undone, or it was undone already.');

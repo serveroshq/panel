@@ -131,7 +131,7 @@ test('an unconfirmed install admin is never taken over by SSO', function () {
 
     ssoOidcSignIn($this, $company, ['sub' => 'corp-newhire', 'email' => 'newhire@acme.com'])
         ->assertRedirect(ssoRoot('/login'))
-        ->assertSessionHas('oauth_error', fn (string $m) => str_contains($m, 'never confirmed'));
+        ->assertSessionHas('oauth_error', fn (string $m): bool => str_contains($m, 'never confirmed'));
 
     $this->assertGuest();
     expect(SsoIdentity::query()->count())->toBe(0)

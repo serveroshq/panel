@@ -138,9 +138,9 @@ test('what isn’t an image is never kept, whatever the site calls it', function
     'a page' => '<html><body>Not found</body></html>',
     'a page with an svg in it' => '<html><body><svg xmlns="http://www.w3.org/2000/svg"></svg></body></html>',
     'an svg with entities' => '<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg"><text>&a;</text></svg>',
-    'a tracking pixel' => fn () => iconPng(1),
-    'a huge image' => fn () => iconPng(1100),
-    'a huge file' => fn () => iconPng().str_repeat('x', 512 * 1024),
+    'a tracking pixel' => fn (): string => iconPng(1),
+    'a huge image' => fn (): string => iconPng(1100),
+    'a huge file' => fn (): string => iconPng().str_repeat('x', 512 * 1024),
 ]);
 
 test('links are ranked for a small sharp icon', function () {
@@ -170,13 +170,13 @@ test('private and metadata addresses are never asked, also not through a redirec
     Http::fake([...$answers, '*' => Http::response('', 404)]);
 
     expect(lookUpIcon(iconProject([$domain]))->icon_path)->toBeNull();
-    Http::assertNotSent(fn (Request $request) => preg_match('#//(private\.|metadata\.|169\.|127\.|[^/]+:\d)#', $request->url()) === 1);
+    Http::assertNotSent(fn (Request $request): bool => preg_match('#//(private\.|metadata\.|169\.|127\.|[^/]+:\d)#', $request->url()) === 1);
 })->with([
     'a private domain' => ['private.example.com', []],
     'a metadata domain' => ['metadata.example.com', []],
-    'a redirect' => ['example.com', fn () => ['https://example.com/' => Http::response('', 302, ['Location' => 'https://private.example.com/'])]],
-    'an icon that redirects' => ['example.com', fn () => ['https://example.com/favicon.ico' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest'])]],
-    'links' => ['example.com', fn () => ['https://example.com/' => Http::response('<link rel="icon" href="http://127.0.0.1/a.png"><link rel="icon" href="https://metadata.example.com/a.png"><link rel="icon" href="https://example.com:8443/a.png">')]],
+    'a redirect' => ['example.com', fn (): array => ['https://example.com/' => Http::response('', 302, ['Location' => 'https://private.example.com/'])]],
+    'an icon that redirects' => ['example.com', fn (): array => ['https://example.com/favicon.ico' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest'])]],
+    'links' => ['example.com', fn (): array => ['https://example.com/' => Http::response('<link rel="icon" href="http://127.0.0.1/a.png"><link rel="icon" href="https://metadata.example.com/a.png"><link rel="icon" href="https://example.com:8443/a.png">')]],
 ]);
 
 test('a self-hosted panel that allows private addresses gets their icons, but never link-local ones', function () {
@@ -199,12 +199,12 @@ test('a redirect to www is followed, one to another site isn’t', function () {
 
     expect(lookUpIcon(iconProject(['example.com']))->icon_path)->not->toBeNull()
         ->and(lookUpIcon(iconProject(['app.example.org']))->icon_path)->toBeNull();
-    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'login.example.net'));
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'login.example.net'));
 });
 
 test('a site that’s down is tried again, less and less often, and keeps its icon', function () {
     $project = iconProject();
-    Http::fake(fn () => throw new ConnectionException('Connection refused'));
+    Http::fake(fn (): never => throw new ConnectionException('Connection refused'));
 
     foreach ([5, 30, 120, 720, 1440, 7 * 1440, 7 * 1440] as $minutes) {
         lookUpIcon($project);
@@ -298,7 +298,7 @@ test('an icon that can’t be fetched right now keeps the one there was, one tha
         ->and(round(now()->diffInMinutes($project->icon_due_at)))->toEqual(5);
 })->with(function () {
     $link = '<link rel="icon" href="/a.png">';
-    $timeout = fn () => throw new ConnectionException('Timed out');
+    $timeout = fn (): never => throw new ConnectionException('Timed out');
     $busy = fn () => Http::response('', 503);
     $missing = fn () => Http::response('', 404);
 
@@ -335,7 +335,7 @@ test('a slow lookup never undoes a newer one', function (?string $slow) {
         ->and(Storage::disk('local')->allFiles())->toBe([$newer]);
 })->with([
     'the slow one fails' => [null],
-    'the slow one finds an older icon' => fn () => '<link rel="icon" href="data:image/png;base64,'.base64_encode(iconPng()).'">',
+    'the slow one finds an older icon' => fn (): string => '<link rel="icon" href="data:image/png;base64,'.base64_encode(iconPng()).'">',
 ]);
 
 test('an app that leaves with its machine or environment asks for a lookup', function (Closure $leave) {

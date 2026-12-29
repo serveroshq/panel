@@ -35,7 +35,7 @@ test('saving skip rules tidies them, tells the daemon and records it', function 
     ])->assertSessionHasNoErrors();
 
     $rules = ['services' => ['wings', 'ptero-*'], 'patterns' => [['service' => null, 'pattern' => 'password=\S+'], ['service' => 'nginx*', 'pattern' => '^\d+\.']]];
-    Http::assertSent(fn ($request) => str_ends_with($request->url(), "/machines/{$machine->uid}/control")
+    Http::assertSent(fn ($request): bool => str_ends_with($request->url(), "/machines/{$machine->uid}/control")
         && $request->data()['control']['type'] === 'reconfigure'
         && $request->data()['control']['log_skip'] === $rules);
     expect($machine->fresh()->log_skip)->toBe($rules);

@@ -189,7 +189,7 @@ final class CodeGitHub
             }
         }
 
-        return array_values(array_filter($latest, fn (array $review) => $review['state'] !== 'dismissed'));
+        return array_values(array_filter($latest, fn (array $review): bool => $review['state'] !== 'dismissed'));
     }
 
     /**

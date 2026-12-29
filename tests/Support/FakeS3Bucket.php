@@ -74,10 +74,10 @@ final class FakeS3Bucket
             return Http::response('');
         }
         if ($request->method() === 'GET') {
-            $keys = array_filter(array_keys($this->objects), fn (string $k) => str_starts_with($k, $query['prefix'] ?? ''));
+            $keys = array_filter(array_keys($this->objects), fn (string $k): bool => str_starts_with($k, $query['prefix'] ?? ''));
 
             return Http::response('<ListBucketResult><IsTruncated>false</IsTruncated>'
-                .implode('', array_map(fn (string $k) => '<Contents><Key>'.htmlspecialchars($k, ENT_XML1).'</Key><Size>'.strlen($this->objects[$k]).'</Size></Contents>', $keys))
+                .implode('', array_map(fn (string $k): string => '<Contents><Key>'.htmlspecialchars($k, ENT_XML1).'</Key><Size>'.strlen($this->objects[$k]).'</Size></Contents>', $keys))
                 .'</ListBucketResult>');
         }
         if ($request->method() === 'DELETE' && isset($query['uploadId'])) {

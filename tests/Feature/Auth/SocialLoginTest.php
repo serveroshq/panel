@@ -123,7 +123,7 @@ test('their Google or GitHub picture becomes their profile picture', function ()
     $user = User::where('email', 'ada@example.com')->firstOrFail();
     expect($user->avatar_path)->toEndWith('.png');
     Storage::disk('public')->assertExists($user->avatar_path);
-    Http::assertSent(fn ($request) => $request->url() === 'https://lh3.googleusercontent.com/a/abc=s256-c');
+    Http::assertSent(fn ($request): bool => $request->url() === 'https://lh3.googleusercontent.com/a/abc=s256-c');
 });
 
 test('a picture they chose is kept, and other hosts are never fetched', function () {
@@ -228,7 +228,7 @@ function googleKeys(): array
     $pair ??= (function () {
         $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
         $details = openssl_pkey_get_details($key);
-        $encode = fn (string $bytes) => rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+        $encode = fn (string $bytes): string => rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
 
         return [
             'private' => $key,
@@ -323,9 +323,9 @@ test('an expired, unsigned, wrongly issued or unverified Google credential is re
     $this->assertGuest();
     expect(User::count())->toBe(0);
 })->with([
-    'expired' => [fn () => googleCredential(['exp' => now()->subMinute()->timestamp])],
-    'wrong issuer' => [fn () => googleCredential(['iss' => 'https://example.com'])],
-    'unknown key' => [fn () => googleCredential(kid: 'another-key')],
+    'expired' => [fn (): string => googleCredential(['exp' => now()->subMinute()->timestamp])],
+    'wrong issuer' => [fn (): string => googleCredential(['iss' => 'https://example.com'])],
+    'unknown key' => [fn (): string => googleCredential(kid: 'another-key')],
     'signed by someone else' => [function () {
         $token = googleCredential();
         $other = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
@@ -334,12 +334,12 @@ test('an expired, unsigned, wrongly issued or unverified Google credential is re
     }],
     'unsigned' => [function () {
         googleCredential();
-        $encode = fn (array $part) => rtrim(strtr(base64_encode(json_encode($part)), '+/', '-_'), '=');
+        $encode = fn (array $part): string => rtrim(strtr(base64_encode(json_encode($part)), '+/', '-_'), '=');
 
         return $encode(['alg' => 'none', 'kid' => 'test-key']).'.'.$encode(['iss' => 'https://accounts.google.com', 'aud' => 'id', 'sub' => '123', 'email' => 'ada@example.com', 'email_verified' => true, 'exp' => now()->addHour()->timestamp]).'.';
     }],
-    'unverified email' => [fn () => googleCredential(['email_verified' => false])],
-    'not a token' => [fn () => 'nope'],
+    'unverified email' => [fn (): string => googleCredential(['email_verified' => false])],
+    'not a token' => [fn (): string => 'nope'],
 ]);
 
 test('a Google credential still gets the two-factor prompt', function () {

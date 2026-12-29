@@ -41,7 +41,7 @@ class OAuthAudiencesTestNotes extends OAuthAudience
     {
         $list = is_array($requested) ? $requested : (preg_split('/\s+/', trim((string) $requested)) ?: []);
 
-        return array_values(array_filter($this->scopes(), fn (string $scope) => $scope === 'notes:read' || in_array($scope, $list, true)));
+        return array_values(array_filter($this->scopes(), fn (string $scope): bool => $scope === 'notes:read' || in_array($scope, $list, true)));
     }
 
     public function claims(mixed $resource): bool

@@ -130,7 +130,7 @@ test('on an up-to-date daemon an agent step runs in a fresh container, cloned ou
     expect($activity->meta['isolated'])->toBeTrue()
         ->and($activity->meta['allowed'])->toContain('api.example.com');
 
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/access_tokens')
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/access_tokens')
         && $r['permissions'] === ['contents' => 'read', 'metadata' => 'read']);
 });
 
@@ -182,7 +182,7 @@ test('Also allow takes host names only, and each agent reaches its own model’s
         ->and(AgentSpec::problem(['prompt' => 'x', 'allow_hosts' => 'https://api.example.com']))->toContain('Also allow takes host names')
         ->and(AgentSpec::problem(['prompt' => 'x', 'allow_hosts' => 'a b/c']))->toContain('Also allow takes host names')
         ->and(AgentSpec::problem(['prompt' => 'x', 'allow_hosts' => '*']))->toContain('Also allow takes host names')
-        ->and(AgentSpec::problem(['prompt' => 'x', 'allow_hosts' => implode(',', array_map(fn ($i) => "h{$i}.example.com", range(1, AgentSpec::MAX_ALLOW + 1)))]))->toContain('Also allow takes host names');
+        ->and(AgentSpec::problem(['prompt' => 'x', 'allow_hosts' => implode(',', array_map(fn ($i): string => "h{$i}.example.com", range(1, AgentSpec::MAX_ALLOW + 1)))]))->toContain('Also allow takes host names');
 
     expect(AgentSpec::allowHosts('codex', '', null, []))->toContain('api.openai.com')->not->toContain('api.anthropic.com')
         ->and(AgentSpec::allowHosts('opencode', 'openrouter/qwen', null, []))->toContain('openrouter.ai', 'models.dev')
@@ -231,7 +231,7 @@ test('an agent task takes Also allow, shows how each run was isolated, and stopp
     // The daemon stops the run and removes its container; nothing is sent to the shared one.
     expect($job->fresh()->state)->toBe('cancelled')
         ->and(DaemonJob::query()->where('kind', 'service_exec')->count())->toBe(0);
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/control') && ($r['control']['type'] ?? null) === 'cancel_job' && $r['control']['job_id'] === $job->id);
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/control') && ($r['control']['type'] ?? null) === 'cancel_job' && $r['control']['job_id'] === $job->id);
 
     // Also allow that isn't host names is turned down.
     $this->actingAs($workspace->owner)->post($workspace->url().'/agents', [

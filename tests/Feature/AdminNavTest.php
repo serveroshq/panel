@@ -13,7 +13,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 /** @return list<array{0: string, 1: list<string>}> */
 function adminNavKeys(Extensions $extensions, User $user): array
 {
-    return array_map(fn (array $group) => [$group['key'], array_column($group['items'], 'key')], $extensions->adminNavFor($user));
+    return array_map(fn (array $group): array => [$group['key'], array_column($group['items'], 'key')], $extensions->adminNavFor($user));
 }
 
 test('without the packages, the admin sidebar has only the pages the panel serves itself', function () {
@@ -41,10 +41,10 @@ test('without the packages, the admin sidebar has only the pages the panel serve
 });
 
 test('admin sidebar items go where they say, whichever order they were added in', function () {
-    $item = fn (string $key, ?string $after = null, ?string $before = null) => new AdminNavItem(
+    $item = fn (string $key, ?string $after = null, ?string $before = null): AdminNavItem => new AdminNavItem(
         key: $key, label: ucfirst($key), icon: 'rocket', path: "/admin/{$key}", group: 'growth', after: $after, before: $before,
     );
-    $keys = fn (array $items) => array_map(fn (AdminNavItem $i) => $i->key, AdminNavItem::arrange($items));
+    $keys = fn (array $items): array => array_map(fn (AdminNavItem $i): string => $i->key, AdminNavItem::arrange($items));
 
     expect($keys([$item('reports'), $item('exports'), $item('imports'), $item('jobs'), $item('queues', before: 'reports'), $item('logs', after: 'imports')]))
         ->toBe(['queues', 'reports', 'exports', 'imports', 'logs', 'jobs'])
@@ -54,13 +54,13 @@ test('admin sidebar items go where they say, whichever order they were added in'
         ->toBe(['a', 'c', 'b', 'd'])
         ->and($keys([$item('x', after: 'y'), $item('y', after: 'x')]))->toBe(['x', 'y']);
 
-    expect(fn () => new AdminNavItem(key: 'k', label: 'K', icon: 'rocket', path: '/k', group: 'nowhere'))
+    expect(fn (): AdminNavItem => new AdminNavItem(key: 'k', label: 'K', icon: 'rocket', path: '/k', group: 'nowhere'))
         ->toThrow(InvalidArgumentException::class);
 });
 
 test('a package’s models can be what a staff action is about, under the name it gives', function () {
     $extensions = app(Extensions::class);
-    $extensions->addAuditTarget('test_admin_user', AdminNavTestModel::class, fn (AdminNavTestModel $m) => "Model {$m->getKey()}");
+    $extensions->addAuditTarget('test_admin_user', AdminNavTestModel::class, fn (AdminNavTestModel $m): string => "Model {$m->getKey()}");
     $admin = User::factory()->admin()->create();
     $model = (new AdminNavTestModel)->forceFill(['id' => 7]);
 

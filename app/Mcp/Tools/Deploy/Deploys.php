@@ -39,7 +39,7 @@ final class Deploys
     public function deploy(McpContext $context, Machine $machine, array $job, bool $noCache = false): DaemonJob
     {
         try {
-            return $context->within(fn () => $this->queue->deploy($machine, $context->user, $job, noCache: $noCache));
+            return $context->within(fn (): DaemonJob => $this->queue->deploy($machine, $context->user, $job, noCache: $noCache));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }
@@ -48,7 +48,7 @@ final class Deploys
     public function retry(McpContext $context, DaemonJob $job): DaemonJob
     {
         try {
-            return $context->within(fn () => $this->queue->retry($job, $context->user));
+            return $context->within(fn (): DaemonJob => $this->queue->retry($job, $context->user));
         } catch (RuntimeException $e) {
             throw new ToolError($e->getMessage());
         }
@@ -221,7 +221,7 @@ final class Deploys
      */
     public static function buildSchema(string $description): array
     {
-        $text = fn (string $what, int $max = BuildSettings::MAX_COMMAND) => ['type' => ['string', 'null'], 'description' => $what, 'maxLength' => $max];
+        $text = fn (string $what, int $max = BuildSettings::MAX_COMMAND): array => ['type' => ['string', 'null'], 'description' => $what, 'maxLength' => $max];
 
         return [...Schema::object([
             'method' => Schema::string('How the image is made: railpack (Railpack works it out, no Dockerfile needed), dockerfile (the repository’s Dockerfile), compose (its Compose file) or image (a prebuilt image). Railpack and image need an up-to-date daemon.', BuildSettings::METHODS),

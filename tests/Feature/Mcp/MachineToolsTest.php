@@ -71,7 +71,7 @@ function machineToolsViewer(Workspace $workspace): string
 
 function machineToolsSent(): array
 {
-    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r->data())->values()->all();
+    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r): bool => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r->data())->values()->all();
 }
 
 const MACHINE_TOOLS_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -229,8 +229,8 @@ test('get_machine and list_machines give an offline machine’s readings only as
         'cpu_percent' => 66,
         'memory_used_mb' => 3431,
         'disk_percent' => 9,
-        'disks' => array_map(fn (string $mount) => ['mount' => $mount, 'used' => 40 << 30, 'total' => 429 << 30], $mounts),
-        'facts' => ['memory_bytes' => 8 << 30, 'disks' => array_map(fn (string $mount) => ['mount' => $mount, 'device' => '/dev/vda1', 'fs_type' => 'ext4', 'total_bytes' => 452 << 30], $mounts)],
+        'disks' => array_map(fn (string $mount): array => ['mount' => $mount, 'used' => 40 << 30, 'total' => 429 << 30], $mounts),
+        'facts' => ['memory_bytes' => 8 << 30, 'disks' => array_map(fn (string $mount): array => ['mount' => $mount, 'device' => '/dev/vda1', 'fs_type' => 'ext4', 'total_bytes' => 452 << 30], $mounts)],
     ])->save();
 
     $data = mcpCall($workspace, $key, 'get_machine', ['machine' => 'web-1'])['data'];
@@ -338,7 +338,7 @@ test('the deprecated machine group tools still work, on tags', function () {
         ->and($eu->machines()->count())->toBe(0);
     expect(mcpCall($workspace, $key, 'update_machine_group', ['group' => 'Europe'])['text'])->toContain('nothing to change');
     mcpCall($workspace, $key, 'update_machine_group', ['group' => 'Europe', 'machines' => []]);
-    expect(Activity::query()->whereIn('action', ['tag.create', 'tag.update', 'tags.assign'])->orderBy('id')->get()->map(fn (Activity $a) => [$a->action, $a->subject, $a->meta['via'] ?? null])->all())
+    expect(Activity::query()->whereIn('action', ['tag.create', 'tag.update', 'tags.assign'])->orderBy('id')->get()->map(fn (Activity $a): array => [$a->action, $a->subject, $a->meta['via'] ?? null])->all())
         ->toBe([['tag.create', 'EU', 'mcp'], ['tag.update', 'Europe', 'mcp'], ['tags.assign', null, 'mcp'], ['tags.assign', null, 'mcp']]);
 
     $theirs = machineToolsMachine(Workspace::factory()->create(), 'theirs');
@@ -519,7 +519,7 @@ test('install_packages confirms, sends a package_add job of its own, and needs a
 
     expect(mcpCall($workspace, $key, 'install_packages', ['machine' => 'web-1', 'confirm' => 'web-1', 'packages' => ['-y']])['text'])->toContain('can’t start with a dash')
         ->and(mcpCall($workspace, $key, 'install_packages', ['machine' => 'web-1', 'confirm' => 'web-1', 'packages' => ['nginx-']])['text'])->toContain('can’t end with a dash')
-        ->and(mcpCall($workspace, $key, 'install_packages', ['machine' => 'web-1', 'confirm' => 'web-1', 'packages' => array_map(fn ($i) => "pkg{$i}", range(1, 21))])['error'])->toBeTrue();
+        ->and(mcpCall($workspace, $key, 'install_packages', ['machine' => 'web-1', 'confirm' => 'web-1', 'packages' => array_map(fn ($i): string => "pkg{$i}", range(1, 21))])['error'])->toBeTrue();
 
     $result = mcpCall($workspace, $key, 'install_packages', ['machine' => 'web-1', 'confirm' => 'web-1', 'packages' => ['git', 'unzip', 'git']]);
     expect($result['error'])->toBeFalse()

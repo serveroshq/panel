@@ -16,7 +16,7 @@ final class CloudAccounts
     public static function all(McpContext $context): Collection
     {
         return $context->workspace->integrations()->orderBy('id')->get()
-            ->filter(fn (Integration $account) => $account->provider()->can(Capability::CreateServers)
+            ->filter(fn (Integration $account): bool => $account->provider()->can(Capability::CreateServers)
                 && CloudServers::manager($account)?->rules()->sizing === ServerRules::SIZING_TYPES)
             ->values();
     }
@@ -25,14 +25,14 @@ final class CloudAccounts
     {
         $reference = trim((string) $reference);
         $accounts = self::all($context);
-        $found = $accounts->first(fn (Integration $account) => (string) $account->id === $reference);
+        $found = $accounts->first(fn (Integration $account): bool => (string) $account->id === $reference);
         if ($found !== null) {
             return $found;
         }
 
-        $matches = $accounts->filter(fn (Integration $account) => mb_strtolower($account->label) === mb_strtolower($reference));
+        $matches = $accounts->filter(fn (Integration $account): bool => mb_strtolower($account->label) === mb_strtolower($reference));
         if ($matches->count() > 1) {
-            throw new ToolError("Several cloud accounts are called “{$reference}”: ".$matches->map(fn (Integration $account) => "#{$account->id}")->implode(', ').'. Use the id.');
+            throw new ToolError("Several cloud accounts are called “{$reference}”: ".$matches->map(fn (Integration $account): string => "#{$account->id}")->implode(', ').'. Use the id.');
         }
 
         return $matches->first() ?? throw new ToolError("No cloud account “{$reference}” in {$context->workspace->name} that can make servers. list_cloud_accounts shows them.");

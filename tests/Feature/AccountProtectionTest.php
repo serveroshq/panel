@@ -6,7 +6,7 @@ use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
 beforeEach(function () {
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     $provider->shouldReceive('generateSecretKey')->andReturn('secret');
     $provider->shouldReceive('qrCodeUrl')->andReturn('otpauth://totp/test');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);

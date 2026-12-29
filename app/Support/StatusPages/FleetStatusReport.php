@@ -38,7 +38,7 @@ final class FleetStatusReport
 
             if ($single) {
                 foreach ($report['sections'] as $section) {
-                    $sections[] = [...$section, 'components' => array_map(fn (array $c) => [...$c, 'key' => "{$machine->id}:{$c['key']}"], $section['components'])];
+                    $sections[] = [...$section, 'components' => array_map(fn (array $c): array => [...$c, 'key' => "{$machine->id}:{$c['key']}"], $section['components'])];
                 }
             }
 
@@ -91,7 +91,7 @@ final class FleetStatusReport
         $monitors = $page->standaloneMonitors();
         if ($monitors->isNotEmpty()) {
             $days = $days ?: StatusReport::days();
-            $components = array_values($monitors->map(fn (Monitor $monitor) => [
+            $components = array_values($monitors->map(fn (Monitor $monitor): array => [
                 'key' => 'monitor:'.$monitor->id,
                 'label' => $monitor->name,
                 'status' => $status = StatusReport::monitorStatus($monitor),
@@ -99,17 +99,17 @@ final class FleetStatusReport
                 'responseMs' => $status === StatusReport::OPERATIONAL ? $monitor->last_response_ms : null,
                 'uptime' => $page->show_uptime ? StatusReport::monitorUptime($monitor, $days) : null,
             ])->all());
-            $named = $monitors->every(fn (Monitor $m) => $m->type === 'http') ? 'Websites' : 'Endpoints';
+            $named = $monitors->every(fn (Monitor $m): bool => $m->type === 'http') ? 'Websites' : 'Endpoints';
             array_unshift($sections, ['name' => $sections === [] ? null : $named, 'components' => $components]);
             $overalls[] = ['status' => StatusReport::OPERATIONAL, 'label' => '', 'components' => array_column($components, 'status')];
-            array_push($percents, ...array_values(array_filter(array_map(fn ($c) => $c['uptime']['percent'] ?? null, $components), fn ($p) => $p !== null)));
-            array_push($incidents, ...StatusReport::incidents($monitors->mapWithKeys(fn (Monitor $m) => [$m->id => $m->name])->all()));
+            array_push($percents, ...array_values(array_filter(array_map(fn ($c) => $c['uptime']['percent'] ?? null, $components), fn ($p): bool => $p !== null)));
+            array_push($incidents, ...StatusReport::incidents($monitors->mapWithKeys(fn (Monitor $m): array => [$m->id => $m->name])->all()));
             $checked = max($checked, $monitors->max(fn (Monitor $m) => $m->last_checked_at?->toIso8601String()));
             $updated ??= $checked;
             $online = true;
         }
 
-        usort($incidents, fn ($a, $b) => strcmp($b['startedAt'], $a['startedAt']));
+        usort($incidents, fn ($a, $b): int => strcmp($b['startedAt'], $a['startedAt']));
 
         $notices = StatusReport::notices(
             StatusIncident::query()->where('workspace_id', $page->workspace_id)
@@ -206,14 +206,14 @@ final class FleetStatusReport
         $order = array_flip(array_map('intval', $layout['order'] ?? []));
         $rest = [];
         foreach ($sections as $index => $section) {
-            $components = array_values(array_filter($section['components'], fn (array $c) => ! isset($taken[$c['key']])));
+            $components = array_values(array_filter($section['components'], fn (array $c): bool => ! isset($taken[$c['key']])));
             if ($components === []) {
                 continue;
             }
             $machine = $section['machine'] ?? null;
             $heading = $machine !== null ? trim((string) ($headings[(string) $machine] ?? '')) : '';
             if ($heading !== '') {
-                $components = array_map(fn (array $c) => [...$c, 'group' => $heading], $components);
+                $components = array_map(fn (array $c): array => [...$c, 'group' => $heading], $components);
             }
             $rest[] = [
                 'name' => $heading !== '' ? $heading : $section['name'],
@@ -221,9 +221,9 @@ final class FleetStatusReport
                 'rank' => $machine !== null && isset($order[$machine]) ? $order[$machine] : count($order) + $index,
             ];
         }
-        usort($rest, fn (array $a, array $b) => $a['rank'] <=> $b['rank']);
+        usort($rest, fn (array $a, array $b): int => $a['rank'] <=> $b['rank']);
 
-        return [...$own, ...array_map(fn (array $s) => ['name' => $s['name'], 'components' => $s['components']], $rest)];
+        return [...$own, ...array_map(fn (array $s): array => ['name' => $s['name'], 'components' => $s['components']], $rest)];
     }
 
     /**
@@ -232,10 +232,10 @@ final class FleetStatusReport
      */
     public static function overall(array $machines): array
     {
-        $reporting = array_values(array_filter($machines, fn ($m) => $m['status'] !== StatusReport::UNKNOWN));
+        $reporting = array_values(array_filter($machines, fn ($m): bool => $m['status'] !== StatusReport::UNKNOWN));
         $statuses = array_merge([], ...array_column($reporting, 'components'));
-        $statuses = array_values(array_filter($statuses, fn ($s) => $s !== StatusReport::UNKNOWN));
-        $down = count(array_filter($statuses, fn ($s) => $s === StatusReport::DOWN));
+        $statuses = array_values(array_filter($statuses, fn ($s): bool => $s !== StatusReport::UNKNOWN));
+        $down = count(array_filter($statuses, fn ($s): bool => $s === StatusReport::DOWN));
         $maintenance = in_array('Under maintenance', array_column($machines, 'label'), true);
 
         return match (true) {

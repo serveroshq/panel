@@ -148,8 +148,8 @@ function controlsSent(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn ($r) => str_ends_with($r->url(), '/control'))
-        ->map(fn ($r) => ['uid' => explode('/', $r->url())[4], 'control' => $r->data()['control']])
+        ->filter(fn ($r): bool => str_ends_with($r->url(), '/control'))
+        ->map(fn ($r): array => ['uid' => explode('/', $r->url())[4], 'control' => $r->data()['control']])
         ->values()
         ->all();
 }

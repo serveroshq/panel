@@ -35,23 +35,23 @@ final class ListServiceGroups extends Tool
         $data = $this->validate($arguments, ['machine' => ['required', ServiceWork::reference()]]);
         $machine = $context->machine($data['machine']);
         $groups = ServiceGroups::of($machine);
-        $services = $context->services($machine)->map(fn (array $s) => $context->describeService($machine, $s));
+        $services = $context->services($machine)->map(fn (array $s): array => $context->describeService($machine, $s));
 
-        $loose = $services->filter(fn (array $s) => ServiceGroups::containing($groups, $s) === null);
+        $loose = $services->filter(fn (array $s): bool => ServiceGroups::containing($groups, $s) === null);
         $stacks = $loose->filter(fn (array $s) => filled($s['details']['compose_project'] ?? null))
-            ->groupBy(fn (array $s) => (string) $s['details']['compose_project'])
-            ->filter(fn ($inside) => $inside->count() > 1);
+            ->groupBy(fn (array $s): string => (string) $s['details']['compose_project'])
+            ->filter(fn ($inside): bool => $inside->count() > 1);
         $stacked = $stacks->flatten(1)->pluck('key')->all();
 
         return [
             'machine' => ['id' => $machine->id, 'name' => $machine->name],
-            'groups' => $groups->map(fn (ServiceGroup $group) => ServiceGroups::present($context, $machine, $group))->all(),
-            'stacks' => $stacks->map(fn ($inside, $project) => [
+            'groups' => $groups->map(fn (ServiceGroup $group): array => ServiceGroups::present($context, $machine, $group))->all(),
+            'stacks' => $stacks->map(fn ($inside, $project): array => [
                 'name' => preg_replace('/^serveros-/', '', (string) $project),
                 'composeProject' => (string) $project,
-                'services' => $inside->map(fn (array $s) => ['key' => $s['key'], 'name' => $s['display'], 'status' => $s['status'] ?? 'unknown'])->values()->all(),
+                'services' => $inside->map(fn (array $s): array => ['key' => $s['key'], 'name' => $s['display'], 'status' => $s['status'] ?? 'unknown'])->values()->all(),
             ])->values()->all(),
-            'ungrouped' => $loose->reject(fn (array $s) => in_array($s['key'], $stacked, true))->count(),
+            'ungrouped' => $loose->reject(fn (array $s): bool => in_array($s['key'], $stacked, true))->count(),
             'url' => $context->url("/machines/{$machine->id}"),
         ];
     }

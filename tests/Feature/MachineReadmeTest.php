@@ -160,7 +160,7 @@ test('the facts come from what the panel stores: wiring, services, data, risks a
     expect($facts['wiring']['entry'])->toMatchArray(['id' => 'systemd:nginx.service', 'name' => 'nginx', 'port' => 443, 'state' => 'live'])
         ->and($facts['wiring']['apps'])->toHaveCount(1)
         ->and($facts['wiring']['apps'][0])->toMatchArray(['id' => 'app:shop', 'name' => 'shop', 'port' => 3000, 'routed' => true])
-        ->and(collect($facts['wiring']['deps'])->map(fn (array $d) => [$d['name'], $d['machine']['name'] ?? null, $d['port'], $d['private']])->all())
+        ->and(collect($facts['wiring']['deps'])->map(fn (array $d): array => [$d['name'], $d['machine']['name'] ?? null, $d['port'], $d['private']])->all())
         ->toBe([['redis', null, 6379, false], ['postgres', 'db-1', null, true]]);
 
     $services = collect($facts['services'])->keyBy('id');
@@ -224,7 +224,7 @@ test('the words come from the workspace’s model, checked against the facts, an
         ->and($readme->sections['services'])->not->toHaveKey('made:up')
         ->and(AssistantAllowance::for($workspace)['used'])->toBe(1);
 
-    Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), 'api.groq.com')
+    Http::assertSent(fn (HttpRequest $request): bool => str_contains($request->url(), 'api.groq.com')
         && str_contains((string) $request['messages'][1]['content'], 'shop.northwind.dev')
         && ! str_contains((string) $request['messages'][1]['content'], '203.0.113.20'));
 });
@@ -288,7 +288,7 @@ test('it is written right after the first scan, checked at most once an hour, an
         ->assertOk();
 
     expect(MachineReadme::query()->where('machine_id', $web->id)->sole()->state)->toBe(MachineReadme::WRITING);
-    Queue::assertPushed(WriteMachineReadme::class, fn (WriteMachineReadme $job) => $job->machineId === $web->id && ! $job->force);
+    Queue::assertPushed(WriteMachineReadme::class, fn (WriteMachineReadme $job): bool => $job->machineId === $web->id && ! $job->force);
 
     fakeReadmeModel(goodReadmeAnswer());
     (new WriteMachineReadme($web->id))->handle(app(ReadmeFacts::class), app(ReadmeWords::class));
@@ -334,9 +334,9 @@ test('the page shows the facts at once and the words as Writing until they arriv
         ->assertInertia(fn (Assert $page) => $page
             ->where('readme.writing', false)
             ->where('readme.source', 'ai')
-            ->where('readme.words.services', fn ($services) => $services['app:shop'] === 'The Shop website. A push to main on northwind/shop deploys a new version.'
+            ->where('readme.words.services', fn ($services): bool => $services['app:shop'] === 'The Shop website. A push to main on northwind/shop deploys a new version.'
                 && $services['systemd:fail2ban.service'] === 'A system service.')
-            ->where('readme.generatedAt', fn (string $at) => abs(now()->diffInSeconds($at)) < 5));
+            ->where('readme.generatedAt', fn (string $at): bool => abs(now()->diffInSeconds($at)) < 5));
 });
 
 test('the readme opens first the first time each person opens a newly imported machine', function () {
@@ -374,7 +374,7 @@ test('anyone in the workspace can have it written again, a few times an hour', f
     $this->actingAs($viewer)->from($url)->post($url)->assertRedirect($url);
 
     expect(MachineReadme::query()->where('machine_id', $web->id)->sole()->state)->toBe(MachineReadme::WRITING);
-    Queue::assertPushed(WriteMachineReadme::class, fn (WriteMachineReadme $job) => $job->force);
+    Queue::assertPushed(WriteMachineReadme::class, fn (WriteMachineReadme $job): bool => $job->force);
     expect(Activity::query()->where('action', 'machine.readme_write')->sole()->subject)->toBe('web-1');
 
     for ($i = 1; $i < MachineReadmes::WRITES_PER_HOUR; $i++) {
@@ -439,12 +439,12 @@ test('add to the code repository commits the readme beside the machine’s file,
         ->assertRedirect()
         ->assertInertiaFlash('toast.message', 'Added web-1.md to pull request #12 on northwind/infra.');
 
-    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/blobs')
+    Http::assertSent(fn (HttpRequest $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/git/blobs')
         && str_starts_with((string) base64_decode((string) $request['content']), "# web-1\n"));
-    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/git/trees')
+    Http::assertSent(fn (HttpRequest $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/git/trees')
         && collect($request['tree'])->pluck('path')->all() === ['serveros/machines/web-1.md']);
-    Http::assertSent(fn (HttpRequest $request) => $request->method() === 'PATCH' && $request['sha'] === 'commit2');
-    Http::assertNotSent(fn (HttpRequest $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/pulls'));
+    Http::assertSent(fn (HttpRequest $request): bool => $request->method() === 'PATCH' && $request['sha'] === 'commit2');
+    Http::assertNotSent(fn (HttpRequest $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), '/pulls'));
     expect(Activity::query()->where('action', 'github.machine_readme')->sole()->meta)->toMatchArray(['number' => 12, 'file' => 'serveros/machines/web-1.md'])
         ->and($workspace->fresh()->code_repository['pull'])->toBe(['number' => 12, 'url' => 'https://github.com/northwind/infra/pull/12']);
 

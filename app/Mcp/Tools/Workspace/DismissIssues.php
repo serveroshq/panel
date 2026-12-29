@@ -75,7 +75,7 @@ final class DismissIssues extends Tool
             'marked' => $marked,
             'notListed' => array_values(array_diff($asked, $shown)),
             'left' => count($left),
-            'needsAttention' => count(array_filter($left, fn (array $issue) => $issue['severity'] !== WorkspaceHealth::NOTICE)),
+            'needsAttention' => count(array_filter($left, fn (array $issue): bool => $issue['severity'] !== WorkspaceHealth::NOTICE)),
             'url' => $context->url('/'),
         ];
     }

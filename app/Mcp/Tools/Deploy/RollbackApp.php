@@ -8,6 +8,7 @@ use App\Mcp\Schema;
 use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Mcp\ToolError;
+use App\Models\DaemonJob;
 use App\Support\Deploys\AppVersions;
 use RuntimeException;
 
@@ -67,7 +68,7 @@ final class RollbackApp extends Tool
         $machine = $context->machine($data['machine']);
         $app = Deploys::appName($context, $machine, $data['app']);
 
-        $version = collect(AppVersions::for($machine, $app))->first(fn (array $v) => str_starts_with($v['commit'], strtolower((string) $data['commit'])));
+        $version = collect(AppVersions::for($machine, $app))->first(fn (array $v): bool => str_starts_with($v['commit'], strtolower((string) $data['commit'])));
         if ($version === null) {
             throw new ToolError("No kept version of {$app} starts with {$data['commit']}. get_app lists the ones it can go back to.");
         }
@@ -76,7 +77,7 @@ final class RollbackApp extends Tool
         }
 
         try {
-            $job = $context->within(fn () => $this->versions->rollback($machine, $context->user, $app, $version['commit'], (bool) ($data['with_data'] ?? false)));
+            $job = $context->within(fn (): DaemonJob => $this->versions->rollback($machine, $context->user, $app, $version['commit'], (bool) ($data['with_data'] ?? false)));
         } catch (RuntimeException $e) {
             throw new ToolError("Can’t roll back: {$e->getMessage()}");
         }

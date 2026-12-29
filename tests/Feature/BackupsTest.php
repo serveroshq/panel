@@ -80,7 +80,7 @@ function commandsSent(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))
         ->map(fn (GatewayRequest $r) => json_decode($r->body(), true))
         ->values()
         ->all();
@@ -108,7 +108,7 @@ test('an S3 bucket is checked with a test upload, and its keys are kept encrypte
         ->and($destination->status)->toBe('ready')
         ->and($destination->getRawOriginal('settings'))->not->toContain('shh-secret');
 
-    Http::assertSent(fn (GatewayRequest $r) => $r->method() === 'PUT'
+    Http::assertSent(fn (GatewayRequest $r): bool => $r->method() === 'PUT'
         && $r->url() === 'https://my-worlds.s3.eu-west-2.amazonaws.com/serveros/.serveros-check'
         && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256 Credential=AKIA1/'));
 });
@@ -121,11 +121,11 @@ test('an S3 endpoint that points into a private network is refused before anythi
     ]);
 
     $add()->assertSessionHasErrors(['probe' => "Couldn't reach minio.internal.example:9000, or it points into a private network."]);
-    Http::assertNotSent(fn (GatewayRequest $r) => $r->method() === 'PUT');
+    Http::assertNotSent(fn (GatewayRequest $r): bool => $r->method() === 'PUT');
 
     config()->set('serveros.edition', 'self-hosted');
     $add()->assertSessionHasNoErrors();
-    Http::assertSent(fn (GatewayRequest $r) => $r->method() === 'PUT' && $r->url() === 'https://minio.internal.example:9000/worlds/.serveros-check');
+    Http::assertSent(fn (GatewayRequest $r): bool => $r->method() === 'PUT' && $r->url() === 'https://minio.internal.example:9000/worlds/.serveros-check');
     expect(BackupDestination::query()->count())->toBe(1);
 });
 
@@ -531,7 +531,7 @@ test('only the backups still kept on the machine can be restored', function () {
     }
 
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$old->id}/restore", ['confirm' => 'serveros-mc-mc-1'])
-        ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'no longer kept on game-box'));
+        ->assertStatus(409)->assertJsonPath('error', fn (string $e): bool => str_contains($e, 'no longer kept on game-box'));
 
     $failed = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'serveros-mc-mc-1', 'trigger' => 'manual', 'state' => 'failed']);
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$failed->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertStatus(409);
@@ -588,7 +588,7 @@ test('backups in the folder from before it had the machine’s id are still list
         ->and($old->fresh()->location)->toBe($before)
         ->and($new->fresh()->location)->toBe($after)
         ->and(commandsSent())->toHaveCount($sent);
-    Http::assertNotSent(fn (GatewayRequest $r) => $r->method() === 'DELETE');
+    Http::assertNotSent(fn (GatewayRequest $r): bool => $r->method() === 'DELETE');
 });
 
 test('while no daemon release can keep another number, the page doesn’t offer one and a request says it can’t be chosen yet', function () {
@@ -650,12 +650,12 @@ test('unless told otherwise, the panel takes v0.1.1-pre.59 as the first daemon r
 
 test('the oldest backup a machine keeps can’t be restored on a daemon whose pre-restore snapshot would remove it', function () {
     [$workspace, $machine, $base] = backupWorkspace();
-    $kept = array_map(fn (int $i) => finishedBackup($machine, "snap-{$i}"), range(1, 7));
+    $kept = array_map(fn (int $i): Backup => finishedBackup($machine, "snap-{$i}"), range(1, 7));
 
     $this->actingAs($workspace->owner)->get($base.'/backups/history')
         ->assertInertia(fn (Assert $page) => $page
             ->where('history.5.cannotRestore', null)
-            ->where('history.6.cannotRestore', fn (string $why) => str_contains($why, 'oldest backup game-box keeps'))
+            ->where('history.6.cannotRestore', fn (string $why): bool => str_contains($why, 'oldest backup game-box keeps'))
             ->etc());
 
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[0]->id}/restore", ['confirm' => 'serveros-mc-mc-1'])
@@ -674,7 +674,7 @@ test('keeping more never offers backups the machine already removed, even after 
     $destination = s3Destination($workspace);
     $machine->forceFill(['backup_destination_id' => $destination->id, 'daemon_version' => '0.1.1-pre.60'])->save();
     $ids = array_map(fn (int $i) => finishedBackup($machine, "snap-{$i}")->id, range(1, 10));
-    $kept = fn () => BackupRunner::keptOnMachine($machine->fresh(), 'docker:mc');
+    $kept = fn (): array => BackupRunner::keptOnMachine($machine->fresh(), 'docker:mc');
     $keep = fn (int $n) => $this->actingAs($workspace->owner)->put($base."/machines/{$machine->id}/backups", ['destination_id' => $destination->id, 'schedule' => 'daily', 'keep' => $n])->assertSessionHasNoErrors();
     expect($kept())->toBe(array_reverse(array_slice($ids, 3)));
 
@@ -685,7 +685,7 @@ test('keeping more never offers backups the machine already removed, even after 
     expect($machine->fresh()->backup_kept_from)->toBe(['docker:mc' => $ids[3]])
         ->and($kept())->toBe(array_reverse(array_slice($ids, 3)));
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$ids[2]}/restore", ['confirm' => 'serveros-mc-mc-1'])
-        ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'no longer kept on game-box'));
+        ->assertStatus(409)->assertJsonPath('error', fn (string $e): bool => str_contains($e, 'no longer kept on game-box'));
 
     // New backups fill the higher number, up to 14.
     $new = [...array_map(fn (int $i) => finishedBackup($machine, "new-{$i}")->id, range(1, 8)), backedUp($workspace, $machine, $base, 'new-9')->id];
@@ -895,7 +895,7 @@ test('History reloaded after the number kept changes says which backups can stil
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
     $machine->forceFill(['backup_destination_id' => $destination->id, 'daemon_version' => '0.1.1-pre.60'])->save();
-    array_map(fn (int $i) => finishedBackup($machine, "snap-{$i}"), range(1, 4));
+    array_map(fn (int $i): Backup => finishedBackup($machine, "snap-{$i}"), range(1, 4));
     backedUp($workspace, $machine, $base, 'snap-5');
 
     $version = (string) $this->actingAs($workspace->owner)->get($base.'/backups')->viewData('page')['version'];
@@ -909,7 +909,7 @@ test('History reloaded after the number kept changes says which backups can stil
 
     $this->flushHeaders()->actingAs($workspace->owner)->put($base."/machines/{$machine->id}/backups", ['destination_id' => $destination->id, 'schedule' => 'daily', 'keep' => 3])
         ->assertSessionHasNoErrors();
-    expect(collect($reload()->json('props.history'))->map(fn (array $b) => $b['cannotRestore'] === null)->all())->toBe([true, true, true, false, false]);
+    expect(collect($reload()->json('props.history'))->map(fn (array $b): bool => $b['cannotRestore'] === null)->all())->toBe([true, true, true, false, false]);
 });
 
 test('only people who manage machines change how many backups are kept', function () {
@@ -959,10 +959,10 @@ test('a daemon that can keeps the number chosen, which decides what can still be
 
     Backup::query()->delete();
     $old = finishedBackup($machine, 'old');
-    $kept = array_map(fn (int $i) => finishedBackup($machine, "new-{$i}"), range(1, 3));
+    $kept = array_map(fn (int $i): Backup => finishedBackup($machine, "new-{$i}"), range(1, 3));
 
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$old->id}/restore", ['confirm' => 'serveros-mc-mc-1'])
-        ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'which keeps the last 3 per service'));
+        ->assertStatus(409)->assertJsonPath('error', fn (string $e): bool => str_contains($e, 'which keeps the last 3 per service'));
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$kept[0]->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
     expect(collect(commandsSent())->last()['command']['job'])->toMatchArray(['type' => 'restore', 'snapshot' => 'new-1', 'keep' => 3]);
 

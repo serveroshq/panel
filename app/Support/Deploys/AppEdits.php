@@ -47,7 +47,7 @@ final class AppEdits
         $before = $current->toArray();
         $changed = array_keys(array_filter(
             array_diff_key($next->toArray(), ['variables' => true]),
-            fn ($value, $key) => $before[$key] !== $value,
+            fn ($value, $key): bool => $before[$key] !== $value,
             ARRAY_FILTER_USE_BOTH,
         ));
         if ($changed === []) {
@@ -104,9 +104,9 @@ final class AppEdits
         $settings->check($machine);
 
         $changed = array_values(array_unique([
-            ...array_map('strval', array_keys(array_filter($set, fn (string $value, string|int $name) => ($values[(string) $name] ?? null) !== $value, ARRAY_FILTER_USE_BOTH))),
+            ...array_map('strval', array_keys(array_filter($set, fn (string $value, string|int $name): bool => ($values[(string) $name] ?? null) !== $value, ARRAY_FILTER_USE_BOTH))),
             ...array_values(array_intersect($remove, array_map('strval', array_keys($values)))),
-            ...array_map('strval', array_keys(array_filter($settings->flags, fn (array $f, string $name) => isset($current->flags[$name]) && $current->flags[$name] !== $f, ARRAY_FILTER_USE_BOTH))),
+            ...array_map('strval', array_keys(array_filter($settings->flags, fn (array $f, string $name): bool => isset($current->flags[$name]) && $current->flags[$name] !== $f, ARRAY_FILTER_USE_BOTH))),
         ]));
         if ($changed === []) {
             return ['spec' => $spec, 'changed' => []];

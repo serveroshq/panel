@@ -60,12 +60,12 @@ final class WorkspaceAudience extends OAuthAudience
         if ($workspaces->isEmpty()) {
             return OAuthPage::problem('You’re not in any workspace yet. Create one first, then connect again.');
         }
-        $workspaces = $workspaces->filter(fn (Workspace $w) => self::signedInAsRequired($w, $user))->values();
+        $workspaces = $workspaces->filter(fn (Workspace $w): bool => self::signedInAsRequired($w, $user))->values();
         if ($workspaces->isEmpty()) {
             return OAuthPage::problem('Your workspaces ask you to sign in with Google using your company account. Sign out, sign in that way, then connect again.');
         }
-        $refusals = $workspaces->map(fn (Workspace $w) => $w->signInRefusal($user, $request));
-        $workspaces = $workspaces->reject(fn (Workspace $w, int $i) => $refusals[$i] !== null)->values();
+        $refusals = $workspaces->map(fn (Workspace $w): ?string => $w->signInRefusal($user, $request));
+        $workspaces = $workspaces->reject(fn (Workspace $w, int $i): bool => $refusals[$i] !== null)->values();
         if ($workspaces->isEmpty()) {
             return OAuthPage::problem($refusals->first().' Sign out, sign in that way, then connect again.');
         }
@@ -79,7 +79,7 @@ final class WorkspaceAudience extends OAuthAudience
                 'resource' => is_string($resource) ? $resource : null,
             ],
             props: [
-                'workspaces' => $workspaces->map(fn (Workspace $w) => [
+                'workspaces' => $workspaces->map(fn (Workspace $w): array => [
                     'id' => $w->id,
                     'name' => $w->name,
                     'host' => $w->address(),

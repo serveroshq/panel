@@ -54,7 +54,7 @@ final class FakeHetzner
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['api.hetzner.cloud/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['api.hetzner.cloud/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -92,8 +92,8 @@ final class FakeHetzner
     public function called(?string $method = null): array
     {
         return array_values(array_map(
-            fn (array $call) => $call['method'].' '.$call['path'],
-            array_filter($this->calls, fn (array $call) => $method === null || $call['method'] === $method),
+            fn (array $call): string => $call['method'].' '.$call['path'],
+            array_filter($this->calls, fn (array $call): bool => $method === null || $call['method'] === $method),
         ));
     }
 
@@ -324,7 +324,7 @@ final class FakeHetzner
             'cax11' => [2, 4.0, 40, 4.49, 'arm'],
         ];
         [$cores, $memory, $disk, $monthly, $arch] = $specs[$name] ?? [2, 4.0, 40, 5.0, 'x86'];
-        $price = fn (string $location) => ['location' => $location, 'price_hourly' => ['net' => '0.0070000000', 'gross' => '0.0083300000'], 'price_monthly' => ['net' => (string) round($monthly / 1.19, 4), 'gross' => (string) $monthly], 'included_traffic' => 21990232555520, 'price_per_tb_traffic' => ['net' => '1.0000000000', 'gross' => '1.1900000000']];
+        $price = fn (string $location): array => ['location' => $location, 'price_hourly' => ['net' => '0.0070000000', 'gross' => '0.0083300000'], 'price_monthly' => ['net' => (string) round($monthly / 1.19, 4), 'gross' => (string) $monthly], 'included_traffic' => 21990232555520, 'price_per_tb_traffic' => ['net' => '1.0000000000', 'gross' => '1.1900000000']];
 
         return [
             'id' => crc32($name) % 1000, 'name' => $name, 'description' => strtoupper($name), 'cores' => $cores, 'memory' => $memory, 'disk' => $disk,
@@ -340,7 +340,7 @@ final class FakeHetzner
     /** @return list<array<string, mixed>> */
     public static function systemImages(): array
     {
-        $image = fn (int $id, string $name, string $flavor, string $version, string $arch = 'x86') => [
+        $image = fn (int $id, string $name, string $flavor, string $version, string $arch = 'x86'): array => [
             'id' => $id, 'type' => 'system', 'status' => 'available', 'name' => $name, 'description' => ucfirst($flavor).' '.$version,
             'image_size' => null, 'disk_size' => 5, 'created' => '2026-01-01T00:00:00+00:00', 'created_from' => null, 'bound_to' => null,
             'os_flavor' => $flavor, 'os_version' => $version, 'rapid_deploy' => true, 'protection' => ['delete' => false], 'deprecation' => null,
@@ -386,7 +386,7 @@ final class FakeHetzner
             $this->loadBalancers[$id]['services'][] = $body;
         } elseif ($action === 'update_service') {
             $this->loadBalancers[$id]['services'] = array_map(
-                fn (array $service) => (int) ($service['listen_port'] ?? 0) === (int) ($body['listen_port'] ?? -1) ? [...$service, ...$body] : $service,
+                fn (array $service): array => (int) ($service['listen_port'] ?? 0) === (int) ($body['listen_port'] ?? -1) ? [...$service, ...$body] : $service,
                 (array) ($this->loadBalancers[$id]['services'] ?? []),
             );
         } elseif ($action === 'remove_target') {

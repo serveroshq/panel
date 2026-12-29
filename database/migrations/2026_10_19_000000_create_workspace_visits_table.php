@@ -27,10 +27,10 @@ return new class extends Migration
             ->merge(Schema::hasTable('mcp_tool_calls') ? DB::table('mcp_tool_calls')->whereNotNull('user_id')->whereNotNull('workspace_id')
                 ->selectRaw("workspace_id, user_id, date(created_at) as day, 'mcp' as source")
                 ->distinct()->get() : collect())
-            ->filter(fn ($row) => $workspaces->has($row->workspace_id) && $users->has($row->user_id));
+            ->filter(fn ($row): bool => $workspaces->has($row->workspace_id) && $users->has($row->user_id));
 
         foreach ($rows->chunk(500) as $chunk) {
-            DB::table('workspace_visits')->insertOrIgnore($chunk->map(fn ($row) => (array) $row)->values()->all());
+            DB::table('workspace_visits')->insertOrIgnore($chunk->map(fn ($row): array => (array) $row)->values()->all());
         }
     }
 

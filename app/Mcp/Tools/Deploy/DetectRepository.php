@@ -122,7 +122,7 @@ final class DetectRepository extends Tool
         }
         $job = $context->within(fn () => app(DaemonJobQueue::class)->queue($machine, $context->user, 'repo_inspect', array_filter([
             'type' => 'repo_inspect', 'service' => $name, 'repo' => $repo, 'ref' => $branch ?? $ref, 'base_dir' => $baseDir,
-        ], fn ($v) => $v !== null && $v !== ''), $name, 180));
+        ], fn ($v): bool => $v !== null && $v !== ''), $name, 180));
         $job = $context->waitForJob($job, McpContext::MAX_WAIT_SECONDS);
         if ($job->state !== 'succeeded') {
             throw new ToolError(in_array($job->state, ['queued', 'running'], true)
@@ -149,7 +149,7 @@ final class DetectRepository extends Tool
                 'healthPath' => $template->health,
             ],
             'appTemplates' => $template === null
-                ? array_values(array_map(fn (ServiceTemplate $t) => $t->slug, array_filter($this->catalog->all(), fn (ServiceTemplate $t) => $t->isApp())))
+                ? array_values(array_map(fn (ServiceTemplate $t): string => $t->slug, array_filter($this->catalog->all(), fn (ServiceTemplate $t): bool => $t->isApp())))
                 : null,
             'next' => $template !== null
                 ? "Deploy it with deploy_template: template={$template->slug}, repo={$found['repo']}, ref={$found['commit']}".($found['composeFile'] !== null ? ", compose_file={$found['composeFile']}" : '').($found['baseDir'] !== null && $found['template'] !== 'compose-file' ? ", base_dir={$found['baseDir']}" : '').($found['port'] !== null ? ", port={$found['port']}" : '').". Ask the person which machine, the name and the domain if they haven’t said; list_templates with template={$template->slug} shows its settings."

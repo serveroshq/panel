@@ -68,7 +68,7 @@ final class ReadmeFacts
             array_column($wiring['apps'], 'id'),
             array_column($wiring['deps'], 'id'),
         ))));
-        usort($services, fn (array $a, array $b) => [$order[$a['id']] ?? PHP_INT_MAX, $a['kind'] === 'site' ? 1 : 0, strtolower($a['name'])]
+        usort($services, fn (array $a, array $b): int => [$order[$a['id']] ?? PHP_INT_MAX, $a['kind'] === 'site' ? 1 : 0, strtolower($a['name'])]
             <=> [$order[$b['id']] ?? PHP_INT_MAX, $b['kind'] === 'site' ? 1 : 0, strtolower($b['name'])]);
 
         return [
@@ -205,7 +205,7 @@ final class ReadmeFacts
             if ($site['server'] === 'log' || $site['roots'] === [] || $site['ports'] !== [] || $site['apps'] !== [] || $site['sockets'] !== [] || $site['catchAll']) {
                 continue;
             }
-            $served = collect(WorkspaceExport::services($machine))->contains(fn (array $service) => ExistingSites::ties($service, $site));
+            $served = collect(WorkspaceExport::services($machine))->contains(fn (array $service): bool => ExistingSites::ties($service, $site));
             if ($served) {
                 continue;
             }
@@ -225,7 +225,7 @@ final class ReadmeFacts
                 'repo' => null,
                 'branch' => null,
                 'deploysOnPush' => false,
-                'domains' => array_values(array_filter($site['names'], fn (string $name) => self::isDomain($name))),
+                'domains' => array_values(array_filter($site['names'], fn (string $name): bool => self::isDomain($name))),
                 'project' => null,
                 'roots' => $site['roots'],
             ];
@@ -243,11 +243,11 @@ final class ReadmeFacts
     private function wiring(Machine $machine, array $services, array $sites, array $deploys): array
     {
         $byId = collect($services)->keyBy('id');
-        $raw = collect(WorkspaceExport::services($machine))->keyBy(fn (array $service) => ServiceLabels::identity($service));
-        $web = collect($services)->filter(fn (array $s) => $s['kind'] !== 'site' && (in_array($s['kind'], self::WEB_KINDS, true) || ExistingSites::serverOf($raw->get($s['id']) ?? []) !== null));
+        $raw = collect(WorkspaceExport::services($machine))->keyBy(fn (array $service): string => ServiceLabels::identity($service));
+        $web = collect($services)->filter(fn (array $s): bool => $s['kind'] !== 'site' && (in_array($s['kind'], self::WEB_KINDS, true) || ExistingSites::serverOf($raw->get($s['id']) ?? []) !== null));
         $entry = $web
-            ->filter(fn (array $s) => array_intersect($s['ports'], [80, 443]) !== [] || collect($sites)->contains(fn (array $site) => ExistingSites::serves($raw->get($s['id']) ?? [], $site)))
-            ->sortBy(fn (array $s) => [
+            ->filter(fn (array $s): bool => array_intersect($s['ports'], [80, 443]) !== [] || collect($sites)->contains(fn (array $site): bool => ExistingSites::serves($raw->get($s['id']) ?? [], $site)))
+            ->sortBy(fn (array $s): array => [
                 $machine->proxy !== null && str_contains(strtolower($s['name'].' '.$s['key']), $machine->proxy) ? 0 : 1,
                 in_array(443, $s['ports'], true) ? 0 : 1,
                 $s['status'] === 'running' ? 0 : 1,
@@ -263,7 +263,7 @@ final class ReadmeFacts
                 }
                 $tied = $service['kind'] === 'site'
                     ? true
-                    : ($service['app'] !== null && $service['domains'] !== []) || collect($sites)->contains(fn (array $site) => ExistingSites::serves($raw->get($entry['id']) ?? [], $site) && ExistingSites::ties($raw->get($service['id']) ?? [], $site));
+                    : ($service['app'] !== null && $service['domains'] !== []) || collect($sites)->contains(fn (array $site): bool => ExistingSites::serves($raw->get($entry['id']) ?? [], $site) && ExistingSites::ties($raw->get($service['id']) ?? [], $site));
                 if ($tied) {
                     $routed[$service['id']] = true;
                 }
@@ -314,7 +314,7 @@ final class ReadmeFacts
                 'private' => $link['private'],
             ];
         }
-        uasort($deps, fn (array $a, array $b) => [$a['machine'] === null ? 0 : 1, $a['name']] <=> [$b['machine'] === null ? 0 : 1, $b['name']]);
+        uasort($deps, fn (array $a, array $b): int => [$a['machine'] === null ? 0 : 1, $a['name']] <=> [$b['machine'] === null ? 0 : 1, $b['name']]);
 
         $state = 'live';
         if ($entry !== null && $entry['status'] !== 'running') {
@@ -331,7 +331,7 @@ final class ReadmeFacts
                 'state' => $state,
             ],
             'apps' => $apps,
-            'deps' => array_values(array_map(fn (array $dep) => [...$dep, 'from' => array_values(array_unique($dep['from']))], $deps)),
+            'deps' => array_values(array_map(fn (array $dep): array => [...$dep, 'from' => array_values(array_unique($dep['from']))], $deps)),
         ];
     }
 
@@ -366,8 +366,8 @@ final class ReadmeFacts
                 'port' => is_numeric($port) ? (int) $port : null,
                 'machine' => $here ? null : ['id' => $resource->machine_id, 'name' => $resource->machine->name],
                 'private' => ! $here
-                    && $networks->contains(fn (ProjectMachine $m) => $m->project_id === $link->project_id && $m->machine_id === $machine->id)
-                    && $networks->contains(fn (ProjectMachine $m) => $m->project_id === $link->project_id && $m->machine_id === $resource->machine_id),
+                    && $networks->contains(fn (ProjectMachine $m): bool => $m->project_id === $link->project_id && $m->machine_id === $machine->id)
+                    && $networks->contains(fn (ProjectMachine $m): bool => $m->project_id === $link->project_id && $m->machine_id === $resource->machine_id),
             ];
         }
 
@@ -399,7 +399,7 @@ final class ReadmeFacts
         }
         foreach ($sites as $site) {
             if (! $site['catchAll'] && $site['server'] !== 'log') {
-                array_push($names, ...array_filter($site['names'], fn (string $name) => self::isDomain($name)));
+                array_push($names, ...array_filter($site['names'], fn (string $name): bool => self::isDomain($name)));
             }
         }
 
@@ -432,7 +432,7 @@ final class ReadmeFacts
     private function data(Machine $machine, array $services, array $wiring): array
     {
         $rows = [];
-        $raw = collect(WorkspaceExport::services($machine))->keyBy(fn (array $service) => ServiceLabels::identity($service));
+        $raw = collect(WorkspaceExport::services($machine))->keyBy(fn (array $service): string => ServiceLabels::identity($service));
         $backups = Backup::query()
             ->where('machine_id', $machine->id)
             ->whereNotIn('trigger', ['pre-restore', 'pre-deploy'])
@@ -445,7 +445,7 @@ final class ReadmeFacts
         $destination = $machine->backupDestination?->name;
         $covered = [];
 
-        $volumes = collect($machine->volumes())->reject(fn (array $volume) => $volume['mount'] === '/')->keyBy('mount');
+        $volumes = collect($machine->volumes())->reject(fn (array $volume): bool => $volume['mount'] === '/')->keyBy('mount');
         foreach ($services as $service) {
             $source = $raw->get($service['id']);
             if ($source === null) {
@@ -469,7 +469,7 @@ final class ReadmeFacts
             };
             $paths = $mounts !== [] ? $mounts : [$dataDir];
             foreach ($paths as $i => $path) {
-                $volume = $path === null ? null : $volumes->first(fn (array $v) => $path === $v['mount'] || str_starts_with($path, rtrim($v['mount'], '/').'/'));
+                $volume = $path === null ? null : $volumes->first(fn (array $v): bool => $path === $v['mount'] || str_starts_with($path, rtrim($v['mount'], '/').'/'));
                 if ($path !== null) {
                     $covered[] = $path;
                 }
@@ -485,7 +485,7 @@ final class ReadmeFacts
         }
 
         foreach ($machine->volumes() as $volume) {
-            if ($volume['mount'] === '/' || collect($covered)->contains(fn (string $path) => $path === $volume['mount'] || str_starts_with($path, rtrim($volume['mount'], '/').'/'))) {
+            if ($volume['mount'] === '/' || collect($covered)->contains(fn (string $path): bool => $path === $volume['mount'] || str_starts_with($path, rtrim($volume['mount'], '/').'/'))) {
                 continue;
             }
             $rows[] = [
@@ -561,15 +561,15 @@ final class ReadmeFacts
 
                 return [
                     'package' => $source,
-                    'rank' => (int) $found->min(fn (Vulnerability $v) => $v->rank()),
+                    'rank' => (int) $found->min(fn (Vulnerability $v): int => $v->rank()),
                     'severity' => Vulnerability::SEVERITIES[$level] ?? 'unknown',
-                    'count' => $found->filter(fn (Vulnerability $v) => ($order[$v->severity] ?? 9) === $level)->count(),
+                    'count' => $found->filter(fn (Vulnerability $v): bool => ($order[$v->severity] ?? 9) === $level)->count(),
                     'exploited' => $found->where('exploited', true)->count(),
                     'fixed' => $group->contains(fn (MachineVulnerability $f) => filled($f->fixed_by)),
                 ];
             })
-            ->filter(fn (array $p) => $p['exploited'] > 0 || in_array($p['severity'], Vulnerability::ALERTING, true))
-            ->sortBy(fn (array $p) => [$p['rank'], -$p['count'], $p['package']])
+            ->filter(fn (array $p): bool => $p['exploited'] > 0 || in_array($p['severity'], Vulnerability::ALERTING, true))
+            ->sortBy(fn (array $p): array => [$p['rank'], -$p['count'], $p['package']])
             ->take(self::MAX_RISKS_PER_SOURCE);
         foreach ($packages as $p) {
             $bugs = $p['count'] === 1
@@ -644,7 +644,7 @@ final class ReadmeFacts
         }
 
         $rank = ['urgent' => 0, 'fix' => 1, 'notice' => 2];
-        usort($risks, fn (array $a, array $b) => $rank[$a['severity']] <=> $rank[$b['severity']]);
+        usort($risks, fn (array $a, array $b): int => $rank[$a['severity']] <=> $rank[$b['severity']]);
 
         return $risks;
     }
@@ -707,7 +707,7 @@ final class ReadmeFacts
         }
 
         $certificates = collect(is_array($machine->inventory['certificates'] ?? null) ? $machine->inventory['certificates'] : [])
-            ->filter(fn ($c) => is_array($c) && is_numeric($c['not_after'] ?? null) && (int) $c['not_after'] > now()->getTimestamp());
+            ->filter(fn ($c): bool => is_array($c) && is_numeric($c['not_after'] ?? null) && (int) $c['not_after'] > now()->getTimestamp());
         $renewing = $certificates->filter(fn (array $c) => filled($c['renewal'] ?? null));
         if ($renewing->isNotEmpty() && $renewing->count() === $certificates->count()) {
             $days = (int) round(now()->diffInDays(CarbonImmutable::createFromTimestamp((int) $renewing->min('not_after'))));
@@ -720,7 +720,7 @@ final class ReadmeFacts
         }
 
         $monitors = Monitor::query()->where('machine_id', $machine->id)->where('paused', false)->get(['id', 'status']);
-        if ($monitors->isNotEmpty() && $monitors->every(fn (Monitor $m) => $m->status === 'up')) {
+        if ($monitors->isNotEmpty() && $monitors->every(fn (Monitor $m): bool => $m->status === 'up')) {
             $good[] = ['id' => 'monitors', 'text' => $monitors->count() === 1
                 ? self::t('Its monitor is up.')
                 : self::t('All :count of its monitors are up.', ['count' => $monitors->count()])];
@@ -750,13 +750,13 @@ final class ReadmeFacts
     /** @return list<int> */
     private static function ports(mixed $ports): array
     {
-        return is_array($ports) ? array_values(array_unique(array_filter($ports, fn ($p) => is_int($p) && $p > 0 && $p < 65536))) : [];
+        return is_array($ports) ? array_values(array_unique(array_filter($ports, fn ($p): bool => is_int($p) && $p > 0 && $p < 65536))) : [];
     }
 
     /** @return list<string> */
     private static function domains(mixed $domains): array
     {
-        return is_array($domains) ? array_values(array_filter(array_map(fn ($d) => is_string($d) ? strtolower(ltrim($d, '*.')) : '', $domains), fn (string $d) => self::isDomain($d))) : [];
+        return is_array($domains) ? array_values(array_filter(array_map(fn ($d): string => is_string($d) ? strtolower(ltrim($d, '*.')) : '', $domains), fn (string $d): bool => self::isDomain($d))) : [];
     }
 
     private static function isDomain(string $name): bool

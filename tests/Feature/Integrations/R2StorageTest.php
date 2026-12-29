@@ -157,7 +157,7 @@ test('setting up backups makes an R2 bucket, its lifecycle rules and an account 
         ->assertSessionHasNoErrors();
 
     $account = FakeR2::ACCOUNT;
-    $create = collect($this->r2->calls)->first(fn ($c) => $c['method'] === 'POST' && $c['path'] === "accounts/{$account}/r2/buckets");
+    $create = collect($this->r2->calls)->first(fn ($c): bool => $c['method'] === 'POST' && $c['path'] === "accounts/{$account}/r2/buckets");
     expect($create['body'])->toBe(['name' => 'serveros-acme-backups', 'locationHint' => 'weur', 'storageClass' => 'Standard'])
         ->and($create['jurisdiction'])->toBe('eu')
         ->and($this->r2->lifecycle['eu/serveros-acme-backups'])->toBe([
@@ -274,7 +274,7 @@ test('a bucket name already in the account gets a number, and a clash on create 
 
     r2SetUp($workspace, $integration)->assertSessionHasNoErrors();
 
-    $names = collect($this->r2->calls)->filter(fn ($c) => $c['method'] === 'POST' && str_ends_with($c['path'], '/r2/buckets'))->pluck('body.name')->values();
+    $names = collect($this->r2->calls)->filter(fn ($c): bool => $c['method'] === 'POST' && str_ends_with($c['path'], '/r2/buckets'))->pluck('body.name')->values();
     expect($names[0])->toBe('serveros-acme-backups-2')
         ->and($names[1])->toMatch('/^serveros-acme-backups-[a-z0-9]{5}$/')
         ->and(IntegrationBucket::query()->sole()->bucket)->toBe($names[1]);

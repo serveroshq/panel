@@ -41,21 +41,21 @@ class WorkspaceMachinePolicyController extends Controller
             'canManage' => Gate::allows('manageMachines', $workspace),
             'defaultPolicyId' => $default->id,
             'policies' => $policies->map(function (MachinePolicy $policy) use ($assigned, $machines) {
-                $following = $machines->only(array_keys(array_filter($assigned, fn (int $id) => $id === $policy->id)));
-                $behind = $policy->updates === 'automatic' ? collect() : $following->filter(fn (Machine $machine) => DaemonUpdates::available($machine) !== null);
+                $following = $machines->only(array_keys(array_filter($assigned, fn (int $id): bool => $id === $policy->id)));
+                $behind = $policy->updates === 'automatic' ? collect() : $following->filter(fn (Machine $machine): bool => DaemonUpdates::available($machine) !== null);
 
                 return [
                     ...$policy->toPageProps(),
                     'machines' => $following->count(),
                     'pending' => $following->where('policy_pending', true)->count(),
-                    'outdated' => $following->reject(fn (Machine $machine) => DaemonJobQueue::canFollowPolicy($machine))->pluck('name')->values(),
+                    'outdated' => $following->reject(fn (Machine $machine): bool => DaemonJobQueue::canFollowPolicy($machine))->pluck('name')->values(),
                     'updatable' => $behind->count(),
                 ];
             })->values(),
             'metadata' => MachineMetadata::inUse($workspace),
             'tags' => Tags::forPage($workspace),
             'releases' => DaemonRelease::query()->where('channel', 'stable')->get(['version'])->pluck('version')->unique()
-                ->sort(fn (string $a, string $b) => DaemonRelease::compare($b, $a))->values()->take(20),
+                ->sort(fn (string $a, string $b): int => DaemonRelease::compare($b, $a))->values()->take(20),
             'since' => 'v'.config('daemon.policy_since'),
         ]);
     }
@@ -116,9 +116,9 @@ class WorkspaceMachinePolicyController extends Controller
             'policies.*' => ['integer', Rule::exists('machine_policies', 'id')->where('workspace_id', $workspace->id)],
         ]);
         $given = array_values(array_unique(array_map('intval', $data['policies'])));
-        $rest = $workspace->machinePolicies()->whereNotIn('id', $given)->orderBy('position')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $rest = $workspace->machinePolicies()->whereNotIn('id', $given)->orderBy('position')->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
         $order = [...$given, ...$rest];
-        $before = $workspace->machinePolicies()->orderBy('position')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $before = $workspace->machinePolicies()->orderBy('position')->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
         if ($before === $order) {
             AuditContext::nothingChanged();
 
@@ -216,7 +216,7 @@ class WorkspaceMachinePolicyController extends Controller
             'updates' => ['required', Rule::in(MachinePolicy::UPDATES)],
             'pinned_version' => ['nullable', 'required_if:updates,pinned', 'string', Rule::exists('daemon_releases', 'version')->where('channel', 'stable')],
             'applies_to' => ['sometimes', 'nullable', 'array', 'max:20'],
-            'applies_to.*.field' => ['required', 'string', 'max:50', fn ($attribute, $value, $fail) => MachineMetadata::validField((string) $value) || $fail(__('Pick provider, region, tier or a tag.'))],
+            'applies_to.*.field' => ['required', 'string', 'max:50', fn ($attribute, $value, $fail): bool => MachineMetadata::validField((string) $value) || $fail(__('Pick provider, region, tier or a tag.'))],
             'applies_to.*.value' => ['required', 'string', 'max:'.MachineMetadata::MAX_VALUE],
             'clear_logs' => ['sometimes', 'boolean'],
             ...UpdateRestarts::rules('protected_services'),

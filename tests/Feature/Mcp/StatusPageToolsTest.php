@@ -79,7 +79,7 @@ function statusToolsPage(Machine $machine, array $attributes = []): StatusPage
 /** @return list<string> */
 function statusToolsSections(array $preview): array
 {
-    return array_map(fn (array $s) => [$s['name'], array_column($s['components'], 'label')], $preview['sections']);
+    return array_map(fn (array $s): array => [$s['name'], array_column($s['components'], 'label')], $preview['sections']);
 }
 
 test('read tools are for everyone, changes need a write key and a role that manages machines', function () {
@@ -155,7 +155,7 @@ test('get_status_page shows the draft a machine without a page starts from: empt
         ->and(collect($data['services'])->pluck('suggested', 'key')->all())->toBe([
             'docker:aaa' => 'Umami', 'docker:bbb' => 'Umami Db', 'systemd:nginx.service' => 'Nginx', 'docker:ccc' => 'Postgres', 'docker:ddd' => 'Redis',
         ])
-        ->and(collect($data['services'])->every(fn ($s) => $s['shown'] === false && $s['label'] === null && $s['section'] === null))->toBeTrue()
+        ->and(collect($data['services'])->every(fn ($s): bool => $s['shown'] === false && $s['label'] === null && $s['section'] === null))->toBeTrue()
         ->and($data['monitors'])->toHaveCount(1)
         ->and($data['monitors'][0])->toMatchArray(['key' => 'monitor:'.$api->id, 'name' => 'API', 'target' => 'https://api.example.com/', 'shown' => false])
         ->and(statusToolsSections($data['preview']))->toBe([])
@@ -318,7 +318,7 @@ test('update_status_page checks settings as the dashboard does', function () {
     $fleet->workspace_id = $other->workspace_id;
     $fleet->save();
 
-    $call = fn (array $args) => mcpCall($workspace, $key, 'update_status_page', ['machine' => 'web-1', ...$args]);
+    $call = fn (array $args): array => mcpCall($workspace, $key, 'update_status_page', ['machine' => 'web-1', ...$args]);
 
     expect($call(['slug' => 'Not OK!'])['text'])->toContain('Use lowercase letters, numbers and single dashes.')
         ->and($call(['slug' => 'taken'])['text'])->toContain('That address is taken.')
@@ -455,7 +455,7 @@ test('arrange_status_page chooses monitors, which always lead the page', functio
 
 test('arrange_status_page refuses unclear arrangements before changing anything', function () {
     [$workspace, $machine, $key] = statusToolsSetup();
-    $call = fn (array $args) => mcpCall($workspace, $key, 'arrange_status_page', ['machine' => 'web-1', ...$args]);
+    $call = fn (array $args): array => mcpCall($workspace, $key, 'arrange_status_page', ['machine' => 'web-1', ...$args]);
 
     expect($call(['sections' => [['name' => 'A', 'services' => ['docker:aaa']], ['name' => 'B', 'services' => ['serveros-umami-umami-1']]]])['text'])->toContain('is in two sections')
         ->and($call(['sections' => [['name' => 'Web', 'services' => []], ['name' => 'web', 'services' => []]]])['text'])->toContain('Two sections are called')
@@ -599,7 +599,7 @@ test('update_fleet_status_page checks what it’s given', function () {
     [$workspace, $web, $key] = statusToolsSetup(Plan::Business);
     [, $other] = statusToolsSetup(Plan::Pro, 'Other');
     statusToolsPage($other, ['slug' => 'taken']);
-    $call = fn (array $args) => mcpCall($workspace, $key, 'update_fleet_status_page', $args);
+    $call = fn (array $args): array => mcpCall($workspace, $key, 'update_fleet_status_page', $args);
 
     expect($call(['slug' => 'taken'])['text'])->toContain('That address is taken.')
         ->and($call(['slug' => 'Bad Slug'])['text'])->toContain('Use lowercase letters')
@@ -682,7 +682,7 @@ test('preview_status_page previews the fleet page and folds long pages', functio
 
     foreach (Machine::query()->get() as $machine) {
         $inventory = $machine->inventory;
-        $inventory['services'] = array_map(fn ($s) => [...$s, 'status' => 'running'], $inventory['services']);
+        $inventory['services'] = array_map(fn ($s): array => [...$s, 'status' => 'running'], $inventory['services']);
         $machine->forceFill(['inventory' => $inventory])->save();
     }
     $data = mcpCall($workspace, $key, 'preview_status_page', ['fleet' => true])['data'];

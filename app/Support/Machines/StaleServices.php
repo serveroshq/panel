@@ -41,7 +41,7 @@ final class StaleServices
             $services[] = [
                 'unit' => $service['unit'],
                 'processes' => max(1, (int) ($service['processes'] ?? 1)),
-                'files' => array_values(array_map(fn (string $f) => mb_substr($f, 0, 300), array_slice(array_filter(is_array($service['files'] ?? null) ? $service['files'] : [], 'is_string'), 0, 5))),
+                'files' => array_values(array_map(fn (string $f): string => mb_substr($f, 0, 300), array_slice(array_filter(is_array($service['files'] ?? null) ? $service['files'] : [], 'is_string'), 0, 5))),
                 'disruptive' => (bool) ($service['disruptive'] ?? false),
             ];
         }
@@ -53,13 +53,13 @@ final class StaleServices
             }
         }
 
-        $text = fn (mixed $value) => is_string($value) && $value !== '' ? mb_substr($value, 0, 120) : null;
+        $text = fn (mixed $value): ?string => is_string($value) && $value !== '' ? mb_substr($value, 0, 120) : null;
 
         return [
             'services' => $services,
             'systemd' => (bool) ($restarts['systemd'] ?? false),
             'reboot' => $reboot,
-            'later' => array_values(array_filter(array_slice(is_array($restarts['later'] ?? null) ? $restarts['later'] : [], 0, 50), fn ($u) => is_string($u) && preg_match(self::UNIT_PATTERN, $u) === 1)),
+            'later' => array_values(array_filter(array_slice(is_array($restarts['later'] ?? null) ? $restarts['later'] : [], 0, 50), fn ($u): bool => is_string($u) && preg_match(self::UNIT_PATTERN, $u) === 1)),
             'kernel' => $text($restarts['kernel'] ?? null),
             'newestKernel' => $text($restarts['newest_kernel'] ?? null),
         ];
@@ -81,7 +81,7 @@ final class StaleServices
 
         $units = array_values(array_map(
             fn (array $s) => $s['unit'],
-            array_filter($restarts['services'], fn (array $s) => ! $s['disruptive'] || in_array($s['unit'], $include, true)),
+            array_filter($restarts['services'], fn (array $s): bool => ! $s['disruptive'] || in_array($s['unit'], $include, true)),
         ));
         if ($units === [] && ! $restarts['systemd']) {
             return null;

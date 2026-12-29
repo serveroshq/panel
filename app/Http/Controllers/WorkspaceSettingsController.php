@@ -55,7 +55,7 @@ class WorkspaceSettingsController extends Controller
             'github' => $canAlerts && (GitHubApp::enabled() || Edition::selfHosted()) ? $workspace->githubInstallations()
                 ->orderBy('account_login')
                 ->get()
-                ->map(fn (GitHubInstallation $installation) => [
+                ->map(fn (GitHubInstallation $installation): array => [
                     'id' => $installation->id,
                     'account' => $installation->account_login,
                     'organisation' => $installation->account_type === 'Organization',
@@ -70,11 +70,11 @@ class WorkspaceSettingsController extends Controller
                 'canSetUp' => GitHubAppSetupController::canManage($request->user(), $workspace),
                 'fromEnvironment' => GitHubApp::fromEnvironment(),
             ] : null,
-            'panelUpdate' => fn () => Edition::installAdmin($request->user(), $workspace) ? PanelUpdates::props() : null,
-            'mailHealth' => fn () => Edition::installAdmin($request->user(), $workspace) ? MailHealth::props() : null,
-            'waitingAccounts' => fn () => Edition::installAdmin($request->user(), $workspace) ? AccountVerificationController::waiting() : null,
-            'panelBackups' => fn () => PanelBackupController::visible($request, $workspace) ? PanelBackups::props() : null,
-            'panelHealth' => fn () => Edition::installAdmin($request->user(), $workspace) ? PanelHealth::props() : null,
+            'panelUpdate' => fn (): ?array => Edition::installAdmin($request->user(), $workspace) ? PanelUpdates::props() : null,
+            'mailHealth' => fn (): ?array => Edition::installAdmin($request->user(), $workspace) ? MailHealth::props() : null,
+            'waitingAccounts' => fn (): ?array => Edition::installAdmin($request->user(), $workspace) ? AccountVerificationController::waiting() : null,
+            'panelBackups' => fn (): ?array => PanelBackupController::visible($request, $workspace) ? PanelBackups::props() : null,
+            'panelHealth' => fn (): ?array => Edition::installAdmin($request->user(), $workspace) ? PanelHealth::props() : null,
         ]);
     }
 
@@ -136,8 +136,8 @@ class WorkspaceSettingsController extends Controller
                 : null,
             'withoutTwoFactor' => $canManage
                 ? $workspace->members()->withCount('passkeys')->orderBy('name')->get()
-                    ->filter(fn (User $member) => $member->two_factor_confirmed_at === null && $member->passkeys_count === 0)
-                    ->map(fn (User $member) => ['id' => $member->id, 'name' => $member->name, 'email' => $member->email])
+                    ->filter(fn (User $member): bool => $member->two_factor_confirmed_at === null && $member->passkeys_count === 0)
+                    ->map(fn (User $member): array => ['id' => $member->id, 'name' => $member->name, 'email' => $member->email])
                     ->values()
                 : [],
             ...app(Extensions::class)->pagePropsFor('workspace/settings/Security', $request, $workspace),

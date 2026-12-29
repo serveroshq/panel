@@ -171,6 +171,6 @@ final class DiscordInteractions
             'content' => mb_substr(DiscordChat::escape($text), 0, 2000),
             'flags' => $public ? null : self::EPHEMERAL,
             'allowed_mentions' => ['parse' => []],
-        ], fn ($v) => $v !== null)];
+        ], fn ($v): bool => $v !== null)];
     }
 }

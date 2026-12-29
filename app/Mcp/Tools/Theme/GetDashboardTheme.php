@@ -45,8 +45,8 @@ final class GetDashboardTheme extends Tool
             'published' => $workspace->theme_css,
             'draft' => $draft,
             'editing' => $draft !== null ? 'draft' : ($workspace->theme_css !== null ? 'published' : 'standard look'),
-            'templates' => array_map(fn (array $t) => ['key' => $t['key'], 'name' => $t['name'], 'description' => $t['description']], $this->templates->all()),
-            'images' => array_map(fn (array $image) => ['name' => $image['name'], 'css' => "url({$image['url']})"], $images),
+            'templates' => array_map(fn (array $t): array => ['key' => $t['key'], 'name' => $t['name'], 'description' => $t['description']], $this->templates->all()),
+            'images' => array_map(fn (array $image): array => ['name' => $image['name'], 'css' => "url({$image['url']})"], $images),
             'guide' => ThemeGuide::text(),
             'themeSettings' => $context->url('/settings/theme'),
         ];

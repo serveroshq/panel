@@ -78,12 +78,12 @@ final readonly class AwsSigner
         $lines = [];
         foreach ($headers as $name => $values) {
             $name = strtolower(trim((string) $name));
-            $values = array_map(fn (string $value) => (string) preg_replace('/\s+/', ' ', trim($value)), is_array($values) ? $values : [$values]);
+            $values = array_map(fn (string $value): string => (string) preg_replace('/\s+/', ' ', trim($value)), is_array($values) ? $values : [$values]);
             $lines[$name] = isset($lines[$name]) ? $lines[$name].','.implode(',', $values) : implode(',', $values);
         }
         ksort($lines, SORT_STRING);
         $signed = implode(';', array_keys($lines));
-        $canonicalHeaders = implode('', array_map(fn (string $name, string $value) => $name.':'.$value."\n", array_keys($lines), $lines));
+        $canonicalHeaders = implode('', array_map(fn (string $name, string $value): string => $name.':'.$value."\n", array_keys($lines), $lines));
 
         return [implode("\n", [
             strtoupper($method),
@@ -131,7 +131,7 @@ final readonly class AwsSigner
             return '/';
         }
 
-        return implode('/', array_map(fn (string $segment) => self::encode(rawurldecode($segment)), explode('/', $path)));
+        return implode('/', array_map(fn (string $segment): string => self::encode(rawurldecode($segment)), explode('/', $path)));
     }
 
     private static function canonicalQuery(string $query): string
@@ -147,9 +147,9 @@ final readonly class AwsSigner
             [$key, $value] = array_pad(explode('=', $pair, 2), 2, '');
             $pairs[] = [self::encode(rawurldecode($key)), self::encode(rawurldecode($value))];
         }
-        usort($pairs, fn (array $a, array $b) => strcmp($a[0], $b[0]) ?: strcmp($a[1], $b[1]));
+        usort($pairs, fn (array $a, array $b): int => strcmp($a[0], $b[0]) ?: strcmp($a[1], $b[1]));
 
-        return implode('&', array_map(fn (array $pair) => $pair[0].'='.$pair[1], $pairs));
+        return implode('&', array_map(fn (array $pair): string => $pair[0].'='.$pair[1], $pairs));
     }
 
     private static function utc(DateTimeInterface $at): DateTimeImmutable

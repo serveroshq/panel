@@ -29,7 +29,7 @@ final class MachinePolicyRefs
             return $matches->first();
         }
         if ($matches->count() > 1) {
-            throw new ToolError("Several policies are called “{$reference}”: ".$matches->map(fn (MachinePolicy $p) => "#{$p->id}")->implode(', ').'. Use the id.');
+            throw new ToolError("Several policies are called “{$reference}”: ".$matches->map(fn (MachinePolicy $p): string => "#{$p->id}")->implode(', ').'. Use the id.');
         }
 
         throw new ToolError("No machine policy “{$reference}” in {$context->workspace->name}. list_machine_policies shows them.");
@@ -51,9 +51,9 @@ final class MachinePolicyRefs
             'dockerCleanup' => $policy->docker_cleanup,
             'updates' => $policy->updates,
             'pinnedVersion' => $policy->updates === 'pinned' ? $policy->pinned_version : null,
-            'appliesTo' => $policy->applies_to === null ? null : array_map(fn (array $rule) => MachinePolicies::describeRule($policy->workspace, $rule), $policy->applies_to),
+            'appliesTo' => $policy->applies_to === null ? null : array_map(fn (array $rule): ?array => MachinePolicies::describeRule($policy->workspace, $rule), $policy->applies_to),
             'position' => $policy->is_default ? null : $policy->position,
             'machines' => $machines,
-        ], fn ($value) => $value !== null);
+        ], fn ($value): bool => $value !== null);
     }
 }

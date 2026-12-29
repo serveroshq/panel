@@ -202,8 +202,8 @@ final class BuildSettings
                 'interval_secs' => isset($health['interval_secs']) ? (int) $health['interval_secs'] : null,
             ],
             volumes: array_values(array_filter(array_map(
-                fn ($v) => is_array($v) && is_string($v['name'] ?? null) && is_string($v['path'] ?? null)
-                    ? array_filter(['name' => $v['name'], 'path' => $v['path'], 'read_only' => ! empty($v['read_only']) ? true : null], fn ($val) => $val !== null)
+                fn ($v): ?array => is_array($v) && is_string($v['name'] ?? null) && is_string($v['path'] ?? null)
+                    ? array_filter(['name' => $v['name'], 'path' => $v['path'], 'read_only' => ! empty($v['read_only']) ? true : null], fn ($val): bool => $val !== null)
                     : null,
                 is_array($spec['volumes'] ?? null) ? $spec['volumes'] : [],
             ))),
@@ -285,11 +285,11 @@ final class BuildSettings
             ];
         }
         if (array_key_exists('volumes', $data) && is_array($data['volumes'])) {
-            $next->volumes = array_values(array_map(fn (array $v) => array_filter([
+            $next->volumes = array_values(array_map(fn (array $v): array => array_filter([
                 'name' => (string) $v['name'],
                 'path' => rtrim((string) $v['path'], '/') ?: '/',
                 'read_only' => ! empty($v['read_only']) ? true : null,
-            ], fn ($val) => $val !== null), $data['volumes']));
+            ], fn ($val): bool => $val !== null), $data['volumes']));
         }
         foreach (['submodules', 'lfs'] as $key) {
             if (array_key_exists($key, $data)) {
@@ -481,7 +481,7 @@ final class BuildSettings
                     'start_command' => $this->startCommand,
                     'submodules' => $this->submodules,
                     'lfs' => $this->lfs,
-                ], fn ($value) => $value !== null);
+                ], fn ($value): bool => $value !== null);
                 // Only ever set when chosen: an app deployed before keeps Docker's bridge.
                 if ($this->network !== null) {
                     $spec['network'] = $this->network;
@@ -613,7 +613,7 @@ final class BuildSettings
      */
     private static function withoutTemplateFiles(array $files): array
     {
-        return array_filter($files, fn (string $name) => ! str_starts_with($name, '.serveros/'), ARRAY_FILTER_USE_KEY);
+        return array_filter($files, fn (string $name): bool => ! str_starts_with($name, '.serveros/'), ARRAY_FILTER_USE_KEY);
     }
 
     /** @return array<string, string> */
@@ -672,7 +672,7 @@ final class BuildSettings
             'submodules' => $this->submodules,
             'lfs' => $this->lfs,
             'network' => $this->network,
-            'variables' => array_map(fn (string $name, array $flags) => [
+            'variables' => array_map(fn (string $name, array $flags): array => [
                 'name' => $name,
                 'build' => $flags['build'],
                 'runtime' => $flags['runtime'],

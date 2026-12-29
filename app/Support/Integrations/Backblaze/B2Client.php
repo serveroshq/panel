@@ -90,7 +90,7 @@ final class B2Client extends ProviderClient
             's3ApiUrl' => (string) ($storage['s3ApiUrl'] ?? ''),
             'capabilities' => array_values(array_filter((array) ($allowed['capabilities'] ?? []), 'is_string')),
             'buckets' => array_values(array_filter(array_map(
-                fn ($bucket) => is_array($bucket) ? (string) ($bucket['name'] ?? $bucket['id'] ?? '') : '',
+                fn ($bucket): string => is_array($bucket) ? (string) ($bucket['name'] ?? $bucket['id'] ?? '') : '',
                 (array) ($allowed['buckets'] ?? []),
             ))),
             'namePrefix' => is_string($allowed['namePrefix'] ?? null) && $allowed['namePrefix'] !== '' ? $allowed['namePrefix'] : null,

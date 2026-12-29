@@ -93,7 +93,7 @@ test('an unreachable or failing GitHub leaves What’s new on its empty state, w
     $this->actingAs($this->workspace->owner)->get($this->workspace->url())
         ->assertInertia(fn (Assert $page) => $page->where('changelog', null));
 })->with([
-    'offline' => fn () => fn () => throw new ConnectionException('timed out'),
+    'offline' => fn (): Closure => fn (): never => throw new ConnectionException('timed out'),
     'rate limited' => fn () => Http::response(['message' => 'API rate limit exceeded'], 403),
     'down' => fn () => Http::response('', 503),
 ]);
@@ -102,7 +102,7 @@ test('a failed check keeps the releases from the last good one', function () {
     Http::fake([WHATS_NEW_FEED => Http::response([whatsNewRelease('v1.2.0')])]);
     PanelUpdates::check();
 
-    Http::fake([WHATS_NEW_FEED => fn () => throw new ConnectionException('timed out')]);
+    Http::fake([WHATS_NEW_FEED => fn (): never => throw new ConnectionException('timed out')]);
     PanelUpdates::check();
 
     $this->actingAs($this->workspace->owner)->get($this->workspace->url())
@@ -140,7 +140,7 @@ test('an excerpt of a release in this repo’s own format has no author handles 
 test('a package that shares its own changelog keeps it on a self-hosted install', function () {
     Http::fake([WHATS_NEW_FEED => Http::response([whatsNewRelease('v1.2.0')])]);
     PanelUpdates::check();
-    app(Extensions::class)->addSharedProps(fn (HttpRequest $request) => ['changelog' => fn () => ['unread' => 2, 'latest' => []]]);
+    app(Extensions::class)->addSharedProps(fn (HttpRequest $request): array => ['changelog' => fn (): array => ['unread' => 2, 'latest' => []]]);
 
     $this->actingAs($this->workspace->owner)->get($this->workspace->url())
         ->assertInertia(fn (Assert $page) => $page->where('changelog', ['unread' => 2, 'latest' => []]));
@@ -167,6 +167,6 @@ test('the update check asks GitHub once for the feed it already reads', function
     Http::fake([WHATS_NEW_FEED => Http::response([whatsNewRelease('v1.2.0')])]);
     PanelUpdates::check();
 
-    Http::assertSent(fn (Request $request) => $request->url() === WHATS_NEW_FEED);
+    Http::assertSent(fn (Request $request): bool => $request->url() === WHATS_NEW_FEED);
     Http::assertSentCount(1);
 });

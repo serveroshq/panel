@@ -78,7 +78,7 @@ class MonitorAlerts
             return;
         }
 
-        $service = $bad ? rescue(fn () => MonitorService::of($monitor), null, false) : null;
+        $service = $bad ? rescue(fn (): ?array => MonitorService::of($monitor), null, false) : null;
         $this->notify($workspace, $event, $subject, $lines, $workspace->url('/monitors/'.$monitor->id), $bad, 'Open the monitor', [
             'monitor' => [
                 'id' => $monitor->id,
@@ -176,7 +176,7 @@ class MonitorAlerts
             ->withPivot(['role', 'alert_emails'])
             ->wherePivotIn('role', [WorkspaceRole::Owner->value, WorkspaceRole::Admin->value])
             ->get()
-            ->filter(fn (User $user) => match ($user->pivot->alert_emails ?? 'all') {
+            ->filter(fn (User $user): bool => match ($user->pivot->alert_emails ?? 'all') {
                 'none' => false,
                 'problems' => $bad,
                 default => true,

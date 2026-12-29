@@ -35,8 +35,8 @@ final class AgentAccess
     public static function destructiveKinds(array $graph): array
     {
         return array_values(array_unique(array_filter(
-            array_map(fn (array $node) => (string) ($node['kind'] ?? ''), $graph['nodes'] ?? []),
-            fn (string $kind) => self::destructive($kind),
+            array_map(fn (array $node): string => (string) ($node['kind'] ?? ''), $graph['nodes'] ?? []),
+            fn (string $kind): bool => self::destructive($kind),
         )));
     }
 

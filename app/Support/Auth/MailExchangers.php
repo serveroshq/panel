@@ -13,7 +13,7 @@ class MailExchangers
             $records = @dns_get_record($domain.'.', DNS_MX);
 
             return is_array($records)
-                ? array_values(array_filter(array_map(fn ($r) => rtrim(strtolower((string) ($r['target'] ?? '')), '.'), $records)))
+                ? array_values(array_filter(array_map(fn ($r): string => rtrim(strtolower((string) ($r['target'] ?? '')), '.'), $records)))
                 : [];
         });
     }

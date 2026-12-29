@@ -22,7 +22,7 @@ function groqImageTurn(string $content = '', array $calls = []): array
     return ['model' => 'qwen/qwen3.8-27b', 'choices' => [['message' => array_filter([
         'role' => 'assistant',
         'content' => $content,
-        'tool_calls' => array_map(fn (array $c, int $i) => ['id' => 'call_'.$i, 'type' => 'function', 'function' => ['name' => $c[0], 'arguments' => json_encode((object) $c[1])]], $calls, array_keys($calls)) ?: null,
+        'tool_calls' => array_map(fn (array $c, int $i): array => ['id' => 'call_'.$i, 'type' => 'function', 'function' => ['name' => $c[0], 'arguments' => json_encode((object) $c[1])]], $calls, array_keys($calls)) ?: null,
     ])]]];
 }
 
@@ -71,10 +71,10 @@ test('Claude and OpenAI get images in their own formats, and models that can’t
     app(AgentChat::class)->turn(['provider' => 'anthropic', 'key' => 'sk-ant-test', 'model' => 'claude-sonnet-5-5', 'own' => true], 'Look.', $messages, []);
     app(AgentChat::class)->turn(['provider' => 'openai', 'key' => 'sk-test', 'model' => 'gpt-6-sol', 'own' => true], 'Look.', $messages, []);
 
-    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'anthropic')
+    Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'anthropic')
         && $r['messages'][0]['content'][0] === ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/png', 'data' => $data]]
         && $r['messages'][0]['content'][1] === ['type' => 'text', 'text' => 'What colour?']);
-    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'openai')
+    Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'openai')
         && $r['input'][0]['content'][0] === ['type' => 'input_text', 'text' => 'What colour?']
         && $r['input'][0]['content'][1] === ['type' => 'input_image', 'image_url' => "data:image/png;base64,{$data}"]);
 });

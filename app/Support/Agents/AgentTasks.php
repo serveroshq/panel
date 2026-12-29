@@ -107,7 +107,7 @@ final class AgentTasks
             // More hosts a fresh run's container may reach, on top of the model's API, GitHub and package registries.
             'allow_hosts' => trim((string) ($input['allow_hosts'] ?? '')) ?: null,
             'minutes' => AgentSpec::minutes($input['minutes'] ?? null),
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
 
         $graph = WorkflowSteps::clean(['nodes' => [
             ['id' => 'trigger', 'kind' => 'trigger', 'x' => -200, 'y' => 0, 'title' => 'From the Agents page', 'description' => '', 'rules' => ['event' => 'manual']],
@@ -320,7 +320,7 @@ final class AgentTasks
                 $name = (string) ($s['name'] ?? $s['key']);
                 $containers[] = ['key' => $s['key'], 'name' => $name, 'agent' => preg_match('/agent/i', "{$name} {$s['key']}") === 1];
             }
-            usort($containers, fn ($a, $b) => $b['agent'] <=> $a['agent']);
+            usort($containers, fn ($a, $b): int => $b['agent'] <=> $a['agent']);
 
             return [
                 'id' => $machine->id,
@@ -348,7 +348,7 @@ final class AgentTasks
             return false;
         }
 
-        return collect((array) ($machine->inventory['services'] ?? []))->contains(fn ($s) => is_array($s) && ($s['key'] ?? null) === $task->service);
+        return collect((array) ($machine->inventory['services'] ?? []))->contains(fn ($s): bool => is_array($s) && ($s['key'] ?? null) === $task->service);
     }
 
     /**
@@ -464,7 +464,7 @@ final class AgentTasks
             'notes' => $notes,
             'previous' => $context ?: null,
             'evidence' => $task->context === null ? null : ['label' => $task->context['label'], 'text' => $task->context['text']],
-        ], fn ($v) => $v !== null), $user, paid: $task->machine->hosted_by !== null);
+        ], fn ($v): bool => $v !== null), $user, paid: $task->machine->hosted_by !== null);
         if ($run === null) {
             throw new RuntimeException('This task has started too many agents in the last hour; the rest wait in line.');
         }
@@ -553,7 +553,7 @@ final class AgentTasks
                 return false;
             }
 
-            return array_values(array_map(fn ($f) => [
+            return array_values(array_map(fn ($f): array => [
                 'path' => (string) ($f['filename'] ?? ''),
                 'status' => (string) ($f['status'] ?? 'modified'),
                 'additions' => (int) ($f['additions'] ?? 0),
@@ -809,7 +809,7 @@ final class AgentTasks
         }
 
         return $task->workspace->projects()->whereNotNull('previews')->get()
-            ->first(fn (Project $p) => Previews::settings($p)['enabled'] && strtolower(Previews::settings($p)['repo']) === strtolower((string) $task->repo));
+            ->first(fn (Project $p): bool => Previews::settings($p)['enabled'] && strtolower(Previews::settings($p)['repo']) === strtolower((string) $task->repo));
     }
 
     private function api(Workspace $workspace, string $owner, string $repo, bool $write = false): PendingRequest
@@ -869,7 +869,7 @@ final class AgentTasks
 
         return array_values($tasks->map(function (AgentTask $task) use ($runs, $queued) {
             $mine = $runs[$task->workflow_id] ?? collect();
-            $agents = array_values($mine->map(fn (WorkflowRun $run) => self::brief($run, self::prFor($task, $run)))->all());
+            $agents = array_values($mine->map(fn (WorkflowRun $run): array => self::brief($run, self::prFor($task, $run)))->all());
             $waiting = count($queued[$task->id] ?? []);
 
             return [
@@ -895,7 +895,7 @@ final class AgentTasks
         $project = $this->previewProject($task);
         // Only worth the lookup once there's a pull request to deploy.
         // Kept a minute: it reads (and decrypts) recent deploys, and the page polls.
-        $anyPr = $runs->contains(fn (WorkflowRun $r) => self::prFor($task, $r) !== null);
+        $anyPr = $runs->contains(fn (WorkflowRun $r): bool => self::prFor($task, $r) !== null);
         $canDeploy = ! $anyPr ? null : Cache::remember("agent-can-deploy:{$task->id}", 60, function () use ($task) {
             $last = $this->lastDeployOf($task);
 
@@ -957,7 +957,7 @@ final class AgentTasks
         })->all();
         $agents = array_values($agents);
 
-        $waiting = $task->queued()->get()->map(fn (AgentQueued $q) => [
+        $waiting = $task->queued()->get()->map(fn (AgentQueued $q): array => [
             'turn' => $q->turn,
             'notes' => $q->notes,
             'after' => $q->after_run_id,
@@ -1102,7 +1102,7 @@ final class AgentTasks
         $stored = $run->steps[self::NODE]['feed'] ?? null;
         $steps = is_array($stored) ? self::joinFeed(array_values($stored), $fresh['steps']) : $fresh['steps'];
         $kept = $run->steps[self::NODE]['plan'] ?? null;
-        $plan = $fresh['plan'] ?? (is_array($kept) ? array_values(array_map(fn ($t) => [
+        $plan = $fresh['plan'] ?? (is_array($kept) ? array_values(array_map(fn ($t): array => [
             't' => (string) ($t['t'] ?? ''),
             's' => (string) ($t['s'] ?? 'pending'),
         ], array_filter($kept, 'is_array'))) : null);
@@ -1176,7 +1176,7 @@ final class AgentTasks
                 continue;
             }
             if ($step['k'] === 'plan') {
-                $plan = array_values(array_map(fn ($t) => [
+                $plan = array_values(array_map(fn ($t): array => [
                     't' => mb_substr((string) ($t['t'] ?? ''), 0, 200),
                     's' => in_array($t['s'] ?? null, ['pending', 'in_progress', 'completed'], true) ? $t['s'] : 'pending',
                 ], array_filter((array) ($step['todos'] ?? []), 'is_array')));

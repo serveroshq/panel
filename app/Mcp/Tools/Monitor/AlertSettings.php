@@ -41,8 +41,8 @@ final class AlertSettings
             'kinds' => AlertKinds::keys(),
             'monitors' => [
                 'total' => $monitors->count(),
-                'alertsOff' => $monitors->filter(fn (Monitor $m) => ! $m->alerts)->count(),
-                'muted' => $monitors->filter(fn (Monitor $m) => $m->alerts && $m->muted())->count(),
+                'alertsOff' => $monitors->filter(fn (Monitor $m): bool => ! $m->alerts)->count(),
+                'muted' => $monitors->filter(fn (Monitor $m): bool => $m->alerts && $m->muted())->count(),
             ],
             'canChange' => $manager,
             'url' => $context->url('/monitors'),
@@ -58,7 +58,7 @@ final class AlertSettings
             ->orderBy('name')
             ->get()
             ->unique('id')
-            ->map(fn (User $user) => [
+            ->map(fn (User $user): array => [
                 'name' => $user->name,
                 'role' => $user->pivot->role,
                 'gets' => match ($user->pivot->alert_emails ?? 'all') {

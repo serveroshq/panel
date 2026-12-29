@@ -48,7 +48,7 @@ test('an OpenAI-compatible API is checked at its own address, kept with its mode
 
     $key = WorkspaceAiKey::query()->sole();
     expect($key->only(['provider', 'base_url', 'model', 'hint']))->toBe(['provider' => 'custom', 'base_url' => 'https://openrouter.ai/api/v1', 'model' => 'deepseek/deepseek-chat', 'hint' => '…WXYZ']);
-    Http::assertSent(fn (Request $r) => $r->url() === 'https://openrouter.ai/api/v1/models' && $r->header('Authorization')[0] === 'Bearer sk-or-v1-abcdWXYZ');
+    Http::assertSent(fn (Request $r): bool => $r->url() === 'https://openrouter.ai/api/v1/models' && $r->header('Authorization')[0] === 'Bearer sk-or-v1-abcdWXYZ');
 
     $this->actingAs($workspace->owner)->get(customAiUrl($workspace, '/settings/mcp'))
         ->assertInertia(fn (Assert $page) => $page
@@ -167,7 +167,7 @@ test('a redirect isn’t followed, a missing API says where to look, and a refus
     $put('https://api.example.com/v1')->assertSessionHasErrors(['key' => 'api.example.com didn’t accept that key.']);
 
     expect(WorkspaceAiKey::query()->count())->toBe(0);
-    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '169.254.169.254'));
+    Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), '169.254.169.254'));
 });
 
 test('moving to another address checks the saved key there first', function () {
@@ -185,7 +185,7 @@ test('moving to another address checks the saved key there first', function () {
     $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => 'https://api.deepseek.com', 'model' => 'deepseek-chat'])
         ->assertSessionHasNoErrors();
     expect(WorkspaceAiKey::query()->sole()->only(['base_url', 'model', 'key']))->toBe(['base_url' => 'https://api.deepseek.com', 'model' => 'deepseek-chat', 'key' => 'sk-or-v1-theirs']);
-    Http::assertSent(fn (Request $r) => $r->url() === 'https://api.deepseek.com/models' && $r->header('Authorization')[0] === 'Bearer sk-or-v1-theirs');
+    Http::assertSent(fn (Request $r): bool => $r->url() === 'https://api.deepseek.com/models' && $r->header('Authorization')[0] === 'Bearer sk-or-v1-theirs');
 });
 
 test('server fixes run on the OpenAI-compatible API, not on ServerOS’s model', function () {
@@ -204,13 +204,13 @@ test('server fixes run on the OpenAI-compatible API, not on ServerOS’s model',
     (new DiagnoseFix($fix->id))->handle(app(FixDiagnoser::class));
 
     expect($fix->refresh()->only(['state', 'title', 'model']))->toBe(['state' => 'needs_approval', 'title' => 'shop stopped', 'model' => 'deepseek-chat']);
-    Http::assertSent(fn (Request $r) => $r->url() === 'https://api.deepseek.com/chat/completions'
+    Http::assertSent(fn (Request $r): bool => $r->url() === 'https://api.deepseek.com/chat/completions'
         && $r->header('Authorization')[0] === 'Bearer sk-or-v1-theirs'
         && $r['model'] === 'deepseek-chat'
         && isset($r['max_completion_tokens'])
         && ! isset($r['max_tokens'])
         && $r['messages'][0]['role'] === 'system');
-    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'groq.com'));
+    Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), 'groq.com'));
 });
 
 test('Ask AI talks to the OpenAI-compatible API with its tools and none of Groq’s own options', function () {
@@ -230,7 +230,7 @@ test('Ask AI talks to the OpenAI-compatible API with its tools and none of Groq�
     );
 
     expect($answer['calls'])->toBe([['id' => 'call_1', 'name' => 'list_machines', 'arguments' => ['status' => 'online']]]);
-    Http::assertSent(fn (Request $r) => $r['tools'][0]['function']['name'] === 'list_machines'
+    Http::assertSent(fn (Request $r): bool => $r['tools'][0]['function']['name'] === 'list_machines'
         && ! isset($r['reasoning_effort'])
         && ! isset($r['include_reasoning'])
         && $r['max_completion_tokens'] === 3200
@@ -256,7 +256,7 @@ test('the chat lists the API’s own models, unfiltered, and a chat can pick one
         ->and(array_column($options[0]['models'], 'id'))->toBe(['qwen/qwen3-coder', 'deepseek/deepseek-chat']);
 
     $this->actingAs($workspace->owner)->post($url, ['message' => 'Hi', 'model' => 'custom:qwen/qwen3-coder'])->assertOk()->streamedContent();
-    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/chat/completions') && $r['model'] === 'qwen/qwen3-coder');
+    Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/chat/completions') && $r['model'] === 'qwen/qwen3-coder');
 });
 
 test('a model call never goes to a private address, even if the saved address now points there', function () {

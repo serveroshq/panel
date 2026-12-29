@@ -67,7 +67,7 @@ final class ScimPatch
                 continue;
             }
             if ($op === 'remove' && $parsed->sub === null && $parsed->filter === null
-                && array_filter($required, fn (string $name) => $parsed->is($name)) !== []) {
+                && array_filter($required, fn (string $name): bool => $parsed->is($name)) !== []) {
                 throw new ScimException(400, "{$parsed->attr} is required, so it can't be removed.", 'mutability');
             }
             $resource = self::at($resource, $parsed, $value, $op);
@@ -166,7 +166,7 @@ final class ScimPatch
         if ($op === 'remove') {
             if ($value !== null && is_array($current) && array_is_list($current)) {
                 $remove = is_array($value) && array_is_list($value) ? $value : [$value];
-                $current = array_values(array_filter($current, fn ($item) => self::indexOf($item, $remove) === null));
+                $current = array_values(array_filter($current, fn ($item): bool => self::indexOf($item, $remove) === null));
                 if ($current === []) {
                     unset($container[$key]);
                 } else {

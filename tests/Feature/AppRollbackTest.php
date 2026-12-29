@@ -68,7 +68,7 @@ function rollbackCommands(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))
         ->map(fn (GatewayRequest $r) => json_decode($r->body(), true)['command']['job'])
         ->values()
         ->all();
@@ -134,7 +134,7 @@ test('without a snapshot, only the code can go back', function () {
     [$workspace, $machine, $base] = rollbackSetup(snapshot: false);
 
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/apps/shop/rollback", ['commit' => ROLLBACK_OLD, 'confirm' => 'shop', 'with_data' => true])
-        ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'no snapshot of its data'));
+        ->assertStatus(409)->assertJsonPath('error', fn (string $e): bool => str_contains($e, 'no snapshot of its data'));
 });
 
 test('a finished rollback makes the old version live, and its restore can be undone', function () {

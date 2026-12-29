@@ -54,7 +54,7 @@ final class ScheduledTasks
      */
     public static function for(Machine $machine): array
     {
-        $services = array_values(array_filter(AppReleases::visible($machine), fn (array $s) => is_string($s['key'] ?? null)));
+        $services = array_values(array_filter(AppReleases::visible($machine), fn (array $s): bool => is_string($s['key'] ?? null)));
         $rows = [];
 
         foreach ($machine->inventory['scheduled'] ?? [] as $task) {
@@ -81,7 +81,7 @@ final class ScheduledTasks
             ];
         }
 
-        usort($rows, fn (array $a, array $b) => [$a['kind'], $a['command']] <=> [$b['kind'], $b['command']]);
+        usort($rows, fn (array $a, array $b): int => [$a['kind'], $a['command']] <=> [$b['kind'], $b['command']]);
 
         return $rows;
     }
@@ -238,7 +238,7 @@ final class ScheduledTasks
         if (! ctype_digit($minute) || (int) $minute > 59) {
             return null;
         }
-        $times = array_map(fn ($h) => sprintf('%02d:%02d', (int) $h, (int) $minute), $list);
+        $times = array_map(fn ($h): string => sprintf('%02d:%02d', (int) $h, (int) $minute), $list);
 
         return count($times) === 1 ? $times[0] : implode(', ', array_slice($times, 0, -1)).' and '.end($times);
     }

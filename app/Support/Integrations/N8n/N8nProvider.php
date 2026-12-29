@@ -63,7 +63,7 @@ final class N8nProvider extends Provider implements HasAccountPage
         $client = new N8nClient($instance, (string) ($credentials['token'] ?? ''));
 
         $workflows = $client->workflows();
-        $instanceWorkflows = array_map(fn (array $w) => N8nWorkflows::describe($w, $instance), $workflows);
+        $instanceWorkflows = array_map(fn (array $w): array => N8nWorkflows::describe($w, $instance), $workflows);
         $host = PinnedAddress::host($instance);
 
         return new ConnectedAccount(
@@ -71,8 +71,8 @@ final class N8nProvider extends Provider implements HasAccountPage
             [
                 'instance' => $instance,
                 'workflows' => count($workflows),
-                'active' => count(array_filter($workflows, fn (array $w) => (bool) ($w['active'] ?? false))),
-                'webhooks' => count(array_filter($instanceWorkflows, fn (array $w) => $w['webhook'] !== null && $w['problem'] === null)),
+                'active' => count(array_filter($workflows, fn (array $w): bool => (bool) ($w['active'] ?? false))),
+                'webhooks' => count(array_filter($instanceWorkflows, fn (array $w): bool => $w['webhook'] !== null && $w['problem'] === null)),
             ],
             ['url' => $instance],
         );
@@ -164,7 +164,7 @@ final class N8nProvider extends Provider implements HasAccountPage
                 ...($integration->meta ?? []),
                 'workflows' => count($workflows),
                 'active' => count(array_filter($workflows, fn (array $w) => $w['active'])),
-                'webhooks' => count(array_filter($workflows, fn (array $w) => $w['webhook'] !== null && $w['problem'] === null)),
+                'webhooks' => count(array_filter($workflows, fn (array $w): bool => $w['webhook'] !== null && $w['problem'] === null)),
             ]])->save();
         } catch (IntegrationFailed $e) {
             $error = $e->getMessage();
@@ -176,7 +176,7 @@ final class N8nProvider extends Provider implements HasAccountPage
         return [
             'instance' => $instance,
             'error' => $error,
-            'workflows' => array_map(fn (array $w) => [
+            'workflows' => array_map(fn (array $w): array => [
                 'id' => $w['id'],
                 'name' => $w['name'],
                 'active' => $w['active'],

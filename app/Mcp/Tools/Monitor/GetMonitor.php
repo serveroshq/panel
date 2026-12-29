@@ -74,9 +74,9 @@ final class GetMonitor extends Tool
             'responseTime' => $this->responseTime($monitor, $range),
             'openIncident' => $open?->toPageProps(),
             'incidents' => $monitor->incidents()->latest('started_at')->limit((int) ($data['incidents'] ?? 20))->get()
-                ->map(fn (MonitorIncident $i) => [...$i->toPageProps(), 'ongoing' => $i->resolved_at === null])->values()->all(),
+                ->map(fn (MonitorIncident $i): array => [...$i->toPageProps(), 'ongoing' => $i->resolved_at === null])->values()->all(),
             'checks' => $monitor->checks()->latest('checked_at')->limit((int) ($data['checks'] ?? 20))->get()
-                ->map(fn (MonitorCheck $c) => [
+                ->map(fn (MonitorCheck $c): array => [
                     'at' => $c->checked_at->toIso8601String(),
                     'ok' => $c->ok,
                     'ms' => $c->response_ms,
@@ -140,7 +140,7 @@ final class GetMonitor extends Tool
             'averageMs' => $times === [] ? null : (int) round(array_sum($times) / count($times)),
             'fastestMs' => $times === [] ? null : min($times),
             'slowestMs' => $times === [] ? null : max($times),
-            'series' => array_map(fn (int $i) => [
+            'series' => array_map(fn (int $i): array => [
                 'from' => date(DATE_ATOM, $start + $i * $size),
                 'averageMs' => $buckets[$i][1] > 0 ? (int) round($buckets[$i][0] / $buckets[$i][1]) : null,
                 'failed' => $buckets[$i][2],

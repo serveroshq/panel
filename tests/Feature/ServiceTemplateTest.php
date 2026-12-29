@@ -40,7 +40,7 @@ function sentJob(): array
 {
     $command = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->first(fn (GatewayRequest $request) => str_ends_with($request->url(), '/commands'));
+        ->first(fn (GatewayRequest $request): bool => str_ends_with($request->url(), '/commands'));
 
     expect($command)->not->toBeNull();
 
@@ -547,7 +547,7 @@ test('stacks publish to apps on the machine at its own Docker bridge, and the no
         ->and($response->json('notes'))->toContain('connect through 172.18.0.1 instead of 127.0.0.1');
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$machine->id)
-        ->assertInertia(fn ($page) => $page->missing('templates')->loadDeferredProps(fn ($page) => $page->where('templates', fn ($templates) => str_contains(
+        ->assertInertia(fn ($page) => $page->missing('templates')->loadDeferredProps(fn ($page) => $page->where('templates', fn ($templates): bool => str_contains(
             (string) collect($templates)->firstWhere('slug', 'postgres')['notes'], '172.18.0.1'
         ))));
 
@@ -701,7 +701,7 @@ test('an app template without a commit deploys the default branch’s latest, a 
 
     $this->actingAs($workspace->owner)->postJson($url, [...$payload, 'service' => 'shop-develop', 'commit' => 'develop'])
         ->assertAccepted()->assertJsonPath('commit', str_repeat('e', 40));
-    expect(collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($request) => str_ends_with($request->url(), '/commands'))->last()['command']['job']['commit'])
+    expect(collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($request): bool => str_ends_with($request->url(), '/commands'))->last()['command']['job']['commit'])
         ->toBe(str_repeat('e', 40));
 });
 
@@ -752,7 +752,7 @@ test('app templates need a repository, and game servers need the EULA accepted',
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['extra_env']);
 
-    Http::assertNotSent(fn (GatewayRequest $request) => str_ends_with($request->url(), '/commands'));
+    Http::assertNotSent(fn (GatewayRequest $request): bool => str_ends_with($request->url(), '/commands'));
 
     $this->actingAs($owner)->postJson($url, ['template' => 'minecraft-java', 'service' => 'survival', 'env' => ['EULA' => 'true']])
         ->assertAccepted();
@@ -787,7 +787,7 @@ test('a machine without Docker is told how to install it instead of queueing a d
 
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'redis', 'service' => 'cache'])
         ->assertUnprocessable()
-        ->assertJsonPath('errors.form.0', fn (string $message) => str_contains($message, 'get.docker.com'));
+        ->assertJsonPath('errors.form.0', fn (string $message): bool => str_contains($message, 'get.docker.com'));
 
     $machine->forceFill(['facts' => ['os' => 'Ubuntu', 'docker_version' => '27.3.1']])->save();
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'redis', 'service' => 'cache'])->assertAccepted();

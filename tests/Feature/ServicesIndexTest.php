@@ -99,7 +99,7 @@ test('the services page sends this workspace’s deploys that are building or ju
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('machines.0.scannedAt', 1700000000)
-            ->where('deploys', fn ($deploys) => collect($deploys)->pluck('id')->all() === [$building->id, $failed->id, $slow->id])
+            ->where('deploys', fn ($deploys): bool => collect($deploys)->pluck('id')->all() === [$building->id, $failed->id, $slow->id])
             ->where('deploys.0', [
                 'id' => $building->id, 'machineId' => $machine->id, 'service' => 'building', 'state' => 'running',
                 'phase' => null, 'progress' => null, 'createdAt' => $building->created_at->toIso8601String(), 'removed' => false,

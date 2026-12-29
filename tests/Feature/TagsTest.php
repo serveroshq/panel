@@ -63,7 +63,7 @@ function tagsCsr(): string
 /** @return list<int> machine ids an ApplyMachinePolicy job was pushed for, in order */
 function policyPushes(): array
 {
-    return array_values(Queue::pushed(ApplyMachinePolicy::class)->map(fn (ApplyMachinePolicy $job) => $job->machineId)->all());
+    return array_values(Queue::pushed(ApplyMachinePolicy::class)->map(fn (ApplyMachinePolicy $job): int => $job->machineId)->all());
 }
 
 test('tags are created, renamed, recoloured and deleted from settings', function () {
@@ -98,7 +98,7 @@ test('tags are created, renamed, recoloured and deleted from settings', function
     $this->actingAs($owner)->delete(tagsUrl($workspace, '/'.$legacy->id))->assertSessionHasNoErrors();
     expect(Tag::query()->pluck('name')->all())->toBe(['team:frontend']);
 
-    expect(Activity::query()->orderBy('id')->get()->map(fn (Activity $a) => ActivityLine::sentence($a))->all())->toBe([
+    expect(Activity::query()->orderBy('id')->get()->map(fn (Activity $a): string => ActivityLine::sentence($a))->all())->toBe([
         "{$owner->name} created the tag team:web",
         "{$owner->name} created the tag Legacy",
         "{$owner->name} renamed a tag to Team:Frontend (was team:web)",
@@ -218,7 +218,7 @@ test('tagging refuses two tags of one scope, other workspaces’ machines and ta
     $this->actingAs($owner)->post(tagsUrl($workspace, '/assign'), ['type' => 'machine', 'ids' => [$machine->id], 'remove' => ['Nope']])->assertSessionHasErrors('remove');
     $this->actingAs($owner)->post(tagsUrl($workspace, '/assign'), ['type' => 'server', 'ids' => [$machine->id], 'add' => ['X']])->assertSessionHasErrors('type');
 
-    $this->actingAs($owner)->post(tagsUrl($workspace, '/assign'), ['type' => 'machine', 'ids' => [$machine->id], 'add' => array_map(fn ($i) => "t{$i}", range(1, 30))])->assertSessionHasNoErrors();
+    $this->actingAs($owner)->post(tagsUrl($workspace, '/assign'), ['type' => 'machine', 'ids' => [$machine->id], 'add' => array_map(fn ($i): string => "t{$i}", range(1, 30))])->assertSessionHasNoErrors();
     $this->actingAs($owner)->post(tagsUrl($workspace, '/assign'), ['type' => 'machine', 'ids' => [$machine->id], 'add' => ['one-more']])->assertSessionHasErrors('tags');
     expect($workspace->tags()->where('key', 'one-more')->exists())->toBeFalse('a refused tag isn’t left behind')
         ->and($machine->fresh()->tags)->toHaveCount(30)
@@ -574,7 +574,7 @@ test('AI apps and the API list, create, change, merge and delete tags, and tag m
         ->and(tagNames($web))->toBe(['team:infra'])
         ->and(mcpCall($workspace, $key, 'untag_resources', ['type' => 'machine', 'resources' => ['web-1'], 'tags' => ['Nope']])['error'])->toBeTrue();
 
-    $color = collect(Tags::COLORS)->first(fn (string $color) => $color !== Tags::colorFor('critical'));
+    $color = collect(Tags::COLORS)->first(fn (string $color): bool => $color !== Tags::colorFor('critical'));
     $updated = mcpCall($workspace, $key, 'update_tag', ['tag' => 'critical', 'name' => 'Critical', 'color' => $color]);
     expect($updated['data']['tag'])->toMatchArray(['name' => 'Critical', 'color' => $color])
         ->and($updated['data']['changed'])->toBe(['name', 'color'])
@@ -595,7 +595,7 @@ test('AI apps and the API list, create, change, merge and delete tags, and tag m
 
     expect(Activity::query()->whereIn('action', ['tag.create', 'tag.update', 'tag.merge', 'tag.delete'])->orderBy('id')->pluck('action')->all())
         ->toBe(['tag.create', 'tag.update', 'tag.merge', 'tag.delete'])
-        ->and(Activity::query()->where('action', 'tags.assign')->get()->every(fn (Activity $a) => ($a->meta['via'] ?? null) === 'mcp'))->toBeTrue();
+        ->and(Activity::query()->where('action', 'tags.assign')->get()->every(fn (Activity $a): bool => ($a->meta['via'] ?? null) === 'mcp'))->toBeTrue();
 
     $readOnly = mcpKey($workspace, scopes: [Scopes::READ]);
     expect(mcpCall($workspace, $readOnly, 'list_tags')['error'])->toBeFalse()
@@ -665,11 +665,11 @@ test('the tags migration turns groups and labels into tags', function () {
 
     $this->artisan('migrate')->assertSuccessful();
 
-    $tag = fn (Workspace $w, string $key) => (int) DB::table('tags')->where('workspace_id', $w->id)->where('key', $key)->value('id');
+    $tag = fn (Workspace $w, string $key): int => (int) DB::table('tags')->where('workspace_id', $w->id)->where('key', $key)->value('id');
     expect(DB::table('tags')->where('workspace_id', $workspace->id)->orderBy('key')->pluck('name')->all())
         ->toBe(['Arena', 'customer:acme', 'customer:new', 'customer:zed', 'Edge nodes', 'Game nodes', 'London', 'rack:b2'])
         ->and(DB::table('tags')->where('workspace_id', $other->id)->orderBy('key')->pluck('name')->all())->toBe(['customer:acme', 'Game nodes'])
-        ->and(DB::table('tags')->pluck('color')->every(fn ($color) => in_array($color, Tags::COLORS, true)))->toBeTrue();
+        ->and(DB::table('tags')->pluck('color')->every(fn ($color): bool => in_array($color, Tags::COLORS, true)))->toBeTrue();
 
     expect(Machine::query()->find($a)->tags->pluck('name')->all())->toBe(['customer:acme', 'Game nodes', 'rack:b2'])
         ->and(Machine::query()->find($b)->tags->pluck('name')->all())->toBe(['customer:zed', 'London'])
@@ -677,7 +677,7 @@ test('the tags migration turns groups and labels into tags', function () {
         ->and(Machine::query()->find($d)->tagIds())->toBe([$tag($other, 'customer:acme'), $tag($other, 'game nodes')]);
 
     $rules = fn (int $id) => json_decode((string) DB::table('machine_policies')->where('id', $id)->value('applies_to'), true);
-    $position = fn (int $id) => (int) DB::table('machine_policies')->where('id', $id)->value('position');
+    $position = fn (int $id): int => (int) DB::table('machine_policies')->where('id', $id)->value('position');
     expect($rules($byLabel))->toBe([['field' => 'tag', 'value' => (string) $tag($workspace, 'customer:acme')], ['field' => 'tier', 'value' => 'big']])
         // Two groups on one policy without rules of its own both go on it.
         ->and($rules($grouped))->toBe([['field' => 'tag', 'value' => (string) $tag($workspace, 'game nodes')], ['field' => 'tag', 'value' => (string) $tag($workspace, 'arena')]])

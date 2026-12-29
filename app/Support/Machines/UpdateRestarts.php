@@ -73,7 +73,7 @@ final class UpdateRestarts
             }
         }
         $out = array_values($out);
-        usort($out, fn (array $a, array $b) => [$b['running'], $a['kind'] === null, $a['unit']] <=> [$a['running'], $b['kind'] === null, $b['unit']]);
+        usort($out, fn (array $a, array $b): int => [$b['running'], $a['kind'] === null, $a['unit']] <=> [$a['running'], $b['kind'] === null, $b['unit']]);
 
         return $out;
     }
@@ -136,7 +136,7 @@ final class UpdateRestarts
         }
         $out = [];
         foreach ($packages as $package) {
-            $units = array_values(array_filter(array_column($package['services'] ?? [], 'unit'), fn (string $unit) => self::matches($unit, $protected)));
+            $units = array_values(array_filter(array_column($package['services'] ?? [], 'unit'), fn (string $unit): bool => self::matches($unit, $protected)));
             if ($units !== []) {
                 $out[] = ['name' => $package['name'], 'security' => $package['security'], 'units' => $units];
             }
@@ -168,7 +168,7 @@ final class UpdateRestarts
      */
     public static function heldText(array $held): string
     {
-        $parts = array_map(fn (array $h) => $h['name'].', because it may restart '.implode(' and ', $h['units']), array_slice($held, 0, 5));
+        $parts = array_map(fn (array $h): string => $h['name'].', because it may restart '.implode(' and ', $h['units']), array_slice($held, 0, 5));
         $more = count($held) - count($parts);
 
         return 'Held back: '.implode('; ', $parts).($more > 0 ? "; and {$more} more" : '').'.';

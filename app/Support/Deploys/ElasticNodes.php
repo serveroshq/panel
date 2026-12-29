@@ -118,7 +118,7 @@ final class ElasticNodes
             ->get(['id', 'failed_at', 'ready_at']);
 
         return $settled->count() >= self::FAILURES_BEFORE_PAUSE
-            && $settled->every(fn (AppElasticNode $row) => $row->ready_at === null);
+            && $settled->every(fn (AppElasticNode $row): bool => $row->ready_at === null);
     }
 
     /**
@@ -199,12 +199,12 @@ final class ElasticNodes
         $plans = $manager->plans($integration);
 
         return [
-            'locations' => array_map(fn (ServerLocation $l) => [
+            'locations' => array_map(fn (ServerLocation $l): array => [
                 'name' => $l->name,
                 'city' => $l->city,
                 'country' => $l->country,
             ], $plans->locations),
-            'types' => array_map(fn (ServerType $t) => [
+            'types' => array_map(fn (ServerType $t): array => [
                 'name' => $t->name,
                 'label' => $t->label,
                 'cores' => $t->cores,
@@ -214,7 +214,7 @@ final class ElasticNodes
                 'locations' => $t->locations,
                 'prices' => $t->prices,
             ], $plans->types),
-            'images' => array_map(fn (ServerImage $i) => [
+            'images' => array_map(fn (ServerImage $i): array => [
                 'id' => $i->id,
                 'name' => $i->label,
                 'architecture' => $i->architecture,
@@ -340,7 +340,7 @@ final class ElasticNodes
                 'hourly_cap' => $hourlyCap,
                 // Saving starts the failure count again (paused()).
                 'resumed_after' => self::lastWorkerId($entry, $app),
-            ], fn ($v) => $v !== null);
+            ], fn ($v): bool => $v !== null);
             AppScaling::changeSettings($entry, $app, function (array $settings) use ($elastic) {
                 $settings['scaling'] = is_array($settings['scaling'] ?? null) ? $settings['scaling'] : ['mode' => 'off'];
                 $settings['scaling']['elastic'] = $elastic;
@@ -480,7 +480,7 @@ final class ElasticNodes
                         ];
                     }
                 }
-                $currentHourly = (float) $active->sum(fn (AppElasticNode $n) => (float) ($n->hourly_cost ?? 0.0));
+                $currentHourly = (float) $active->sum(fn (AppElasticNode $n): float => (float) ($n->hourly_cost ?? 0.0));
                 if ($currentHourly + $hourlyCost > $setting['hourlyCap'] + 0.00001) {
                     return [
                         'node' => null,
@@ -1271,7 +1271,7 @@ final class ElasticNodes
             if (! is_array($settings['scaling']['nodes'] ?? null)) {
                 return $settings;
             }
-            $nodes = array_values(array_filter($nodes, fn (int $id) => $id !== $nodeId));
+            $nodes = array_values(array_filter($nodes, fn (int $id): bool => $id !== $nodeId));
             if ($nodes === []) {
                 unset($settings['scaling']['nodes']);
             } else {
@@ -1304,9 +1304,9 @@ final class ElasticNodes
             }
             if ($image === null) {
                 $arch = $type?->architecture;
-                $preferred = collect($plans->images)->first(fn (ServerImage $img) => ($arch === null || $img->architecture === $arch) && $img->recommended)
-                    ?? collect($plans->images)->first(fn (ServerImage $img) => ($arch === null || $img->architecture === $arch) && str_contains(strtolower($img->label.' '.$img->id), 'ubuntu'))
-                    ?? collect($plans->images)->first(fn (ServerImage $img) => $arch === null || $img->architecture === $arch)
+                $preferred = collect($plans->images)->first(fn (ServerImage $img): bool => ($arch === null || $img->architecture === $arch) && $img->recommended)
+                    ?? collect($plans->images)->first(fn (ServerImage $img): bool => ($arch === null || $img->architecture === $arch) && str_contains(strtolower($img->label.' '.$img->id), 'ubuntu'))
+                    ?? collect($plans->images)->first(fn (ServerImage $img): bool => $arch === null || $img->architecture === $arch)
                     ?? ($plans->images[0] ?? null);
                 $image = $preferred !== null ? $preferred->id : 'ubuntu-24.04';
             }

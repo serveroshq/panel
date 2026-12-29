@@ -45,8 +45,8 @@ function detailsHello(Machine $machine, array $hello = []): void
 function detailsControls(string $type = 'reconfigure'): array
 {
     return collect(Http::recorded())->map(fn ($pair) => $pair[0])
-        ->filter(fn (Request $r) => str_ends_with($r->url(), '/control') && ($r->data()['control']['type'] ?? null) === $type)
-        ->map(fn (Request $r) => ['uid' => Str::between($r->url(), '/machines/', '/control'), ...$r->data()['control']])
+        ->filter(fn (Request $r): bool => str_ends_with($r->url(), '/control') && ($r->data()['control']['type'] ?? null) === $type)
+        ->map(fn (Request $r): array => ['uid' => Str::between($r->url(), '/machines/', '/control'), ...$r->data()['control']])
         ->values()->all();
 }
 
@@ -195,12 +195,12 @@ test('machines that ask first get one workspace update notice and individual upd
     expect($result['offered'])->toBe([])->and($result['waiting'])->toBe(['one', 'two'])
         ->and(detailsControls('self_update'))->toBe([]);
     Notification::assertSentTimes(MonitorAlert::class, 1);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Daemon v0.1.1-pre.25 is ready to install');
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n): bool => $n->subject === 'Daemon v0.1.1-pre.25 is ready to install');
     expect(ActivityLine::sentence(Activity::query()->where('action', 'daemon.update_waiting')->sole()))->toBe('v0.1.1-pre.25 is waiting for approval on 2 machines');
 
     $this->actingAs($workspace->owner)->post($workspace->url().'/settings/machine-policies/'.MachinePolicies::defaultFor($workspace)->id.'/install-updates')->assertSessionHasNoErrors();
     expect(collect(detailsControls('self_update'))->pluck('uid')->sort()->values()->all())->toBe(collect([$one->uid, $two->uid])->sort()->values()->all())
-        ->and(collect(detailsControls('self_update'))->every(fn (array $c) => $c['approved'] === true))->toBeTrue();
+        ->and(collect(detailsControls('self_update'))->every(fn (array $c): bool => $c['approved'] === true))->toBeTrue();
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$two->id.'/settings')
         ->assertInertia(fn ($page) => $page->where('policy.daemon.compareUrl', 'https://github.com/serveroshq/daemon/compare/v0.1.1-pre.24...v0.1.1-pre.25'));

@@ -22,7 +22,7 @@ final class AppDatabase
     {
         return array_values(array_filter(
             $machine->inventory['services'] ?? [],
-            fn ($s) => is_array($s) && isset($s['key'])
+            fn ($s): bool => is_array($s) && isset($s['key'])
                 && ($s['details']['managed'] ?? null) === 'true'
                 && in_array($s['details']['backup'] ?? null, ['pg_dumpall', 'mysqldump'], true),
         ));
@@ -35,7 +35,7 @@ final class AppDatabase
     public static function detect(Machine $machine, array $env): ?array
     {
         // A setting that points at a secret in OpenBao (bao://…) holds no address the panel can read.
-        $env = array_filter($env, fn (mixed $value) => ! SecretReferences::isReference($value));
+        $env = array_filter($env, fn (mixed $value): bool => ! SecretReferences::isReference($value));
         $addresses = [];
         foreach (self::URLS as $name) {
             $url = is_string($env[$name] ?? null) ? parse_url($env[$name]) : false;
@@ -84,7 +84,7 @@ final class AppDatabase
         return match ($setting) {
             'none' => null,
             'auto' => self::detect($machine, $env),
-            default => collect(self::candidates($machine))->first(fn (array $s) => ServiceLabels::identity($s) === $setting),
+            default => collect(self::candidates($machine))->first(fn (array $s): bool => ServiceLabels::identity($s) === $setting),
         };
     }
 }

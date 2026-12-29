@@ -64,9 +64,9 @@ function sentScaleJobs(string $type = 'scale'): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (HttpRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->filter(fn (HttpRequest $request): bool => str_ends_with($request->url(), '/commands'))
         ->map(fn (HttpRequest $request) => json_decode($request->body(), true)['command']['job'])
-        ->filter(fn (array $job) => $job['type'] === $type)
+        ->filter(fn (array $job): bool => $job['type'] === $type)
         ->values()
         ->all();
 }
@@ -850,7 +850,7 @@ test('the scaling log reads in the reader’s language', function () {
     expect(AppScalingEvent::query()->sole()->reason)->toBe('Holding steady: web-1 isn’t reporting.');
     $this->actingAs($workspace->owner)->getJson($url)->assertOk()
         ->assertJsonPath('events.0.reason', __('Holding steady: :machine isn’t reporting.', ['machine' => 'web-1'], 'es'))
-        ->assertJsonPath('events.0.reason', fn (string $reason) => $reason !== 'Holding steady: web-1 isn’t reporting.');
+        ->assertJsonPath('events.0.reason', fn (string $reason): bool => $reason !== 'Holding steady: web-1 isn’t reporting.');
 });
 
 test('a deploy, or saving the settings again, starts the count of failed scale ups over', function (string $how) {

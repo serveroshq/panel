@@ -168,7 +168,7 @@ test('with Turnstile set up, signing up needs Cloudflare to say it was a person'
         ->assertSessionHasNoErrors();
 
     expect(User::query()->pluck('email')->all())->toBe(['sam@acme.dev']);
-    Http::assertSent(fn ($request) => $request->url() === Turnstile::VERIFY_URL
+    Http::assertSent(fn ($request): bool => $request->url() === Turnstile::VERIFY_URL
         && $request['secret'] === '0x4AAAAAAAsecret' && $request['response'] === 'good');
 });
 
@@ -179,5 +179,5 @@ test('without Turnstile keys, signing up asks Cloudflare nothing', function () {
     $this->get(route('register'))->assertInertia(fn (Assert $page) => $page->where('turnstileSiteKey', null));
     $this->post(route('register.store'), registrationData())->assertSessionHasNoErrors();
 
-    Http::assertNotSent(fn ($request) => $request->url() === Turnstile::VERIFY_URL);
+    Http::assertNotSent(fn ($request): bool => $request->url() === Turnstile::VERIFY_URL);
 });

@@ -35,7 +35,7 @@ class BackupController extends Controller
         $ids = $machines->modelKeys();
         $recent = Backup::query()->whereIn('machine_id', $ids)->where('created_at', '>=', now()->subDays(30))
             ->with(['machine', 'destination'])->latest('id')->get();
-        $latest = $recent->groupBy(fn (Backup $b) => $b->machine_id.'|'.$b->service)->map(fn (Collection $list) => $list->first());
+        $latest = $recent->groupBy(fn (Backup $b): string => $b->machine_id.'|'.$b->service)->map(fn (Collection $list) => $list->first());
         $cannot = $runner->cannotRestoreAll($latest->values());
         $labels = self::labels($machines);
         $stored = Backup::query()->whereIn('machine_id', $ids)->where('state', 'succeeded')->whereNotNull('backup_destination_id')
@@ -46,7 +46,7 @@ class BackupController extends Controller
 
         return Inertia::render('workspace/Backups', [
             'workspace' => $workspace->toPageProps(),
-            'machines' => $machines->map(fn (Machine $machine) => [
+            'machines' => $machines->map(fn (Machine $machine): array => [
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'ip' => $machine->ip_address,
@@ -77,7 +77,7 @@ class BackupController extends Controller
                 'lastRun' => self::lastRun($recent->where('machine_id', $machine->id)),
                 'unavailable' => $runner->unavailable($machine),
             ]),
-            'destinations' => $destinations->map(fn (BackupDestination $d) => [
+            'destinations' => $destinations->map(fn (BackupDestination $d): array => [
                 ...$d->toPageProps(),
                 'machines' => $machines->where('backup_destination_id', $d->id)->count(),
                 'provider' => $d->type === 'machine' ? $d->machine?->provider : null,
@@ -96,7 +96,7 @@ class BackupController extends Controller
                     ->get();
                 $cannot = $runner->cannotRestoreAll($backups);
 
-                return $backups->map(fn (Backup $backup) => [
+                return $backups->map(fn (Backup $backup): array => [
                     ...$backup->toPageProps(),
                     'serviceLabel' => $labels[$backup->machine_id.'|'.$backup->service] ?? $backup->service_name,
                     'cannotRestore' => $cannot[$backup->id] ?? null,
@@ -171,14 +171,14 @@ class BackupController extends Controller
         if ($newest === null) {
             return null;
         }
-        $run = $backups->filter(fn (Backup $b) => $b->trigger === $newest->trigger
+        $run = $backups->filter(fn (Backup $b): bool => $b->trigger === $newest->trigger
             && $b->created_at !== null && $newest->created_at !== null && $b->created_at->diffInMinutes($newest->created_at, true) < 30)->values();
         $states = $run->pluck('state');
         $failed = $run->where('state', 'failed');
 
         return [
             'state' => match (true) {
-                $states->contains(fn (string $s) => in_array($s, ['queued', 'running'], true)) => 'running',
+                $states->contains(fn (string $s): bool => in_array($s, ['queued', 'running'], true)) => 'running',
                 $failed->isNotEmpty() => 'failed',
                 $states->contains('succeeded') => 'succeeded',
                 default => 'skipped',
@@ -198,13 +198,13 @@ class BackupController extends Controller
      */
     private static function summary(Collection $machines, Collection $recent, int $stored, array $labels): array
     {
-        $day = $recent->filter(fn (Backup $b) => $b->created_at !== null && $b->created_at->gte(now()->subDay()));
+        $day = $recent->filter(fn (Backup $b): bool => $b->created_at !== null && $b->created_at->gte(now()->subDay()));
         $finished = $recent->whereIn('state', ['succeeded', 'failed']);
         $shown = $day->whereIn('state', ['queued', 'running'])
             ->concat($day->where('state', 'failed'))
             ->concat($day->where('state', 'succeeded'))
             ->take(5)
-            ->map(fn (Backup $b) => [
+            ->map(fn (Backup $b): array => [
                 'id' => $b->id,
                 'service' => $labels[$b->machine_id.'|'.$b->service] ?? $b->service_name,
                 'machine' => $b->machine->name,
@@ -215,8 +215,8 @@ class BackupController extends Controller
 
         return [
             'machines' => $machines->count(),
-            'covered' => $machines->filter(fn (Machine $m) => $m->backup_destination_id !== null && $m->backup_schedule !== 'off')->count(),
-            'services' => $machines->sum(fn (Machine $m) => count($m->backupableServices())),
+            'covered' => $machines->filter(fn (Machine $m): bool => $m->backup_destination_id !== null && $m->backup_schedule !== 'off')->count(),
+            'services' => $machines->sum(fn (Machine $m): int => count($m->backupableServices())),
             'stored' => $stored,
             'lastRunAt' => $recent->whereNotIn('trigger', ['pre-restore', 'pre-deploy'])->first()?->created_at?->toIso8601String(),
             'succeededRate' => $finished->isEmpty() ? null : round(100 * $finished->where('state', 'succeeded')->count() / $finished->count(), 1),

@@ -23,12 +23,12 @@ function databaseMachine(): array
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
 
-    $container = fn (string $key, string $name, string $image, ?string $backup, bool $managed = true) => [
+    $container = fn (string $key, string $name, string $image, ?string $backup, bool $managed = true): array => [
         'key' => $key, 'name' => $name, 'kind' => 'database', 'manager' => 'compose', 'status' => 'running', 'ports' => [],
         'confidence' => 90, 'origin' => 'created', 'details' => array_filter(['managed' => $managed ? 'true' : null, 'image' => $image, 'backup' => $backup]),
     ];
 
-    $host = fn (string $key, string $name, ?string $backup, bool $managed = true) => [
+    $host = fn (string $key, string $name, ?string $backup, bool $managed = true): array => [
         'key' => $key, 'name' => $name, 'kind' => 'database', 'manager' => 'systemd', 'status' => 'running', 'ports' => [],
         'confidence' => 95, 'origin' => 'discovered', 'details' => array_filter(['managed' => $managed ? 'true' : null, 'backup' => $backup]),
     ];
@@ -61,7 +61,7 @@ function lastDatabaseJob(): array
 {
     $request = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))
         ->last();
 
     return json_decode($request->body(), true)['command']['job'];
@@ -71,7 +71,7 @@ function unlockDatabases(User $user, Workspace $workspace): void
 {
     $user->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
 
     test()->actingAs($user)->postJson($workspace->url().'/console/unlock', ['code' => '123456'])->assertOk();
@@ -93,7 +93,7 @@ function answerDatabaseJob(DaemonJob $job, array|string $output, int $code = 0, 
         preg_match("/^echo '([0-9a-f]{32}) result'$/m", (string) $sent['command'], $m);
     }
     $text = is_string($output) ? $output : ($output === [] ? '' : implode("\n", $output)."\n");
-    $encode = fn (string $bytes) => $bytes === '' ? [''] : [...str_split(rtrim(base64_encode($bytes), '='), 3000), ''];
+    $encode = fn (string $bytes): array => $bytes === '' ? [''] : [...str_split(rtrim(base64_encode($bytes), '='), 3000), ''];
     [$bytes, $lines] = $counts ?? [strlen($text), substr_count($text, "\n")];
     $job->forceFill([
         'state' => 'succeeded',
@@ -232,7 +232,7 @@ test('the result says how many rows changed, what went wrong, and when it was cu
         $id = $this->actingAs($owner)->postJson($url."{$service}/database", ['action' => 'query', 'query' => 'UPDATE t SET a = 1', 'write' => true])->json('jobId');
         $job = DaemonJob::query()->findOrFail($id);
         preg_match("/^echo '([0-9a-f]{32}) result'$/m", (string) $job->command['job']['command'], $m);
-        answerDatabaseJob($job, array_map(fn (string $line) => str_replace('NONCE', $m[1], $line), $output), $code, $error);
+        answerDatabaseJob($job, array_map(fn (string $line): string => str_replace('NONCE', $m[1], $line), $output), $code, $error);
 
         return $this->actingAs($owner)->getJson($url."{$service}/database/{$id}")->json('result');
     };

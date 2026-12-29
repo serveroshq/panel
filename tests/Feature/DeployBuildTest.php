@@ -35,7 +35,7 @@ function buildMachine(string $version = '0.1.1-pre.51'): array
 function lastSentDeploy(): array
 {
     $request = collect(Http::recorded())->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))->last();
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))->last();
     expect($request)->not->toBeNull();
 
     return json_decode($request->body(), true)['command']['job'];

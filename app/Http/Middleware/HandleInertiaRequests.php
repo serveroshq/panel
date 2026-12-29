@@ -77,7 +77,7 @@ class HandleInertiaRequests extends Middleware
         $shared = [
             ...parent::share($request),
             'name' => config('app.name'),
-            'celebrate' => fn () => $request->routeIs('workspace.*') && ! $request->routeIs('workspace.welcome.*') && $request->user()?->hasVerifiedEmail()
+            'celebrate' => fn (): bool => $request->routeIs('workspace.*') && ! $request->routeIs('workspace.welcome.*') && $request->user()?->hasVerifiedEmail()
                 ? (bool) $request->session()->pull('celebrate_trial', false)
                 : false,
             'appUrl' => rtrim((string) config('app.url'), '/'),
@@ -97,7 +97,7 @@ class HandleInertiaRequests extends Middleware
             'workspaces' => fn () => $request->user()?->workspaces()
                 ->orderBy('name')
                 ->get()
-                ->map(fn (Workspace $workspace) => [
+                ->map(fn (Workspace $workspace): array => [
                     'id' => $workspace->id,
                     'name' => $workspace->name,
                     'slug' => $workspace->slug,
@@ -127,7 +127,7 @@ class HandleInertiaRequests extends Middleware
 
                 return $workspace === null ? null : app(Extensions::class)->upgradeFor($workspace);
             },
-            'workspaceBase' => fn () => ($workspace = self::workspacePage($request)) === null ? null
+            'workspaceBase' => fn (): ?string => ($workspace = self::workspacePage($request)) === null ? null
                 : ($request->attributes->has('custom_domain') ? '' : '/'.$workspace->slug),
             'workspaceAccess' => function () use ($request): ?array {
                 $workspace = $request->route('workspace');
@@ -140,7 +140,7 @@ class HandleInertiaRequests extends Middleware
                     'permissions' => array_map(fn ($permission) => $permission->value, $role->permissions()),
                 ];
             },
-            'viewingAs' => fn () => Impersonation::active($request) && $request->user()
+            'viewingAs' => fn (): ?array => Impersonation::active($request) && $request->user()
                 ? ['name' => $request->user()->name, 'email' => $request->user()->email, 'admin' => Impersonation::impersonator($request)?->name]
                 : null,
             'workspaceTheme' => function () use ($request): ?array {
@@ -150,18 +150,18 @@ class HandleInertiaRequests extends Middleware
             },
             'setupGuide' => fn () => $setupGuide()['guide'] ?? null,
             'setupStepsLeft' => fn () => $setupGuide()['left'] ?? null,
-            'rail' => fn () => DashboardRail::for($request),
+            'rail' => fn (): ?array => DashboardRail::for($request),
             'locale' => app()->getLocale(),
             'locales' => config('app.locales'),
             'githubApp' => GitHubApp::enabled(),
-            'githubAppSetup' => fn () => $request->routeIs('workspace.*') && ($workspace = $request->route('workspace')) instanceof Workspace
+            'githubAppSetup' => fn (): bool => $request->routeIs('workspace.*') && ($workspace = $request->route('workspace')) instanceof Workspace
                 && GitHubAppSetupController::canManage($request->user(), $workspace),
             'agentsPreview' => (bool) config('serveros.agents'),
-            'mobileLayout' => fn () => MobileLayout::enabled($request->user()),
+            'mobileLayout' => fn (): bool => MobileLayout::enabled($request->user()),
             'serverlessEnabled' => (bool) config('serverless.enabled'),
-            'panelVersion' => fn () => $request->user() === null ? null : InstallPing::version(),
+            'panelVersion' => fn (): ?string => $request->user() === null ? null : InstallPing::version(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'staff' => fn () => [
+            'staff' => fn (): array => [
                 'admin' => $request->user()?->can('viewAdmin') === true || StaffTwoFactor::missing($request->user()),
                 'sales' => $request->user()?->can('viewSales') === true && Router::has('admin.sales.index'),
             ],
@@ -173,7 +173,7 @@ class HandleInertiaRequests extends Middleware
         // A self-hosted install without one reads its newest releases from the last
         // update check.
         $releases = Edition::selfHosted() && ! array_key_exists('changelog', $extensions)
-            ? ['changelog' => fn () => $this->releaseChangelog($request)]
+            ? ['changelog' => fn (): ?array => $this->releaseChangelog($request)]
             : [];
 
         return [...$shared, ...$releases, ...array_diff_key($extensions, $shared)];

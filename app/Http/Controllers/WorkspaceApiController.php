@@ -57,7 +57,7 @@ class WorkspaceApiController extends Controller
             'consoleUnlocked' => $console->isUnlocked($user),
             'canChange' => $workspace->allows($user, WorkspacePermission::ManageMachines),
             'seesAll' => $seesAll,
-            'keys' => $keys->map(fn (McpToken $k) => [
+            'keys' => $keys->map(fn (McpToken $k): array => [
                 'id' => $k->id,
                 'name' => $k->name,
                 'prefix' => $k->token_prefix,
@@ -66,7 +66,7 @@ class WorkspaceApiController extends Controller
                 'lastUsedAt' => $k->last_used_at?->toIso8601String(),
                 'createdAt' => $k->created_at?->toIso8601String(),
             ])->values(),
-            'requests' => $requests->map(fn (McpToolCall $c) => [
+            'requests' => $requests->map(fn (McpToolCall $c): array => [
                 'id' => $c->id,
                 'tool' => $c->tool,
                 'status' => $c->status,

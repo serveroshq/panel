@@ -101,7 +101,7 @@ final class SentryReleases
     {
         $accounts = $machine->workspace->integrations()->where('provider', 'sentry')->orderBy('id')->get(['id', 'label']);
         $out = [
-            'accounts' => array_values($accounts->map(fn (Integration $i) => ['id' => $i->id, 'label' => $i->label])->all()),
+            'accounts' => array_values($accounts->map(fn (Integration $i): array => ['id' => $i->id, 'label' => $i->label])->all()),
             'link' => null,
             'releases' => [],
             'error' => null,
@@ -133,7 +133,7 @@ final class SentryReleases
             ->where('payload->machine_id', $machine->id)
             ->where('payload->service', $service)
             ->get(['id', 'payload'])
-            ->map(fn (IntegrationEvent $e) => (string) $e->input('version'))
+            ->map(fn (IntegrationEvent $e): string => (string) $e->input('version'))
             ->unique()
             ->all();
 

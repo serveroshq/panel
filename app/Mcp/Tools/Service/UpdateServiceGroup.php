@@ -86,7 +86,7 @@ final class UpdateServiceGroup extends Tool
             $context->record('service_group.update', $group->name, $machine, array_filter([
                 'from' => $renamed ? $before['name'] : null,
                 'services' => $regrouped ? count($members) : null,
-            ], fn ($v) => $v !== null));
+            ], fn ($v): bool => $v !== null));
         } else {
             AuditContext::nothingChanged();
         }

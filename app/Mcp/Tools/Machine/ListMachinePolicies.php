@@ -30,7 +30,7 @@ final class ListMachinePolicies extends Tool
         $policies = $context->workspace->machinePolicies()->orderByDesc('is_default')->orderBy('position')->orderBy('id')->get();
 
         return [
-            'policies' => $policies->map(fn (MachinePolicy $policy) => MachinePolicyRefs::present($policy, MachinePolicies::following($policy)->count()))->all(),
+            'policies' => $policies->map(fn (MachinePolicy $policy): array => MachinePolicyRefs::present($policy, MachinePolicies::following($policy)->count()))->all(),
             'url' => $context->url('/settings/machine-policies'),
         ];
     }

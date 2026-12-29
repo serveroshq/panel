@@ -105,7 +105,7 @@ class MachineDeployController extends Controller
             'domains' => Placement::domains($machine),
             'freeAddress' => DeployRequest::freeAddressBase($machine),
             'machines' => $workspace->machines()->orderBy('name')->get()
-                ->map(fn (Machine $other) => [
+                ->map(fn (Machine $other): array => [
                     'id' => $other->id,
                     'name' => $other->name,
                     'provider' => $other->provider,

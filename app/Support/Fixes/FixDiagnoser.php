@@ -38,7 +38,7 @@ class FixDiagnoser
 
     private static function instructions(): string
     {
-        $types = collect(FixActions::TYPES)->map(fn (string $what, string $type) => "- {$type}: {$what}")->implode("\n");
+        $types = collect(FixActions::TYPES)->map(fn (string $what, string $type): string => "- {$type}: {$what}")->implode("\n");
         $max = FixActions::MAX_STEPS;
 
         return <<<TXT

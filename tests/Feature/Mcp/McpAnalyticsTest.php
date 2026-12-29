@@ -16,7 +16,7 @@ function databuddyRequests(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (Request $request) => $request->url() === McpAnalytics::ENDPOINT)
+        ->filter(fn (Request $request): bool => $request->url() === McpAnalytics::ENDPOINT)
         ->values()
         ->all();
 }
@@ -74,7 +74,7 @@ test('a failed call says why, with a code to group it by', function () {
 test('the calls in one request go to Databuddy together', function () {
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
-    $call = fn (int $id) => ['jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call', 'params' => ['name' => 'get_workspace', 'arguments' => (object) []]];
+    $call = fn (int $id): array => ['jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call', 'params' => ['name' => 'get_workspace', 'arguments' => (object) []]];
 
     $this->withHeaders(['Authorization' => "Bearer {$key}"])->postJson($workspace->url().'/mcp', [$call(1), $call(2)])->assertOk();
 

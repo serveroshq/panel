@@ -143,7 +143,7 @@ final class SsoSignIn
     {
         for ($try = 0; ; $try++) {
             try {
-                return DB::transaction(fn () => $this->findOrLink($connection, $profile));
+                return DB::transaction(fn (): User => $this->findOrLink($connection, $profile));
             } catch (UniqueConstraintViolationException $e) {
                 if ($try > 0) {
                     throw $e;

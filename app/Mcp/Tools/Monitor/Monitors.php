@@ -31,7 +31,7 @@ final class Monitors
             return $matches->first();
         }
         if ($matches->count() > 1) {
-            throw new ToolError("Several monitors are called “{$reference}”: ".$matches->map(fn (Monitor $m) => "#{$m->id} ({$m->target()})")->implode(', ').'. Use the id.');
+            throw new ToolError("Several monitors are called “{$reference}”: ".$matches->map(fn (Monitor $m): string => "#{$m->id} ({$m->target()})")->implode(', ').'. Use the id.');
         }
 
         $close = (clone $query)->whereRaw('lower(name) like ?', ['%'.mb_strtolower($reference).'%'])->orderBy('name')->limit(5)->pluck('name');

@@ -73,14 +73,14 @@ class LogController extends Controller
 
         return Inertia::render('workspace/Logs', [
             'workspace' => $workspace->toPageProps(),
-            'machines' => $machines->map(fn (Machine $machine) => [
+            'machines' => $machines->map(fn (Machine $machine): array => [
                 'id' => $machine->id,
                 'name' => $machine->name,
             ])->values(),
             'services' => fn () => $load()['services'],
             'filters' => $filters,
-            'lines' => fn () => $load()['lines']->take(self::PAGE)->reverse()->map(fn (LogEntry $line) => $line->toPageProps())->values(),
-            'hasOlder' => fn () => $load()['lines']->count() > self::PAGE || $load()['searchedTo'] !== null,
+            'lines' => fn () => $load()['lines']->take(self::PAGE)->reverse()->map(fn (LogEntry $line): array => $line->toPageProps())->values(),
+            'hasOlder' => fn (): bool => $load()['lines']->count() > self::PAGE || $load()['searchedTo'] !== null,
             'searchedTo' => fn () => $load()['searchedTo'],
             'retentionDays' => $workspace->logRetentionDays(),
             'quota' => LogQuota::today($workspace),
@@ -88,7 +88,7 @@ class LogController extends Controller
             'shipping' => fn () => $load()['shipping'],
             'logStore' => fn () => $load()['store'],
             // After the page: it sums every count in the window, which reads a lot of the table when it isn't cached.
-            'histogram' => Inertia::defer(fn () => $this->histogram($workspace, $connection, $machines, $filters, ! $external || $load()['store']['status'] === 'ok')),
+            'histogram' => Inertia::defer(fn (): array => $this->histogram($workspace, $connection, $machines, $filters, ! $external || $load()['store']['status'] === 'ok')),
         ]);
     }
 
@@ -126,7 +126,7 @@ class LogController extends Controller
             [$lines, $searchedTo] = $this->newest($connection, $machines, $filters, self::PAGE + 1, before: (int) $cursor['before']);
 
             return response()->json([
-                'lines' => $lines->take(self::PAGE)->reverse()->map(fn (LogEntry $line) => $line->toPageProps())->values(),
+                'lines' => $lines->take(self::PAGE)->reverse()->map(fn (LogEntry $line): array => $line->toPageProps())->values(),
                 'hasOlder' => $lines->count() > self::PAGE || $searchedTo !== null,
                 'searchedTo' => $searchedTo,
             ]);
@@ -135,7 +135,7 @@ class LogController extends Controller
         [$lines] = $this->newest($connection, $machines, $filters, self::FOLLOW_LIMIT + 1, after: (int) ($cursor['after'] ?? 0));
 
         return response()->json([
-            'lines' => $lines->take(self::FOLLOW_LIMIT)->reverse()->map(fn (LogEntry $line) => $line->toPageProps())->values(),
+            'lines' => $lines->take(self::FOLLOW_LIMIT)->reverse()->map(fn (LogEntry $line): array => $line->toPageProps())->values(),
             'skipped' => $lines->count() > self::FOLLOW_LIMIT,
         ]);
     }
@@ -206,7 +206,7 @@ class LogController extends Controller
             'range' => $scope['ids'] === null ? $filters['range'] : null,
             'search' => $scope['ids'] === null && $filters['q'] !== null ? true : null,
             'queued' => $queued ?: null,
-        ], fn ($value) => $value !== null));
+        ], fn ($value): bool => $value !== null));
 
         return response()->json(['deleted' => $count, 'queued' => $queued]);
     }
@@ -257,7 +257,7 @@ class LogController extends Controller
         $after = $same()->where('id', '>', $line->id)->orderBy('id')->limit(self::CONTEXT)->get();
 
         return response()->json([
-            'lines' => $before->push($line)->concat($after)->map(fn (LogEntry $l) => $l->toPageProps())->values(),
+            'lines' => $before->push($line)->concat($after)->map(fn (LogEntry $l): array => $l->toPageProps())->values(),
         ]);
     }
 
@@ -347,7 +347,7 @@ class LogController extends Controller
             [$machineId, $machineId],
         );
 
-        return array_values(array_map(fn (object $row) => (string) (get_object_vars($row)['service'] ?? ''), $rows));
+        return array_values(array_map(fn (object $row): string => (string) (get_object_vars($row)['service'] ?? ''), $rows));
     }
 
     /**
@@ -372,13 +372,13 @@ class LogController extends Controller
             }
         }
 
-        $list = array_map(fn (array $s) => [
+        $list = array_map(fn (array $s): array => [
             'machineId' => $s[0],
             'name' => $s[1],
             'label' => StatusReport::friendlyName($s[1]),
         ], array_values($services));
 
-        usort($list, fn (array $a, array $b) => [$a['machineId'], $a['label']] <=> [$b['machineId'], $b['label']]);
+        usort($list, fn (array $a, array $b): int => [$a['machineId'], $a['label']] <=> [$b['machineId'], $b['label']]);
 
         return $list;
     }

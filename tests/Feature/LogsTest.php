@@ -121,7 +121,7 @@ test('the logs page filters by service, level and text', function () {
             ->has('lines', 4)
             ->where('lines.0.message', 'GET /health 200')
             ->where('retentionDays', 14)
-            ->where('services', fn ($services) => collect($services)->pluck('label')->all() === ['Nginx', 'Umami']));
+            ->where('services', fn ($services): bool => collect($services)->pluck('label')->all() === ['Nginx', 'Umami']));
 
     $this->actingAs($workspace->owner)->get(logsUrl($workspace, '/logs?service=umami-umami-1&q=PAYMENT'))
         ->assertInertia(fn (Assert $page) => $page->has('lines', 2));
@@ -138,7 +138,7 @@ test('the logs page filters by service, level and text', function () {
 
 test('the feed follows new lines, pages back, and shows a line in context', function () {
     [$workspace, $machine] = logsMachine();
-    shipLogs($machine, array_map(fn ($i) => logLine("line {$i}"), range(1, 5)));
+    shipLogs($machine, array_map(fn ($i): array => logLine("line {$i}"), range(1, 5)));
     $ids = LogEntry::query()->orderBy('id')->pluck('id');
 
     $this->actingAs($workspace->owner)->getJson(logsUrl($workspace, '/logs/feed?after='.$ids[2]))
@@ -211,7 +211,7 @@ test('the service filter offers every service a machine has logged under', funct
     ]);
 
     $this->actingAs($workspace->owner)->get(logsUrl($workspace))
-        ->assertInertia(fn ($page) => $page->where('services', fn ($services) => collect($services)->pluck('name')->contains('old-worker-1')
+        ->assertInertia(fn ($page) => $page->where('services', fn ($services): bool => collect($services)->pluck('name')->contains('old-worker-1')
             && collect($services)->pluck('name')->contains('cron.service')));
 });
 
@@ -239,13 +239,13 @@ test('the chart counts lines per minute as they arrive, by level', function () {
     $days = $workspace->logRetentionDays();
     $this->actingAs($workspace->owner)->get(logsUrl($workspace))->assertInertia(fn (Assert $page) => $page
         ->loadDeferredProps(fn (Assert $reload) => $reload
-            ->where('histogram', fn ($histogram) => count($histogram['buckets']) * $histogram['bucketMinutes'] >= $days * 1440
+            ->where('histogram', fn ($histogram): bool => count($histogram['buckets']) * $histogram['bucketMinutes'] >= $days * 1440
                 && collect($histogram['buckets'])->last()['lines'] === 5)));
 
     $this->actingAs($workspace->owner)->get(logsUrl($workspace, '/logs?level=error&range=7d'))->assertInertia(fn (Assert $page) => $page
         ->loadDeferredProps(fn (Assert $reload) => $reload
             ->where('histogram.bucketMinutes', 120)
-            ->where('histogram.buckets', fn ($buckets) => collect($buckets)->sum('lines') === 1)));
+            ->where('histogram.buckets', fn ($buckets): bool => collect($buckets)->sum('lines') === 1)));
 });
 
 test('counting the lines stored before the chart replaces counts rather than adding to them', function () {
@@ -348,7 +348,7 @@ test('admin stats rank workspaces by their lines, name each one’s busiest serv
     $rows = LogVolume::summary()['rows'];
     $sql = collect(DB::connection()->getQueryLog())->pluck('query')->implode("\n");
 
-    expect(collect($rows)->map(fn (array $row) => [$row['id'], $row['lines'], $row['top'], $row['topLines']])->all())
+    expect(collect($rows)->map(fn (array $row): array => [$row['id'], $row['lines'], $row['top'], $row['topLines']])->all())
         ->toBe([[$busy->id, 4, 'nginx.service', 3], [$quiet->id, 1, 'umami-umami-1', 1]])
         ->and($sql)->toContain('log_counts')
         ->and(preg_match('/\bas\s+[`"]?lines\b/i', $sql))->toBe(0);
@@ -357,7 +357,7 @@ test('admin stats rank workspaces by their lines, name each one’s busiest serv
 test('logs:relevel moves journald lines stored as info to the level they show', function () {
     [, $machine] = logsMachine();
     $at = now()->startOfMinute()->getTimestampMs();
-    $line = fn (string $message) => ['machine_id' => $machine->id, 'service_key' => 'systemd:docker.service', 'service' => 'docker.service', 'logged_at' => $at, 'level' => 'info', 'stream' => 'journal', 'message' => $message];
+    $line = fn (string $message): array => ['machine_id' => $machine->id, 'service_key' => 'systemd:docker.service', 'service' => 'docker.service', 'logged_at' => $at, 'level' => 'info', 'stream' => 'journal', 'message' => $message];
     LogEntry::query()->insert([$line('time="x" level=error msg="no metrics"'), $line('started fine')]);
     DB::table('log_counts')->insert(['machine_id' => $machine->id, 'minute' => $at, 'service' => 'docker.service', 'level' => 'info', 'n' => 2]);
 

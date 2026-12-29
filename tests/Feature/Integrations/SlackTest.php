@@ -552,7 +552,7 @@ test('a revoked token marks the account failing, and the posts and people show o
         ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $page) => $page
             ->where('account.people.0.member', $workspace->owner->name)
             ->where('account.posts.0.subject', 'Shop is down')
-            ->where('account.posts.0.url', fn ($url) => str_starts_with((string) $url, 'https://acme-fake.slack.com/archives/C0ALERTS1/p'))));
+            ->where('account.posts.0.url', fn ($url): bool => str_starts_with((string) $url, 'https://acme-fake.slack.com/archives/C0ALERTS1/p'))));
 
     $slack->failNext('chat.postMessage', 'token_revoked');
     app(ChatTargets::class)->deliver(new ChatAlert($workspace, 'machine.disk', 'web-1’s disk is 91% full', ['Nearly full.'], $workspace->url('/machines'), true, 'Open the machine'));

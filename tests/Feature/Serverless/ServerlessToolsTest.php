@@ -77,7 +77,7 @@ test('AI apps deploy a serverless app, and roll it back only once the person has
     $old = $app->deployments()->create(['number' => 7, 'state' => 'succeeded', 'trigger' => 'manual', 'version' => 'ver-old']);
     $refused = mcpCall($workspace, $key, 'rollback_serverless_app', ['app' => 'marketing-site', 'deploy' => 7]);
     expect($refused['error'])->toBeTrue()->and($refused['text'])->toContain('pass confirm set to “marketing-site”');
-    Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), '/deployments'));
+    Http::assertNotSent(fn (HttpRequest $r): bool => str_contains($r->url(), '/deployments'));
 
     $back = mcpCall($workspace, $key, 'rollback_serverless_app', ['app' => 'marketing-site', 'deploy' => 7, 'confirm' => 'marketing-site']);
     expect($back['error'])->toBeFalse()

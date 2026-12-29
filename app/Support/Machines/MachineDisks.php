@@ -52,7 +52,7 @@ final class MachineDisks
             }
             $entries[] = [$entry, ($fact['device'] ?? '') !== '' ? $fact['device'] : null, $fact['fs_type'] ?? ''];
         }
-        usort($entries, fn (array $a, array $b) => ($a[1] === null) <=> ($b[1] === null));
+        usort($entries, fn (array $a, array $b): int => ($a[1] === null) <=> ($b[1] === null));
 
         /** @var array<string, array{mount: string, parts: array<string, array{0: int, 1: int}>}> $filesystems */
         $filesystems = [];
@@ -76,7 +76,7 @@ final class MachineDisks
             $free = max([0, ...array_column($filesystem['parts'], 1)]);
             $picked[] = ['mount' => $filesystem['mount'], 'used' => $used, 'total' => $used + $free];
         }
-        usort($picked, fn (array $a, array $b) => [$b['used'] / $b['total'], $a['mount']] <=> [$a['used'] / $a['total'], $b['mount']]);
+        usort($picked, fn (array $a, array $b): int => [$b['used'] / $b['total'], $a['mount']] <=> [$a['used'] / $a['total'], $b['mount']]);
 
         return array_slice($picked, 0, self::MAX);
     }
@@ -101,7 +101,7 @@ final class MachineDisks
     /** @param  list<Disk>  $disks */
     public static function fullest(array $disks): ?int
     {
-        return $disks === [] ? null : max(array_map(fn (array $d) => (int) floor($d['used'] / $d['total'] * 100), $disks));
+        return $disks === [] ? null : max(array_map(fn (array $d): int => (int) floor($d['used'] / $d['total'] * 100), $disks));
     }
 
     /** @return array<string, DiskFact> */

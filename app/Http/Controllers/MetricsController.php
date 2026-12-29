@@ -49,7 +49,7 @@ class MetricsController extends Controller
             $token->forceFill(['last_used_at' => now(), 'last_used_ip' => $request->ip()])->saveQuietly();
         }
 
-        $body = Cache::remember("metrics:workspace:{$workspace->id}", 10, fn () => WorkspaceMetrics::prometheus($metrics->collect($workspace)));
+        $body = Cache::remember("metrics:workspace:{$workspace->id}", 10, fn (): string => WorkspaceMetrics::prometheus($metrics->collect($workspace)));
 
         return $this->text(200, $body);
     }

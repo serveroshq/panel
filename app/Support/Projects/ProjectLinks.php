@@ -67,7 +67,7 @@ class ProjectLinks
         // One the app holds as a reference of its own stays: that's how it gets the whole URL from OpenBao.
         $leftOut = array_values(array_filter(
             array_diff(array_keys($this->connections->env($template, $spec, $host)), array_keys($set)),
-            fn (string $name) => ! SecretReferences::isReference($current[$name] ?? null),
+            fn (string $name): bool => ! SecretReferences::isReference($current[$name] ?? null),
         ));
         $this->write($link, $app, $set, $leftOut, $user, array_keys($set));
     }
@@ -98,7 +98,7 @@ class ProjectLinks
         } catch (RuntimeException) {
             return null;
         }
-        $left = array_values(array_filter($left, fn (string $name) => ! SecretReferences::isReference($current[$name] ?? null)));
+        $left = array_values(array_filter($left, fn (string $name): bool => ! SecretReferences::isReference($current[$name] ?? null)));
 
         if ($left === []) {
             return null;
@@ -164,7 +164,7 @@ class ProjectLinks
                 ->latest()
                 ->limit(20)
                 ->get()
-                ->first(fn (DaemonJob $job) => ! AppDeploys::isApp($job->command['job'] ?? null));
+                ->first(fn (DaemonJob $job): bool => ! AppDeploys::isApp($job->command['job'] ?? null));
         $spec = $deploy?->command['job'] ?? null;
         $port = $spec['port'] ?? $spec['env']['PORT'] ?? null;
 
@@ -224,11 +224,11 @@ class ProjectLinks
         // may have set a plain one there before the app swapped it, so it's neither removed nor remembered as the link's.
         // Anything else the link set, a reference to the database's password included, goes with it.
         $urls = $this->connections->urlSettings();
-        $own = fn (string $name) => in_array($name, $urls, true) && SecretReferences::isReference($env[$name] ?? null);
-        $remove = array_values(array_filter($remove, fn (string $name) => ! $own($name)));
+        $own = fn (string $name): bool => in_array($name, $urls, true) && SecretReferences::isReference($env[$name] ?? null);
+        $remove = array_values(array_filter($remove, fn (string $name): bool => ! $own($name)));
         $next = array_diff_key([...$env, ...$set], array_flip($remove));
         if ($next == $env) {
-            $link->forceFill(['state' => 'applied', 'error' => null, 'env' => $remember ?: array_values(array_filter((array) $link->env, fn (string $name) => ! $own($name)))])->save();
+            $link->forceFill(['state' => 'applied', 'error' => null, 'env' => $remember ?: array_values(array_filter((array) $link->env, fn (string $name): bool => ! $own($name)))])->save();
 
             return;
         }

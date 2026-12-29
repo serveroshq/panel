@@ -21,7 +21,7 @@ $bindSettings = function (string $env, string $bind, bool $tunnel = false, array
     $dir = sys_get_temp_dir().'/serveros-bind-'.bin2hex(random_bytes(4));
     mkdir($dir);
     file_put_contents("{$dir}/.env", $env);
-    $exports = implode(' ', array_map(fn (string $key, string $value) => "{$key}=".escapeshellarg($value), array_keys($ports), $ports));
+    $exports = implode(' ', array_map(fn (string $key, string $value): string => "{$key}=".escapeshellarg($value), array_keys($ports), $ports));
     $script = $functions('ipv6_canonical', 'is_ipv6', 'port_number', 'set_env', 'bind_settings')
         ."\ncd ".escapeshellarg($dir)."\n{$exports} BIND=".escapeshellarg($bind).' TUNNEL='.($tunnel ? 1 : 0)
         ."\n! is_ipv6 \"\$BIND\" || BIND=\"\$(ipv6_canonical \"\$BIND\")\"\nbind_settings\n";
@@ -29,7 +29,7 @@ $bindSettings = function (string $env, string $bind, bool $tunnel = false, array
     $lines = array_filter(file("{$dir}/.env", FILE_IGNORE_NEW_LINES));
     shell_exec('rm -rf '.escapeshellarg($dir));
 
-    return collect($lines)->mapWithKeys(fn (string $line) => [strstr($line, '=', true) => substr(strstr($line, '='), 1)])->except('SERVEROS_DOMAIN')->all();
+    return collect($lines)->mapWithKeys(fn (string $line): array => [strstr($line, '=', true) => substr(strstr($line, '='), 1)])->except('SERVEROS_DOMAIN')->all();
 };
 
 test('--bind keeps a new install’s panel and gateway to one address, and running it again moves them', function () use ($bindSettings) {
@@ -41,7 +41,7 @@ test('--bind keeps a new install’s panel and gateway to one address, and runni
         'GATEWAY_PUBLISH' => '203.0.113.10:8443',
     ]);
 
-    $env = "SERVEROS_DOMAIN=panel.example.com\n".collect($fresh)->map(fn (string $value, string $key) => "{$key}={$value}")->implode("\n")."\n";
+    $env = "SERVEROS_DOMAIN=panel.example.com\n".collect($fresh)->map(fn (string $value, string $key): string => "{$key}={$value}")->implode("\n")."\n";
     expect($bindSettings($env, '203.0.113.11'))->toBe([
         'SERVEROS_BIND' => '203.0.113.11',
         'HTTP_PORT' => '203.0.113.11:80',
@@ -109,7 +109,7 @@ test('serveros-panel bind moves an install that’s running to one address and b
     chmod("{$dir}/bin/docker", 0755);
     $panel = dirname(__DIR__, 2).'/docker/self-hosted/serveros-panel';
     $run = fn (string $args, string $env = ''): string => (string) shell_exec("{$env} SERVEROS_DIR=".escapeshellarg($dir).' PATH='.escapeshellarg("{$dir}/bin").':$PATH bash '.escapeshellarg($panel)." {$args} 2>&1");
-    $settings = fn (): array => collect(file("{$dir}/.env", FILE_IGNORE_NEW_LINES))->filter()->mapWithKeys(fn (string $line) => [strstr($line, '=', true) => substr(strstr($line, '='), 1)])->except('SERVEROS_DOMAIN')->all();
+    $settings = fn (): array => collect(file("{$dir}/.env", FILE_IGNORE_NEW_LINES))->filter()->mapWithKeys(fn (string $line): array => [strstr($line, '=', true) => substr(strstr($line, '='), 1)])->except('SERVEROS_DOMAIN')->all();
 
     file_put_contents("{$dir}/.env", "SERVEROS_DOMAIN=panel.example.com\nHTTP_PORT=8080\n");
     $run('bind 127.0.0.1');

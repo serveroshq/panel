@@ -108,7 +108,7 @@ test('an older build that finishes after a newer deploy went live keeps its vers
     expect($older->refresh()->state)->toBe(ServerlessDeployment::SUCCEEDED)
         ->and($older->version)->toBe('6')
         ->and($app->refresh()->live_deployment_id)->toBe($newer->id);
-    Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), '/aliases'));
+    Http::assertNotSent(fn (HttpRequest $r): bool => str_contains($r->url(), '/aliases'));
 });
 
 test('on Cloudflare, an older build that finishes last puts the newer live version back', function () {
@@ -121,7 +121,7 @@ test('on Cloudflare, an older build that finishes last puts the newer live versi
 
     app(ServerlessDeploys::class)->activate($older);
 
-    Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/workers/scripts/shop/deployments') && $r['versions'] === [['version_id' => 'ver-new', 'percentage' => 100]]);
+    Http::assertSent(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/workers/scripts/shop/deployments') && $r['versions'] === [['version_id' => 'ver-new', 'percentage' => 100]]);
     expect($app->refresh()->live_deployment_id)->toBe($newer->id)
         ->and($older->refresh()->version)->toBe('ver-old');
 });
@@ -154,7 +154,7 @@ test('Lambda runs the Node.js version the app builds with', function () {
 
     app(ServerlessDeploys::class)->activate($deployment);
 
-    Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/configuration') && $r->method() === 'PUT' && $r['Runtime'] === 'nodejs24.x');
+    Http::assertSent(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/configuration') && $r->method() === 'PUT' && $r['Runtime'] === 'nodejs24.x');
 });
 
 test('a monorepo’s nested standalone server is found before it’s checked for', function () {
@@ -181,7 +181,7 @@ test('every static deploy puts the bucket policy back, so one that failed recove
 
     app(ServerlessDeploys::class)->activate($deployment);
 
-    Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'bkt.s3.eu-west-2.amazonaws.com/?policy') && str_contains($r->body(), 'distribution/E1'));
+    Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), 'bkt.s3.eu-west-2.amazonaws.com/?policy') && str_contains($r->body(), 'distribution/E1'));
 });
 
 test('removing a domain that’s still waiting replaces the certificate request, and old requests are deleted', function () {
@@ -203,13 +203,13 @@ test('removing a domain that’s still waiting replaces the certificate request,
 
     $this->actingAs($workspace->owner)->delete($workspace->url().'/serverless/'.$app->id.'/domains/'.$drop->id)->assertSessionHasNoErrors();
 
-    Http::assertSent(fn (HttpRequest $r) => ($r->header('X-Amz-Target')[0] ?? '') === 'CertificateManager.RequestCertificate' && $r['DomainName'] === 'shop.acme.dev' && ! isset($r['SubjectAlternativeNames']));
+    Http::assertSent(fn (HttpRequest $r): bool => ($r->header('X-Amz-Target')[0] ?? '') === 'CertificateManager.RequestCertificate' && $r['DomainName'] === 'shop.acme.dev' && ! isset($r['SubjectAlternativeNames']));
     expect($app->refresh()->resource('pending_certificate_arn'))->toBe('arn:cert-keep')
         ->and($app->staleCertificates())->toBe(['arn:cert-both']);
 
     CheckServerlessDomains::dispatchSync();
 
-    Http::assertSent(fn (HttpRequest $r) => ($r->header('X-Amz-Target')[0] ?? '') === 'CertificateManager.DeleteCertificate' && $r['CertificateArn'] === 'arn:cert-both');
+    Http::assertSent(fn (HttpRequest $r): bool => ($r->header('X-Amz-Target')[0] ?? '') === 'CertificateManager.DeleteCertificate' && $r['CertificateArn'] === 'arn:cert-both');
     expect($app->refresh()->staleCertificates())->toBe([])
         ->and($keep->refresh()->state)->toBe('pending');
 });
@@ -262,7 +262,7 @@ test('an app’s account can only change to one that reaches the same Cloudflare
     [$workspace, $app, $integration] = slrApp('cloudflare', 'static', ['script' => 'shop', 'account_id' => 'acc-one']);
     $other = Integration::query()->create(['workspace_id' => $workspace->id, 'provider' => 'cloudflare', 'label' => 'Other', 'credentials' => ['token' => 'cf-other-token-0000000000000000'], 'fingerprint' => Str::random(32), 'meta' => ['account_id' => 'acc-two'], 'status' => 'connected']);
     $same = Integration::query()->create(['workspace_id' => $workspace->id, 'provider' => 'cloudflare', 'label' => 'Same', 'credentials' => ['token' => 'cf-same-token-00000000000000000'], 'fingerprint' => Str::random(32), 'meta' => ['account_id' => 'acc-one'], 'status' => 'connected']);
-    $form = fn (int $id) => ['name' => 'Shop', 'integrationId' => $id, 'builderMachineId' => $app->builder_machine_id, 'repo' => 'https://github.com/acme/shop', 'branch' => 'main', 'nodeVersion' => '22'];
+    $form = fn (int $id): array => ['name' => 'Shop', 'integrationId' => $id, 'builderMachineId' => $app->builder_machine_id, 'repo' => 'https://github.com/acme/shop', 'branch' => 'main', 'nodeVersion' => '22'];
 
     $this->actingAs($workspace->owner)->put($workspace->url().'/serverless/'.$app->id, $form($other->id))
         ->assertSessionHasErrors(['integrationId' => 'This app’s Worker is in another Cloudflare account. Pick a token for the same account, or make a new app.']);
@@ -330,7 +330,7 @@ describe('reading what a GitHub repository is', function () {
         slrDetect($workspace, 'https://github.com/acme/html')->assertOk()->assertJson(['framework' => 'static', 'outputDir' => '.']);
         slrDetect($workspace, 'https://github.com/acme/missing')->assertOk()->assertJson(['found' => false]);
         slrDetect($workspace, 'https://gitlab.com/acme/shop')->assertOk()->assertJson(['found' => false]);
-        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'gitlab.com'));
+        Http::assertNotSent(fn (HttpRequest $r): bool => str_contains($r->url(), 'gitlab.com'));
     });
 
     test('a private repository is read with the workspace’s GitHub App', function () {
@@ -346,7 +346,7 @@ describe('reading what a GitHub repository is', function () {
 
         slrDetect($workspace, 'https://github.com/acme/secret')->assertOk()->assertJson(['framework' => 'nextjs']);
 
-        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/contents/package.json') && $r->hasHeader('Authorization', 'Bearer ghs_private_read'));
+        Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), '/contents/package.json') && $r->hasHeader('Authorization', 'Bearer ghs_private_read'));
     });
 
     test('only people who can manage machines can ask', function () {
@@ -372,7 +372,7 @@ test('Lambda runs the Node.js the build used, even when the setting changed whil
 
     app(ServerlessDeploys::class)->activate($deployment);
 
-    Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/configuration') && $r->method() === 'PUT' && $r['Runtime'] === 'nodejs20.x');
+    Http::assertSent(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/configuration') && $r->method() === 'PUT' && $r['Runtime'] === 'nodejs20.x');
 });
 
 test('an app removed while CloudFront still holds its certificate stays until the certificate is deleted', function () {

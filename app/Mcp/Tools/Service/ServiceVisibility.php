@@ -37,8 +37,8 @@ final class ServiceVisibility
     {
         $machine = $context->machine($data['machine']);
         $references = array_values(array_unique(isset($data['services']) ? $data['services'] : [$data['service']]));
-        $services = array_map(fn ($reference) => $context->service($machine, (string) $reference), $references);
-        $changed = array_values(array_filter($services, fn (array $service) => ServiceLabels::isHidden($machine, $service) !== $hidden));
+        $services = array_map(fn ($reference): array => $context->service($machine, (string) $reference), $references);
+        $changed = array_values(array_filter($services, fn (array $service): bool => ServiceLabels::isHidden($machine, $service) !== $hidden));
 
         if ($changed !== []) {
             ServiceLabels::setHidden($machine, $changed, $hidden);
@@ -48,7 +48,7 @@ final class ServiceVisibility
 
         return [
             'machine' => ['id' => $machine->id, 'name' => $machine->name],
-            'services' => array_map(fn (array $service) => ['key' => $service['key'], 'name' => ServiceLabels::display($machine, $service), 'hidden' => $hidden], $services),
+            'services' => array_map(fn (array $service): array => ['key' => $service['key'], 'name' => ServiceLabels::display($machine, $service), 'hidden' => $hidden], $services),
             'changed' => count($changed),
             'hiddenOnMachine' => count($machine->hidden_services ?? []),
         ];

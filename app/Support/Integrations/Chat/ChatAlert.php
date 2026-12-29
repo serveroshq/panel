@@ -170,7 +170,7 @@ final readonly class ChatAlert
             'machine' => $this->machineId(),
             'service' => $this->serviceKey(),
             'service_name' => $this->serviceName(),
-        ], fn ($value) => $value !== null);
+        ], fn ($value): bool => $value !== null);
     }
 
     public function label(ChatAction $action): string

@@ -76,7 +76,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(CachedSsrGateway::class);
         $this->app->alias(CachedSsrGateway::class, Gateway::class);
 
-        $this->app->singleton(Entitlements::class, fn () => Edition::selfHosted()
+        $this->app->singleton(Entitlements::class, fn (): SelfHostedEntitlements|PlanEntitlements => Edition::selfHosted()
             ? new SelfHostedEntitlements
             : new PlanEntitlements);
 
@@ -97,8 +97,8 @@ class AppServiceProvider extends ServiceProvider
         Relation::morphMap(['machine' => Machine::class, 'project' => Project::class]);
         $this->configureAccountEmails();
 
-        URL::formatHostUsing(fn (string $root, mixed $route = null) => CustomDomains::mapRoot($root, $route));
-        URL::formatPathUsing(fn (string $path, mixed $route = null) => CustomDomains::mapPath($path, $route));
+        URL::formatHostUsing(fn (string $root, mixed $route = null): string => CustomDomains::mapRoot($root, $route));
+        URL::formatPathUsing(fn (string $path, mixed $route = null): string => CustomDomains::mapPath($path, $route));
 
         AdminPages::register($this->app->make(Extensions::class));
 
@@ -157,7 +157,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('viewAdmin', fn (User $user): bool => $user->is_admin && $user->email_verified_at !== null && $user->two_factor_confirmed_at !== null);
         Gate::define('viewPulse', fn (User $user): bool => Gate::forUser($user)->allows('viewAdmin'));
 
-        RateLimiter::for('docs-assistant', fn (Request $request) => [
+        RateLimiter::for('docs-assistant', fn (Request $request): array => [
             Limit::perMinute(6)->by('docs-assistant|'.$request->ip()),
             Limit::perDay(60)->by('docs-assistant-day|'.$request->ip()),
         ]);
@@ -181,7 +181,7 @@ class AppServiceProvider extends ServiceProvider
             ]);
         });
 
-        VerifyEmail::toMailUsing(fn (object $notifiable, string $url) => BrandMail::apply((new MailMessage)
+        VerifyEmail::toMailUsing(fn (object $notifiable, string $url): MailMessage => BrandMail::apply((new MailMessage)
             ->subject('Confirm your email for ServerOS')
             ->line('One click and your workspace is ready.')
             ->action('Confirm email', $url), [

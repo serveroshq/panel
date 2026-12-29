@@ -26,11 +26,11 @@ class WorkspaceInvitationFactory extends Factory
 
     public function withToken(string $plainToken): static
     {
-        return $this->state(fn () => ['token' => hash('sha256', $plainToken)]);
+        return $this->state(fn (): array => ['token' => hash('sha256', $plainToken)]);
     }
 
     public function expired(): static
     {
-        return $this->state(fn () => ['expires_at' => now()->subDay()]);
+        return $this->state(fn (): array => ['expires_at' => now()->subDay()]);
     }
 }

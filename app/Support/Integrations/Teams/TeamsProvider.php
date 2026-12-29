@@ -129,7 +129,7 @@ final class TeamsProvider extends Provider implements HasAccountPage, PostsToCha
             'kind' => 'teams',
             'alerts' => self::wants($integration, 'alerts'),
             'deploys' => self::wants($integration, 'deploys'),
-            'posts' => SlackProvider::posts($integration, fn () => null),
+            'posts' => SlackProvider::posts($integration, fn (): null => null),
         ];
     }
 }

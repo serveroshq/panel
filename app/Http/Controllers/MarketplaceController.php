@@ -46,15 +46,15 @@ class MarketplaceController extends Controller
             'canAutomate' => $canDeploy && $workspace->hasAutomations(),
             'machines' => $canDeploy
                 ? $workspace->machines()->orderBy('name')->limit(200)->get()
-                    ->map(fn ($m) => ['id' => $m->id, 'name' => $m->name, 'provider' => $m->provider, 'state' => DashboardRail::state($m)])->values()
+                    ->map(fn ($m): array => ['id' => $m->id, 'name' => $m->name, 'provider' => $m->provider, 'state' => DashboardRail::state($m)])->values()
                 : [],
-            'workflows' => $canDeploy ? $workspace->workflows()->orderBy('name')->get(['id', 'name'])->map(fn (Workflow $w) => ['id' => $w->id, 'name' => $w->name])->values() : [],
+            'workflows' => $canDeploy ? $workspace->workflows()->orderBy('name')->get(['id', 'name'])->map(fn (Workflow $w): array => ['id' => $w->id, 'name' => $w->name])->values() : [],
             'shared' => MarketplaceSubmission::query()->where('state', MarketplaceSubmission::PUBLISHED)
                 ->latest('published_at')->limit(100)->get()
-                ->map(fn (MarketplaceSubmission $s) => $this->row($s, false))->values(),
+                ->map(fn (MarketplaceSubmission $s): array => $this->row($s, false))->values(),
             'submissions' => MarketplaceSubmission::query()->where('workspace_id', $workspace->id)
                 ->latest('id')->limit(50)->with('user:id,name')->get()
-                ->map(fn (MarketplaceSubmission $s) => $this->row($s, true))->values(),
+                ->map(fn (MarketplaceSubmission $s): array => $this->row($s, true))->values(),
         ]);
     }
 
@@ -120,7 +120,7 @@ class MarketplaceController extends Controller
                 $nodes = [];
             }
             $out[] = [...$template, 'steps' => array_map(
-                fn (array $node) => ['kind' => (string) ($node['kind'] ?? ''), 'title' => (string) ($node['title'] ?? '')],
+                fn (array $node): array => ['kind' => (string) ($node['kind'] ?? ''), 'title' => (string) ($node['title'] ?? '')],
                 $nodes,
             )];
         }
@@ -139,7 +139,7 @@ class MarketplaceController extends Controller
             'category' => $s->category,
             'source' => $s->source,
             'steps' => array_values(array_map(
-                fn ($node) => ['kind' => (string) ($node['kind'] ?? ''), 'title' => (string) ($node['title'] ?? '')],
+                fn ($node): array => ['kind' => (string) ($node['kind'] ?? ''), 'title' => (string) ($node['title'] ?? '')],
                 array_filter((array) ($s->graph['nodes'] ?? []), 'is_array'),
             )),
             'state' => $own ? $s->state : null,

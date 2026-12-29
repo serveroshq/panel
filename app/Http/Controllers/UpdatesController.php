@@ -48,15 +48,15 @@ class UpdatesController extends Controller
             'workspace' => $workspace->toPageProps(),
             'summary' => self::summary($machines, $rows),
             'security' => self::security($rows, $findings, $machines),
-            'machines' => $machines->map(fn (Machine $machine) => self::machine($machine))->values()->all(),
+            'machines' => $machines->map(fn (Machine $machine): array => self::machine($machine))->values()->all(),
             'packages' => $packages,
             'checking' => $checking->all(),
             'rollouts' => PackageRollout::query()->where('workspace_id', $workspace->id)->with('creator:id,name')
-                ->latest()->latest('id')->limit(30)->get()->map(fn (PackageRollout $r) => PackageRollouts::summary($r))->all(),
+                ->latest()->latest('id')->limit(30)->get()->map(fn (PackageRollout $r): array => PackageRollouts::summary($r))->all(),
             'rollout' => self::current($workspace),
             'tags' => $workspace->tags()->get()
-                ->map(fn (Tag $tag) => [...$tag->toPageProps(), 'machineIds' => $machines->filter(fn (Machine $machine) => $machine->hasTag($tag->id))->pluck('id')->values()->all()])
-                ->filter(fn (array $tag) => $tag['machineIds'] !== [])->values()->all(),
+                ->map(fn (Tag $tag): array => [...$tag->toPageProps(), 'machineIds' => $machines->filter(fn (Machine $machine) => $machine->hasTag($tag->id))->pluck('id')->values()->all()])
+                ->filter(fn (array $tag): bool => $tag['machineIds'] !== [])->values()->all(),
             'containers' => ImageUpdates::present($machines),
             'commandsEnabled' => (bool) config('daemon.commands_enabled'),
             'view' => in_array($request->query('view'), ['packages', 'machines', 'containers', 'rollouts'], true) ? $request->query('view') : null,
@@ -160,7 +160,7 @@ class UpdatesController extends Controller
     {
         $checked = $machines->whereNotNull('updates_checked_at');
         // A package listed once per architecture is still one update on that machine.
-        $perMachine = fn (MachinePackageUpdate $row) => $row->machine_id.'|'.$row->name;
+        $perMachine = fn (MachinePackageUpdate $row): string => $row->machine_id.'|'.$row->name;
 
         return [
             'updates' => $rows->unique($perMachine)->count(),
@@ -169,8 +169,8 @@ class UpdatesController extends Controller
             'machines' => $rows->pluck('machine_id')->unique()->count(),
             'total' => $machines->count(),
             'unchecked' => $machines->count() - $checked->count(),
-            'rebootRequired' => $machines->filter(fn (Machine $m) => $m->needsReboot())->count(),
-            'restartNeeded' => $machines->filter(fn (Machine $m) => $m->needsReboot() || StaleServices::count($m) > 0)->count(),
+            'rebootRequired' => $machines->filter(fn (Machine $m): bool => $m->needsReboot())->count(),
+            'restartNeeded' => $machines->filter(fn (Machine $m): bool => $m->needsReboot() || StaleServices::count($m) > 0)->count(),
             'held' => $machines->flatMap(fn (Machine $machine) => $machine->held_packages ?? [])->unique()->count(),
             'checkedAt' => $checked->min('updates_checked_at')?->toIso8601String(),
             'newestCheck' => $checked->max('updates_checked_at')?->toIso8601String(),
@@ -220,14 +220,14 @@ class UpdatesController extends Controller
         $fixes = self::fixesByPackage($findings ?? collect());
 
         $packages = $rows->groupBy('name')->map(function (Collection $group, string $name) use ($byId, $held, $fixes) {
-            $versions = $group->groupBy(fn (MachinePackageUpdate $row) => $row->candidate.'|'.PackageUpdates::releaseKey($byId[$row->machine_id]))
-                ->map(fn (Collection $same) => [
+            $versions = $group->groupBy(fn (MachinePackageUpdate $row): string => $row->candidate.'|'.PackageUpdates::releaseKey($byId[$row->machine_id]))
+                ->map(fn (Collection $same): array => [
                     'version' => $same->first()->candidate,
                     'release' => PackageUpdates::releaseKey($byId[$same->first()->machine_id]),
                     'os' => PackageUpdates::osName($byId[$same->first()->machine_id]),
                     'machineIds' => $same->pluck('machine_id')->unique()->values()->all(),
                 ])
-                ->sortByDesc(fn (array $v) => count($v['machineIds']))->values()->all();
+                ->sortByDesc(fn (array $v): int => count($v['machineIds']))->values()->all();
 
             return [
                 'name' => $name,
@@ -236,7 +236,7 @@ class UpdatesController extends Controller
                 'versions' => $versions,
                 'installed' => $group->pluck('installed')->filter()->unique()->values()->all(),
                 'heldOn' => $held[$name] ?? [],
-                'on' => $group->unique('machine_id')->map(fn (MachinePackageUpdate $row) => [
+                'on' => $group->unique('machine_id')->map(fn (MachinePackageUpdate $row): array => [
                     'id' => $row->machine_id,
                     'installed' => $row->installed,
                     'candidate' => $row->candidate,
@@ -253,10 +253,10 @@ class UpdatesController extends Controller
         }
 
         return array_values($packages->sortBy([
-            fn ($a, $b) => $b['security'] <=> $a['security'],
-            fn ($a, $b) => self::worst($a['fixes']) <=> self::worst($b['fixes']),
-            fn ($a, $b) => count($b['machineIds']) <=> count($a['machineIds']),
-            fn ($a, $b) => strcmp($a['name'], $b['name']),
+            fn ($a, $b): int => $b['security'] <=> $a['security'],
+            fn ($a, $b): int => self::worst($a['fixes']) <=> self::worst($b['fixes']),
+            fn ($a, $b): int => count($b['machineIds']) <=> count($a['machineIds']),
+            fn ($a, $b): int => strcmp($a['name'], $b['name']),
         ])->all());
     }
 
@@ -287,17 +287,17 @@ class UpdatesController extends Controller
         if ($vulnerabilities === []) {
             return null;
         }
-        usort($vulnerabilities, fn (Vulnerability $a, Vulnerability $b) => [$a->rank(), -($a->cvss ?? 0), $a->cve] <=> [$b->rank(), -($b->cvss ?? 0), $b->cve]);
+        usort($vulnerabilities, fn (Vulnerability $a, Vulnerability $b): int => [$a->rank(), -($a->cvss ?? 0), $a->cve] <=> [$b->rank(), -($b->cvss ?? 0), $b->cve]);
         $order = array_flip(Vulnerability::SEVERITIES);
         $worst = min(array_map(fn (Vulnerability $v) => $order[$v->severity] ?? 9, $vulnerabilities));
-        $epss = array_filter(array_map(fn (Vulnerability $v) => $v->epss, $vulnerabilities), fn (?float $e) => $e !== null);
+        $epss = array_filter(array_map(fn (Vulnerability $v) => $v->epss, $vulnerabilities), fn (?float $e): bool => $e !== null);
 
         return [
             'severity' => Vulnerability::SEVERITIES[$worst] ?? 'unknown',
             'count' => count($vulnerabilities),
             'exploited' => count(array_filter($vulnerabilities, fn (Vulnerability $v) => $v->exploited)),
             'epss' => $epss === [] ? null : max($epss),
-            'cves' => array_map(fn (Vulnerability $v) => [
+            'cves' => array_map(fn (Vulnerability $v): array => [
                 'cve' => $v->cve,
                 'title' => $v->title,
                 'severity' => $v->severity,
@@ -332,7 +332,7 @@ class UpdatesController extends Controller
         $levels = [];
         foreach (['critical', 'high', 'medium', 'low'] as $severity) {
             $named = $names->filter(fn (string $name) => collect($fixes[$name] ?? [])
-                ->contains(fn (Vulnerability $v) => $v->severity === $severity))->values()->all();
+                ->contains(fn (Vulnerability $v): bool => $v->severity === $severity))->values()->all();
             $levels[$severity] = [
                 'cves' => $vulnerabilities->where('severity', $severity)->count(),
                 'exploited' => $vulnerabilities->where('severity', $severity)->where('exploited', true)->count(),

@@ -76,7 +76,7 @@ class SsoController extends Controller
             if ($connection === null && $usable->count() > 1 && ! is_string($uid)) {
                 return Inertia::render('auth/SsoChooser', [
                     'workspace' => $workspace->name,
-                    'connections' => $usable->map(fn (WorkspaceSsoConnection $c) => [
+                    'connections' => $usable->map(fn (WorkspaceSsoConnection $c): array => [
                         'name' => $c->name,
                         'url' => $c->connectionStartUrl(),
                     ])->values()->all(),

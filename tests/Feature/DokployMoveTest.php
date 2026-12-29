@@ -110,9 +110,9 @@ function movedDeploys(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $request) => str_ends_with($request->url(), '/commands'))
+        ->filter(fn (GatewayRequest $request): bool => str_ends_with($request->url(), '/commands'))
         ->map(fn (GatewayRequest $request) => json_decode($request->body(), true)['command']['job'] ?? null)
-        ->filter(fn ($job) => is_array($job) && ($job['type'] ?? null) === 'deploy')
+        ->filter(fn ($job): bool => is_array($job) && ($job['type'] ?? null) === 'deploy')
         ->values()->all();
 }
 
@@ -131,7 +131,7 @@ test('moving makes the projects and deploys each ready service next to Dokploy, 
 
     $deploys = collect(movedDeploys())->keyBy('service');
     expect($deploys->keys()->all())->toBe(['shop-db', 'storefront', 'edge', 'web'])
-        ->and(collect($deploys)->every(fn (array $job) => ($job['domains'] ?? []) === []))->toBeTrue();
+        ->and(collect($deploys)->every(fn (array $job): bool => ($job['domains'] ?? []) === []))->toBeTrue();
 
     // The database keeps Dokploy's credentials, so the data that moves later still matches.
     expect($deploys['shop-db']['env'])->toMatchArray(['POSTGRES_USER' => 'shop', 'POSTGRES_PASSWORD' => 'pg-secret', 'POSTGRES_DB' => 'shop']);
@@ -161,7 +161,7 @@ test('moving makes the projects and deploys each ready service next to Dokploy, 
 
     // Each service is on its project, in its environment, and tracked.
     $nodes = $project->nodes()->with('environment')->get()->keyBy('name')->sortKeys();
-    expect($nodes->map(fn ($n) => [$n->kind, $n->template, $n->environment->name])->all())->toBe([
+    expect($nodes->map(fn ($n): array => [$n->kind, $n->template, $n->environment->name])->all())->toBe([
         'edge' => ['app', null, 'Production'],
         'shop-db' => ['database', 'postgres', 'Production'],
         'storefront' => ['app', null, 'Production'],
@@ -876,7 +876,7 @@ test('an app’s volumes at folders with the same name get names of their own, t
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $long = '/srv/'.str_repeat('very-long-folder/', 5).'cache';
-    $mounts = fn (array $paths) => array_map(fn (string $path) => ['type' => 'volume', 'name' => 'web-'.md5($path), 'hostPath' => null, 'filePath' => null, 'content' => null, 'mountPath' => $path], $paths);
+    $mounts = fn (array $paths): array => array_map(fn (string $path): array => ['type' => 'volume', 'name' => 'web-'.md5($path), 'hostPath' => null, 'filePath' => null, 'content' => null, 'mountPath' => $path], $paths);
     $withMounts = function (array $paths) use ($import, $mounts) {
         $snapshot = $import->fresh()->snapshot;
         foreach ($snapshot['projects'][0]['environments'][1]['services'] as $i => $service) {
@@ -893,7 +893,7 @@ test('an app’s volumes at folders with the same name get names of their own, t
     $first = collect(collect(movedDeploys())->firstWhere('service', 'web')['volumes'])->pluck('name', 'path')->all();
     expect(array_slice($first, 0, 2))->toBe(['/app/cache' => 'app-cache', '/var/cache' => 'var-cache'])
         ->and(array_unique($first))->toHaveCount(5)
-        ->and(collect($first)->every(fn (string $name) => preg_match('/^[a-z0-9][a-z0-9_.-]{0,62}$/', $name) === 1))->toBeTrue()
+        ->and(collect($first)->every(fn (string $name): bool => preg_match('/^[a-z0-9][a-z0-9_.-]{0,62}$/', $name) === 1))->toBeTrue()
         ->and($first['/App/Cache'])->toStartWith('app-cache-')
         ->and($first['/app-cache'])->toStartWith('app-cache-');
 
@@ -920,8 +920,8 @@ test('the preview says a moved app shares what’s outside the machine with Dokp
 
     // Databases alone are new ones here, so there's nothing outside for two copies to share.
     $snapshot = $import->snapshot;
-    $snapshot['projects'][0]['environments'] = array_map(fn (array $environment) => [...$environment,
-        'services' => array_values(array_filter($environment['services'], fn (array $service) => $service['kind'] === 'postgres'))], $snapshot['projects'][0]['environments']);
+    $snapshot['projects'][0]['environments'] = array_map(fn (array $environment): array => [...$environment,
+        'services' => array_values(array_filter($environment['services'], fn (array $service): bool => $service['kind'] === 'postgres'))], $snapshot['projects'][0]['environments']);
     $import->forceFill(['snapshot' => $snapshot])->save();
     expect(Imports::preview($import)['warnings'])->not->toContain($line);
 });
@@ -932,7 +932,7 @@ test('moving from the page may deploy Compose apps on every run, and a run that 
     Queue::fake();
 
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move")->assertSessionHasNoErrors();
-    Queue::assertPushed(MoveImport::class, fn (MoveImport $job) => $job->compose === true);
+    Queue::assertPushed(MoveImport::class, fn (MoveImport $job): bool => $job->compose === true);
 
     app(DokployMove::class)->run($import, $workspace->owner);
     expect(collect(movedDeploys())->pluck('service')->all())->toBe(['shop-db', 'storefront', 'web'])
@@ -952,7 +952,7 @@ function withDatabaseInLaterProject(Import $import): Import
     $snapshot = $import->snapshot;
     $services = $snapshot['projects'][0]['environments'][0]['services'];
     $database = collect($services)->firstWhere('kind', 'postgres');
-    $snapshot['projects'][0]['environments'][0]['services'] = array_values(array_filter($services, fn (array $service) => $service['kind'] !== 'postgres'));
+    $snapshot['projects'][0]['environments'][0]['services'] = array_values(array_filter($services, fn (array $service): bool => $service['kind'] !== 'postgres'));
     $snapshot['projects'][] = ['id' => 'prj_data', 'name' => 'Data', 'env' => '', 'tags' => [],
         'environments' => [['id' => 'env_data', 'name' => 'production', 'env' => '', 'services' => [$database]]]];
     $import->forceFill(['snapshot' => $snapshot])->save();

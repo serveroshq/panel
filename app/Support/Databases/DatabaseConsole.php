@@ -334,7 +334,7 @@ final class DatabaseConsole
         $records = [];
         while (($record = fgetcsv($stream, escape: '')) !== false) {
             if ($record !== [null]) {
-                $records[] = array_map(fn ($v) => $v === null ? '' : (string) $v, $record);
+                $records[] = array_map(fn ($v): string => $v === null ? '' : (string) $v, $record);
             }
         }
         fclose($stream);
@@ -354,7 +354,7 @@ final class DatabaseConsole
         foreach (explode("\n", rtrim($text, "\n")) as $line) {
             if ($line !== '') {
                 $records[] = array_map(
-                    fn (string $v) => strtr($v, ['\\\\' => '\\', '\\t' => "\t", '\\n' => "\n", '\\0' => "\0"]),
+                    fn (string $v): string => strtr($v, ['\\\\' => '\\', '\\t' => "\t", '\\n' => "\n", '\\0' => "\0"]),
                     explode("\t", $line),
                 );
             }
@@ -383,7 +383,7 @@ final class DatabaseConsole
         return [
             'columns' => array_map(self::cell(...), $columns),
             'rows' => array_map(
-                fn (array $row) => array_map(fn (string $v) => $v === 'NULL' ? null : self::cell($v), array_pad(array_slice($row, 0, $width), $width, '')),
+                fn (array $row): array => array_map(fn (string $v): ?string => $v === 'NULL' ? null : self::cell($v), array_pad(array_slice($row, 0, $width), $width, '')),
                 $records,
             ),
         ];

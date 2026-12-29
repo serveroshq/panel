@@ -45,7 +45,7 @@ class DisposableEmail
 
     private static function listed(string $domain): bool
     {
-        self::$domains ??= array_fill_keys(array_filter(array_map('trim', file(resource_path('data/disposable-email-domains.txt')) ?: []), fn (string $line) => $line !== '' && ! str_starts_with($line, '#')), true);
+        self::$domains ??= array_fill_keys(array_filter(array_map('trim', file(resource_path('data/disposable-email-domains.txt')) ?: []), fn (string $line): bool => $line !== '' && ! str_starts_with($line, '#')), true);
 
         $parts = explode('.', $domain);
         while (count($parts) >= 2) {

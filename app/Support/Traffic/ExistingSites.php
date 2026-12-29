@@ -74,8 +74,8 @@ final class ExistingSites
             return null;
         }
         /** @return list<string> */
-        $strings = fn (mixed $list, int $length) => is_array($list)
-            ? array_values(array_map(fn (string $s) => mb_strcut($s, 0, $length), array_filter(array_slice(array_values($list), 0, self::MAX_LIST), fn ($s) => is_string($s) && $s !== '')))
+        $strings = fn (mixed $list, int $length): array => is_array($list)
+            ? array_values(array_map(fn (string $s): string => mb_strcut($s, 0, $length), array_filter(array_slice(array_values($list), 0, self::MAX_LIST), fn ($s): bool => is_string($s) && $s !== '')))
             : [];
         $container = is_string($site['container'] ?? null) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/', $site['container']) ? $site['container'] : null;
         $unlogged = in_array($site['unlogged'] ?? null, ['off', 'elsewhere'], true) ? $site['unlogged'] : null;
@@ -90,7 +90,7 @@ final class ExistingSites
             'copy' => ($site['copy'] ?? false) === true,
             'configs' => $strings($site['configs'] ?? null, 500),
             'ports' => is_array($site['upstream_ports'] ?? null)
-                ? array_values(array_filter(array_slice($site['upstream_ports'], 0, self::MAX_LIST), fn ($p) => is_int($p) && $p > 0 && $p < 65536))
+                ? array_values(array_filter(array_slice($site['upstream_ports'], 0, self::MAX_LIST), fn ($p): bool => is_int($p) && $p > 0 && $p < 65536))
                 : [],
             'container' => $container,
             'apps' => $strings($site['upstream_containers'] ?? null, 128),
@@ -116,7 +116,7 @@ final class ExistingSites
         $sites = $machine->traffic_sites['sites'] ?? null;
 
         // Kept as stored() wrote them; read through clean() all the same.
-        return is_array($sites) ? array_values(array_filter(array_map(fn (array $s) => self::clean([
+        return is_array($sites) ? array_values(array_filter(array_map(fn (array $s): ?array => self::clean([
             ...$s,
             'upstream_ports' => $s['ports'] ?? [],
             'upstream_containers' => $s['apps'] ?? [],
@@ -248,11 +248,11 @@ final class ExistingSites
             return ['serves' => self::serverOf($service) !== null, 'sites' => []];
         }
         $all = self::all($machine);
-        $own = array_values(array_filter($all, fn (array $site) => self::serves($service, $site)));
+        $own = array_values(array_filter($all, fn (array $site): bool => self::serves($service, $site)));
         if ($own !== []) {
             return ['serves' => true, 'sites' => $own];
         }
-        $tied = array_values(array_filter($all, fn (array $site) => self::ties($service, $site)));
+        $tied = array_values(array_filter($all, fn (array $site): bool => self::ties($service, $site)));
 
         return ['serves' => $tied === [] && self::serverOf($service) !== null, 'sites' => $tied];
     }

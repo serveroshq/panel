@@ -138,7 +138,7 @@ test('only people who manage machines can delete, or see the button', function (
 test('a big delete runs in the background, in chunks', function () {
     [$workspace, $machine] = delMachine();
     $now = now()->getTimestampMs();
-    $rows = array_map(fn (int $i) => ['machine_id' => $machine->id, 'service_key' => 'docker:aaa', 'service' => 'umami-umami-1', 'logged_at' => $now - $i, 'level' => 'info', 'stream' => 'stdout', 'message' => "line {$i}"], range(1, LogDeletion::SYNC_LIMIT + 1));
+    $rows = array_map(fn (int $i): array => ['machine_id' => $machine->id, 'service_key' => 'docker:aaa', 'service' => 'umami-umami-1', 'logged_at' => $now - $i, 'level' => 'info', 'stream' => 'stdout', 'message' => "line {$i}"], range(1, LogDeletion::SYNC_LIMIT + 1));
     foreach (array_chunk($rows, 1000) as $chunk) {
         LogEntry::query()->insert($chunk);
     }

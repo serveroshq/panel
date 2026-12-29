@@ -67,11 +67,11 @@ class ProjectController extends Controller
                 $first = $project->environments->first();
                 $environments = $project->environments->isEmpty()
                     ? [['id' => null, 'name' => 'Production', 'preview' => false, ...$facts->summary($project->nodes, $known)]]
-                    : $project->environments->map(fn (ProjectEnvironment $environment) => [
+                    : $project->environments->map(fn (ProjectEnvironment $environment): array => [
                         'id' => $environment->id,
                         'name' => $environment->name,
                         'preview' => $environment->pull_request !== null,
-                        ...$facts->summary($project->nodes->filter(fn (ProjectNode $node) => ($node->environment_id ?? $first?->id) === $environment->id)->values(), $known),
+                        ...$facts->summary($project->nodes->filter(fn (ProjectNode $node): bool => ($node->environment_id ?? $first?->id) === $environment->id)->values(), $known),
                     ])->values()->all();
 
                 return [
@@ -86,7 +86,7 @@ class ProjectController extends Controller
                 ];
             })->values(),
             'tags' => Tags::forPage($workspace),
-            'importSetup' => Inertia::optional(fn () => Gate::allows('manageSettings', $workspace) ? self::importSetup($workspace) : null),
+            'importSetup' => Inertia::optional(fn (): ?array => Gate::allows('manageSettings', $workspace) ? self::importSetup($workspace) : null),
             ...SavedViews::props($request, $workspace, 'projects'),
         ]);
     }
@@ -109,7 +109,7 @@ class ProjectController extends Controller
         $project->production();
         $project->load(['nodes.machine', 'links.app.machine', 'links.resource.machine', 'members.machine', 'environments', 'tags']);
         $machines = $workspace->machines()->orderBy('name')->get();
-        $onCanvas = $project->nodes->map(fn (ProjectNode $node) => $node->machine_id.'/'.$node->name)->all();
+        $onCanvas = $project->nodes->map(fn (ProjectNode $node): string => $node->machine_id.'/'.$node->name)->all();
         $known = $facts->nodes($project->nodes);
         $openBao = SecretReferences::usedBy($workspace);
 
@@ -124,7 +124,7 @@ class ProjectController extends Controller
                 'tags' => Tags::of($project),
             ],
             'tags' => Tags::forPage($workspace),
-            'environments' => $project->environments->map(fn (ProjectEnvironment $environment) => [
+            'environments' => $project->environments->map(fn (ProjectEnvironment $environment): array => [
                 'id' => $environment->id,
                 'name' => $environment->name,
                 'source' => $environment->source_id,
@@ -161,10 +161,10 @@ class ProjectController extends Controller
                     'port' => $node->isApp() ? $fact['port'] : $this->links->port($node),
                 ];
             })->values(),
-            'overview' => $project->environments->mapWithKeys(fn (ProjectEnvironment $environment) => [
+            'overview' => $project->environments->mapWithKeys(fn (ProjectEnvironment $environment): array => [
                 $environment->id => $facts->summary($project->nodes->where('environment_id', $environment->id)->values(), $known),
             ]),
-            'links' => $project->links->map(fn (ProjectLink $link) => [
+            'links' => $project->links->map(fn (ProjectLink $link): array => [
                 'id' => $link->id,
                 'app' => $link->app_node_id,
                 'resource' => $link->resource_node_id,
@@ -173,7 +173,7 @@ class ProjectController extends Controller
                 'note' => $this->links->note($link, $openBao),
                 'env' => $link->env ?? [],
             ])->values(),
-            'members' => $project->members->map(fn (ProjectMachine $member) => [
+            'members' => $project->members->map(fn (ProjectMachine $member): array => [
                 'machine' => $member->machine_id,
                 'name' => $member->machine->name,
                 'provider' => $member->machine->provider ?: null,
@@ -182,11 +182,11 @@ class ProjectController extends Controller
                 'error' => $member->error,
             ])->values(),
             'candidates' => Inertia::optional(fn () => $machines->flatMap(fn (Machine $machine) => $this->actions->deployed($machine)
-                ->reject(fn (array $deploy) => in_array($machine->id.'/'.$deploy['name'], $onCanvas, true))
-                ->map(fn (array $deploy) => [...$deploy, 'machine' => ['id' => $machine->id, 'name' => $machine->name]]))
+                ->reject(fn (array $deploy): bool => in_array($machine->id.'/'.$deploy['name'], $onCanvas, true))
+                ->map(fn (array $deploy): array => [...$deploy, 'machine' => ['id' => $machine->id, 'name' => $machine->name]]))
                 ->values()),
-            'machines' => $machines->map(fn (Machine $machine) => ['id' => $machine->id, 'name' => $machine->name, 'provider' => $machine->provider ?: null])->values(),
-            'resourceKinds' => collect(Connections::DEFAULTS)->map(fn (string $template, string $kind) => ['kind' => $kind, 'template' => $template])->values(),
+            'machines' => $machines->map(fn (Machine $machine): array => ['id' => $machine->id, 'name' => $machine->name, 'provider' => $machine->provider ?: null])->values(),
+            'resourceKinds' => collect(Connections::DEFAULTS)->map(fn (string $template, string $kind): array => ['kind' => $kind, 'template' => $template])->values(),
             'copyable' => ProjectData::COPYABLE,
             'notes' => array_values(array_map('strval', (array) $request->session()->get('project_notes', []))),
             'previews' => (function () use ($project) {
@@ -204,7 +204,7 @@ class ProjectController extends Controller
                     'github' => GitHubApp::enabled() && GitHubInstallation::query()->where('workspace_id', $project->workspace_id)->exists(),
                 ];
             })(),
-            'repos' => Inertia::optional(fn () => Previews::repos($project)),
+            'repos' => Inertia::optional(fn (): array => Previews::repos($project)),
             'promotion' => Inertia::optional(function () use ($request, $project, $environments) {
                 $from = $project->environments->firstWhere('id', (int) $request->query('from'));
                 $to = $project->environments->firstWhere('id', (int) $request->query('to'));
@@ -301,7 +301,7 @@ class ProjectController extends Controller
             if (($reason = $queue->unavailable($node->machine)) !== null) {
                 throw ValidationException::withMessages(['confirm' => $reason]);
             }
-            usort($containers, fn (array $a, array $b) => AppReleases::retired($node->machine, $b) <=> AppReleases::retired($node->machine, $a));
+            usort($containers, fn (array $a, array $b): int => AppReleases::retired($node->machine, $b) <=> AppReleases::retired($node->machine, $a));
             foreach ($containers as $i => $container) {
                 $key = (string) $container['key'];
                 $deleteData = $i === count($containers) - 1 && (bool) ($data['delete_data'] ?? false);
@@ -485,7 +485,7 @@ class ProjectController extends Controller
         }
         ['deployed' => $apps, 'blocked' => $blocked] = $environments->promote($from, $to, $request->user());
         if ($blocked !== []) {
-            throw ValidationException::withMessages(['from' => 'Nothing was promoted. '.collect($blocked)->map(fn (string $why, string $app) => "{$app}: {$why}")->implode(' ')]);
+            throw ValidationException::withMessages(['from' => 'Nothing was promoted. '.collect($blocked)->map(fn (string $why, string $app): string => "{$app}: {$why}")->implode(' ')]);
         }
         if ($apps === []) {
             throw ValidationException::withMessages(['from' => 'Nothing to promote: every app is already at that code.']);
@@ -508,7 +508,7 @@ class ProjectController extends Controller
             'remove.*' => ['string', 'max:128'],
         ]);
 
-        $set = array_map(fn ($value) => (string) $value, (array) ($data['set'] ?? []));
+        $set = array_map(fn ($value): string => (string) $value, (array) ($data['set'] ?? []));
         $changed = $settings->write($node, $set, array_values(array_map('strval', (array) ($data['remove'] ?? []))), $request->user());
         if ($changed === []) {
             AuditContext::nothingChanged();
@@ -571,7 +571,7 @@ class ProjectController extends Controller
 
         return [
             'machines' => array_values($workspace->machines()->orderBy('name')->get(['id', 'name'])
-                ->map(fn (Machine $machine) => ['id' => $machine->id, 'name' => $machine->name, 'platform' => $installs[$machine->id] ?? null])
+                ->map(fn (Machine $machine): array => ['id' => $machine->id, 'name' => $machine->name, 'platform' => $installs[$machine->id] ?? null])
                 ->all()),
             'imports' => Imports::recent($workspace),
         ];
@@ -592,6 +592,6 @@ class ProjectController extends Controller
             return 'failed';
         }
 
-        return collect($states)->every(fn ($state) => $state === 'up') ? 'up' : 'pending';
+        return collect($states)->every(fn ($state): bool => $state === 'up') ? 'up' : 'pending';
     }
 }

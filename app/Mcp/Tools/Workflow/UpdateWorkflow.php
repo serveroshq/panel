@@ -33,7 +33,7 @@ final class UpdateWorkflow extends Tool
 
     public function inputSchema(): array
     {
-        $object = fn (array $properties, array $required, string $description) => [
+        $object = fn (array $properties, array $required, string $description): array => [
             'type' => 'object',
             'description' => $description,
             'properties' => $properties,

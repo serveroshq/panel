@@ -15,7 +15,7 @@ class ServerCardController extends Controller
     {
         $domain = (string) config('app.domain');
         $site = rtrim((string) config('app.url'), '/');
-        $tools = array_values(array_map(fn (Tool $tool) => $tool->definition(), $registry->all()));
+        $tools = array_values(array_map(fn (Tool $tool): array => $tool->definition(), $registry->all()));
 
         return self::card([
             'name' => McpServer::NAME,

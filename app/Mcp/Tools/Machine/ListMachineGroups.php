@@ -28,7 +28,7 @@ final class ListMachineGroups extends Tool
         $tags = $context->workspace->tags()->whereHas('machines')->get();
 
         return [
-            'groups' => $tags->map(fn (Tag $tag) => MachineGroups::present($tag, $context))->all(),
+            'groups' => $tags->map(fn (Tag $tag): array => MachineGroups::present($tag, $context))->all(),
             'ungroupedMachines' => $context->workspace->machines()->whereDoesntHave('tags')->count(),
             'url' => $context->url('/settings/tags'),
             'deprecated' => 'Machine groups are tags now. Use list_tags.',

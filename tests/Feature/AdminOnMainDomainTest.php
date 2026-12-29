@@ -5,7 +5,7 @@ use App\Models\Workspace;
 use Illuminate\Support\Facades\Route;
 
 test('admin on the dashboard host goes to the main domain, path and query kept', function () {
-    Route::middleware(['web', 'auth', 'verified', 'can:viewAdmin'])->get('admin/test-page', fn () => 'Admin');
+    Route::middleware(['web', 'auth', 'verified', 'can:viewAdmin'])->get('admin/test-page', fn (): string => 'Admin');
     $admin = User::factory()->admin()->create();
     $workspace = Workspace::factory()->create();
 

@@ -99,7 +99,7 @@ final class Firewall
             'defaultIncoming' => $report['default_incoming'] ?? null,
             'unavailable' => self::unavailable($report),
             'ports' => array_values($ports),
-            'rules' => array_values(array_map(fn (array $rule) => [
+            'rules' => array_values(array_map(fn (array $rule): array => [
                 'verdict' => (string) ($rule['verdict'] ?? 'allow'),
                 'ports' => self::portsText($rule['ports'] ?? []),
                 'proto' => $rule['proto'] ?? null,
@@ -135,7 +135,7 @@ final class Firewall
             return $reason;
         }
 
-        $listening = collect(self::view($machine)['ports'] ?? [])->firstWhere(fn (array $p) => $p['port'] === $port && $p['proto'] === $proto);
+        $listening = collect(self::view($machine)['ports'] ?? [])->firstWhere(fn (array $p): bool => $p['port'] === $port && $p['proto'] === $proto);
         if ($port === 22 || ($listening['ssh'] ?? false)) {
             return "Port {$port} is SSH. Closing it could lock everyone out of {$machine->name}, so ServerOS won’t.";
         }

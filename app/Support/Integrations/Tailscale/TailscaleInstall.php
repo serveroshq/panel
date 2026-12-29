@@ -102,7 +102,7 @@ YAML;
             'files' => ['compose.yaml' => $compose],
             'compose_file' => 'compose.yaml',
             'dockerfile' => null,
-            'env' => array_filter(['TS_HOSTNAME' => $hostname, 'TS_EXTRA_ARGS' => self::extraArgs($tags)], fn (string $value) => $value !== ''),
+            'env' => array_filter(['TS_HOSTNAME' => $hostname, 'TS_EXTRA_ARGS' => self::extraArgs($tags)], fn (string $value): bool => $value !== ''),
             'health' => null,
             'domains' => [],
             'port' => null,

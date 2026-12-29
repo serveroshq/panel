@@ -8,6 +8,7 @@ use App\Mcp\Scopes;
 use App\Mcp\Tool;
 use App\Mcp\ToolError;
 use App\Models\Workflow;
+use App\Models\WorkflowRun;
 use App\Support\Workflows\AgentAccess;
 use App\Support\Workflows\AgentRuns;
 use App\Support\Workflows\WorkflowEngine;
@@ -81,7 +82,7 @@ final class RunWorkflow extends Tool
         }
         $agent = AgentRuns::fromMcp($context, $data['reason'] ?? null, ask: $access === AgentAccess::ASK);
 
-        $run = $context->within(fn () => $this->engine->start($workflow, 'manual', "Run by {$context->user->name}", WorkflowInputs::sampleData($workflow), $context->user, agent: $agent));
+        $run = $context->within(fn (): ?WorkflowRun => $this->engine->start($workflow, 'manual', "Run by {$context->user->name}", WorkflowInputs::sampleData($workflow), $context->user, agent: $agent));
         if ($run === null) {
             throw new ToolError('It has run '.Workflow::RUNS_PER_HOUR.' times in the last hour; try again later.');
         }

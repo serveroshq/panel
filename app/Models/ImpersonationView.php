@@ -21,8 +21,8 @@ class ImpersonationView extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new LogicException('View as pages are never edited.'));
-        static::deleting(fn () => throw new LogicException('View as pages are only pruned.'));
+        static::updating(fn (): never => throw new LogicException('View as pages are never edited.'));
+        static::deleting(fn (): never => throw new LogicException('View as pages are only pruned.'));
     }
 
     /** @return array<string, string> */

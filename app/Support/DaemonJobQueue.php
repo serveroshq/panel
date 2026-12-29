@@ -159,7 +159,7 @@ class DaemonJobQueue
         $database = $job['snapshot_before'] ? AppDatabase::for($machine, (string) $job['service'], (array) ($job['env'] ?? [])) : null;
         $job['snapshot_also'] = $database === null ? [] : [$database['key']];
 
-        $meta = array_filter([...$meta, 'trigger' => $trigger, 'no_cache' => $noCache ?: null], fn ($value) => $value !== null);
+        $meta = array_filter([...$meta, 'trigger' => $trigger, 'no_cache' => $noCache ?: null], fn ($value): bool => $value !== null);
         $record = $this->queue($machine, $user, 'deploy', $job, $job['service'], self::DEPLOY_TIMEOUT_SECS, meta: $meta, hold: $hold, trigger: $trigger);
         event(new DeployQueued($machine, $record, (array) ($job['domains'] ?? [])));
 
@@ -297,7 +297,7 @@ class DaemonJobQueue
         $from = $job->mcp_call_id === null ? [] : ['via' => 'mcp', 'call' => $job->mcp_call_id];
 
         try {
-            return AuditContext::within($from, fn () => $this->queue($job->machine, $user, $then['kind'], $then['job'], $then['service']));
+            return AuditContext::within($from, fn (): DaemonJob => $this->queue($job->machine, $user, $then['kind'], $then['job'], $then['service']));
         } catch (RuntimeException $e) {
             report($e);
 
@@ -344,7 +344,7 @@ class DaemonJobQueue
 
         if (str_starts_with($kind, 'file_')) {
             $bytes = isset($job['content_b64']) ? strlen((string) base64_decode((string) $job['content_b64'])) : null;
-            Activity::record($machine->workspace_id, $action, (string) ($job['path'] ?? ''), $machine, $user, array_filter(['bytes' => $bytes], fn ($v) => $v !== null));
+            Activity::record($machine->workspace_id, $action, (string) ($job['path'] ?? ''), $machine, $user, array_filter(['bytes' => $bytes], fn ($v): bool => $v !== null));
 
             return;
         }
@@ -364,7 +364,7 @@ class DaemonJobQueue
             $meta['upload'] = $file;
         }
         if ($kind === 'service_clone') {
-            $meta += array_filter(['as' => $job['name'] ?? null, 'data' => (bool) ($job['copy_data'] ?? false)], fn ($v) => $v !== null);
+            $meta += array_filter(['as' => $job['name'] ?? null, 'data' => (bool) ($job['copy_data'] ?? false)], fn ($v): bool => $v !== null);
         }
         if ($kind === 'rollback') {
             $meta['commit'] = substr((string) ($job['release'] ?? ''), 0, 7);
@@ -408,7 +408,7 @@ class DaemonJobQueue
             'client' => self::text($workflow ? ($from['workflow'] ?? null) : ($from['client'] ?? null)),
             'tool' => self::text($from['tool'] ?? null),
             'call' => self::text($workflow && isset($from['run']) ? 'run-'.$from['run'] : ($from['call'] ?? null)),
-        ], fn (?string $value) => $value !== null && $value !== '');
+        ], fn (?string $value): bool => $value !== null && $value !== '');
     }
 
     private static function text(mixed $value): ?string
@@ -597,7 +597,7 @@ class DaemonJobQueue
             return $command;
         }
         $logins = $machine->workspace->containerRegistries()->orderBy('host')->get()
-            ->map(fn (ContainerRegistry $registry) => ['host' => $registry->host, 'username' => $registry->username, 'password' => $registry->password])
+            ->map(fn (ContainerRegistry $registry): array => ['host' => $registry->host, 'username' => $registry->username, 'password' => $registry->password])
             ->values()
             ->all();
         if ($logins !== []) {
@@ -665,7 +665,7 @@ class DaemonJobQueue
         if ($read === null) {
             return;
         }
-        $meta = array_filter([...$read, ...$how, 'trigger' => $record->trigger, 'job' => $record->id], fn (mixed $value) => $value !== null && $value !== '');
+        $meta = array_filter([...$read, ...$how, 'trigger' => $record->trigger, 'job' => $record->id], fn (mixed $value): bool => $value !== null && $value !== '');
         $write = fn () => $record->user === null
             ? Activity::system($machine->workspace_id, 'secret.read', $record->service, $machine, $meta)
             : Activity::record($machine->workspace_id, 'secret.read', $record->service, $machine, $record->user, $meta);
@@ -850,7 +850,7 @@ class DaemonJobQueue
     /** @param  array<mixed>  $volumes  a deploy's volumes */
     public static function hasReadOnlyVolume(array $volumes): bool
     {
-        return collect($volumes)->contains(fn (mixed $v) => is_array($v) && ($v['read_only'] ?? false) === true);
+        return collect($volumes)->contains(fn (mixed $v): bool => is_array($v) && ($v['read_only'] ?? false) === true);
     }
 
     /** Whether the daemon runs an app as several copies (the scale job). */

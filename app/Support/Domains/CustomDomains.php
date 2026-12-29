@@ -257,7 +257,7 @@ final class CustomDomains
         }
         $errors = collect((array) ($result['verification_errors'] ?? []))
             ->merge(collect((array) ($result['ssl']['validation_errors'] ?? []))->pluck('message'))
-            ->filter(fn ($e) => is_string($e) && $e !== '')
+            ->filter(fn ($e): bool => is_string($e) && $e !== '')
             ->unique()
             ->implode(' ');
 

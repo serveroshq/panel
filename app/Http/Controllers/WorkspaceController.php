@@ -59,9 +59,9 @@ class WorkspaceController extends Controller
             'limit' => self::moveLimit($request->user()),
             'workspaces' => MovableMachines::for($request->user(), $request)
                 ->groupBy('workspace_id')
-                ->map(fn ($machines) => [
+                ->map(fn ($machines): array => [
                     'name' => $machines->first()->workspace->name,
-                    'machines' => $machines->map(fn (Machine $machine) => [
+                    'machines' => $machines->map(fn (Machine $machine): array => [
                         'id' => $machine->id,
                         'name' => $machine->name,
                         'online' => $machine->isOnline(),

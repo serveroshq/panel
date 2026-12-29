@@ -73,7 +73,7 @@ return new class extends Migration
             foreach ($machines as $machine) {
                 $job = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'package_updates')
                     ->where('state', 'succeeded')->latest()->limit(5)->get()
-                    ->first(fn (DaemonJob $job) => ! (bool) ($job->result['applied'] ?? false));
+                    ->first(fn (DaemonJob $job): bool => ! (bool) ($job->result['applied'] ?? false));
                 if ($job !== null) {
                     rescue(fn () => PackageUpdates::ingest($job, followUp: false), report: false);
                 }

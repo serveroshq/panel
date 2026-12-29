@@ -36,7 +36,7 @@ function shopMachine(string $oldStatus = 'running'): array
 
 function shopInventory(Machine $machine, string $oldStatus, string $newStatus = 'running'): void
 {
-    $svc = fn ($key, $name, $status) => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true']];
+    $svc = fn ($key, $name, $status): array => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true']];
     $machine->forceFill([
         'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
             $svc('docker:111111111111', '/serveros-shop-'.str_repeat('a', 12), $oldStatus),
@@ -71,7 +71,7 @@ test('a deployed app has one page that stays put across versions', function () {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $this->actingAs($workspace->owner)->postJson("{$base}/machines/{$machine->id}/services/app:shop/actions", ['action' => 'restart'])->assertAccepted();
-    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/commands') && $r['command']['job']['service'] === 'docker:222222222222');
+    Http::assertSent(fn ($r): bool => str_ends_with($r->url(), '/commands') && $r['command']['job']['service'] === 'docker:222222222222');
 });
 
 test('the version a deploy stops is not an outage', function () {
@@ -98,7 +98,7 @@ test('needs attention items can be marked as read until they happen again', func
     $watch();
 
     $issues = fn (User $user) => $this->actingAs($user)->get("{$base}/")->viewData('page')['props']['issues'];
-    $down = collect($issues($workspace->owner))->first(fn ($i) => str_contains($i['title'], 'stopped on web-1'));
+    $down = collect($issues($workspace->owner))->first(fn ($i): bool => str_contains($i['title'], 'stopped on web-1'));
     expect($down)->not->toBeNull();
 
     $viewer = User::factory()->create();

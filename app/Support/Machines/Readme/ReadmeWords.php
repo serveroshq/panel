@@ -45,9 +45,9 @@ final class ReadmeWords
                 'os' => $machine['os'],
                 'environment' => $machine['environment'],
                 'cloudflare_tunnel' => $machine['tunnel'] ?: null,
-            ], fn ($value) => $value !== null),
+            ], fn ($value): bool => $value !== null),
             'sites' => $facts['sites'],
-            'services' => array_map(fn (array $s) => array_filter([
+            'services' => array_map(fn (array $s): array => array_filter([
                 'id' => $s['id'],
                 'name' => $s['name'],
                 'kind' => $s['kind'],
@@ -61,15 +61,15 @@ final class ReadmeWords
                 'domains' => $s['domains'] ?: null,
                 'project' => $s['project'],
                 'serves_files_from' => $s['roots'] ?: null,
-            ], fn ($value) => $value !== null), $facts['services']),
+            ], fn ($value): bool => $value !== null), $facts['services']),
             'wiring' => [
                 'takes_web_traffic' => $facts['wiring']['entry'] === null ? null : $facts['wiring']['entry']['name'],
-                'apps' => array_map(fn (array $a) => array_filter([
+                'apps' => array_map(fn (array $a): array => array_filter([
                     'name' => $a['name'],
                     'reached_from_internet' => $a['routed'],
                     'static_files' => $a['note'] === 'static' ? true : null,
-                ], fn ($value) => $value !== null), $facts['wiring']['apps']),
-                'uses' => array_map(fn (array $d) => array_filter([
+                ], fn ($value): bool => $value !== null), $facts['wiring']['apps']),
+                'uses' => array_map(fn (array $d): array => array_filter([
                     'name' => $d['name'],
                     'on_machine' => $d['machine']['name'] ?? null,
                     'over_private_network' => $d['private'] ?: null,
@@ -77,11 +77,11 @@ final class ReadmeWords
                         fn (string $id) => collect($facts['wiring']['apps'])->firstWhere('id', $id)['name'] ?? $id,
                         $d['from'],
                     ),
-                ], fn ($value) => $value !== null), $facts['wiring']['deps']),
+                ], fn ($value): bool => $value !== null), $facts['wiring']['deps']),
             ],
             'open_to_internet' => $facts['open'],
-            'data' => array_map(fn (array $row) => ['what' => $row['what'], 'where' => $row['where'], 'backup' => $row['backup']], $facts['data']),
-            'needs_you' => array_map(fn (array $risk) => ['urgent' => $risk['severity'] === 'urgent', 'what' => $risk['title']], $facts['risks']),
+            'data' => array_map(fn (array $row): array => ['what' => $row['what'], 'where' => $row['where'], 'backup' => $row['backup']], $facts['data']),
+            'needs_you' => array_map(fn (array $risk): array => ['urgent' => $risk['severity'] === 'urgent', 'what' => $risk['title']], $facts['risks']),
             'looks_good' => array_column($facts['good'], 'text'),
         ];
     }
@@ -90,8 +90,8 @@ final class ReadmeWords
     public static function hash(array $facts): string
     {
         $brief = self::brief($facts);
-        $brief['data'] = array_map(fn (array $row) => [$row['what'], $row['where']], $brief['data']);
-        $brief['needs_you'] = array_map(fn (array $risk) => [$risk['id'], $risk['severity']], $facts['risks']);
+        $brief['data'] = array_map(fn (array $row): array => [$row['what'], $row['where']], $brief['data']);
+        $brief['needs_you'] = array_map(fn (array $risk): array => [$risk['id'], $risk['severity']], $facts['risks']);
         $brief['looks_good'] = array_column($facts['good'], 'id');
 
         return hash('sha256', (string) json_encode($brief, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
@@ -312,7 +312,7 @@ TXT;
             $m['os'] !== null => $t(':name runs :os.', ['name' => $m['name'], 'os' => $m['os']]),
             default => $t('This is :name.', ['name' => $m['name']]),
         };
-        $sites = array_map(fn (string $site) => "**{$site}**", array_slice($facts['sites'], 0, 4));
+        $sites = array_map(fn (string $site): string => "**{$site}**", array_slice($facts['sites'], 0, 4));
         if (count($facts['sites']) === 1) {
             $sentences[] = $t('It serves one site, :site.', ['site' => $sites[0]]);
         } elseif ($sites !== []) {
@@ -327,7 +327,7 @@ TXT;
                 ? $t(':entry takes the web traffic.', ['entry' => $entry['name']])
                 : $t(':entry takes the web traffic and hands it to :apps.', ['entry' => $entry['name'], 'apps' => ReadmeFacts::list(array_column($routed, 'name'))]);
         }
-        $remote = array_values(array_filter($facts['wiring']['deps'], fn (array $d) => $d['machine'] !== null));
+        $remote = array_values(array_filter($facts['wiring']['deps'], fn (array $d): bool => $d['machine'] !== null));
         if ($remote !== []) {
             $sentences[] = $t('It reaches :what.', ['what' => ReadmeFacts::list(array_map(
                 fn (array $d) => $t(':name on :machine', ['name' => $d['name'], 'machine' => '**'.$d['machine']['name'].'**']),
@@ -345,7 +345,7 @@ TXT;
                 ? $t('Requests come in through :entry.', ['entry' => $entry['name']])
                 : $t('Requests come in through :entry, which passes them to :apps.', ['entry' => $entry['name'], 'apps' => ReadmeFacts::list(array_column($routed, 'name'))]);
         }
-        $local = array_values(array_filter($facts['wiring']['deps'], fn (array $d) => $d['machine'] === null));
+        $local = array_values(array_filter($facts['wiring']['deps'], fn (array $d): bool => $d['machine'] === null));
         if ($local !== []) {
             $wiring[] = $t('On this machine they use :deps.', ['deps' => ReadmeFacts::list(array_column($local, 'name'))]);
         }

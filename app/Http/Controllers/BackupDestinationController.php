@@ -68,7 +68,7 @@ class BackupDestinationController extends Controller
             Activity::record($workspace, 'backup_destination.update', $destination->name, meta: array_filter([
                 'from' => $destination->wasChanged('name') ? $before : null,
                 'settings' => $destination->wasChanged('settings') ?: null,
-            ], fn ($v) => $v !== null));
+            ], fn ($v): bool => $v !== null));
         } else {
             AuditContext::nothingChanged();
         }

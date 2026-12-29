@@ -54,7 +54,7 @@ final class PackageUpdates
             Machine::query()->whereKey($machine->id)->lockForUpdate()->first();
             MachinePackageUpdate::query()->where('machine_id', $machine->id)->delete();
             foreach (array_chunk($rows, 500) as $chunk) {
-                MachinePackageUpdate::query()->insert(array_map(fn (array $row) => [
+                MachinePackageUpdate::query()->insert(array_map(fn (array $row): array => [
                     ...$row,
                     'services' => $row['services'] === null ? null : json_encode($row['services']),
                     'machine_id' => $machine->id,
@@ -82,7 +82,7 @@ final class PackageUpdates
             }
         } elseif ($job->kind === 'package_install') {
             $names = array_values(array_filter(is_array($spec['packages'] ?? null) ? $spec['packages'] : [], 'is_string'));
-            $names = [...$names, ...array_map(fn (string $n) => explode(':', $n)[0], $names)];
+            $names = [...$names, ...array_map(fn (string $n): string => explode(':', $n)[0], $names)];
             (clone $rows)->whereIn('name', array_unique($names))->delete();
         } elseif ((bool) ($spec['security_only'] ?? false)) {
             (clone $rows)->where('security', true)->delete();
@@ -102,7 +102,7 @@ final class PackageUpdates
     {
         $packages = self::merge(MachinePackageUpdate::query()->where('machine_id', $machine->id)
             ->get(['name', 'arch', 'installed', 'candidate', 'security'])
-            ->map(fn (MachinePackageUpdate $p) => ['name' => $p->name, 'arch' => $p->arch, 'installed' => $p->installed, 'candidate' => $p->candidate, 'security' => $p->security, 'services' => null])
+            ->map(fn (MachinePackageUpdate $p): array => ['name' => $p->name, 'arch' => $p->arch, 'installed' => $p->installed, 'candidate' => $p->candidate, 'security' => $p->security, 'services' => null])
             ->all());
 
         $changes = [
@@ -118,13 +118,13 @@ final class PackageUpdates
             $changes['restarts'] = $restarts;
         }
         if (is_array($result['held'] ?? null)) {
-            $held = array_values(array_unique(array_map(fn (string $n) => mb_substr($n, 0, 200), array_filter($result['held'], 'is_string'))));
+            $held = array_values(array_unique(array_map(fn (string $n): string => mb_substr($n, 0, 200), array_filter($result['held'], 'is_string'))));
             sort($held);
             $changes['held_packages'] = array_slice($held, 0, 1000);
         }
         if (is_array($result['os'] ?? null)) {
             $os = $result['os'];
-            $text = fn (string $key, int $max) => is_string($os[$key] ?? null) && $os[$key] !== '' ? mb_substr($os[$key], 0, $max) : null;
+            $text = fn (string $key, int $max): ?string => is_string($os[$key] ?? null) && $os[$key] !== '' ? mb_substr($os[$key], 0, $max) : null;
             $changes['os_release'] = ['id' => $text('id', 40), 'version_id' => $text('version_id', 40), 'pretty_name' => $text('pretty_name', 120)];
         }
 
@@ -307,7 +307,7 @@ final class PackageUpdates
     {
         return self::merge(MachinePackageUpdate::query()->where('machine_id', $machine->id)
             ->orderBy('name')->orderBy('id')->get()
-            ->map(fn (MachinePackageUpdate $p) => ['name' => $p->name, 'arch' => $p->arch, 'installed' => $p->installed, 'candidate' => $p->candidate, 'security' => $p->security, 'services' => $p->services])
+            ->map(fn (MachinePackageUpdate $p): array => ['name' => $p->name, 'arch' => $p->arch, 'installed' => $p->installed, 'candidate' => $p->candidate, 'security' => $p->security, 'services' => $p->services])
             ->all());
     }
 
@@ -319,7 +319,7 @@ final class PackageUpdates
      */
     public static function sorted(array $packages): array
     {
-        usort($packages, fn (array $a, array $b) => [$b['security'], $a['name']] <=> [$a['security'], $b['name']]);
+        usort($packages, fn (array $a, array $b): int => [$b['security'], $a['name']] <=> [$a['security'], $b['name']]);
 
         return $packages;
     }
@@ -348,13 +348,13 @@ final class PackageUpdates
 
     public static function installing(Machine $machine): ?DaemonJob
     {
-        return self::active($machine)->first(fn (DaemonJob $job) => in_array($job->kind, self::INSTALL_KINDS, true)
+        return self::active($machine)->first(fn (DaemonJob $job): bool => in_array($job->kind, self::INSTALL_KINDS, true)
             || ($job->kind === 'package_updates' && (bool) ($job->command['job']['apply'] ?? false)));
     }
 
     public static function checking(Machine $machine): ?DaemonJob
     {
-        return self::active($machine)->first(fn (DaemonJob $job) => $job->kind === 'package_updates' && ! (bool) ($job->command['job']['apply'] ?? false));
+        return self::active($machine)->first(fn (DaemonJob $job): bool => $job->kind === 'package_updates' && ! (bool) ($job->command['job']['apply'] ?? false));
     }
 
     /** @return Collection<int, DaemonJob> */
@@ -366,7 +366,7 @@ final class PackageUpdates
             ->whereIn('state', ['queued', 'running'])
             ->latest()
             ->get()
-            ->reject(fn (DaemonJob $job) => $job->isStale())
+            ->reject(fn (DaemonJob $job): bool => $job->isStale())
             ->values();
     }
 
@@ -377,7 +377,7 @@ final class PackageUpdates
         if ($user === null || $queue->unavailable($machine) !== null) {
             return null;
         }
-        if (self::active($machine)->contains(fn (DaemonJob $job) => $job->kind !== 'package_hold')) {
+        if (self::active($machine)->contains(fn (DaemonJob $job): bool => $job->kind !== 'package_hold')) {
             return null;
         }
 

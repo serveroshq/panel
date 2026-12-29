@@ -87,7 +87,7 @@ final class UpdateAppScaling extends Tool
         try {
             $changed = $this->scaling->change($machine, $app, $input, $context->user);
         } catch (ValidationException $e) {
-            throw new ToolError(implode(' ', array_map(fn (array $m) => (string) $m[0], $e->errors())));
+            throw new ToolError(implode(' ', array_map(fn (array $m): string => (string) $m[0], $e->errors())));
         }
 
         $after = $changed['setting'];

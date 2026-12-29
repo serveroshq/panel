@@ -54,7 +54,7 @@ final class AppSchedules
     {
         $schedules = $machine->app_settings[$app]['schedules'] ?? [];
 
-        return array_values(array_filter(array_map(fn ($s) => is_array($s) && is_string($s['id'] ?? null) && is_string($s['command'] ?? null) && is_string($s['cron'] ?? null) ? [
+        return array_values(array_filter(array_map(fn ($s): ?array => is_array($s) && is_string($s['id'] ?? null) && is_string($s['command'] ?? null) && is_string($s['cron'] ?? null) ? [
             'id' => $s['id'],
             'name' => is_string($s['name'] ?? null) ? $s['name'] : null,
             'command' => $s['command'],
@@ -92,7 +92,7 @@ final class AppSchedules
         $kept = collect($next)->keyBy('id');
         $counts = [
             'added' => $kept->keys()->diff($before->keys())->count(),
-            'changed' => $kept->filter(fn (array $s, string $id) => $before->has($id) && array_diff_key($before[$id], ['user_id' => true]) != array_diff_key($s, ['user_id' => true]))->count(),
+            'changed' => $kept->filter(fn (array $s, string $id): bool => $before->has($id) && array_diff_key($before[$id], ['user_id' => true]) != array_diff_key($s, ['user_id' => true]))->count(),
             'removed' => $before->keys()->diff($kept->keys())->count(),
         ];
 
@@ -131,7 +131,7 @@ final class AppSchedules
             return [];
         }
         $runs = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'service_exec')
-            ->whereIn('trigger', array_map(fn (array $s) => self::TRIGGER.$s['id'], $schedules))
+            ->whereIn('trigger', array_map(fn (array $s): string => self::TRIGGER.$s['id'], $schedules))
             ->latest()->limit(100)->get()->groupBy('trigger');
         $names = User::query()->whereIn('id', array_filter(array_column($schedules, 'user_id')))->pluck('name', 'id');
 
@@ -212,10 +212,10 @@ final class AppSchedules
         $trigger = self::TRIGGER.$schedule['id'];
         $recent = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'service_exec')->where('trigger', $trigger)
             ->where('created_at', '>=', now()->subSeconds($schedule['timeout'] + 120))->latest()->get();
-        if ($recent->contains(fn (DaemonJob $job) => $job->created_at !== null && $job->created_at->gte(now()->startOfMinute()))) {
+        if ($recent->contains(fn (DaemonJob $job): bool => $job->created_at !== null && $job->created_at->gte(now()->startOfMinute()))) {
             return false;
         }
-        if ($recent->contains(fn (DaemonJob $job) => $job->isActive() && ! $job->isStale())) {
+        if ($recent->contains(fn (DaemonJob $job): bool => $job->isActive() && ! $job->isStale())) {
             return $this->skip($machine, $app, $schedule, 'the run before it is still going');
         }
 

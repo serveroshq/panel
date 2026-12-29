@@ -140,7 +140,7 @@ final class PagerDutyProvider extends Provider implements RoutesIncidents
         return [
             ...$this->current($integration),
             'monitorOptions' => $integration->workspace->monitors()->orderBy('name')->get(['id', 'name', 'status'])
-                ->map(fn ($m) => ['id' => $m->id, 'name' => $m->name, 'status' => $m->status])->all(),
+                ->map(fn ($m): array => ['id' => $m->id, 'name' => $m->name, 'status' => $m->status])->all(),
         ];
     }
 
@@ -199,7 +199,7 @@ final class PagerDutyProvider extends Provider implements RoutesIncidents
                 'group' => (string) ($p['workspace'] ?? $integration->workspace->name),
                 'class' => (string) ($p['kind'] ?? 'problem'),
                 'custom_details' => ['details' => array_values((array) ($p['lines'] ?? [])), 'workspace' => $p['workspace'] ?? null],
-            ], fn ($v) => $v !== null),
+            ], fn ($v): bool => $v !== null),
             'links' => [['href' => $url, 'text' => 'Open in ServerOS']],
             'client' => 'ServerOS',
             'client_url' => $url,

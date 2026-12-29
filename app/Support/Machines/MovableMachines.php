@@ -16,7 +16,7 @@ class MovableMachines
     public static function for(User $user, Request $request): Collection
     {
         $workspaces = $user->workspaces()->get()
-            ->filter(fn (Workspace $workspace) => self::canMoveOut($workspace, $user, $request));
+            ->filter(fn (Workspace $workspace): bool => self::canMoveOut($workspace, $user, $request));
 
         return Machine::query()
             ->whereIn('workspace_id', $workspaces->modelKeys())

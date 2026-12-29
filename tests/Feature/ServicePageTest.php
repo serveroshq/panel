@@ -20,7 +20,7 @@ function servicePage(): array
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     $db = Machine::factory()->for($workspace)->create(['name' => 'db-1']);
-    $app = fn (string $commit) => ['key' => 'docker:'.substr($commit, 0, 12), 'name' => 'serveros-shop-'.substr($commit, 0, 12), 'kind' => 'container', 'manager' => 'docker',
+    $app = fn (string $commit): array => ['key' => 'docker:'.substr($commit, 0, 12), 'name' => 'serveros-shop-'.substr($commit, 0, 12), 'kind' => 'container', 'manager' => 'docker',
         'status' => 'running', 'ports' => [3000], 'confidence' => 90, 'details' => ['managed' => 'true', 'image' => 'serveros/shop:'.substr($commit, 0, 7), 'restart_policy' => 'unless-stopped']];
     $web->forceFill([
         'uid' => (string) Str::uuid(),
@@ -162,7 +162,7 @@ test('a service’s log lines come from the log store, across an app’s release
     $this->actingAs($workspace->owner)->get($url)->assertInertia(fn (Assert $page) => $page
         ->where('logs.stored', true)
         ->where('logs.shipping', true)
-        ->where('logs.today', fn ($today) => is_int($today))
+        ->where('logs.today', fn ($today): bool => is_int($today))
         ->etc());
 
     $other = Workspace::factory()->create();

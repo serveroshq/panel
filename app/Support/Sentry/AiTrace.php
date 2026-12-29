@@ -70,7 +70,7 @@ final class AiTrace
             'gen_ai.usage.total_tokens' => $usage['total_tokens'] ?? null,
             'gen_ai.usage.input_tokens.cached' => $usage['prompt_tokens_details']['cached_tokens'] ?? null,
             'gen_ai.usage.output_tokens.reasoning' => $usage['completion_tokens_details']['reasoning_tokens'] ?? null,
-        ], fn ($value) => $value !== null);
+        ], fn ($value): bool => $value !== null);
 
         if (self::content()) {
             $data['gen_ai.output.messages'] = self::json([[
@@ -120,15 +120,15 @@ final class AiTrace
             'gen_ai.request.max_tokens' => $this->request['max_tokens'] ?? null,
             'gen_ai.response.streaming' => true,
             'gen_ai.conversation.id' => $this->conversationId(),
-        ], fn ($value) => $value !== null);
+        ], fn ($value): bool => $value !== null);
     }
 
     /** @return array<int, array{role: string, parts: list<array{type: string, content: string}>}> */
     private function input(): array
     {
         return collect($this->messages)
-            ->reject(fn (array $message) => $message['role'] === 'system')
-            ->map(fn (array $message) => [
+            ->reject(fn (array $message): bool => $message['role'] === 'system')
+            ->map(fn (array $message): array => [
                 'role' => $message['role'],
                 'parts' => [['type' => 'text', 'content' => Scrub::text($message['content'])]],
             ])->values()->all();

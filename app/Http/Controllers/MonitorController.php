@@ -45,7 +45,7 @@ class MonitorController extends Controller
 
         return Inertia::render('workspace/Monitors', [
             'workspace' => $workspace->toPageProps(),
-            'monitors' => $monitors->map(fn (Monitor $m) => [
+            'monitors' => $monitors->map(fn (Monitor $m): array => [
                 ...$m->toPageProps(),
                 'machine' => $m->machine ? ['id' => $m->machine->id, 'name' => $m->machine->name, 'provider' => $m->machine->provider] : null,
                 'service' => $this->serviceFor($m),
@@ -58,7 +58,7 @@ class MonitorController extends Controller
             'alerts' => $this->alertSettings($workspace),
             'incidents' => array_values($workspace->statusIncidents()->shown()->with(['updates', 'machine'])
                 ->orderByRaw('resolved_at is null desc')->latest('started_at')->limit(30)->get()
-                ->map(fn (StatusIncident $incident) => [...$incident->toReport(withMachine: true), 'machineId' => $incident->machine_id])
+                ->map(fn (StatusIncident $incident): array => [...$incident->toReport(withMachine: true), 'machineId' => $incident->machine_id])
                 ->all()),
             'statusPage' => [
                 'available' => $workspace->hasFleetStatusPage(),
@@ -76,7 +76,7 @@ class MonitorController extends Controller
         $covered = $page->coveredMachines()->modelKeys();
         $picked = $page->monitors ?? [];
 
-        return $monitors->filter(fn (Monitor $m) => ! $m->paused
+        return $monitors->filter(fn (Monitor $m): bool => ! $m->paused
             && (in_array($m->id, $picked, true) || ($m->machine_id !== null && in_array($m->machine_id, $covered, true))))->count();
     }
 
@@ -115,7 +115,7 @@ class MonitorController extends Controller
             ->with('user:id,name')
             ->orderBy('id')
             ->get()
-            ->mapWithKeys(fn (Activity $a) => [(string) $a->subject => [
+            ->mapWithKeys(fn (Activity $a): array => [(string) $a->subject => [
                 'name' => ActivityLine::actor($a)['name'] ?? null,
                 'at' => $a->created_at->toIso8601String(),
             ]])
@@ -133,8 +133,8 @@ class MonitorController extends Controller
 
         $host = strtolower((string) ($monitor->type === 'tcp' ? $monitor->host : parse_url((string) $monitor->url, PHP_URL_HOST)));
         $label = explode('.', $host)[0];
-        $name = fn (array $s) => strtolower(AppReleases::parse($s['name'] ?? null)['app'] ?? (string) ($s['name'] ?? ''));
-        $match = collect($services)->first(fn ($s) => is_array($s) && (
+        $name = fn (array $s): string => strtolower(AppReleases::parse($s['name'] ?? null)['app'] ?? (string) ($s['name'] ?? ''));
+        $match = collect($services)->first(fn ($s): bool => is_array($s) && (
             ($monitor->type === 'tcp' && in_array($monitor->port, (array) ($s['ports'] ?? []), true))
             || ($label !== '' && $name($s) === $label)
         ));
@@ -315,7 +315,7 @@ class MonitorController extends Controller
     private function machines(Workspace $workspace): array
     {
         return array_values($workspace->machines()->orderBy('name')->get(['id', 'name', 'ip_address'])
-            ->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name, 'ip' => $m->ip_address])->all());
+            ->map(fn (Machine $m): array => ['id' => $m->id, 'name' => $m->name, 'ip' => $m->ip_address])->all());
     }
 
     /** @return array{email: bool, webhook: string|null, webhookSet: bool, telegram: array{chat: string|null, set: bool}, telegramBot: array{state: string, username: string|null, error: string|null}|null, muted: list<string>} */

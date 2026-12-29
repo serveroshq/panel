@@ -109,7 +109,7 @@ final class BackupView
             'receivingMachine' => $receiver === null ? null : ['id' => $receiver->id, 'name' => $receiver->name],
             'status' => $destination->status,
             'statusMessage' => $destination->status_message,
-            'machines' => $using->map(fn (Machine $m) => [
+            'machines' => $using->map(fn (Machine $m): array => [
                 'id' => $m->id,
                 'name' => $m->name,
                 'schedule' => $m->backup_schedule ?? 'off',
@@ -140,7 +140,7 @@ final class BackupView
             return $matches->first();
         }
         if ($matches->count() > 1) {
-            throw new ToolError("Several backup destinations are called “{$reference}”: ".$matches->map(fn (BackupDestination $d) => "#{$d->id}")->implode(', ').'. Use the id.');
+            throw new ToolError("Several backup destinations are called “{$reference}”: ".$matches->map(fn (BackupDestination $d): string => "#{$d->id}")->implode(', ').'. Use the id.');
         }
 
         $names = (clone $query)->orderBy('name')->limit(10)->pluck('name');

@@ -116,7 +116,7 @@ final class AppScaling
     {
         $s = $machine->app_settings[$app]['scaling'] ?? [];
         $s = is_array($s) ? $s : [];
-        $int = fn (string $key, int $default) => is_numeric($s[$key] ?? null) ? (int) $s[$key] : $default;
+        $int = fn (string $key, int $default): int => is_numeric($s[$key] ?? null) ? (int) $s[$key] : $default;
         $optInt = fn (string $key, int $lo, int $hi) => is_numeric($s[$key] ?? null) ? max($lo, min($hi, (int) $s[$key])) : null;
         // A limit lowered after the app was scaled brings it down to it.
         $most = $s === [] ? self::MAX : self::most($machine);
@@ -416,7 +416,7 @@ final class AppScaling
             ->where('created_at', '>=', now()->subMinutes(30))
             ->latest()
             ->get()
-            ->first(fn (DaemonJob $job) => ! $job->isStale());
+            ->first(fn (DaemonJob $job): bool => ! $job->isStale());
     }
 
     /**
@@ -429,7 +429,7 @@ final class AppScaling
     {
         $limit = AppLimits::setting($machine, $app)['memoryMb'] ?? 0;
         $stats = $machine->service_stats ?? [];
-        $used = collect($keys)->map(fn (string $key) => $stats[$key]['memUsed'] ?? null)->filter(fn ($v) => is_numeric($v));
+        $used = collect($keys)->map(fn (string $key) => $stats[$key]['memUsed'] ?? null)->filter(fn ($v): bool => is_numeric($v));
         $usedMb = $used->isEmpty() ? 0 : (int) ceil(((float) $used->avg()) / 1048576 * 1.25);
 
         return max((int) $limit, $usedMb, self::MIN_COPY_MB);
@@ -507,7 +507,7 @@ final class AppScaling
             }
         }
         while ($here + array_sum($nodes) > $to) {
-            $busiest = collect($nodes)->filter(fn (int $n) => $n > 0)->sortDesc()->keys()->first();
+            $busiest = collect($nodes)->filter(fn (int $n): bool => $n > 0)->sortDesc()->keys()->first();
             if ($busiest !== null) {
                 $nodes[$busiest]--;
             } elseif ($here > 1) {
@@ -517,7 +517,7 @@ final class AppScaling
             }
         }
         while ($here + array_sum($nodes) < $to) {
-            $best = collect($room)->filter(fn (int $r) => $r > 0)->sortDesc()->keys()->first();
+            $best = collect($room)->filter(fn (int $r): bool => $r > 0)->sortDesc()->keys()->first();
             if ($best === null) {
                 break;
             }
@@ -617,7 +617,7 @@ final class AppScaling
         $extra = array_filter([
             'compose_service' => $setting['composeService'],
             'shared_storage' => $setting['sharedStorage'] ? true : null,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
 
         return $setting['mode'] === 'manual' && ! $spread
             ? [...$job, 'replicas' => $setting['replicas'], ...$extra]
@@ -636,7 +636,7 @@ final class AppScaling
      */
     public static function removed(Machine $machine, string $key, array $before, ?User $user = null): bool
     {
-        $gone = collect((array) ($before['services'] ?? []))->first(fn ($service) => is_array($service) && ($service['key'] ?? null) === $key);
+        $gone = collect((array) ($before['services'] ?? []))->first(fn ($service): bool => is_array($service) && ($service['key'] ?? null) === $key);
         $release = is_array($gone) ? AppReleases::parse(is_string($gone['name'] ?? null) ? $gone['name'] : null) : null;
         if ($release === null || $release['copy'] > 1 || (AppReleases::live($machine)[$release['app']] ?? null) !== $release['commit']) {
             return false;
@@ -741,7 +741,7 @@ final class AppScaling
             'drain_secs' => self::DRAIN_SECS,
             'compose_service' => $setting['composeService'],
             'shared_storage' => $setting['sharedStorage'] ? true : null,
-        ], fn ($v) => $v !== null), $app, 600, trigger: self::TRIGGER, audit: false);
+        ], fn ($v): bool => $v !== null), $app, 600, trigger: self::TRIGGER, audit: false);
         self::record($machine, $app, 'up', $from, $to, $reason, $metrics, $job);
 
         return $job;
@@ -762,7 +762,7 @@ final class AppScaling
         $extra = array_filter([
             'compose_service' => $setting['composeService'],
             'shared_storage' => $setting['sharedStorage'] ? true : null,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
         $spread = $setting['nodes'] !== [] || AppNodes::rows($machine, $app)->isNotEmpty();
         if (! $spread) {
             $job = $this->queue->queue($machine, $user, 'scale', [
@@ -784,9 +784,9 @@ final class AppScaling
         $plan = self::plan($machine, $app, $to, $auto);
         $nodes = app(AppNodes::class);
         $rows = AppNodes::rows($machine, $app)->keyBy('node_machine_id');
-        $have = fn (int $id) => ($row = $rows->get($id)) === null || in_array($row->state, ['failed', 'lost'], true) ? 0 : (int) $row->replicas;
-        $more = array_filter($plan['nodes'], fn (int $count, int $id) => $count > $have($id), ARRAY_FILTER_USE_BOTH);
-        $fewer = array_filter($plan['nodes'], fn (int $count, int $id) => $count < $have($id), ARRAY_FILTER_USE_BOTH);
+        $have = fn (int $id): int => ($row = $rows->get($id)) === null || in_array($row->state, ['failed', 'lost'], true) ? 0 : (int) $row->replicas;
+        $more = array_filter($plan['nodes'], fn (int $count, int $id): bool => $count > $have($id), ARRAY_FILTER_USE_BOTH);
+        $fewer = array_filter($plan['nodes'], fn (int $count, int $id): bool => $count < $have($id), ARRAY_FILTER_USE_BOTH);
         $replacing = ($more !== [] || $plan['here'] > self::running($machine, $app)) && $fewer !== [];
         $machines = Machine::query()->whereIn('id', array_keys($plan['nodes']))->get()->keyBy('id');
         $first = null;
@@ -841,7 +841,7 @@ final class AppScaling
             }
         }
         if ($first === null && $failed !== [] && $later === 0) {
-            throw new RuntimeException(implode(' ', array_map(fn (array $f) => ScalingReason::of('Not changed on :machine: :error', $f)->translated(), $failed)));
+            throw new RuntimeException(implode(' ', array_map(fn (array $f): string => ScalingReason::of('Not changed on :machine: :error', $f)->translated(), $failed)));
         }
         foreach ($where as $part) {
             $reason = $reason->then($part);
@@ -895,7 +895,7 @@ final class AppScaling
      */
     private function save(Machine $machine, string $app, array $input, User $user): array
     {
-        $fail = fn (string $message, string $field = 'scaling') => throw ValidationException::withMessages([$field => $message]);
+        $fail = fn (string $message, string $field = 'scaling'): never => throw ValidationException::withMessages([$field => $message]);
         $most = self::most($machine);
         $data = Validator::make($input, [
             'mode' => ['required', 'in:'.implode(',', self::MODES)],
@@ -961,7 +961,7 @@ final class AppScaling
                 ->whereIn('state', AppElasticNode::ACTIVE)
                 ->whereNotNull('node_machine_id')
                 ->pluck('node_machine_id')
-                ->map(fn ($v) => (int) $v)
+                ->map(fn ($v): int => (int) $v)
                 ->all();
             foreach ($nodes as $id) {
                 $node = $usable->get($id);
@@ -1012,7 +1012,7 @@ final class AppScaling
                 // into the same free memory.
                 $other = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'scale')->where('service', '!=', $app)
                     ->whereIn('state', ['queued', 'running'])->where('created_at', '>=', now()->subMinutes(30))->get()
-                    ->first(fn (DaemonJob $job) => ! $job->isStale());
+                    ->first(fn (DaemonJob $job): bool => ! $job->isStale());
                 if ($other !== null) {
                     $fail(__(':app is being scaled on :machine. Add copies once that’s finished.', ['app' => $other->service, 'machine' => $machine->name]));
                 }
@@ -1056,7 +1056,7 @@ final class AppScaling
             // and starting again copies that stopped.
             'user_id' => $data['mode'] !== 'off' ? $user->id : null,
             'nodes' => $nodes === [] ? null : $nodes,
-        ], fn ($v) => $v !== null);
+        ], fn ($v): bool => $v !== null);
         // Turning scaling off clears the load balancer setting before the
         // row is removed. The load balancer lock is held from that write to
         // the removal, or to the rollback when the scale request is refused,
@@ -1087,7 +1087,7 @@ final class AppScaling
                     ...$scaling,
                     'lb' => is_array($current['lb'] ?? null) ? $current['lb'] : null,
                     'elastic' => is_array($current['elastic'] ?? null) ? $current['elastic'] : null,
-                ], fn ($v) => $v !== null);
+                ], fn ($v): bool => $v !== null);
 
                 return $settings;
             });
@@ -1231,7 +1231,7 @@ final class AppScaling
             'events' => AppScalingEvent::query()->with(['job:id,state,error', 'user:id,name'])
                 ->where('machine_id', $machine->id)->where('service', $app)
                 ->latest('id')->limit(50)->get()
-                ->map(fn (AppScalingEvent $e) => [
+                ->map(fn (AppScalingEvent $e): array => [
                     'id' => $e->id,
                     'action' => $e->action,
                     'from' => $e->from_replicas,

@@ -76,7 +76,7 @@ enum WorkspaceRole: string
             'label' => $this->label(),
             'description' => $this->description(),
             'staff' => $this->isStaffRole(),
-            'permissions' => array_values(array_map(fn (WorkspacePermission $permission) => $permission->value, array_filter($this->permissions(), fn (WorkspacePermission $permission) => in_array($permission, WorkspacePermission::offered(), true)))),
+            'permissions' => array_values(array_map(fn (WorkspacePermission $permission): string => $permission->value, array_filter($this->permissions(), fn (WorkspacePermission $permission): bool => in_array($permission, WorkspacePermission::offered(), true)))),
         ];
     }
 }

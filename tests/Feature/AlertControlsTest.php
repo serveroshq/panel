@@ -53,7 +53,7 @@ test('a Swarm task that stops because Swarm replaced it is not an outage', funct
     Notification::fake();
     $workspace = alertWorkspace();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'vps1001']);
-    $task = fn (string $key, string $name, string $status) => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => []];
+    $task = fn (string $key, string $name, string $status): array => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => []];
 
     $state = ['running' => ['docker:aaa111aaa111', 'docker:ccc333ccc333']];
     $machine->forceFill(['inventory' => ['services' => [
@@ -66,7 +66,7 @@ test('a Swarm task that stops because Swarm replaced it is not an outage', funct
 
     expect(array_keys($state['down']))->toBe(['docker:ccc333ccc333']);
     Notification::assertSentToTimes($workspace->owner, MonitorAlert::class, 1);
-    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $mail) => str_starts_with($mail->subject, 'shop-api.1.'));
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $mail): bool => str_starts_with($mail->subject, 'shop-api.1.'));
 });
 
 test('one already listed as stopped is cleared without a "running again" email once Swarm replaces it', function () {

@@ -25,7 +25,7 @@ beforeEach(function () {
     config()->set('serveros.install.docker', true);
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements => new SelfHostedEntitlements);
     DB::table('install_identity')->insertOrIgnore(['id' => 1, 'install_id' => 'install-1', 'created_at' => now()]);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now(), 'install_id' => 'install-1']);
     app()->instance(HostResolver::class, new class extends HostResolver
@@ -73,7 +73,7 @@ test('only the install’s admin can make or confirm a recovery key', function (
 /** Whether any saved session holds $needle. The database driver keeps each one base64-encoded. */
 function sessionsHold(string $needle): bool
 {
-    return DB::table('sessions')->pluck('payload')->contains(fn ($payload) => str_contains((string) base64_decode((string) $payload), $needle));
+    return DB::table('sessions')->pluck('payload')->contains(fn ($payload): bool => str_contains((string) base64_decode((string) $payload), $needle));
 }
 
 test('a new recovery key is used only once it’s pasted back, and is never kept', function () {
@@ -118,7 +118,7 @@ test('a new recovery key is used only once it’s pasted back, and is never kept
     $this->actingAs($workspace->owner)->postJson(settingsPage($workspace).'/key/confirm', ['key' => $next])->assertOk();
     expect(PanelBackups::offsite()['public_key'])->toBe(PanelBackupCipher::publicKeyOf($next));
 
-    $lines = Activity::query()->whereIn('action', ['panel.backup_key_made', 'panel.backup_key'])->orderBy('id')->get()->map(fn ($a) => ActivityLine::sentence($a))->all();
+    $lines = Activity::query()->whereIn('action', ['panel.backup_key_made', 'panel.backup_key'])->orderBy('id')->get()->map(fn ($a): string => ActivityLine::sentence($a))->all();
     expect($lines)->toBe([
         "{$workspace->owner->name} made a recovery key for the backups of ServerOS (not used until it’s confirmed)",
         "{$workspace->owner->name} confirmed a recovery key for the backups of ServerOS",
@@ -223,7 +223,7 @@ test('a backup goes up encrypted, in parts once it’s big, and only this instal
         ]);
 
     // Finishing a backup that isn't there removes nothing.
-    expect(fn () => $offsite->finish($settings, PanelOffsite::folder('install-1'), '20261205-031700', 1))
+    expect(fn (): int => $offsite->finish($settings, PanelOffsite::folder('install-1'), '20261205-031700', 1))
         ->toThrow(RuntimeException::class, '20261205-031700.tar.enc isn’t at the destination, so no older backups were removed.')
         ->and($bucket->objects)->toHaveCount(5);
 });
@@ -236,32 +236,32 @@ test('a backup that ends early is never sent, so it can’t replace a good one',
     $whole = SealedBackups::tar(random_bytes(200 * 1024));
 
     foreach (['cut short' => substr($whole, 0, 100 * 1024 + 7), 'no end blocks' => substr($whole, 0, -1024), 'small' => 'small backup'] as $short) {
-        expect(fn () => $offsite->send(SealedBackups::stream($short), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700'))
+        expect(fn (): array => $offsite->send(SealedBackups::stream($short), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700'))
             ->toThrow(RuntimeException::class, 'The backup from the server ended early, so it wasn’t sent.');
     }
 
     // Cut short inside a file's empty blocks: it ends like a whole tar, but the file isn't all there.
     $cut = substr(SealedBackups::tar(random_bytes(2048).str_repeat("\0", 100 * 1024)), 0, 512 + 2048 + 64 * 1024);
     expect(substr($cut, -1024))->toBe(str_repeat("\0", 1024))
-        ->and(fn () => $offsite->send(SealedBackups::stream($cut), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700'))
+        ->and(fn (): array => $offsite->send(SealedBackups::stream($cut), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700'))
         ->toThrow(RuntimeException::class, 'The backup from the server ended early, so it wasn’t sent.');
 
     expect($bucket->objects)->toBe([])
         ->and($bucket->uploads)->toBe([])
         ->and($bucket->requests)->toContain('DELETE /backups/serveros-panel/install-1/20261203-031700.tar.enc?uploadId=upload-0')
-        ->and(collect($bucket->requests)->filter(fn ($r) => str_starts_with($r, 'DELETE'))->count())->toBe(count(array_filter($bucket->requests, fn ($r) => str_ends_with($r, '?uploads='))))
-        ->and(collect($bucket->requests)->filter(fn ($r) => $r === 'PUT /backups/serveros-panel/install-1/20261203-031700.tar.enc'))->toBeEmpty();
+        ->and(collect($bucket->requests)->filter(fn ($r): bool => str_starts_with($r, 'DELETE'))->count())->toBe(count(array_filter($bucket->requests, fn ($r): bool => str_ends_with($r, '?uploads='))))
+        ->and(collect($bucket->requests)->filter(fn ($r): bool => $r === 'PUT /backups/serveros-panel/install-1/20261203-031700.tar.enc'))->toBeEmpty();
 });
 
 test('a tar is whole only once every file and then its end arrived', function () {
     $tar = SealedBackups::tar($dump = random_bytes(2048).str_repeat("\0", 100 * 1024));
-    $whole = fn (string $bytes): bool => tap(new WholeTar, fn (WholeTar $check) => array_map($check->add(...), str_split($bytes, 1000)))->whole();
+    $whole = fn (string $bytes): bool => tap(new WholeTar, fn (WholeTar $check): array => array_map($check->add(...), str_split($bytes, 1000)))->whole();
 
     // The header says how much of database.dump follows, so its empty blocks never end the tar.
     $end = 512 + (int) ceil(strlen($dump) / 512) * 512;
     expect($whole($tar))->toBeTrue()
         ->and($whole($tar.str_repeat("\0", 512)))->toBeTrue()
-        ->and(collect(range(0, $end + 512, 512))->contains(fn (int $at) => $whole(substr($tar, 0, $at))))->toBeFalse()
+        ->and(collect(range(0, $end + 512, 512))->contains(fn (int $at): bool => $whole(substr($tar, 0, $at))))->toBeFalse()
         ->and($whole(substr($tar, 0, $end + 1024)))->toBeTrue()
         ->and($whole(str_repeat("\0", 1024)))->toBeFalse()
         ->and($whole($tar.'more'))->toBeFalse()
@@ -278,10 +278,10 @@ test('finishing an upload is tried again, so the parts already sent aren’t was
 
     $data = SealedBackups::tar(random_bytes(200 * 1024));
     $sent = $offsite->send(SealedBackups::stream($data), offsiteDestination(Workspace::factory()->create())->settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700');
-    $puts = collect($bucket->requests)->filter(fn ($r) => str_starts_with($r, 'PUT'));
+    $puts = collect($bucket->requests)->filter(fn ($r): bool => str_starts_with($r, 'PUT'));
     expect(SealedBackups::open($bucket->objects[$sent['key']], $made['key']))->toBe($data)
         ->and(array_keys($bucket->requests, $finish))->toHaveCount(2)
-        ->and(collect($bucket->requests)->filter(fn ($r) => str_starts_with($r, 'DELETE')))->toBeEmpty()
+        ->and(collect($bucket->requests)->filter(fn ($r): bool => str_starts_with($r, 'DELETE')))->toBeEmpty()
         ->and($puts->count())->toBe($puts->unique()->count());
 });
 
@@ -296,7 +296,7 @@ test('starting an upload is tried again, like each part', function () {
     $sent = $offsite->send(SealedBackups::stream($data), offsiteDestination(Workspace::factory()->create())->settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700');
     expect(SealedBackups::open($bucket->objects[$sent['key']], $made['key']))->toBe($data)
         ->and(array_keys($bucket->requests, $start))->toHaveCount(2)
-        ->and(collect($bucket->requests)->filter(fn ($r) => str_starts_with($r, 'DELETE')))->toBeEmpty();
+        ->and(collect($bucket->requests)->filter(fn ($r): bool => str_starts_with($r, 'DELETE')))->toBeEmpty();
 });
 
 test('an upload that finished while its answer was lost counts as sent, and isn’t called off', function () {
@@ -324,8 +324,8 @@ test('an upload that finished while its answer was lost counts as sent, and isn�
     expect($sent['key'])->toBe($key)
         ->and(SealedBackups::open($bucket->objects[$key], $made['key']))->toBe($data)
         ->and(array_keys($bucket->requests, $finish))->toHaveCount(3)
-        ->and(collect($bucket->requests)->contains(fn ($r) => str_starts_with($r, 'GET ')))->toBeTrue()
-        ->and(collect($bucket->requests)->filter(fn ($r) => str_starts_with($r, 'DELETE')))->toBeEmpty();
+        ->and(collect($bucket->requests)->contains(fn ($r): bool => str_starts_with($r, 'GET ')))->toBeTrue()
+        ->and(collect($bucket->requests)->filter(fn ($r): bool => str_starts_with($r, 'DELETE')))->toBeEmpty();
 
     // Finishing fails every time and the backup isn't there at its size: the upload is called
     // off, with finishing's own error, even when the list fails too.
@@ -337,11 +337,11 @@ test('an upload that finished while its answer was lost counts as sent, and isn�
         [[], fn (Request $request, array $query) => $request->method() === 'GET' ? Http::response('<Error><Code>AccessDenied</Code></Error>', 403) : $finishFails($request, $query)],
     ] as [$there, $fail]) {
         [$bucket->objects, $bucket->requests, $bucket->fail] = [$there, [], $fail];
-        expect(fn () => $offsite->send(SealedBackups::stream($data), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261204-031700'))
+        expect(fn (): array => $offsite->send(SealedBackups::stream($data), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261204-031700'))
             ->toThrow(RuntimeException::class, 'The storage answered HTTP 500.');
         expect($bucket->objects)->toBe($there)
             ->and($bucket->requests)->toContain('GET /?list-type=2&prefix='.rawurlencode($next))
-            ->and(collect($bucket->requests)->contains(fn ($r) => str_starts_with($r, "DELETE /{$next}?uploadId=")))->toBeTrue()
+            ->and(collect($bucket->requests)->contains(fn ($r): bool => str_starts_with($r, "DELETE /{$next}?uploadId=")))->toBeTrue()
             ->and($bucket->uploads)->toBe([]);
     }
 });
@@ -364,19 +364,19 @@ test('a backup that doesn’t get there removes nothing, and a part that fails, 
     $offsite = new PanelOffsite(app(HostResolver::class), 64 * 1024);
 
     $bucket->fail = fn (Request $request) => $request->method() === 'PUT' ? Http::response('<Error><Code>AccessDenied</Code></Error>', 403) : null;
-    expect(fn () => $offsite->send(SealedBackups::stream(SealedBackups::tar('x')), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700'))
+    expect(fn (): array => $offsite->send(SealedBackups::stream(SealedBackups::tar('x')), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700'))
         ->toThrow(RuntimeException::class, 'The keys can\'t write to panel-test.');
     expect($bucket->objects)->toBe([])
-        ->and(collect($bucket->requests)->filter(fn ($r) => str_starts_with($r, 'PUT'))->count())->toBe(3);
+        ->and(collect($bucket->requests)->filter(fn ($r): bool => str_starts_with($r, 'PUT'))->count())->toBe(3);
 
     $bucket->requests = [];
     $bucket->fail = fn (Request $request, array $query) => ($query['partNumber'] ?? null) === '2' ? throw new LogicException('not an HTTP error') : null;
-    expect(fn () => $offsite->send(SealedBackups::stream(SealedBackups::tar(random_bytes(200 * 1024))), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700'))
+    expect(fn (): array => $offsite->send(SealedBackups::stream(SealedBackups::tar(random_bytes(200 * 1024))), $settings, $made['public'], PanelOffsite::folder('install-1'), '20261203-031700'))
         ->toThrow(LogicException::class, 'not an HTTP error');
     expect($bucket->requests)->toContain('DELETE /backups/serveros-panel/install-1/20261203-031700.tar.enc?uploadId=upload-0')
         ->and($bucket->uploads)->toBe([]);
 
-    expect(fn () => $offsite->send(SealedBackups::stream(SealedBackups::tar('x')), $settings, $made['public'], PanelOffsite::folder('install-1'), '../etc'))
+    expect(fn (): array => $offsite->send(SealedBackups::stream(SealedBackups::tar('x')), $settings, $made['public'], PanelOffsite::folder('install-1'), '../etc'))
         ->toThrow(RuntimeException::class, '../etc isn’t a backup’s name.');
 });
 
@@ -452,7 +452,7 @@ test('a backup is only discarded by its own name, and the bucket’s errors are 
     expect(fn () => $offsite->discard($settings, $folder, '20261203-031700'))
         ->toThrow(RuntimeException::class, 'There\'s no bucket called panel-test there.');
 
-    $bucket->fail = fn () => throw new ConnectionException('timed out');
+    $bucket->fail = fn (): never => throw new ConnectionException('timed out');
     expect(fn () => $offsite->discard($settings, $folder, '20261203-031700'))
         ->toThrow(RuntimeException::class, 'Couldn\'t reach storage.example.com.');
 

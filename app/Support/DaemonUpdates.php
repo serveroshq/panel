@@ -63,7 +63,7 @@ class DaemonUpdates
         return [
             'offered' => $offered,
             'failed' => $failed,
-            'waiting' => array_merge(...array_map(fn (array $wait) => array_map(fn (Machine $machine) => $machine->name, $wait['machines']), array_values($waiting))),
+            'waiting' => array_merge(...array_map(fn (array $wait): array => array_map(fn (Machine $machine) => $machine->name, $wait['machines']), array_values($waiting))),
         ];
     }
 

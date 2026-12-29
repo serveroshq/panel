@@ -48,7 +48,7 @@ final class ApiRunner
 
         try {
             AuditContext::forgetRecorded();
-            $data = $context->within(fn () => $tool->handle($context, $arguments));
+            $data = $context->within(fn (): array|string => $tool->handle($context, $arguments));
             AuditCoverage::afterTool($tool);
 
             return [200, ['data' => is_string($data) ? ['text' => $data] : ($data === [] ? new \stdClass : $data)]];
@@ -106,7 +106,7 @@ final class ApiRunner
                     'false', '0', 'no' => false,
                     default => $value,
                 },
-                'array' => array_values(array_filter(array_map('trim', explode(',', $value)), fn (string $v) => $v !== '')),
+                'array' => array_values(array_filter(array_map('trim', explode(',', $value)), fn (string $v): bool => $v !== '')),
                 default => $value,
             };
         }

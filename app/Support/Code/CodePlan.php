@@ -90,7 +90,7 @@ final class CodePlan
             'project' => $op === 'add' ? __('Add the project :name', ['name' => $name]) : __('Remove the project :name', ['name' => $name]),
             default => $op === 'add' ? __('Add :file', ['file' => $context['file']]) : __('Remove :file', ['file' => $context['file']]),
         };
-        $holdsData = $op === 'remove' && collect((array) ($values['services'] ?? []))->contains(fn ($service) => is_array($service) && array_intersect(self::DATA_KEYS, array_keys($service)) !== []);
+        $holdsData = $op === 'remove' && collect((array) ($values['services'] ?? []))->contains(fn ($service): bool => is_array($service) && array_intersect(self::DATA_KEYS, array_keys($service)) !== []);
         $lines = $context['new'] ?? $context['old'] ?? [];
 
         $this->changes[] = [
@@ -158,9 +158,9 @@ final class CodePlan
      */
     private function compareList(array $context, string $key, array $a, array $b): void
     {
-        $named = fn (array $items) => $items !== [] && collect($items)->every(fn ($item) => is_array($item) && is_scalar($item['name'] ?? null));
+        $named = fn (array $items): bool => $items !== [] && collect($items)->every(fn ($item): bool => is_array($item) && is_scalar($item['name'] ?? null));
         if ($named($a) || $named($b)) {
-            $index = fn (array $items) => collect($items)->mapWithKeys(fn ($item, int $i) => [(string) (is_array($item) ? ($item['name'] ?? $i) : $i) => $i])->all();
+            $index = fn (array $items) => collect($items)->mapWithKeys(fn ($item, int $i): array => [(string) (is_array($item) ? ($item['name'] ?? $i) : $i) => $i])->all();
             $old = $index($a);
             $new = $index($b);
             foreach ($new as $name => $i) {
@@ -179,7 +179,7 @@ final class CodePlan
             return;
         }
 
-        $text = fn (array $items) => array_map(fn ($item) => self::inline($item), $items);
+        $text = fn (array $items): array => array_map(fn ($item): string => self::inline($item), $items);
         $old = $text($a);
         $new = $text($b);
         foreach ($new as $i => $item) {
@@ -235,7 +235,7 @@ final class CodePlan
     /** @param  Context  $context */
     private function title(array $context, string $op, string $key, ?string $name, mixed $a, mixed $b, ?string $machine): string
     {
-        $what = fn () => self::what($a, $b);
+        $what = fn (): string => self::what($a, $b);
         $value = self::inline($b);
 
         if ($name === null) {

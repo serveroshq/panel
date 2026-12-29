@@ -84,8 +84,8 @@ function projectCommands(): array
 {
     return collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))
-        ->map(fn (GatewayRequest $r) => ['machine' => explode('/', $r->url())[4] ?? '', 'job' => json_decode($r->body(), true)['command']['job']])
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))
+        ->map(fn (GatewayRequest $r): array => ['machine' => explode('/', $r->url())[4] ?? '', 'job' => json_decode($r->body(), true)['command']['job']])
         ->values()
         ->all();
 }
@@ -196,7 +196,7 @@ test('linking a database whose password is in OpenBao gives the app the referenc
 
     $this->actingAs($workspace->owner)->post($base."/projects/{$project->uid}/links", ['app' => $nodes['shop']->id, 'resource' => $nodes['shop-db']->id])->assertRedirect();
 
-    $redeploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy')['job'];
+    $redeploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy')['job'];
     expect(ProjectLink::query()->sole())->state->toBe('applied')->error->toBeNull()
         ->and($redeploy['env'])->not->toHaveKey('DATABASE_URL')->not->toHaveKey('DB_PASSWORD')
         ->and($redeploy['env']['DB_HOST'])->toBe('172.17.0.1')
@@ -215,7 +215,7 @@ test('linking a database whose password is in OpenBao gives the app the referenc
     $before = count(projectCommands());
     $this->actingAs($workspace->owner)->delete($base."/projects/{$project->uid}/links/".ProjectLink::query()->sole()->id)->assertRedirect();
 
-    $unlink = collect(projectCommands())->slice($before)->last(fn ($c) => $c['job']['type'] === 'deploy')['job'];
+    $unlink = collect(projectCommands())->slice($before)->last(fn ($c): bool => $c['job']['type'] === 'deploy')['job'];
     expect($unlink['env'])->toBe(['APP_ENV' => 'production'])->and($unlink)->not->toHaveKey('secrets');
 });
 
@@ -252,7 +252,7 @@ test('taking a link off removes the reference it set, even when the database’s
     $before = count(projectCommands());
     $this->actingAs($workspace->owner)->delete($base."/projects/{$project->uid}/links/".ProjectLink::query()->sole()->id)->assertRedirect();
 
-    $unlink = collect(projectCommands())->slice($before)->last(fn ($c) => $c['job']['type'] === 'deploy')['job'];
+    $unlink = collect(projectCommands())->slice($before)->last(fn ($c): bool => $c['job']['type'] === 'deploy')['job'];
     expect($unlink['env'])->toBe(['APP_ENV' => 'production'])->and($unlink)->not->toHaveKey('secrets');
 })->with(['the database’s password moved to another reference' => ['moved'], 'the database’s deploy is gone' => ['gone']]);
 
@@ -281,7 +281,7 @@ test('linking a database whose password is in OpenBao keeps a URL the app holds 
 
     $this->actingAs($workspace->owner)->post($base."/projects/{$project->uid}/links", ['app' => $nodes['shop']->id, 'resource' => $nodes['shop-db']->id])->assertRedirect();
 
-    $redeploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy')['job'];
+    $redeploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy')['job'];
     expect(ProjectLink::query()->sole())->state->toBe('applied')->error->toBeNull()
         ->and($redeploy['env'])->not->toHaveKey('DATABASE_URL')->not->toHaveKey('DB_PASSWORD')
         ->and(collect($redeploy['secrets']['wraps'])->pluck('env')->collapse()->all())->toEqualCanonicalizing(['DB_PASSWORD' => 'password', 'DATABASE_URL' => 'database_url'])
@@ -395,8 +395,8 @@ test('across two machines the app is connected over the project network once bot
     expect($link->state)->toBe('pending');
 
     $prefix = $project->prefix();
-    $network = collect(projectCommands())->filter(fn ($c) => $c['job']['type'] === 'network');
-    $dbJob = $network->last(fn ($c) => $c['machine'] === $db->uid)['job'];
+    $network = collect(projectCommands())->filter(fn ($c): bool => $c['job']['type'] === 'network');
+    $dbJob = $network->last(fn ($c): bool => $c['machine'] === $db->uid)['job'];
     expect($dbJob['network'])->toBe($project->uid)
         ->and($dbJob['address'])->toBe("{$prefix}.3/24")
         ->and($dbJob['listen_port'])->toBe(51820)
@@ -405,10 +405,10 @@ test('across two machines the app is connected over the project network once bot
     networkUp($web, 'web-public-key');
     networkUp($db, 'db-public-key');
 
-    $dbPeers = collect(projectCommands())->last(fn ($c) => $c['machine'] === $db->uid && $c['job']['type'] === 'network')['job']['peers'];
+    $dbPeers = collect(projectCommands())->last(fn ($c): bool => $c['machine'] === $db->uid && $c['job']['type'] === 'network')['job']['peers'];
     expect($dbPeers)->toBe([['public_key' => 'web-public-key', 'address' => "{$prefix}.2/32", 'endpoint' => '203.0.113.10:51820']]);
 
-    $redeploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy')['job'];
+    $redeploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy')['job'];
     expect($redeploy['service'])->toBe('shop')
         ->and($redeploy['env']['DATABASE_URL'])->toBe("postgres://app:s3cret@{$prefix}.3:5432/app")
         ->and($redeploy['env']['APP_ENV'])->toBe('production');
@@ -426,7 +426,7 @@ test('on one machine the app is connected straight away through the docker bridg
     $nodes = $project->nodes()->get()->keyBy('name');
     $this->actingAs($owner)->post($base."/projects/{$project->uid}/links", ['app' => $nodes['shop']->id, 'resource' => $nodes['shop-db']->id])->assertRedirect();
 
-    $redeploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy')['job'];
+    $redeploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy')['job'];
     expect($redeploy['env']['DATABASE_URL'])->toBe('postgres://app:s3cret@172.17.0.1:5432/app')
         ->and(ProjectLink::query()->sole()->state)->toBe('applied');
 
@@ -451,7 +451,7 @@ test('adding a database from the toolbar deploys it and connects the app once it
     $deploy->forceFill(['state' => 'succeeded'])->save();
     app(ProjectLinks::class)->deployFinished($deploy->fresh());
 
-    $redeploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $redeploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     expect($redeploy['env']['REDIS_HOST'])->toBe('172.17.0.1')
         ->and($redeploy['env']['REDIS_PORT'])->toBe((string) $deploy->command['job']['port']);
 });
@@ -481,7 +481,7 @@ function projectWithProduction(): array
     test()->actingAs($owner)->post($base."/projects/{$project->uid}/links", ['app' => $nodes['shop']->id, 'resource' => $nodes['shop-db']->id])->assertRedirect();
     networkUp($web, 'web-public-key');
     networkUp($db, 'db-public-key');
-    $redeploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $redeploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     projectDeploy($web, 'shop', [...$redeploy, 'domains' => ['shop.example.com']]);
 
     return [$workspace, $project->fresh(), $web, $db, $stage, $base];
@@ -507,7 +507,7 @@ test('a staging copy gets its own database, the app without its domain, and the 
         ->and($copies['database']->name)->toBe('shop-db-staging')
         ->and($copies['database']->data_state)->toBe('waiting');
 
-    $deploys = collect(projectCommands())->filter(fn ($c) => $c['job']['type'] === 'deploy' && $c['machine'] === $stage->uid)->keyBy(fn ($c) => $c['job']['service']);
+    $deploys = collect(projectCommands())->filter(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['machine'] === $stage->uid)->keyBy(fn ($c) => $c['job']['service']);
     expect($deploys['shop-db-staging']['job']['env']['POSTGRES_PASSWORD'])->not->toBe('s3cret');
     expect($deploys['shop-staging']['job']['commit'])->toBe(str_repeat('a', 40))
         ->and($deploys['shop-staging']['job']['domains'])->toBe([])
@@ -516,7 +516,7 @@ test('a staging copy gets its own database, the app without its domain, and the 
     $link = ProjectLink::query()->where('app_node_id', $copies['app']->id)->sole();
     expect($link->resource_node_id)->toBe($copies['database']->id)->and($link->state)->toBe('pending');
 
-    $dbNetwork = collect(projectCommands())->last(fn ($c) => $c['machine'] === $db->uid && $c['job']['type'] === 'network')['job'];
+    $dbNetwork = collect(projectCommands())->last(fn ($c): bool => $c['machine'] === $db->uid && $c['job']['type'] === 'network')['job'];
     expect($dbNetwork['expose'])->toBe([['port' => 5432, 'target' => '127.0.0.1:5432']]);
 });
 
@@ -532,7 +532,7 @@ test('a staging copy of a database on another version than its template’s runs
         'name' => 'Staging', 'source' => $project->production()->id, 'machines' => [$web->id => $stage->id, $db->id => $stage->id], 'copy_data' => true,
     ])->assertRedirect()->assertSessionHasNoErrors();
 
-    $copy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-db-staging')['job'];
+    $copy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-db-staging')['job'];
     expect($copy['files']['compose.yaml'])->toContain('image: postgres:16-alpine')
         ->not->toContain('postgres:17');
 });
@@ -554,7 +554,7 @@ test('the copy is filled from production over the network, with the password kep
     networkUp($stage, 'stage-public-key');
     app(ProjectData::class)->tick(CarbonImmutable::now());
 
-    $exec = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'service_exec')['job'];
+    $exec = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'service_exec')['job'];
     $prefix = $project->prefix();
     expect($exec['service'])->toBe('docker:abc123')
         ->and($exec['env'])->toMatchArray(['SOURCE_HOST' => "{$prefix}.3", 'SOURCE_PORT' => '5432', 'SOURCE_PASSWORD' => 's3cret', 'SOURCE_DB' => 'app'])
@@ -599,7 +599,7 @@ test('promoting deploys production at the code staging runs, keeping production�
 
     $this->actingAs($workspace->owner)->post($base."/projects/{$project->uid}/promote", ['from' => $staging->id, 'to' => $production->id])
         ->assertRedirect()->assertSessionHasNoErrors();
-    $deploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $deploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     expect($deploy['commit'])->toBe(str_repeat('b', 40))
         ->and($deploy['domains'])->toBe(['shop.example.com'])
         ->and($deploy['env']['APP_ENV'])->toBe('production')
@@ -621,7 +621,7 @@ test('an app’s settings change from the canvas, but not the ones a connection 
 
     $this->actingAs($workspace->owner)->patch($base."/projects/{$project->uid}/nodes/{$app->id}/settings", ['set' => ['MAIL_HOST' => 'smtp.example.com'], 'remove' => ['APP_ENV']])
         ->assertRedirect()->assertSessionHasNoErrors();
-    $deploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $deploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     expect($deploy['env']['MAIL_HOST'])->toBe('smtp.example.com')
         ->and($deploy['env'])->not->toHaveKey('APP_ENV')
         ->and($deploy['domains'])->toBe(['shop.example.com']);
@@ -723,7 +723,7 @@ test('on the same machine a copy is filled through Docker’s bridge without wai
     $web->forceFill(['inventory' => ['services' => [...$web->inventory['services'], ['key' => 'docker:copy1', 'name' => 'serveros-shop-db-staging-postgres-1', 'kind' => 'container', 'status' => 'running', 'details' => ['compose_project' => 'serveros-shop-db-staging']]]]])->save();
     app(ProjectData::class)->start($copy->fresh(), $workspace->owner);
 
-    $exec = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'service_exec')['job'];
+    $exec = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'service_exec')['job'];
     expect($exec['env']['SOURCE_HOST'])->toBe('172.17.0.1')
         ->and($exec['service'])->toBe('docker:copy1')
         ->and($exec['timeout_secs'])->toBe(3600);
@@ -794,7 +794,7 @@ test('settings refuse bad names and a name both set and removed, an unchanged sa
 
     // A frontend build bakes VITE_ settings in, so the new build gets it too.
     $this->actingAs($workspace->owner)->patch($url, ['set' => ['VITE_NAME' => 'Shop']])->assertSessionHasNoErrors();
-    $deploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $deploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     expect($deploy['env']['VITE_NAME'])->toBe('Shop')
         ->and($deploy['files']['.env.production.local'] ?? '')->toContain('VITE_NAME="Shop"');
 });
@@ -812,9 +812,9 @@ test('deleting an environment with its services removes only its containers, dat
 
     $this->actingAs($workspace->owner)->delete($base."/projects/{$project->uid}/environments/{$staging->id}", ['remove_services' => true])->assertRedirect();
 
-    $removed = collect(projectCommands())->filter(fn ($c) => $c['job']['type'] === 'service_remove');
+    $removed = collect(projectCommands())->filter(fn ($c): bool => $c['job']['type'] === 'service_remove');
     expect($removed->pluck('job.service')->sort()->values()->all())->toBe(['docker:s1', 'docker:s2'])
-        ->and($removed->every(fn ($c) => $c['machine'] === $stage->uid && $c['job']['delete_data'] === true))->toBeTrue();
+        ->and($removed->every(fn ($c): bool => $c['machine'] === $stage->uid && $c['job']['delete_data'] === true))->toBeTrue();
     expect($project->environments()->pluck('name')->all())->toBe(['Production'])
         ->and($staging->fresh()->removing_at)->not->toBeNull();
 
@@ -886,21 +886,21 @@ test('a pull request gets its own environment on the preview machine, at its cod
     $nodes = $preview->nodes()->get();
     expect($nodes->pluck('machine_id')->unique()->all())->toBe([$stage->id]);
 
-    $app = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-pr-12')['job'];
+    $app = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-pr-12')['job'];
     expect($app['commit'])->toBe(str_repeat('c', 40))
         ->and($app['domains'])->toBe(['shop-pr-12.preview.example.com'])
         ->and($app['env'])->not->toHaveKey('DATABASE_URL');
-    expect(collect(projectCommands())->contains(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-db-pr-12'))->toBeTrue();
+    expect(collect(projectCommands())->contains(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-db-pr-12'))->toBeTrue();
 });
 
 test('new commits deploy the preview again, and closing removes it with its services', function () {
     [, $project, , , $stage] = projectWithPreviews();
     pullRequest('opened', 12, str_repeat('c', 40));
     $preview = $project->environments()->where('pull_request', 12)->sole();
-    projectDeploy($stage, 'shop-pr-12', collect(projectCommands())->last(fn ($c) => ($c['job']['service'] ?? null) === 'shop-pr-12')['job']);
+    projectDeploy($stage, 'shop-pr-12', collect(projectCommands())->last(fn ($c): bool => ($c['job']['service'] ?? null) === 'shop-pr-12')['job']);
 
     pullRequest('synchronize', 12, str_repeat('d', 40))->assertStatus(202);
-    $redeploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-pr-12')['job'];
+    $redeploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-pr-12')['job'];
     expect($redeploy['commit'])->toBe(str_repeat('d', 40))
         ->and($redeploy['domains'])->toBe(['shop-pr-12.preview.example.com'])
         ->and($preview->fresh()->head)->toBe(str_repeat('d', 40));
@@ -911,7 +911,7 @@ test('new commits deploy the preview again, and closing removes it with its serv
     pullRequest('closed', 12, str_repeat('d', 40))->assertStatus(202);
     expect($preview->fresh()->removing_at)->not->toBeNull()
         ->and($preview->fresh()->pull_request)->toBeNull()
-        ->and(collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'service_remove')['job']['service'])->toBe('docker:pr1');
+        ->and(collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'service_remove')['job']['service'])->toBe('docker:pr1');
 });
 
 test('pull requests from forks get no preview, and there are never more open than the limit', function () {
@@ -976,7 +976,7 @@ test('a preview of an app built from its repository’s Compose file isn’t dep
     [$workspace, $project, , , $stage] = projectWithPreviews();
     pullRequest('opened', 12, str_repeat('c', 40));
     $preview = $project->environments()->where('pull_request', 12)->sole();
-    projectDeploy($stage, 'shop-pr-12', collect(projectCommands())->last(fn ($c) => ($c['job']['service'] ?? null) === 'shop-pr-12')['job']);
+    projectDeploy($stage, 'shop-pr-12', collect(projectCommands())->last(fn ($c): bool => ($c['job']['service'] ?? null) === 'shop-pr-12')['job']);
     runsOwnCompose($stage, 'shop-pr-12');
     $before = count(projectCommands());
 
@@ -997,7 +997,7 @@ test('containers are matched by their exact deploy, never by a name that merely 
         ['key' => 'docker:e', 'name' => 'serveros-shop-db-staging-postgres-1', 'details' => ['compose_project' => 'serveros-shop-db-staging']],
     ]]])->save();
 
-    $keys = fn (string $name) => array_column(Placement::containers($machine, $name), 'key');
+    $keys = fn (string $name): array => array_column(Placement::containers($machine, $name), 'key');
     expect($keys('shop'))->toBe(['docker:a'])
         ->and($keys('shop-db'))->toBe(['docker:b'])
         ->and($keys('shop-staging'))->toBe(['docker:c'])
@@ -1007,14 +1007,14 @@ test('containers are matched by their exact deploy, never by a name that merely 
 
 test('a copy leaves out settings that reach the original’s services, and says so', function () {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
-    $last = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $last = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     projectDeploy($web, 'shop', [...$last, 'env' => [...$last['env'], 'REPORTS_DB' => 'postgres://app:s3cret@10.0.0.9/app', 'REDIS_HOST' => '10.0.0.9', 'STRIPE_KEY' => 'sk_live_x'], 'domains' => ['shop.example.com']]);
 
     $this->actingAs($workspace->owner)->post($base."/projects/{$project->uid}/environments", [
         'name' => 'Staging', 'source' => $project->production()->id, 'machines' => [$web->id => $stage->id, $db->id => $stage->id],
     ])->assertSessionHasNoErrors()->assertSessionHas('project_notes');
 
-    $copy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-staging')['job'];
+    $copy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-staging')['job'];
     expect(array_keys($copy['env']))->toBe(['APP_ENV', 'STRIPE_KEY']);
     expect(session('project_notes')[0])->toContain('REPORTS_DB')->toContain('REDIS_HOST')->toContain('DATABASE_URL');
 });
@@ -1033,7 +1033,7 @@ test('two connections applied one after the other both end up in the app', funct
     $cache->forceFill(['state' => 'succeeded'])->save();
     app(ProjectLinks::class)->deployFinished($cache->fresh());
 
-    $last = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $last = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     expect($last['env'])->toHaveKeys(['DATABASE_URL', 'REDIS_HOST', 'APP_ENV']);
 });
 
@@ -1067,12 +1067,12 @@ test('an environment whose machine is offline is removed once it’s back, and g
     ]]])->save();
 
     $this->actingAs($workspace->owner)->delete($base."/projects/{$project->uid}/environments/{$staging->id}", ['remove_services' => true]);
-    expect(collect(projectCommands())->contains(fn ($c) => $c['job']['type'] === 'service_remove'))->toBeFalse()
+    expect(collect(projectCommands())->contains(fn ($c): bool => $c['job']['type'] === 'service_remove'))->toBeFalse()
         ->and($staging->fresh())->not->toBeNull();
 
     $stage->forceFill(['last_seen_at' => now()])->save();
     $this->artisan('projects:tick');
-    expect(collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'service_remove')['job']['service'])->toBe('docker:s1');
+    expect(collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'service_remove')['job']['service'])->toBe('docker:s1');
 
     $staging->fresh()->forceFill(['removing_at' => now()->subDays(2)])->save();
     $this->artisan('projects:tick');
@@ -1093,11 +1093,11 @@ test('turning previews off removes the open ones, and a pull request closed late
 
 test('previews get none of Production’s secrets, a new APP_KEY, and an address that keeps the pull request’s number', function () {
     [$workspace, $project, $web] = projectWithPreviews();
-    $last = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $last = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     projectDeploy($web, 'shop', [...$last, 'env' => ['APP_ENV' => 'production', 'APP_KEY' => 'base64:prod', 'STRIPE_SECRET' => 'sk_live', 'MAIL_PASSWORD' => 'pw', 'MAIL_HOST' => 'smtp'], 'domains' => ['shop.example.com']]);
 
     pullRequest('opened', 77, str_repeat('c', 40));
-    $preview = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-pr-77')['job'];
+    $preview = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-pr-77')['job'];
     expect(array_keys($preview['env']))->toBe(['APP_ENV', 'MAIL_HOST', 'APP_KEY'])
         ->and($preview['env']['APP_KEY'])->toStartWith('base64:')->not->toBe('base64:prod');
 
@@ -1108,7 +1108,7 @@ test('previews get none of Production’s secrets, a new APP_KEY, and an address
 
 test('previews also drop credentials carried in URLs, webhook addresses and known token formats', function () {
     [$workspace, $project, $web] = projectWithPreviews();
-    $last = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $last = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     projectDeploy($web, 'shop', [...$last, 'env' => [
         'AMQP_URL' => 'amqp://user:pass@mq:5672',
         'CLOUDINARY_URL' => 'cloudinary://123:abc@acme',
@@ -1121,7 +1121,7 @@ test('previews also drop credentials carried in URLs, webhook addresses and know
     ]]);
 
     pullRequest('opened', 78, str_repeat('d', 40));
-    $preview = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-pr-78')['job'];
+    $preview = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-pr-78')['job'];
     expect($preview['env'])->toBe(['PUBLIC_URL' => 'https://example.com', 'MAIL_HOST' => 'smtp']);
 });
 
@@ -1157,7 +1157,7 @@ test('a database added from the menu on another machine is offered on the networ
     $deploy = DaemonJob::query()->where('machine_id', $db->id)->where('kind', 'deploy')->where('state', 'queued')->sole();
     $port = (int) $deploy->command['job']['port'];
 
-    $network = collect(projectCommands())->last(fn ($c) => $c['machine'] === $db->uid && $c['job']['type'] === 'network')['job'];
+    $network = collect(projectCommands())->last(fn ($c): bool => $c['machine'] === $db->uid && $c['job']['type'] === 'network')['job'];
     expect($network['expose'])->toBe([['port' => $port, 'target' => "127.0.0.1:{$port}"]]);
 });
 
@@ -1182,7 +1182,7 @@ test('an AI app can set up a project: create it, put deploys on it, connect the 
         ->and($connected['data']['connection']['state'])->toBe('applied')
         ->and($connected['data']['connection']['settings'])->toContain('DATABASE_URL')
         ->and(json_encode($connected['data']))->not->toContain('s3cret');
-    $redeploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $redeploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     expect($redeploy['env']['DATABASE_URL'])->toBe('postgres://app:s3cret@172.17.0.1:5432/app');
 
     $cache = mcpCall($workspace, $key, 'add_project_resource', ['project' => 'Shop', 'kind' => 'cache', 'machine' => 'web-1']);
@@ -1209,7 +1209,7 @@ test('an app’s environment variables change from its own page, but not the one
 
     $this->actingAs($workspace->owner)->putJson($url, ['set' => ['MAINTENANCE' => 'true']])->assertOk()
         ->assertJsonPath('changed', ['MAINTENANCE']);
-    $deploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
+    $deploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     expect($deploy['env']['MAINTENANCE'])->toBe('true')
         ->and($deploy['env']['APP_ENV'])->toBe('production')
         ->and($deploy['domains'])->toBe(['shop.example.com']);
@@ -1235,7 +1235,7 @@ test('an app whose deploys all failed shows as failed, keeps its settings to fix
     $this->actingAs($workspace->owner)->getJson($url)->assertOk()
         ->assertJsonPath('names.0.name', 'MAINTENANCE');
     $this->actingAs($workspace->owner)->putJson($url, ['set' => ['MAINTENANCE' => 'true']])->assertOk();
-    $deploy = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'vote')['job'];
+    $deploy = collect(projectCommands())->last(fn ($c): bool => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'vote')['job'];
     expect($deploy['env']['MAINTENANCE'])->toBe('true')->and($deploy['commit'])->toBe(str_repeat('c', 40));
 
     $sent = count(projectCommands());
@@ -1310,7 +1310,7 @@ test('a shared database lists each app even if only one has a service page', fun
     $page = $this->actingAs($workspace->owner)->get($base."/projects/{$project->uid}")->assertOk();
     $nodes = collect($page->inertiaProps('nodes'))->keyBy('id');
     $apps = collect($page->inertiaProps('links'))->where('resource', $resource->id)
-        ->mapWithKeys(fn ($link) => [$nodes[$link['app']]['name'] => $nodes[$link['app']]['href']]);
+        ->mapWithKeys(fn ($link): array => [$nodes[$link['app']]['name'] => $nodes[$link['app']]['href']]);
 
     expect($apps->keys()->all())->toEqualCanonicalizing(['shop', 'worker', 'reports'])
         ->and($apps['shop'])->toBe($workspace->url("machines/{$web->id}/services/docker:shop"))
@@ -1409,7 +1409,7 @@ test('an app’s framework is told from the template it was deployed from, and a
     [, $web] = projectSetup();
     $catalog = app(ServiceTemplateCatalog::class);
     $facts = app(ProjectFacts::class);
-    $job = fn (string $slug, array $input = []) => new DaemonJob(['command' => ['job' => json_decode(json_encode(
+    $job = fn (string $slug, array $input = []): DaemonJob => new DaemonJob(['command' => ['job' => json_decode(json_encode(
         (new TemplateDeployment($catalog->find($slug), $web, ['service' => 'x', 'repo' => 'https://github.com/acme/x', 'commit' => str_repeat('e', 40), ...$input]))->job()
     ), true)]]);
 

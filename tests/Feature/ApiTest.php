@@ -144,7 +144,7 @@ test('any tool runs by name, unknown routes answer in JSON, and bad bodies are r
 test('the OpenAPI spec describes every route, and needs no key', function () {
     $spec = $this->getJson('/api/v1/openapi.json')->assertOk()->json();
 
-    $operations = collect($spec['paths'])->flatMap(fn (array $methods) => array_values($methods));
+    $operations = collect($spec['paths'])->flatMap(fn (array $methods): array => array_values($methods));
     expect($spec['openapi'])->toBe('3.1.0')
         // Less those of tools switched off here.
         ->and($operations)->toHaveCount(collect(ApiRoutes::all())->filter(fn (array $route) => app(ToolRegistry::class)->find($route['tool'])?->enabled())->count())
@@ -156,7 +156,7 @@ test('the OpenAPI spec describes every route, and needs no key', function () {
 test('settings make and revoke API keys, separately from MCP keys', function () {
     [$workspace] = apiWorkspace();
     $owner = $workspace->owner;
-    $url = fn (string $path = '') => $workspace->url().'/settings/api'.$path;
+    $url = fn (string $path = ''): string => $workspace->url().'/settings/api'.$path;
 
     $made = $this->actingAs($owner)->postJson($url('/keys'), ['name' => 'Deploy bot', 'access' => 'write'])->assertCreated()->json();
     expect($made['secret'])->toStartWith('sos_')
@@ -183,7 +183,7 @@ test('a key that runs commands needs a fresh two-factor code, like the console',
     $owner = $workspace->owner;
     $owner->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
     $url = $workspace->url().'/settings/api/keys';
     $before = McpToken::query()->count();

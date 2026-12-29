@@ -66,7 +66,7 @@ function tsMachine(Workspace $workspace, string $name = 'web-1', array $attribut
 function tsJobsSent(): array
 {
     return collect(Http::recorded())->map(fn ($pair) => $pair[0])
-        ->filter(fn (HttpRequest $r) => str_ends_with($r->url(), '/commands'))
+        ->filter(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/commands'))
         ->map(fn (HttpRequest $r) => json_decode((string) json_encode($r['command']['job']), true))->values()->all();
 }
 

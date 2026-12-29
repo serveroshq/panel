@@ -63,7 +63,7 @@ final class FakeDiscord
             'client_secret' => self::SECRET,
         ]);
         Http::preventStrayRequests();
-        Http::fake(['discord.com/api/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['discord.com/api/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -90,7 +90,7 @@ final class FakeDiscord
     /** @return list<array{method: string, path: string, body: mixed}> */
     public function called(string $method, string $pattern): array
     {
-        return array_values(array_filter($this->calls, fn (array $c) => $c['method'] === $method && preg_match($pattern, $c['path']) === 1));
+        return array_values(array_filter($this->calls, fn (array $c): bool => $c['method'] === $method && preg_match($pattern, $c['path']) === 1));
     }
 
     public function handle(Request $request): PromiseInterface
@@ -164,7 +164,7 @@ final class FakeDiscord
     {
         $this->commands[self::GUILD] = array_values($commands);
 
-        return Http::response(array_map(fn ($c, $i) => [...(array) $c, 'id' => (string) (1500000000000000000 + $i), 'application_id' => self::APP, 'guild_id' => self::GUILD], $commands, array_keys($commands)));
+        return Http::response(array_map(fn ($c, $i): array => [...(array) $c, 'id' => (string) (1500000000000000000 + $i), 'application_id' => self::APP, 'guild_id' => self::GUILD], $commands, array_keys($commands)));
     }
 
     /** @param  array<string, mixed>  $body */

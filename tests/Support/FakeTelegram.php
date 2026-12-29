@@ -38,7 +38,7 @@ final class FakeTelegram
     {
         $fake = new self;
         Http::preventStrayRequests();
-        Http::fake(['api.telegram.org/*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['api.telegram.org/*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -53,7 +53,7 @@ final class FakeTelegram
     /** @return list<array<string, mixed>> */
     public function sent(string $method): array
     {
-        return array_values(array_map(fn (array $c) => $c['body'], array_filter($this->calls, fn (array $c) => $c['method'] === $method)));
+        return array_values(array_map(fn (array $c) => $c['body'], array_filter($this->calls, fn (array $c): bool => $c['method'] === $method)));
     }
 
     /** @return list<string> */
@@ -82,9 +82,9 @@ final class FakeTelegram
 
         return match ($method) {
             'getMe' => self::ok(['id' => 123456789, 'is_bot' => true, 'first_name' => 'Acme alerts', 'username' => self::USERNAME]),
-            'setWebhook' => self::ok(true, fn () => $this->webhook = $body),
-            'deleteWebhook' => self::ok(true, fn () => $this->webhook = null),
-            'setMyCommands' => self::ok(true, fn () => $this->commands = (array) ($body['commands'] ?? [])),
+            'setWebhook' => self::ok(true, fn (): array => $this->webhook = $body),
+            'deleteWebhook' => self::ok(true, fn (): null => $this->webhook = null),
+            'setMyCommands' => self::ok(true, fn (): array => $this->commands = (array) ($body['commands'] ?? [])),
             'sendMessage' => $this->send($body),
             'editMessageText' => $this->edit($body),
             'answerCallbackQuery' => self::ok(true),

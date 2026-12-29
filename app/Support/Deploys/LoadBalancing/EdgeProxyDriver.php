@@ -58,7 +58,7 @@ final class EdgeProxyDriver extends LoadBalancerDriver
         }
 
         $candidates = AppNodes::candidates($entry, $app);
-        $list = $candidates->map(fn (Machine $node) => [
+        $list = $candidates->map(fn (Machine $node): array => [
             'id' => $node->id,
             'name' => $node->name,
             'address' => $node->ip_address,
@@ -125,7 +125,7 @@ final class EdgeProxyDriver extends LoadBalancerDriver
         $memberIds = ProjectMachine::query()
             ->where('project_id', $project->id)
             ->pluck('machine_id')
-            ->map(fn ($v) => (int) $v)
+            ->map(fn ($v): int => (int) $v)
             ->all();
 
         $edges = Machine::query()
@@ -149,7 +149,7 @@ final class EdgeProxyDriver extends LoadBalancerDriver
         ]), $edgeIds));
         $leaving = $leaving === [] ? [] : DaemonJob::query()->where('service', $app)->where('kind', 'upstreams')->whereIn('machine_id', $leaving)
             ->whereIn('state', ['queued', 'running'])->where('created_at', '>=', now()->subMinutes(30))
-            ->pluck('machine_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+            ->pluck('machine_id')->map(fn ($id): int => (int) $id)->unique()->values()->all();
 
         $synced = [];
         $jobs = [];
@@ -279,7 +279,7 @@ final class EdgeProxyDriver extends LoadBalancerDriver
             ->whereIn('id', $edgeIds)
             ->orderBy('name')
             ->get(['id', 'name', 'ip_address', 'proxy'])
-            ->map(fn (Machine $m) => [
+            ->map(fn (Machine $m): array => [
                 'id' => $m->id,
                 'name' => $m->name,
                 'address' => $m->ip_address,
@@ -357,7 +357,7 @@ final class EdgeProxyDriver extends LoadBalancerDriver
     {
         return AppLoadBalancer::query()->where('service', $app)->where('driver', self::KEY)
             ->where(fn ($query) => $query->whereNull('machine_id')->orWhere('machine_id', '!=', $entry->id))->get()
-            ->first(fn (AppLoadBalancer $other) => in_array($edge->id, array_filter((array) ($other->config['synced_edge_nodes'] ?? []), 'is_int'), true));
+            ->first(fn (AppLoadBalancer $other): bool => in_array($edge->id, array_filter((array) ($other->config['synced_edge_nodes'] ?? []), 'is_int'), true));
     }
 
     private function unusableReason(Machine $node): ?string

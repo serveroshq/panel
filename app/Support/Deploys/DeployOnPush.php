@@ -324,7 +324,7 @@ final class DeployOnPush
             ->whereIn('state', $again ? ['queued', 'running'] : ['queued', 'running', 'succeeded'])
             ->where('created_at', '>=', now()->subDay())
             ->get()
-            ->contains(fn (DaemonJob $job) => strcasecmp((string) ($job->command['job']['commit'] ?? ''), $commit) === 0);
+            ->contains(fn (DaemonJob $job): bool => strcasecmp((string) ($job->command['job']['commit'] ?? ''), $commit) === 0);
     }
 
     // The person who turned the switch on, while they can still manage the

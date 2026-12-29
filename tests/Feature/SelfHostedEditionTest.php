@@ -23,7 +23,7 @@ function selfHostedInstall(): void
 {
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
-    app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
+    app()->singleton(Entitlements::class, fn (): SelfHostedEntitlements => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 }
 
@@ -234,7 +234,7 @@ test('the dashboard asks for no plan on a self-hosted install', function () {
 
     $this->actingAs($workspace->owner)->get(selfHostedUrl($workspace, 'setup'))
         ->assertInertia(fn (Assert $page) => $page->component('workspace/SetupGuide')
-            ->where('guide.groups', fn ($groups) => ! collect($groups)->pluck('key')->contains('plan'))
+            ->where('guide.groups', fn ($groups): bool => ! collect($groups)->pluck('key')->contains('plan'))
             ->missing('workspace.billing.selfHosted'));
     expect($guideGroups())->not->toContain('plan');
 
@@ -242,7 +242,7 @@ test('the dashboard asks for no plan on a self-hosted install', function () {
 
     $this->actingAs($workspace->owner)->get(selfHostedUrl($workspace, 'setup'))
         ->assertInertia(fn (Assert $page) => $page->component('workspace/SetupGuide')
-            ->where('guide.groups', fn ($groups) => ! collect($groups)->pluck('key')->contains('plan'))
+            ->where('guide.groups', fn ($groups): bool => ! collect($groups)->pluck('key')->contains('plan'))
             ->where('workspace.billing.selfHosted', true));
     expect($guideGroups())->not->toContain('plan')->toContain('connect');
 });

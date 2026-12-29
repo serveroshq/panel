@@ -29,7 +29,7 @@ class ScimController extends Controller
 
     public function resourceType(Request $request, string $tenant, string $id): JsonResponse
     {
-        $type = collect(ScimSchemas::resourceTypes($this->workspace($request)))->first(fn (array $t) => strcasecmp($t['id'], $id) === 0);
+        $type = collect(ScimSchemas::resourceTypes($this->workspace($request)))->first(fn (array $t): bool => strcasecmp($t['id'], $id) === 0);
 
         return $type === null ? Scim::error(404, "There's no resource type {$id}. There are User and Group.") : Scim::json($type);
     }
@@ -43,7 +43,7 @@ class ScimController extends Controller
 
     public function schema(Request $request, string $tenant, string $id): JsonResponse
     {
-        $schema = collect(ScimSchemas::schemas($this->workspace($request)))->first(fn (array $s) => strcasecmp($s['id'], $id) === 0);
+        $schema = collect(ScimSchemas::schemas($this->workspace($request)))->first(fn (array $s): bool => strcasecmp($s['id'], $id) === 0);
 
         return $schema === null ? Scim::error(404, "There's no schema {$id}.") : Scim::json($schema);
     }
@@ -86,7 +86,7 @@ class ScimController extends Controller
             'count' => ScimFilter::get($body, 'count'),
             'attributes' => $list(ScimFilter::get($body, 'attributes')),
             'excludedAttributes' => $list(ScimFilter::get($body, 'excludedAttributes')),
-        ], fn ($value) => is_scalar($value)));
+        ], fn ($value): bool => is_scalar($value)));
     }
 
     /** @return array<string, mixed>|null */
@@ -115,7 +115,7 @@ class ScimController extends Controller
         $headers = array_filter([
             'Location' => $resource['meta']['location'] ?? null,
             'ETag' => $resource['meta']['version'] ?? null,
-        ], fn ($v) => is_string($v));
+        ], fn ($v): bool => is_string($v));
 
         return Scim::json($resource, $status, $headers);
     }

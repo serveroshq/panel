@@ -181,7 +181,7 @@ final class TelegramUpdates
                 'text' => mb_substr($text, 0, TelegramAlerts::MAX_TEXT),
                 'disable_web_page_preview' => true,
                 'reply_parameters' => $replyTo === null ? null : ['message_id' => $replyTo, 'allow_sending_without_reply' => true],
-            ], fn ($v) => $v !== null));
+            ], fn ($v): bool => $v !== null));
         } catch (ChatFailed $e) {
             Log::warning('Telegram reply failed', ['workspace' => $workspace->id, 'error' => $e->getMessage()]);
         }

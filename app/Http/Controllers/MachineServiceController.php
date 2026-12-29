@@ -106,7 +106,7 @@ class MachineServiceController extends Controller
         $linked = self::linkedDatabase($workspace, $machine, $found, $deploy);
         $sites = is_string($found['app'] ?? null)
             ? [TrafficRollup::siteOf($found['app'])]
-            : array_map(fn (array $site) => (string) $site['site'], ExistingSites::forService($machine, $found)['sites']);
+            : array_map(fn (array $site): string => (string) $site['site'], ExistingSites::forService($machine, $found)['sites']);
 
         return Inertia::render('workspace/ServiceShow', [
             'workspace' => $workspace->toPageProps(),
@@ -115,9 +115,9 @@ class MachineServiceController extends Controller
             'brand' => $deploy === null ? null : app(ProjectFacts::class)->kindOf($deploy),
             'stack' => self::stack($workspace, $machine, $found, $linked),
             'linked' => $linked,
-            'usage' => fn () => self::usage($machine, $sites),
-            'logs' => fn () => self::logSummary($workspace, $machine, $found),
-            'messages' => Inertia::defer(fn () => $deploy === null ? (object) [] : (object) self::messages($workspace, $machine, (string) $deploy->service)),
+            'usage' => fn (): ?array => self::usage($machine, $sites),
+            'logs' => fn (): array => self::logSummary($workspace, $machine, $found),
+            'messages' => Inertia::defer(fn (): object => $deploy === null ? (object) [] : (object) self::messages($workspace, $machine, (string) $deploy->service)),
             'stats' => $machine->serviceStatsNow()[$service] ?? null,
             'removable' => self::removable($machine, $found),
             'clone' => str_starts_with($service, 'docker:') ? [
@@ -130,11 +130,11 @@ class MachineServiceController extends Controller
                 ? ['available' => DaemonJobQueue::canInspect($machine)]
                 : null,
             'links' => collect(is_array($found['ports'] ?? null) ? $found['ports'] : [])
-                ->map(fn ($port) => $machine->localAddress((int) $port))
+                ->map(fn ($port): ?string => $machine->localAddress((int) $port))
                 ->filter()
                 ->values(),
             'range' => $range,
-            'history' => fn () => $this->history($machine, $service, self::RANGES[$range]),
+            'history' => fn (): array => $this->history($machine, $service, self::RANGES[$range]),
             'jobs' => fn () => DaemonJob::query()
                 ->where('machine_id', $machine->id)
                 ->where('service', $service)
@@ -173,7 +173,7 @@ class MachineServiceController extends Controller
                 'traffic' => SiteTraffic::state($machine, (string) $deploy->service, (array) ($deploy->command['job']['domains'] ?? [])),
                 'limits' => AppVersionController::limitsProps($machine, $deploy),
                 'secrets' => self::secretsProps($workspace, $machine, (string) $deploy->service),
-                'versions' => array_map(fn (array $v) => [
+                'versions' => array_map(fn (array $v): array => [
                     'id' => $v['job']->id,
                     'commit' => $v['commit'],
                     'live' => $v['live'],
@@ -187,18 +187,18 @@ class MachineServiceController extends Controller
                 'variables' => app(AppSettings::class)->readApp($machine, (string) $deploy->service)['names'],
             ],
             'deploy' => $name === null ? null : AppPage::props($machine, $name),
-            'deployHistory' => Inertia::defer(fn () => $name === null ? [] : AppDeploys::history($machine, $name, 20)->map(fn (DaemonJob $job) => AppDeploys::row($job))->values()->all()),
+            'deployHistory' => Inertia::defer(fn () => $name === null ? [] : AppDeploys::history($machine, $name, 20)->map(fn (DaemonJob $job): array => AppDeploys::row($job))->values()->all()),
             'cloudflare' => $domain === null || ! app(CloudflareDns::class)->connected($workspace->id) ? null : Inertia::defer(fn () => app(CloudflareDns::class)->appProps($machine, $domain['service'], (array) $domain['domains'])),
             'dockerHub' => $deploy === null || ImageDeploy::of((array) $deploy->command['job']) === null ? null : Inertia::defer(fn () => app(DockerHubApps::class)->props($machine, (string) $deploy->service, $seesConsole)),
-            'sentry' => $deploy === null ? null : Inertia::defer(fn () => SentryReleases::props($machine, (string) $deploy->service, array_map(fn (array $v) => $v['commit'], AppVersions::for($machine, (string) $deploy->service)))),
+            'sentry' => $deploy === null ? null : Inertia::defer(fn (): array => SentryReleases::props($machine, (string) $deploy->service, array_map(fn (array $v) => $v['commit'], AppVersions::for($machine, (string) $deploy->service)))),
             'siteTraffic' => self::siteTraffic($machine, $found),
             'commandsEnabled' => (bool) config('daemon.commands_enabled'),
-            'files' => fn () => [
+            'files' => fn (): array => [
                 'places' => FileJobs::placesFor($machine, $found),
                 'maxWrite' => FileJobs::MAX_WRITE_BYTES,
                 'maxRead' => FileJobs::MAX_READ_BYTES,
             ],
-            'consoleLock' => fn () => [
+            'consoleLock' => fn (): array => [
                 'twoFactorEnabled' => ! $console->requiresSetup($request->user()),
                 'authenticator' => $request->user()->hasEnabledTwoFactorAuthentication(),
                 'passkey' => $console->passkeyWorks($request->user()),
@@ -278,14 +278,14 @@ class MachineServiceController extends Controller
         }
         $numbers = SiteTraffic::lastDay($machine);
         $zero = ['requests' => 0, 'errors' => 0, 'clientErrors' => 0, 'visitors' => 0];
-        $rows = array_map(fn (array $site) => [
+        $rows = array_map(fn (array $site): array => [
             ...ExistingSites::state($machine, $site),
             'label' => ExistingSites::label($site),
             'where' => ExistingSites::where($site),
             'lastDay' => $numbers[$site['site']] ?? $zero,
         ], $sites);
         // Busiest first, as the machine's traffic table has them; no log last.
-        usort($rows, fn (array $a, array $b) => [$a['existing']['unlogged'] !== null, $b['lastDay']['requests'], $a['label']] <=> [$b['existing']['unlogged'] !== null, $a['lastDay']['requests'], $b['label']]);
+        usort($rows, fn (array $a, array $b): int => [$a['existing']['unlogged'] !== null, $b['lastDay']['requests'], $a['label']] <=> [$b['existing']['unlogged'] !== null, $a['lastDay']['requests'], $b['label']]);
         $current = DaemonJobQueue::canCountAnySite($machine);
         // Host nginx and Apache came first; everything else needs the newer daemon.
         $hostClassic = $serves && in_array($server, ['nginx', 'apache'], true) && ExistingSites::containerOf($found) === null;
@@ -475,7 +475,7 @@ class MachineServiceController extends Controller
                 'timeout_secs' => DatabaseConsole::TIMEOUT,
             ];
         $meta = $data['action'] === 'query'
-            ? array_filter(['command' => mb_substr((string) $data['query'], 0, 500), 'database' => $data['database'] ?? null, 'write' => $write], fn ($v) => $v !== null)
+            ? array_filter(['command' => mb_substr((string) $data['query'], 0, 500), 'database' => $data['database'] ?? null, 'write' => $write], fn ($v): bool => $v !== null)
             : [];
 
         try {
@@ -545,8 +545,8 @@ class MachineServiceController extends Controller
             'hidden' => ['required', 'boolean'],
         ]);
 
-        $found = array_map(fn (string $key) => $this->find($machine, $key), array_values(array_unique($data['services'])));
-        $changed = array_values(array_filter($found, fn (array $service) => ServiceLabels::isHidden($machine, $service) !== (bool) $data['hidden']));
+        $found = array_map(fn (string $key): array => $this->find($machine, $key), array_values(array_unique($data['services'])));
+        $changed = array_values(array_filter($found, fn (array $service): bool => ServiceLabels::isHidden($machine, $service) !== (bool) $data['hidden']));
         if ($changed === []) {
             AuditContext::nothingChanged();
 
@@ -653,7 +653,7 @@ class MachineServiceController extends Controller
         }
 
         return response()->json([
-            'lines' => $lines->take($limit)->reverse()->values()->map(fn (LogEntry $line) => [
+            'lines' => $lines->take($limit)->reverse()->values()->map(fn (LogEntry $line): array => [
                 'id' => $line->id,
                 'at' => $line->logged_at,
                 'level' => $line->level,
@@ -697,7 +697,7 @@ class MachineServiceController extends Controller
             }
         }
 
-        return array_values(array_unique(array_filter($names, fn (string $name) => $name !== '')));
+        return array_values(array_unique(array_filter($names, fn (string $name): bool => $name !== '')));
     }
 
     /**
@@ -761,7 +761,7 @@ class MachineServiceController extends Controller
         if ($row === null || (int) $row->buckets === 0) {
             return null;
         }
-        $weighted = fn (mixed $sum, mixed $weight) => (float) $weight > 0 ? round((float) $sum / (float) $weight, 1) : null;
+        $weighted = fn (mixed $sum, mixed $weight): ?float => (float) $weight > 0 ? round((float) $sum / (float) $weight, 1) : null;
 
         return [
             'requests' => (int) round((int) $row->requests / 60),
@@ -788,7 +788,7 @@ class MachineServiceController extends Controller
             ->where('state', 'applied')
             ->with('resource.machine')
             ->get()
-            ->first(fn (ProjectLink $link) => $link->resource->kind === 'database');
+            ->first(fn (ProjectLink $link): bool => $link->resource->kind === 'database');
         if ($link !== null) {
             $resource = $link->resource;
             $container = Placement::containers($resource->machine, $resource->name)[0] ?? null;
@@ -1006,7 +1006,7 @@ class MachineServiceController extends Controller
 
         $points = [];
         $previous = null;
-        foreach ($rows->groupBy(fn (ServiceSample $s) => intdiv($s->ts, $bucket)) as $group) {
+        foreach ($rows->groupBy(fn (ServiceSample $s): int => intdiv($s->ts, $bucket)) as $group) {
             $last = $group->last();
             $rx = $tx = null;
             if ($previous !== null && $last->ts > $previous->ts && $last->net_rx !== null && $previous->net_rx !== null) {

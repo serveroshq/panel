@@ -113,7 +113,7 @@ test('every action the app records is in a group', function () {
         });
     preg_match_all("/^\s*'([a-z_]+\.[a-z_.]+)' =>/m", File::get(app_path('Support/Activity/ActivityLine.php')), $lines);
 
-    $ungrouped = $actions->merge($lines[1])->unique()->reject(fn (string $a) => ActivityGroups::of($a) !== null)->values()->all();
+    $ungrouped = $actions->merge($lines[1])->unique()->reject(fn (string $a): bool => ActivityGroups::of($a) !== null)->values()->all();
     expect($actions)->not->toBeEmpty()->and($ungrouped)->toBe([]);
 });
 

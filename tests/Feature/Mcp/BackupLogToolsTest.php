@@ -110,7 +110,7 @@ function backupLogLine(Machine $machine, string $message, array $overrides = [])
 /** @return list<array<string, mixed>> */
 function backupLogCommands(): array
 {
-    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r->data())->values()->all();
+    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r): bool => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r->data())->values()->all();
 }
 
 test('tools are listed by what the connection and role allow', function () {
@@ -184,7 +184,7 @@ test('update_backup_settings won’t keep fewer until each service has backed up
 
     [, $apiKey] = McpToken::issueKey($workspace, $workspace->owner, 'CI', Scopes::ALL, McpToken::API);
     $this->withToken($apiKey)->patchJson("/api/v1/machines/{$machine->id}/backup-settings", ['keep' => 3])
-        ->assertStatus(422)->assertJsonPath('error.message', fn (string $e) => str_contains($e, $why));
+        ->assertStatus(422)->assertJsonPath('error.message', fn (string $e): bool => str_contains($e, $why));
     expect($machine->fresh()->backup_keep)->toBe(7)
         ->and(mcpCall($workspace, $key, 'update_backup_settings', ['machine' => 'game-box', 'keep' => 30])['data']['changed'])->toBeTrue();
 });

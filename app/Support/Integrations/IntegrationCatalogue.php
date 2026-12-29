@@ -29,7 +29,7 @@ final class IntegrationCatalogue
             'logo' => $logo,
             'initials' => $initials,
             'description' => $description,
-            'tags' => array_values(array_map(fn (string $tag) => self::t($tag), $tags)),
+            'tags' => array_values(array_map(fn (string $tag): string => self::t($tag), $tags)),
         ];
 
         return [

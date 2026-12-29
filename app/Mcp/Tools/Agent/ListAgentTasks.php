@@ -53,12 +53,12 @@ final class ListAgentTasks extends Tool
             ->get();
         $rows = $this->tasks->rows($list);
         if (isset($data['status'])) {
-            $rows = array_values(array_filter($rows, fn (array $r) => $r['status'] === $data['status']));
+            $rows = array_values(array_filter($rows, fn (array $r): bool => $r['status'] === $data['status']));
         }
         $rows = array_slice($rows, 0, (int) ($data['limit'] ?? 20));
 
         return [
-            'tasks' => array_map(fn (array $row) => [
+            'tasks' => array_map(fn (array $row): array => [
                 'id' => $row['id'],
                 'title' => $row['title'],
                 'status' => $row['status'],
@@ -69,7 +69,7 @@ final class ListAgentTasks extends Tool
                 'machine' => $row['machine'],
                 'startedBy' => $row['user'],
                 'waiting' => $row['waiting'],
-                'agents' => array_map(fn (array $a) => [
+                'agents' => array_map(fn (array $a): array => [
                     'run' => $a['run'],
                     'state' => $a['state'],
                     'doing' => $a['phase'],

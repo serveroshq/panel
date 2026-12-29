@@ -26,7 +26,7 @@ class ScimGroupController extends ScimController
         if ($filter === null) {
             $total = (clone $query)->count();
             $page = $count === 0 ? collect() : $query->skip($start - 1)->take($count)->get();
-            $resources = $page->map(fn (ScimGroup $group) => ScimResources::select(ScimResources::group($group, $members), $request))->values()->all();
+            $resources = $page->map(fn (ScimGroup $group): array => ScimResources::select(ScimResources::group($group, $members), $request))->values()->all();
 
             return Scim::json(ScimResources::list($resources, $total, $start));
         }
@@ -42,8 +42,8 @@ class ScimGroupController extends ScimController
         }
 
         $matching = $query->get()
-            ->map(fn (ScimGroup $group) => ScimResources::group($group))
-            ->filter(fn (array $resource) => ScimFilter::matches($filter, $resource))
+            ->map(fn (ScimGroup $group): array => ScimResources::group($group))
+            ->filter(fn (array $resource): bool => ScimFilter::matches($filter, $resource))
             ->values();
         $resources = $matching->slice($start - 1, $count)
             ->map(function (array $resource) use ($request, $members) {
@@ -99,10 +99,10 @@ class ScimGroupController extends ScimController
 
     private function wantsMembers(Request $request): bool
     {
-        $excluded = is_string($e = $request->query('excludedAttributes')) ? array_map(fn ($a) => strtolower(trim($a)), explode(',', $e)) : [];
-        $only = is_string($a = $request->query('attributes')) ? array_map(fn ($a) => strtolower(trim($a)), explode(',', $a)) : [];
+        $excluded = is_string($e = $request->query('excludedAttributes')) ? array_map(fn ($a): string => strtolower(trim($a)), explode(',', $e)) : [];
+        $only = is_string($a = $request->query('attributes')) ? array_map(fn ($a): string => strtolower(trim($a)), explode(',', $a)) : [];
 
-        return ! in_array('members', $excluded, true) && ($only === [] || array_filter($only, fn ($a) => str_starts_with($a, 'members')) !== []);
+        return ! in_array('members', $excluded, true) && ($only === [] || array_filter($only, fn ($a): bool => str_starts_with($a, 'members')) !== []);
     }
 
     private function find(Request $request, string $id): ScimGroup

@@ -74,7 +74,7 @@ final class UpdateAppElasticScaling extends Tool
         try {
             $this->elastic->save($machine, $app, $input, $context->user);
         } catch (ValidationException $e) {
-            throw new ToolError(implode(' ', array_map(fn (array $m) => (string) $m[0], $e->errors())));
+            throw new ToolError(implode(' ', array_map(fn (array $m): string => (string) $m[0], $e->errors())));
         }
 
         $fresh = $machine->fresh() ?? $machine;

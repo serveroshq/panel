@@ -68,7 +68,7 @@ SH;
         // Every deploy, so a bucket policy that failed once is put right by the next deploy.
         $this->allowDistribution($app, $api);
 
-        $this->updateDistribution($api, $id, fn (string $config) => CloudFrontConfig::withOriginPath($config, '/'.$folder, $app->spa, $has404));
+        $this->updateDistribution($api, $id, fn (string $config): string => CloudFrontConfig::withOriginPath($config, '/'.$folder, $app->spa, $has404));
         $this->invalidate($api, $id, 'serveros-'.$app->id.'-'.$deployment->number);
         $deployment->note(__('CloudFront now serves :folder and its cache is cleared. It can take a few minutes to switch everywhere.', ['folder' => $folder]));
     }
@@ -80,7 +80,7 @@ SH;
             throw new ServerlessFailed(__('Deploy #:number has no folder to go back to.', ['number' => $to->number]));
         }
         $api = $this->api($app);
-        $this->updateDistribution($api, $id, fn (string $config) => CloudFrontConfig::withOriginPath($config, '/'.$to->version, $app->spa, ($to->output['has_404'] ?? false) === true));
+        $this->updateDistribution($api, $id, fn (string $config): string => CloudFrontConfig::withOriginPath($config, '/'.$to->version, $app->spa, ($to->output['has_404'] ?? false) === true));
         $this->invalidate($api, $id, 'serveros-'.$app->id.'-back-'.$to->number.'-'.now()->getTimestamp());
     }
 

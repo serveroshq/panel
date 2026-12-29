@@ -67,7 +67,7 @@ final class GetAgentTask extends Tool
                 'followsOn' => $a['after'],
                 'notes' => $a['notes'],
                 'plan' => $a['plan'],
-                'steps' => array_map(fn (array $s) => trim("{$s['k']}: {$s['t']}".($s['d'] !== null ? " ({$s['d']})" : '')), $mine ? $a['steps'] : array_slice($a['steps'], -8)),
+                'steps' => array_map(fn (array $s): string => trim("{$s['k']}: {$s['t']}".($s['d'] !== null ? " ({$s['d']})" : '')), $mine ? $a['steps'] : array_slice($a['steps'], -8)),
                 'summary' => $a['summary'] !== '' ? $a['summary'] : null,
                 'error' => $a['error'],
                 'stat' => $a['stat'],
@@ -79,8 +79,8 @@ final class GetAgentTask extends Tool
                 'preview' => ($a['preview']['url'] ?? null),
                 'output' => $mine ? array_slice($a['log'], -150) : null,
                 'machineJob' => $a['machineJob'],
-            ], fn ($v) => $v !== null && $v !== []);
-        }, $one === null ? $detail['agents'] : array_values(array_filter($detail['agents'], fn (array $a) => $a['run'] === $one)));
+            ], fn ($v): bool => $v !== null && $v !== []);
+        }, $one === null ? $detail['agents'] : array_values(array_filter($detail['agents'], fn (array $a): bool => $a['run'] === $one)));
 
         return [
             'task' => [

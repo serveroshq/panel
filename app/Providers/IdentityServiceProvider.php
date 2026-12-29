@@ -18,6 +18,7 @@ use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -43,17 +44,17 @@ class IdentityServiceProvider extends ServiceProvider
 
     private function scim(Extensions $extensions): void
     {
-        $extensions->addPageProps('workspace/settings/Members', fn (Request $request, ?Workspace $workspace) => [
+        $extensions->addPageProps('workspace/settings/Members', fn (Request $request, ?Workspace $workspace): array => [
             'scim' => $workspace !== null && $request->user()?->can('manageMembers', $workspace) === true ? WorkspaceScimController::props($workspace) : null,
         ]);
 
         $extensions->addMemberProps(function (Workspace $workspace, array $userIds): array {
             $provisioned = array_flip(ScimUser::forWorkspace($workspace)->where('active', true)->pluck('user_id')->all());
 
-            return array_combine($userIds, array_map(fn (int $id) => ['scim' => isset($provisioned[$id])], $userIds));
+            return array_combine($userIds, array_map(fn (int $id): array => ['scim' => isset($provisioned[$id])], $userIds));
         });
 
-        $extensions->addExceptionRenderer(fn ($e, $request) => Scim::renderException($e, $request));
+        $extensions->addExceptionRenderer(fn ($e, $request): ?JsonResponse => Scim::renderException($e, $request));
     }
 
     private function sso(Extensions $extensions): void
@@ -63,16 +64,16 @@ class IdentityServiceProvider extends ServiceProvider
         $extensions->addMiddleware(Extensions::PASSWORD_SIGN_IN, SteerToSso::class);
         $extensions->addSignInHooks(new SsoSignInHooks);
 
-        $extensions->addPageProps('workspace/settings/Security', fn (Request $request, ?Workspace $workspace) => [
+        $extensions->addPageProps('workspace/settings/Security', fn (Request $request, ?Workspace $workspace): array => [
             'sso' => $workspace !== null && $request->user()?->can('manageSettings', $workspace) === true ? WorkspaceSsoController::props($request, $workspace) : null,
         ]);
         // A self-hosted install only offers SSO at sign-in once a workspace has set it up.
-        $extensions->addPageProps('auth/Login', fn (Request $request) => [
+        $extensions->addPageProps('auth/Login', fn (Request $request): array => [
             'ssoSteer' => $request->session()->get(SsoRequirement::FLASH),
             'ssoSignIn' => ! Edition::selfHosted() || WorkspaceSsoConnection::query()->where('enabled', true)->exists(),
         ]);
 
-        RateLimiter::for('sso-discover', fn (Request $request) => [
+        RateLimiter::for('sso-discover', fn (Request $request): array => [
             Limit::perMinute(10)->by('sso-discover|'.$request->ip()),
             Limit::perDay(200)->by('sso-discover-day|'.$request->ip()),
         ]);

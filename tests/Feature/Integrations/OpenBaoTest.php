@@ -86,7 +86,7 @@ test('connecting OpenBao with a token checks the mount, keeps the token encrypte
         ])
         ->and($bao->called())->toBe(['GET sys/health', 'GET auth/token/lookup-self', 'GET sys/internal/ui/mounts/secret'])
         ->and($bao->calls[0]['token'])->toBeNull();
-    Http::assertSent(fn (HttpRequest $r) => $r->hasHeader('X-Vault-Token', FakeOpenBao::TOKEN) && str_starts_with($r->url(), 'https://bao.example.com:8200/v1/'));
+    Http::assertSent(fn (HttpRequest $r): bool => $r->hasHeader('X-Vault-Token', FakeOpenBao::TOKEN) && str_starts_with($r->url(), 'https://bao.example.com:8200/v1/'));
 
     $activity = Activity::query()->where('action', 'integration.connect')->sole();
     expect(json_encode($activity->meta))->not->toContain(FakeOpenBao::TOKEN);
@@ -248,7 +248,7 @@ test('the integrations list shows an http account as needing an https address, e
         ->assertInertia(fn (Assert $p) => $p
             ->where('connections.0.detail', 'Needs an https address')
             ->where('connections.0.failing', true)
-            ->where('integrations', fn ($all) => collect($all)->firstWhere('key', 'openbao')['attention'] === true));
+            ->where('integrations', fn ($all): bool => collect($all)->firstWhere('key', 'openbao')['attention'] === true));
 })->with([Integration::CONNECTED, Integration::FAILING]);
 
 test('an http account moves to an https address in place, keeping its allowed paths, with the secret typed again', function (array $credentials, string $secret, array $calls) {
@@ -280,8 +280,8 @@ test('an http account moves to an https address in place, keeping its allowed pa
         ->and($integration->fingerprint)->toBe(Integration::fingerprintOf('openbao', $integration->credentials))
         ->and($bao->called())->toBe($calls)
         ->and(collect($bao->calls)->pluck('host')->unique()->all())->toBe(['bao.example.com']);
-    Http::assertSent(fn (HttpRequest $r) => str_starts_with($r->url(), 'https://bao.example.com:8200/v1/'));
-    Http::assertNotSent(fn (HttpRequest $r) => str_starts_with($r->url(), 'http://'));
+    Http::assertSent(fn (HttpRequest $r): bool => str_starts_with($r->url(), 'https://bao.example.com:8200/v1/'));
+    Http::assertNotSent(fn (HttpRequest $r): bool => str_starts_with($r->url(), 'http://'));
     expect(ActivityLine::describe(Activity::query()->where('action', 'integration.openbao_address')->sole(), false))
         ->toMatchArray(['verb' => 'changed the address of', 'after' => 'from http://10.0.0.7:8200 to https://bao.example.com:8200']);
 
@@ -439,9 +439,9 @@ test('a token signs in and checks the mount in its namespace', function () {
 
     expect(Integration::query()->sole()->meta)->toMatchArray(['auth' => 'token', 'auth_mount' => null, 'namespace' => 'team-a'])
         ->and(array_column($bao->calls, 'namespace'))->toBe([null, 'team-a', 'team-a']);
-    Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/auth/token/lookup-self') && $r->hasHeader('X-Vault-Namespace', 'team-a') && $r->hasHeader('X-Vault-Token', FakeOpenBao::TOKEN));
-    Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/sys/internal/ui/mounts/secret') && $r->hasHeader('X-Vault-Namespace', 'team-a'));
-    Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/sys/health') && $r->hasHeader('X-Vault-Namespace'));
+    Http::assertSent(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/auth/token/lookup-self') && $r->hasHeader('X-Vault-Namespace', 'team-a') && $r->hasHeader('X-Vault-Token', FakeOpenBao::TOKEN));
+    Http::assertSent(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/sys/internal/ui/mounts/secret') && $r->hasHeader('X-Vault-Namespace', 'team-a'));
+    Http::assertNotSent(fn (HttpRequest $r): bool => str_ends_with($r->url(), '/sys/health') && $r->hasHeader('X-Vault-Namespace'));
 });
 
 test('the token an AppRole signed in for is given back when the mount check fails', function (string $mount, string $message) {
@@ -512,7 +512,7 @@ test('a performance standby is an OpenBao like any other', function () {
     openBaoConnect($workspace)->assertSessionHasNoErrors();
 
     expect(Integration::query()->count())->toBe(1);
-    Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/sys/health?') && str_contains($r->url(), 'perfstandbyok=true'));
+    Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), '/sys/health?') && str_contains($r->url(), 'perfstandbyok=true'));
 });
 
 test('a certificate ServerOS doesn’t trust is said in words about the certificate, without trying again', function () {
@@ -534,7 +534,7 @@ test('the token’s end says it ran out once it’s past', function (string $exp
     openBaoConnect($workspace)->assertSessionHasNoErrors();
 
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.Integration::query()->sole()->id))
-        ->assertInertia(fn (Assert $p) => $p->where('integration.facts', fn ($facts) => collect($facts)->contains(['label' => $label, 'value' => $value])
+        ->assertInertia(fn (Assert $p) => $p->where('integration.facts', fn ($facts): bool => collect($facts)->contains(['label' => $label, 'value' => $value])
             && ! collect($facts)->contains('label', $label === 'Token ran out' ? 'Token runs out' : 'Token ran out')));
 })->with([
     'still to come' => ['2027-01-18T10:00:00Z', 'Token runs out', '3 days from now'],
@@ -570,7 +570,7 @@ test('an AppRole path is kept as it was typed, so Check again signs in at the sa
 
     expect($integration->refresh()->credential('auth_mount'))->toBe('auth/team-login')
         ->and($integration->status)->toBe(Integration::CONNECTED)
-        ->and(array_values(array_filter($bao->called(), fn (string $call) => str_ends_with($call, '/login'))))->toBe(['POST auth/auth/team-login/login', 'POST auth/auth/team-login/login']);
+        ->and(array_values(array_filter($bao->called(), fn (string $call): bool => str_ends_with($call, '/login'))))->toBe(['POST auth/auth/team-login/login', 'POST auth/auth/team-login/login']);
 });
 
 /** An OpenBao account as it was kept before the AppRole path field: the same credentials, without auth_mount. */

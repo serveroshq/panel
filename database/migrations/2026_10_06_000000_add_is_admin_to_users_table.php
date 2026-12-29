@@ -14,7 +14,7 @@ return new class extends Migration
         });
 
         $emails = array_filter(array_map(
-            fn (string $email) => strtolower(trim($email)),
+            fn (string $email): string => strtolower(trim($email)),
             explode(',', (string) config('serveros.legacy_admin_emails', '')),
         ));
         if ($emails !== []) {

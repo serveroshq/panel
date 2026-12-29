@@ -23,8 +23,8 @@ class RelevelLogs extends Command
         LogEntry::on($ours)->where('stream', 'journal')->where('level', 'info')
             ->select(['id', 'machine_id', 'service', 'logged_at', 'level', 'message'])
             ->chunkById(2000, function ($lines) use (&$moved, $ours): void {
-                $changed = $lines->map(fn (LogEntry $line) => [$line, LogLevel::detect($line->message)])
-                    ->filter(fn (array $pair) => $pair[1] !== 'info');
+                $changed = $lines->map(fn (LogEntry $line): array => [$line, LogLevel::detect($line->message)])
+                    ->filter(fn (array $pair): bool => $pair[1] !== 'info');
                 if ($changed->isEmpty()) {
                     return;
                 }
@@ -33,9 +33,9 @@ class RelevelLogs extends Command
                     foreach ($changed->groupBy(fn (array $pair) => $pair[1]) as $level => $pairs) {
                         LogEntry::on($ours)->whereIn('id', $pairs->map(fn (array $pair) => $pair[0]->id)->all())->update(['level' => $level]);
                     }
-                    $row = fn (LogEntry $line, string $level) => ['machine_id' => $line->machine_id, 'service' => $line->service, 'logged_at' => $line->logged_at, 'level' => $level];
-                    LogCounts::subtract(array_values($changed->map(fn (array $pair) => $row($pair[0], 'info'))->all()), $ours);
-                    LogCounts::add(array_values($changed->map(fn (array $pair) => $row($pair[0], $pair[1]))->all()), $ours);
+                    $row = fn (LogEntry $line, string $level): array => ['machine_id' => $line->machine_id, 'service' => $line->service, 'logged_at' => $line->logged_at, 'level' => $level];
+                    LogCounts::subtract(array_values($changed->map(fn (array $pair): array => $row($pair[0], 'info'))->all()), $ours);
+                    LogCounts::add(array_values($changed->map(fn (array $pair): array => $row($pair[0], $pair[1]))->all()), $ours);
                 });
                 $moved += $changed->count();
             });

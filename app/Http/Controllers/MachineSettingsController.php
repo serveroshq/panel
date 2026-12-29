@@ -49,8 +49,8 @@ class MachineSettingsController extends Controller
         $page = $machine->statusPage ?? $this->draft($machine);
         $report = new StatusReport($page);
         $config = $page->services ?? [];
-        $inventory = array_filter($machine->inventory['services'] ?? [], fn ($s) => is_array($s) && is_string($s['key'] ?? null));
-        $suggested = StatusReport::friendlyNames(array_column(array_map(fn (array $s) => [$s['key'], (string) $s['name']], $inventory), 1, 0));
+        $inventory = array_filter($machine->inventory['services'] ?? [], fn ($s): bool => is_array($s) && is_string($s['key'] ?? null));
+        $suggested = StatusReport::friendlyNames(array_column(array_map(fn (array $s): array => [$s['key'], (string) $s['name']], $inventory), 1, 0));
 
         return Inertia::render('workspace/MachineSettings', [
             'workspace' => $workspace->toPageProps(),
@@ -58,7 +58,7 @@ class MachineSettingsController extends Controller
             'canManage' => Gate::allows('manageMachines', $workspace),
             'moveTargets' => Gate::allows('manageMachines', $workspace)
                 ? $workspace->machines()->whereKeyNot($machine->id)->orderBy('name')->get(['id', 'name'])
-                    ->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name])->values()
+                    ->map(fn (Machine $m): array => ['id' => $m->id, 'name' => $m->name])->values()
                 : [],
             'move' => ! Gate::allows('manageMachines', $workspace)
                 || ($move = MachineMove::query()->where('from_machine_id', $machine->id)->latest('id')->first()) === null
@@ -107,7 +107,7 @@ class MachineSettingsController extends Controller
                 'badgeUrl' => self::onMainDomain(route('status.badge', $page->slug, false)),
                 'jsonUrl' => self::onMainDomain(route('status.json', $page->slug, false)),
                 'subscribers' => $page->exists ? $page->subscribers()->whereNotNull('confirmed_at')->count() : 0,
-                'services' => array_values(array_map(fn (array $service) => [
+                'services' => array_values(array_map(fn (array $service): array => [
                     'key' => $service['key'],
                     'name' => $service['name'],
                     'kind' => $service['kind'] ?? 'other',
@@ -118,7 +118,7 @@ class MachineSettingsController extends Controller
                     'label' => $config[$service['key']]['label'] ?? null,
                     'suggested' => $suggested[$service['key']] ?? StatusReport::friendlyName((string) $service['name']),
                 ], $inventory)),
-                'monitors' => $report->allMonitors()->map(fn (Monitor $monitor) => [
+                'monitors' => $report->allMonitors()->map(fn (Monitor $monitor): array => [
                     'key' => 'monitor:'.$monitor->id,
                     'id' => $monitor->id,
                     'name' => $monitor->name,
@@ -131,9 +131,9 @@ class MachineSettingsController extends Controller
                 'preview' => $report->toArray(),
             ],
             'collectedData' => Inertia::optional(fn () => app(MachineDataEraser::class)->summary($machine)),
-            'skippedLogs' => Inertia::optional(fn () => self::skippedLogs($machine)),
+            'skippedLogs' => Inertia::optional(fn (): array => self::skippedLogs($machine)),
             'planAllows' => $workspace->hasStatusPages(),
-            'environments' => array_map(fn (MachineEnvironment $e) => $e->value, MachineEnvironment::cases()),
+            'environments' => array_map(fn (MachineEnvironment $e): string => $e->value, MachineEnvironment::cases()),
         ]);
     }
 
@@ -388,10 +388,10 @@ class MachineSettingsController extends Controller
         return [
             'current' => $policy->toPageProps(),
             'from' => $from,
-            'rule' => $from === 'rule' ? MachinePolicies::describeRule($machine->workspace, collect($policy->applies_to ?? [])->first(fn (array $rule) => MachineMetadata::matches($machine, $rule['field'], $rule['value']))) : null,
+            'rule' => $from === 'rule' ? MachinePolicies::describeRule($machine->workspace, collect($policy->applies_to ?? [])->first(fn (array $rule): bool => MachineMetadata::matches($machine, $rule['field'], $rule['value']))) : null,
             'choice' => $machine->machine_policy_id,
             'options' => $workspace->machinePolicies()->orderByDesc('is_default')->orderBy('name')->get()
-                ->map(fn (MachinePolicy $p) => ['id' => $p->id, 'name' => $p->name, 'isDefault' => $p->is_default])->values(),
+                ->map(fn (MachinePolicy $p): array => ['id' => $p->id, 'name' => $p->name, 'isDefault' => $p->is_default])->values(),
             'pending' => $machine->policy_pending,
             'supported' => DaemonJobQueue::canFollowPolicy($machine),
             'since' => 'v'.config('daemon.policy_since'),
@@ -414,9 +414,9 @@ class MachineSettingsController extends Controller
         $rules = ($machine->log_skip ?? LogSkipRules::none())['services'];
         $stored = MachineDataEraser::skippedServices($machine, $rules);
 
-        return array_map(fn (string $rule) => [
+        return array_map(fn (string $rule): array => [
             'rule' => $rule,
-            'services' => array_values(array_filter($stored, fn (array $s) => LogSkipRules::matchesService($rule, $s['service']))),
+            'services' => array_values(array_filter($stored, fn (array $s): bool => LogSkipRules::matchesService($rule, $s['service']))),
         ], $rules);
     }
 

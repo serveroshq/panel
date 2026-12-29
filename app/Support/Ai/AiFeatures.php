@@ -246,7 +246,7 @@ final class AiFeatures
         }
 
         return $workspace->workflows()->get(['graph'])
-            ->contains(fn (Workflow $workflow) => collect($workflow->graph['nodes'] ?? [])->contains(fn ($node) => ($node['kind'] ?? null) === 'agent'));
+            ->contains(fn (Workflow $workflow) => collect($workflow->graph['nodes'] ?? [])->contains(fn ($node): bool => ($node['kind'] ?? null) === 'agent'));
     }
 
     public static function agentName(string $provider): string

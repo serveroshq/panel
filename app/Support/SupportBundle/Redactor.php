@@ -30,7 +30,7 @@ final class Redactor
             }
         }
         // Longest first, so a secret that contains another is removed whole.
-        usort($values, fn (string $a, string $b) => strlen($b) <=> strlen($a));
+        usort($values, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
         $this->known = array_values(array_unique($values));
     }
 

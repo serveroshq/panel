@@ -200,8 +200,8 @@ test('a Compose app that turns ready after a write-only agent moved the import i
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'daemon_version' => '0.1.1-pre.53', 'facts' => ['docker_version' => '28.5.0']])->save();
-    $compose = fn (string $file) => ['kind' => 'compose', 'composeId' => 'c1', 'environmentId' => 'e', 'name' => 'edge', 'appName' => 'edge-x1', 'sourceType' => 'raw', 'composeType' => 'docker-compose', 'composeFile' => $file];
-    $snapshot = fn (string $file) => DokploySnapshot::make([[
+    $compose = fn (string $file): array => ['kind' => 'compose', 'composeId' => 'c1', 'environmentId' => 'e', 'name' => 'edge', 'appName' => 'edge-x1', 'sourceType' => 'raw', 'composeType' => 'docker-compose', 'composeFile' => $file];
+    $snapshot = fn (string $file): array => DokploySnapshot::make([[
         'project' => ['projectId' => 'p', 'name' => 'Edge'],
         'environments' => [['environmentId' => 'e', 'name' => 'production']],
         'services' => [$compose($file), ['kind' => 'redis', 'redisId' => 'r1', 'environmentId' => 'e', 'name' => 'cache', 'appName' => 'edge-cache-x1', 'databasePassword' => 'redis-secret']],
@@ -230,11 +230,11 @@ test('a Compose app that turns ready after a write-only agent moved the import i
 
     // With a key that may run commands, it goes.
     mcpCall($workspace, mcpKey($workspace, scopes: [Scopes::READ, Scopes::WRITE, Scopes::COMMANDS]), 'move_import', ['import' => $import->id]);
-    Queue::assertPushed(MoveImportJob::class, fn (MoveImportJob $pushed) => $pushed->compose === true);
+    Queue::assertPushed(MoveImportJob::class, fn (MoveImportJob $pushed): bool => $pushed->compose === true);
 });
 
 test('an agent reads an import again with a new key, from the address it was read from', function () {
-    $answers = fn (string $name) => [
+    $answers = fn (string $name): array => [
         'dokploy.example.com/api/project.all*' => Http::response([[
             'projectId' => 'prj_blog', 'name' => 'Blog',
             'environments' => [['environmentId' => 'env_prod', 'name' => 'production', 'applications' => [], 'compose' => [],
@@ -255,7 +255,7 @@ test('an agent reads an import again with a new key, from the address it was rea
         ->and($again['data']['import'])->toMatchArray(['id' => $import->id, 'status' => 'ready'])
         ->and(Import::query()->count())->toBe(1)
         ->and(mcpCall($workspace, $key, 'get_import', ['import' => $import->id])['data']['preview']['rows'][0]['name'])->toBe('Blog database');
-    Http::assertSent(fn ($request) => $request->header('x-api-key') === ['dk_2'] && str_starts_with($request->url(), 'https://dokploy.example.com/'));
+    Http::assertSent(fn ($request): bool => $request->header('x-api-key') === ['dk_2'] && str_starts_with($request->url(), 'https://dokploy.example.com/'));
 
     // One read from an export reads again from a new export, on the page.
     $file = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'file', 'label' => 'shop.dokploy', 'status' => Import::READY]);

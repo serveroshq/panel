@@ -36,7 +36,7 @@ final class NeedsLook
                 continue;
             }
             $services = WorkspaceExport::services($machine);
-            $found = array_values(array_filter($services, fn (array $service) => ($service['details']['managed'] ?? null) !== 'true'));
+            $found = array_values(array_filter($services, fn (array $service): bool => ($service['details']['managed'] ?? null) !== 'true'));
             if ($found !== []) {
                 $names = self::names($found);
                 $items[] = [
@@ -52,7 +52,7 @@ final class NeedsLook
                 ];
             }
 
-            $unknown = array_values(array_filter($services, fn (array $service) => ($service['details']['managed'] ?? null) === 'true'
+            $unknown = array_values(array_filter($services, fn (array $service): bool => ($service['details']['managed'] ?? null) === 'true'
                 && in_array(strtolower((string) ($service['kind'] ?? '')), self::UNKNOWN_KINDS, true)
                 && blank($service['details']['image'] ?? null)));
             if ($unknown !== []) {
@@ -77,7 +77,7 @@ final class NeedsLook
                 continue;
             }
             $apps = array_values(WorkspaceExport::apps($project)
-                ->filter(fn (ProjectNode $app) => Previews::repoOf(WorkspaceExport::spec($app)) === null)
+                ->filter(fn (ProjectNode $app): bool => Previews::repoOf(WorkspaceExport::spec($app)) === null)
                 ->map(fn (ProjectNode $app) => $app->name)
                 ->all());
             if ($apps === []) {
@@ -121,7 +121,7 @@ final class NeedsLook
      */
     private static function names(array $services): array
     {
-        return array_values(array_unique(array_map(fn (array $service) => (string) (($service['label'] ?? null) ?: ($service['name'] ?? $service['key'])), $services)));
+        return array_values(array_unique(array_map(fn (array $service): string => (string) (($service['label'] ?? null) ?: ($service['name'] ?? $service['key'])), $services)));
     }
 
     /** @param  list<string>  $names */

@@ -41,7 +41,7 @@ final class ListBackupDestinations extends Tool
         $last = Backup::query()->whereKey($latest)->with('machine:id,name')->get()->keyBy('backup_destination_id');
 
         return [
-            'destinations' => $destinations->map(fn (BackupDestination $d) => BackupView::destination($d, $machines, $last->get($d->id)))->values()->all(),
+            'destinations' => $destinations->map(fn (BackupDestination $d): array => BackupView::destination($d, $machines, $last->get($d->id)))->values()->all(),
             'count' => $destinations->count(),
             'url' => $context->url('/backups'),
         ];

@@ -158,7 +158,7 @@ final class TailscaleProvider extends Provider
     {
         $tags = $integration->setting('tags');
 
-        return is_array($tags) ? array_values(array_filter($tags, fn ($tag) => is_string($tag) && preg_match(self::TAG_PATTERN, $tag) === 1)) : self::DEFAULT_TAGS;
+        return is_array($tags) ? array_values(array_filter($tags, fn ($tag): bool => is_string($tag) && preg_match(self::TAG_PATTERN, $tag) === 1)) : self::DEFAULT_TAGS;
     }
 
     /** @param  array<string, string>  $credentials */

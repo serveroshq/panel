@@ -34,7 +34,7 @@ final class InstallMcpServer
     public function handle(mixed $payload, string $ip): ?array
     {
         if (is_array($payload) && array_is_list($payload) && $payload !== []) {
-            $answers = array_values(array_filter(array_map(fn ($message) => $this->message($message, $ip), $payload)));
+            $answers = array_values(array_filter(array_map(fn ($message): ?array => $this->message($message, $ip), $payload)));
 
             return $answers === [] ? null : $answers;
         }
@@ -180,7 +180,7 @@ final class InstallMcpServer
             'initialize' => McpServer::result($id, $this->initialize($params)),
             'ping' => McpServer::result($id, new \stdClass),
             'tools/list' => McpServer::result($id, ['tools' => self::tools()]),
-            'tools/call' => McpAnalytics::track(self::ANALYTICS_NAME, $params, fn () => $this->call($id, $params, $ip)),
+            'tools/call' => McpAnalytics::track(self::ANALYTICS_NAME, $params, fn (): array => $this->call($id, $params, $ip)),
             'prompts/list' => McpServer::result($id, ['prompts' => self::prompts()]),
             'prompts/get' => $this->prompt($id, $params),
             'resources/list' => McpServer::result($id, ['resources' => []]),

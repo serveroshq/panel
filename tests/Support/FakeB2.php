@@ -56,7 +56,7 @@ final class FakeB2
         if ($strict) {
             Http::preventStrayRequests();
         }
-        Http::fake(['*backblazeb2.com*' => fn (Request $request) => $fake->handle($request)]);
+        Http::fake(['*backblazeb2.com*' => fn (Request $request): PromiseInterface => $fake->handle($request)]);
 
         return $fake;
     }
@@ -99,7 +99,7 @@ final class FakeB2
     /** @return list<string> */
     public function called(): array
     {
-        return array_values(array_map(fn (array $call) => $call['method'].' '.$call['path'], $this->calls));
+        return array_values(array_map(fn (array $call): string => $call['method'].' '.$call['path'], $this->calls));
     }
 
     /** @return array<string, mixed>|null */
@@ -129,7 +129,7 @@ final class FakeB2
     /** @return array{key: string, capabilities: list<string>, bucketIds: list<string>, keyName: string, namePrefix: string|null}|null the key ServerOS made last */
     public function madeKey(): ?array
     {
-        $made = array_filter($this->keys, fn (array $key) => str_starts_with($key['keyName'], 'serveros-'));
+        $made = array_filter($this->keys, fn (array $key): bool => str_starts_with($key['keyName'], 'serveros-'));
 
         return $made === [] ? null : end($made);
     }
@@ -190,7 +190,7 @@ final class FakeB2
                 'absoluteMinimumPartSize' => 5000000,
                 'recommendedPartSize' => 100000000,
                 'allowed' => [
-                    'buckets' => array_map(fn (string $b) => ['id' => $b, 'name' => $this->buckets[$b]['bucketName'] ?? null], $k['bucketIds']),
+                    'buckets' => array_map(fn (string $b): array => ['id' => $b, 'name' => $this->buckets[$b]['bucketName'] ?? null], $k['bucketIds']),
                     'capabilities' => $k['capabilities'],
                     'namePrefix' => $k['namePrefix'],
                 ],
@@ -220,7 +220,7 @@ final class FakeB2
         return match ($operation) {
             'b2_list_buckets' => Http::response(['buckets' => array_values(array_filter(
                 $this->buckets,
-                fn (array $b) => ! isset($data['bucketName']) || $b['bucketName'] === $data['bucketName'],
+                fn (array $b): bool => ! isset($data['bucketName']) || $b['bucketName'] === $data['bucketName'],
             ))]),
             'b2_create_bucket' => $this->createBucket($data),
             'b2_update_bucket' => $this->updateBucket($data),
@@ -322,7 +322,7 @@ final class FakeB2
         $next = $files[$start + $count] ?? null;
 
         return Http::response([
-            'files' => array_map(fn (array $f) => [...$f, 'accountId' => self::ACCOUNT, 'bucketId' => $id], $page),
+            'files' => array_map(fn (array $f): array => [...$f, 'accountId' => self::ACCOUNT, 'bucketId' => $id], $page),
             'nextFileName' => $next['fileName'] ?? null,
             'nextFileId' => $next['fileId'] ?? null,
         ]);

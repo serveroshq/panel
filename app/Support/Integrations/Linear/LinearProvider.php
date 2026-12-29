@@ -176,9 +176,9 @@ final class LinearProvider extends Provider implements RoutesIncidents
     public function options(Integration $integration, ?string $teamId): array
     {
         $client = $this->client($integration);
-        $teams = array_values(array_map(fn (array $t) => ['id' => (string) $t['id'], 'key' => (string) ($t['key'] ?? ''), 'name' => (string) ($t['name'] ?? '')], array_filter(
+        $teams = array_values(array_map(fn (array $t): array => ['id' => (string) $t['id'], 'key' => (string) ($t['key'] ?? ''), 'name' => (string) ($t['name'] ?? '')], array_filter(
             (array) ($client->query('query { teams(first: 100) { nodes { id key name } } }')['teams']['nodes'] ?? []),
-            fn ($t) => is_array($t) && is_string($t['id'] ?? null),
+            fn ($t): bool => is_array($t) && is_string($t['id'] ?? null),
         )));
         $out = ['teams' => $teams, 'team' => null, 'projects' => [], 'labels' => [], 'done' => null];
         if ($teamId === null || $teamId === '' || ! in_array($teamId, array_column($teams, 'id'), true)) {
@@ -187,8 +187,8 @@ final class LinearProvider extends Provider implements RoutesIncidents
 
         $data = $client->query(self::TEAM, ['id' => $teamId]);
         $team = (array) ($data['team'] ?? []);
-        $states = array_values(array_filter((array) ($team['states']['nodes'] ?? []), fn ($s) => is_array($s) && ($s['type'] ?? null) === 'completed'));
-        usort($states, fn (array $a, array $b) => (float) ($a['position'] ?? 0) <=> (float) ($b['position'] ?? 0));
+        $states = array_values(array_filter((array) ($team['states']['nodes'] ?? []), fn ($s): bool => is_array($s) && ($s['type'] ?? null) === 'completed'));
+        usort($states, fn (array $a, array $b): int => (float) ($a['position'] ?? 0) <=> (float) ($b['position'] ?? 0));
 
         $out['team'] = ['id' => (string) ($team['id'] ?? $teamId), 'key' => (string) ($team['key'] ?? ''), 'name' => (string) ($team['name'] ?? '')];
         $out['done'] = isset($states[0]['id']) ? ['id' => (string) $states[0]['id'], 'name' => (string) ($states[0]['name'] ?? '')] : null;
@@ -255,7 +255,7 @@ final class LinearProvider extends Provider implements RoutesIncidents
                 'title' => mb_substr($event->subject, 0, 255),
                 'description' => $this->body($event)."\n\nOpened by ServerOS. It comments here and closes this when it’s fixed.",
                 'priority' => ($event->payload['critical'] ?? true) ? 1 : 2,
-            ], fn ($v) => $v !== null)]);
+            ], fn ($v): bool => $v !== null)]);
             $issue = is_array($created['issueCreate']['issue'] ?? null) ? $created['issueCreate']['issue'] : null;
         }
         if ($issue === null || ! is_string($issue['id'] ?? null)) {

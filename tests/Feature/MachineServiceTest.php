@@ -57,7 +57,7 @@ function lastSentJob(): array
 {
     $request = collect(Http::recorded())
         ->map(fn (array $pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))
         ->last();
 
     return json_decode($request->body(), true)['command']['job'];
@@ -167,7 +167,7 @@ function withTwoFactor(User $user): void
     $user->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
 
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
 }
 
@@ -405,7 +405,7 @@ test('a job an MCP call queues carries the call, to the daemon and back to the c
     $call = McpToolCall::query()->where('tool', 'restart_service')->sole();
     $job = DaemonJob::query()->where('kind', 'service_action')->sole();
     $sent = json_decode(collect(Http::recorded())->map(fn ($pair) => $pair[0])
-        ->filter(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands'))->last()->body(), true)['command']['actor'];
+        ->filter(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands'))->last()->body(), true)['command']['actor'];
 
     expect($call->call_id)->not->toBeNull()
         ->and($job->mcp_call_id)->toBe($call->call_id)

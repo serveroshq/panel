@@ -75,7 +75,7 @@ final class DokploySnapshot
                 'name' => self::text($project['name'] ?? null, 'Dokploy project'),
                 'env' => self::text($project['env'] ?? null),
                 'tags' => array_values(array_filter(array_map(
-                    fn ($tag) => is_array($tag) && is_string($tag['name'] ?? null) && $tag['name'] !== ''
+                    fn ($tag): ?array => is_array($tag) && is_string($tag['name'] ?? null) && $tag['name'] !== ''
                         ? ['name' => mb_substr($tag['name'], 0, 60), 'color' => is_string($tag['color'] ?? null) ? $tag['color'] : null]
                         : null,
                     (array) ($tree['tags'] ?? []),
@@ -87,7 +87,7 @@ final class DokploySnapshot
         return [
             'version' => $version,
             'projects' => $projects,
-            'servers' => array_values(array_filter(array_map(fn (array $server) => is_string($server['serverId'] ?? null) ? [
+            'servers' => array_values(array_filter(array_map(fn (array $server): ?array => is_string($server['serverId'] ?? null) ? [
                 'id' => $server['serverId'],
                 'name' => self::text($server['name'] ?? null, 'Server'),
                 'ip' => is_string($server['ipAddress'] ?? null) && $server['ipAddress'] !== '' ? $server['ipAddress'] : null,
@@ -166,7 +166,7 @@ final class DokploySnapshot
             'composeFile' => $kind === 'compose' && is_string($row['composeFile'] ?? null) && $row['composeFile'] !== '' ? $row['composeFile'] : null,
             'composePath' => $kind === 'compose' && is_string($row['composePath'] ?? null) && $row['composePath'] !== '' ? $row['composePath'] : null,
             'env' => self::text($row['env'] ?? null),
-            'domains' => array_values(array_filter(array_map(fn ($d) => is_array($d) && is_string($d['host'] ?? null) && $d['host'] !== '' && ($d['domainType'] ?? null) !== 'preview' ? [
+            'domains' => array_values(array_filter(array_map(fn ($d): ?array => is_array($d) && is_string($d['host'] ?? null) && $d['host'] !== '' && ($d['domainType'] ?? null) !== 'preview' ? [
                 'host' => strtolower($d['host']),
                 'path' => self::sitePath($d['path'] ?? null),
                 // Null when the platform doesn't say.
@@ -176,7 +176,7 @@ final class DokploySnapshot
                 'https' => ($d['https'] ?? false) === true,
                 'service' => is_string($d['serviceName'] ?? null) && $d['serviceName'] !== '' ? $d['serviceName'] : null,
             ] : null, (array) ($row['domains'] ?? [])))),
-            'mounts' => array_values(array_filter(array_map(fn ($m) => is_array($m) && is_string($m['mountPath'] ?? null) && in_array($m['type'] ?? null, ['bind', 'volume', 'file'], true) ? [
+            'mounts' => array_values(array_filter(array_map(fn ($m): ?array => is_array($m) && is_string($m['mountPath'] ?? null) && in_array($m['type'] ?? null, ['bind', 'volume', 'file'], true) ? [
                 'type' => $m['type'],
                 'name' => is_string($m['volumeName'] ?? null) && $m['volumeName'] !== '' ? $m['volumeName'] : null,
                 'hostPath' => is_string($m['hostPath'] ?? null) && $m['hostPath'] !== '' ? $m['hostPath'] : null,
@@ -184,7 +184,7 @@ final class DokploySnapshot
                 'content' => is_string($m['content'] ?? null) ? $m['content'] : null,
                 'mountPath' => $m['mountPath'],
             ] : null, (array) ($row['mounts'] ?? [])))),
-            'ports' => array_values(array_filter(array_map(fn ($p) => is_array($p) && is_int($p['publishedPort'] ?? null) && is_int($p['targetPort'] ?? null) ? [
+            'ports' => array_values(array_filter(array_map(fn ($p): ?array => is_array($p) && is_int($p['publishedPort'] ?? null) && is_int($p['targetPort'] ?? null) ? [
                 'published' => $p['publishedPort'],
                 'target' => $p['targetPort'],
                 'protocol' => ($p['protocol'] ?? 'tcp') === 'udp' ? 'udp' : 'tcp',
@@ -201,7 +201,7 @@ final class DokploySnapshot
                 'user' => $row['databaseUser'] ?? null,
                 'password' => $row['databasePassword'] ?? null,
                 'rootPassword' => $row['databaseRootPassword'] ?? null,
-            ], fn ($v) => is_string($v) && $v !== ''),
+            ], fn ($v): bool => is_string($v) && $v !== ''),
             'externalPort' => is_int($row['externalPort'] ?? null) ? $row['externalPort'] : null,
         ];
     }
@@ -215,8 +215,8 @@ final class DokploySnapshot
      */
     private static function repository(?string $source, array $row): array
     {
-        $s = fn (string $key) => is_string($row[$key] ?? null) && trim($row[$key]) !== '' ? trim($row[$key]) : null;
-        $join = fn (?string $owner, ?string $name) => $owner !== null && $name !== null ? "{$owner}/{$name}" : $name;
+        $s = fn (string $key): ?string => is_string($row[$key] ?? null) && trim($row[$key]) !== '' ? trim($row[$key]) : null;
+        $join = fn (?string $owner, ?string $name): ?string => $owner !== null && $name !== null ? "{$owner}/{$name}" : $name;
 
         return match ($source) {
             'github' => [$join($s('owner'), $s('repository')), $s('branch'), $s('buildPath')],

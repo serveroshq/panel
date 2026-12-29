@@ -35,7 +35,7 @@ function unlockSchedules(User $user, Workspace $workspace): void
 {
     $user->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
+    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code): bool => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
     test()->actingAs($user)->postJson($workspace->url().'/console/unlock', ['code' => '123456'])->assertOk();
 }
@@ -73,7 +73,7 @@ test('a due schedule runs in the app’s live container once a minute, as whoeve
     expect($run)->service->toBe('docker:abc123')->user_id->toBe($workspace->owner_id)
         ->and($run->trigger)->toStartWith('schedule:')
         ->and($run->command['job'])->toBe(['type' => 'service_exec', 'service' => 'docker:abc123', 'command' => 'php artisan schedule:run', 'timeout_secs' => 300]);
-    Http::assertSent(fn (GatewayRequest $r) => str_ends_with($r->url(), '/commands') && $r['command']['job']['type'] === 'service_exec');
+    Http::assertSent(fn (GatewayRequest $r): bool => str_ends_with($r->url(), '/commands') && $r['command']['job']['type'] === 'service_exec');
     expect(Activity::query()->where('action', 'console.command')->count())->toBe(0);
 
     // Not twice in one minute, and not while the last run is still going.

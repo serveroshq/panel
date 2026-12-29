@@ -48,7 +48,7 @@ final class JobOutcomes
             'commit' => $commit,
             'seconds' => self::seconds($job),
             'error' => $ok ? null : self::error($job),
-        ], fn ($v) => $v !== null && $v !== ''));
+        ], fn ($v): bool => $v !== null && $v !== ''));
     }
 
     private static function updates(DaemonJob $job): void
@@ -72,7 +72,7 @@ final class JobOutcomes
             'security_only' => (bool) ($spec['security_only'] ?? false) ?: null,
             'seconds' => self::seconds($job),
             'error' => $ok ? null : self::error($job),
-        ], fn ($v) => $v !== null && $v !== ''));
+        ], fn ($v): bool => $v !== null && $v !== ''));
     }
 
     private static function restore(DaemonJob $job): void
@@ -89,7 +89,7 @@ final class JobOutcomes
             'backup' => $backup?->id,
             'taken' => $backup?->created_at?->toIso8601String(),
             'seconds' => self::seconds($job),
-        ], fn ($v) => $v !== null));
+        ], fn ($v): bool => $v !== null));
     }
 
     /**
@@ -107,8 +107,8 @@ final class JobOutcomes
         };
 
         return array_values(array_unique(array_map(
-            fn ($name) => mb_substr(explode('=', (string) (is_array($name) ? ($name['name'] ?? '') : $name))[0], 0, 120),
-            array_filter($names, fn ($name) => is_string($name) || (is_array($name) && is_string($name['name'] ?? null))),
+            fn ($name): string => mb_substr(explode('=', (string) (is_array($name) ? ($name['name'] ?? '') : $name))[0], 0, 120),
+            array_filter($names, fn ($name): bool => is_string($name) || (is_array($name) && is_string($name['name'] ?? null))),
         )));
     }
 

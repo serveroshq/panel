@@ -82,7 +82,7 @@ final class ServiceLabels
     public static function shownCount(Machine $machine, array $services): int
     {
         // A scaled app's copies count as the app.
-        $shown = array_filter($services, fn ($service) => is_array($service) && ! self::isHidden($machine, $service) && ! AppReleases::isCopy($service));
+        $shown = array_filter($services, fn ($service): bool => is_array($service) && ! self::isHidden($machine, $service) && ! AppReleases::isCopy($service));
 
         return min(count($shown), 65535);
     }

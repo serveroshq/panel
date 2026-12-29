@@ -47,7 +47,7 @@ test('OpenAI models use the Responses function calling contract', function (stri
     expect($answer['text'])->toBe('There are no machines.')
         ->and($answer['calls'])->toBe([])
         ->and($answer['model'])->toBe($model);
-    Http::assertSent(fn (Request $r) => $r->url() === 'https://api.openai.com/v1/responses'
+    Http::assertSent(fn (Request $r): bool => $r->url() === 'https://api.openai.com/v1/responses'
         && $r->header('Authorization') === ['Bearer sk-test']
         && $r['model'] === $model && $r['instructions'] === 'Read the machines.'
         && $r['input'] === [['role' => 'user', 'content' => 'What is running?']]
@@ -108,7 +108,7 @@ test('OpenAI resumes a cached tool call only after approval', function (bool $ap
     expect(collect($events)->firstWhere('type', 'error'))->toBeNull()
         ->and($workspace->tags()->count())->toBe($approve ? 1 : 0);
     Http::assertSent(function (Request $r) use ($reasoning, $call, $approve) {
-        $result = collect($r['input'])->first(fn (array $item) => ($item['type'] ?? null) === 'function_call_output' && $item['call_id'] === 'call_create');
+        $result = collect($r['input'])->first(fn (array $item): bool => ($item['type'] ?? null) === 'function_call_output' && $item['call_id'] === 'call_create');
 
         return in_array($reasoning, $r['input'], true) && in_array($call, $r['input'], true)
             && $result !== null && ($approve || str_contains($result['output'], 'declined'));
@@ -152,8 +152,8 @@ test('an OpenAI call waiting for approval keeps its arguments encrypted in the c
 
     expect(BackupDestination::query()->sole()->settings)->toMatchArray(['access_key' => 'AKIAEXAMPLE0007XYZ', 'secret_key' => 'not-a-real-secret-0123456789']);
     // The function call goes back to OpenAI exactly as it came, arguments string and all.
-    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'api.openai.com') && in_array($call, $r['input'] ?? [], true)
-        && collect($r['input'])->contains(fn (array $item) => ($item['type'] ?? null) === 'function_call_output' && $item['call_id'] === 'call_add'));
+    Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'api.openai.com') && in_array($call, $r['input'] ?? [], true)
+        && collect($r['input'])->contains(fn (array $item): bool => ($item['type'] ?? null) === 'function_call_output' && $item['call_id'] === 'call_add'));
 });
 
 test('a new OpenAI chat message resolves the pending call without running it', function () {
@@ -174,7 +174,7 @@ test('a new OpenAI chat message resolves the pending call without running it', f
         ->and(collect($events)->firstWhere('type', 'result')['id'])->toBe('call_pending')
         ->and($workspace->tags()->count())->toBe(0);
     Http::assertSent(function (Request $r) {
-        $result = collect($r['input'])->first(fn (array $item) => ($item['type'] ?? null) === 'function_call_output' && $item['call_id'] === 'call_pending');
+        $result = collect($r['input'])->first(fn (array $item): bool => ($item['type'] ?? null) === 'function_call_output' && $item['call_id'] === 'call_pending');
 
         return $result !== null && str_contains($result['output'], 'new message instead of approving');
     });
@@ -192,12 +192,12 @@ test('OpenAI never executes calls from incomplete failed or refused responses', 
         ->and($workspace->tags()->count())->toBe(0);
     Http::assertSentCount(1);
 })->with([
-    'incomplete' => fn () => [['status' => 'incomplete', 'incomplete_details' => ['reason' => 'max_output_tokens'], 'output' => [openAiAssistantCall('call_partial', 'create_tag', ['name' => 'Web'])]]],
-    'failed' => fn () => [['status' => 'failed', 'error' => ['message' => 'Generation failed.'], 'output' => []]],
-    'refused' => fn () => [openAiAssistantResponse([['type' => 'message', 'role' => 'assistant', 'status' => 'completed', 'content' => [['type' => 'refusal', 'refusal' => 'I cannot do this.']]], openAiAssistantCall('call_refused', 'create_tag', ['name' => 'Web'])])],
-    'invalid arguments' => fn () => [openAiAssistantResponse([array_replace(openAiAssistantCall('call_invalid', 'create_tag'), ['arguments' => '{"name":'])])],
-    'incomplete call' => fn () => [openAiAssistantResponse([array_replace(openAiAssistantCall('call_partial', 'create_tag', ['name' => 'Web']), ['status' => 'in_progress'])])],
-    'incomplete message' => fn () => [openAiAssistantResponse([array_replace(openAiAssistantText('Partial answer.'), ['status' => 'incomplete'])])],
+    'incomplete' => fn (): array => [['status' => 'incomplete', 'incomplete_details' => ['reason' => 'max_output_tokens'], 'output' => [openAiAssistantCall('call_partial', 'create_tag', ['name' => 'Web'])]]],
+    'failed' => fn (): array => [['status' => 'failed', 'error' => ['message' => 'Generation failed.'], 'output' => []]],
+    'refused' => fn (): array => [openAiAssistantResponse([['type' => 'message', 'role' => 'assistant', 'status' => 'completed', 'content' => [['type' => 'refusal', 'refusal' => 'I cannot do this.']]], openAiAssistantCall('call_refused', 'create_tag', ['name' => 'Web'])])],
+    'invalid arguments' => fn (): array => [openAiAssistantResponse([array_replace(openAiAssistantCall('call_invalid', 'create_tag'), ['arguments' => '{"name":'])])],
+    'incomplete call' => fn (): array => [openAiAssistantResponse([array_replace(openAiAssistantCall('call_partial', 'create_tag', ['name' => 'Web']), ['status' => 'in_progress'])])],
+    'incomplete message' => fn (): array => [openAiAssistantResponse([array_replace(openAiAssistantText('Partial answer.'), ['status' => 'incomplete'])])],
 ]);
 
 test('switching OpenAI models rebuilds call history without replaying another model reasoning', function () {

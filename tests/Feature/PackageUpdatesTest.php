@@ -47,7 +47,7 @@ function pkgSnapshot(Machine $machine, array $packages, array $extra = []): Daem
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'package_updates', 'state' => 'succeeded', 'log' => [],
         'command' => ['job' => ['type' => 'package_updates', 'apply' => false, 'security_only' => false]],
         'result' => ['manager' => 'apt', 'upgradable' => [], 'security' => [], 'reboot_required' => false, 'applied' => false, 'held' => [],
-            'packages' => collect($packages)->map(fn (array $p, string $name) => ['name' => $name, 'installed' => $p[0], 'candidate' => $p[1], 'security' => $p[2] ?? false, 'arch' => 'amd64'])->values()->all(),
+            'packages' => collect($packages)->map(fn (array $p, string $name): array => ['name' => $name, 'installed' => $p[0], 'candidate' => $p[1], 'security' => $p[2] ?? false, 'arch' => 'amd64'])->values()->all(),
             ...$extra],
         'finished_at' => now(),
     ]);
@@ -68,7 +68,7 @@ function pkgFinish(Machine $machine, string $jobId, string $state = 'succeeded',
 
 function pkgSent(): array
 {
-    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))
+    return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r): bool => str_ends_with($r->url(), '/commands'))
         ->map(fn ($r) => $r['command']['job'])->values()->all();
 }
 
@@ -210,8 +210,8 @@ test('the daily check asks online machines not checked lately, a limited number 
 
 test('a rollout goes a batch at a time and finishes', function () {
     $workspace = pkgWorkspace();
-    $machines = collect(['web-1', 'web-2', 'web-3'])->map(fn (string $name) => pkgMachine($workspace, $name));
-    $machines->each(fn (Machine $m) => pkgSnapshot($m, ['openssl' => ['3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.5', true], 'curl' => ['8.5.0-2ubuntu10.5', '8.5.0-2ubuntu10.6']]));
+    $machines = collect(['web-1', 'web-2', 'web-3'])->map(fn (string $name): Machine => pkgMachine($workspace, $name));
+    $machines->each(fn (Machine $m): DaemonJob => pkgSnapshot($m, ['openssl' => ['3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.5', true], 'curl' => ['8.5.0-2ubuntu10.5', '8.5.0-2ubuntu10.6']]));
 
     $this->actingAs($workspace->owner)->postJson(pkgUrl($workspace, '/updates/rollouts'), [
         'packages' => [['name' => 'openssl'], ['name' => 'nginx']], 'mode' => 'latest', 'batch_size' => 2, 'stop_on_failure' => true,
@@ -248,8 +248,8 @@ test('a rollout runs nothing more once whoever started it can no longer manage m
     $workspace = pkgWorkspace();
     $admin = User::factory()->create();
     $workspace->members()->attach($admin, ['role' => 'admin']);
-    $machines = collect(['web-1', 'web-2'])->map(fn (string $name) => pkgMachine($workspace, $name));
-    $machines->each(fn (Machine $m) => pkgSnapshot($m, ['curl' => ['8.5.0-2ubuntu10.5', '8.5.0-2ubuntu10.6']]));
+    $machines = collect(['web-1', 'web-2'])->map(fn (string $name): Machine => pkgMachine($workspace, $name));
+    $machines->each(fn (Machine $m): DaemonJob => pkgSnapshot($m, ['curl' => ['8.5.0-2ubuntu10.5', '8.5.0-2ubuntu10.6']]));
 
     $this->actingAs($admin)->postJson(pkgUrl($workspace, '/updates/rollouts'), ['packages' => [['name' => 'curl']], 'mode' => 'latest', 'batch_size' => 1])->assertCreated();
     $rollout = PackageRollout::query()->sole();
@@ -268,7 +268,7 @@ test('a rollout stops at a failure, and skips machines that are offline or too o
     $old = pkgMachine($workspace, 'b-old', ['daemon_version' => 'v0.1.1-pre.25']);
     $first = pkgMachine($workspace, 'c-first');
     $last = pkgMachine($workspace, 'd-last');
-    collect([$offline, $old, $first, $last])->each(fn (Machine $m) => pkgSnapshot($m, ['openssl' => ['3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.5', true]]));
+    collect([$offline, $old, $first, $last])->each(fn (Machine $m): DaemonJob => pkgSnapshot($m, ['openssl' => ['3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.5', true]]));
 
     $this->actingAs($workspace->owner)->postJson(pkgUrl($workspace, '/updates/rollouts'), [
         'packages' => [['name' => 'openssl', 'version' => '3.0.13-0ubuntu3.5']], 'mode' => 'exact', 'batch_size' => 1,
@@ -319,7 +319,7 @@ test('cancelling stops further batches; what’s running finishes without a rest
     $workspace = pkgWorkspace();
     $one = pkgMachine($workspace, 'web-1');
     $two = pkgMachine($workspace, 'web-2');
-    collect([$one, $two])->each(fn (Machine $m) => pkgSnapshot($m, ['curl' => ['8.5.0-2ubuntu10.5', '8.5.0-2ubuntu10.6']]));
+    collect([$one, $two])->each(fn (Machine $m): DaemonJob => pkgSnapshot($m, ['curl' => ['8.5.0-2ubuntu10.5', '8.5.0-2ubuntu10.6']]));
 
     $this->actingAs($workspace->owner)->postJson(pkgUrl($workspace, '/updates/rollouts'), ['packages' => [['name' => 'curl']], 'mode' => 'latest', 'batch_size' => 1, 'reboot' => 'if_required'])->assertCreated();
     $rollout = PackageRollout::query()->sole();
@@ -430,7 +430,7 @@ test('the Updates page shows every machine’s updates, and viewers can only loo
         ->where('machines.0.os', 'Ubuntu 24.04.1 LTS')
         ->where('machines.0.updates', 2)
         ->where('machines.0.held', ['nginx'])
-        ->where('workspaceAccess.permissions', fn ($permissions) => ! collect($permissions)->contains('manage-machines')));
+        ->where('workspaceAccess.permissions', fn ($permissions): bool => ! collect($permissions)->contains('manage-machines')));
 
     $this->postJson(pkgUrl($workspace, '/updates/check'))->assertForbidden();
     $this->postJson(pkgUrl($workspace, '/updates/rollouts'), ['packages' => [['name' => 'curl']], 'mode' => 'latest'])->assertForbidden();
@@ -515,7 +515,7 @@ test('machines without a daemon still show on the Updates page, but nothing is s
 test('a package listed once per architecture is one update to review, pick and count', function () {
     $workspace = pkgWorkspace();
     $machine = pkgMachine($workspace, 'desk', ['daemon_version' => 'v9.9.9']);
-    $row = fn (string $name, string $arch, bool $security = false) => ['name' => $name, 'installed' => '1.5.34~rc1', 'candidate' => '1.5.34~rc2-1ubuntu0.1', 'security' => $security, 'arch' => $arch];
+    $row = fn (string $name, string $arch, bool $security = false): array => ['name' => $name, 'installed' => '1.5.34~rc1', 'candidate' => '1.5.34~rc2-1ubuntu0.1', 'security' => $security, 'arch' => $arch];
     $result = [
         'manager' => 'apt', 'upgradable' => [], 'security' => [], 'reboot_required' => false, 'applied' => false, 'held' => [],
         'packages' => [
@@ -532,7 +532,7 @@ test('a package listed once per architecture is one update to review, pick and c
     // Ingesting the same check again replaces the list instead of adding to it.
     PackageUpdates::ingest(DaemonJob::query()->findOrFail($jobId), followUp: false);
 
-    expect(MachinePackageUpdate::query()->where('machine_id', $machine->id)->orderBy('name')->orderBy('arch')->get()->map(fn ($p) => "{$p->name}:{$p->arch}")->all())
+    expect(MachinePackageUpdate::query()->where('machine_id', $machine->id)->orderBy('name')->orderBy('arch')->get()->map(fn ($p): string => "{$p->name}:{$p->arch}")->all())
         ->toBe(['ibus-gtk3:amd64', 'ibus-gtk3:i386', 'libc6:amd64', 'libc6:i386', 'tzdata:all']);
 
     $machine->refresh();
@@ -543,7 +543,7 @@ test('a package listed once per architecture is one update to review, pick and c
         ['name' => 'ibus-gtk3', 'security' => false, 'archs' => ['amd64', 'i386']],
         ['name' => 'tzdata', 'security' => false, 'archs' => ['all']],
     ];
-    $shape = fn (array $packages) => array_map(fn (array $p) => ['name' => $p['name'], 'security' => $p['security'], 'archs' => $p['archs']], $packages);
+    $shape = fn (array $packages): array => array_map(fn (array $p): array => ['name' => $p['name'], 'security' => $p['security'], 'archs' => $p['archs']], $packages);
 
     // What the dialog shows first, from the last check.
     expect($shape(test()->getJson(pkgUrl($workspace, "/machines/{$machine->id}/updates"))->assertOk()->json('packages')))->toBe($expected);
@@ -556,7 +556,7 @@ test('a package listed once per architecture is one update to review, pick and c
     // The machine's Updates tab.
     test()->get(pkgUrl($workspace, "/machines/{$machine->id}/system-updates"))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('overview.updates.count', 3)
-        ->where('overview.updates.packages', fn ($packages) => $shape(collect($packages)->all()) === $expected)
+        ->where('overview.updates.packages', fn ($packages): bool => $shape(collect($packages)->all()) === $expected)
         ->etc());
 
     // The fleet page and its summary count each package once per machine.

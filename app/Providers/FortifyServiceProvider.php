@@ -98,7 +98,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
 
-        Fortify::authenticateThrough(fn (Request $request) => array_filter([
+        Fortify::authenticateThrough(fn (Request $request): array => array_filter([
             config('fortify.limiters.login') ? null : EnsureLoginIsNotThrottled::class,
             config('fortify.lowercase_usernames') ? CanonicalizeUsername::class : null,
             ...app(Extensions::class)->middleware(Extensions::PASSWORD_SIGN_IN),

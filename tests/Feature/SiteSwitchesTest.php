@@ -138,12 +138,12 @@ test('site switches need a domain, a new enough daemon and one change at a time'
 
     [$workspace, $machine, $base] = siteApp(daemon: '0.1.1-pre.45');
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/site", ['maintenance' => true])
-        ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'too old'));
+        ->assertStatus(409)->assertJsonPath('error', fn (string $e): bool => str_contains($e, 'too old'));
 
     [$workspace, $machine, $base] = siteApp();
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/site", ['maintenance' => true])->assertStatus(202);
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/site", ['maintenance' => false])
-        ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'still being applied'));
+        ->assertStatus(409)->assertJsonPath('error', fn (string $e): bool => str_contains($e, 'still being applied'));
     finishSiteJob($machine);
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/site", ['maintenance' => true])
         ->assertStatus(422)->assertJsonValidationErrors('site');
@@ -259,7 +259,7 @@ test('a path only goes to another app that is live, on a daemon that can', funct
     expect(siteJobs($machine))->toHaveCount(0);
 
     $machine->forceFill(['daemon_version' => '0.1.1-pre.67'])->save();
-    $put([['path' => '/docs', 'app' => 'docs']])->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'too old to send a path'));
+    $put([['path' => '/docs', 'app' => 'docs']])->assertStatus(409)->assertJsonPath('error', fn (string $e): bool => str_contains($e, 'too old to send a path'));
     config()->set('daemon.site_paths_since', null);
     $put([['path' => '/docs', 'app' => 'docs']])->assertStatus(409)->assertJsonPath('error', 'Sending a path to another app isn’t available yet.');
     expect(siteJobs($machine))->toHaveCount(0)

@@ -63,13 +63,13 @@ final class MachineView
             ] : null,
             'plannedMaintenance' => MaintenanceWindow::query()->where('machine_id', $machine->id)->whereIn('state', ['scheduled', 'active'])
                 ->with('creator:id,name')->orderBy('starts_at')->limit(10)->get()
-                ->map(fn (MaintenanceWindow $w) => $w->toCard())->all(),
+                ->map(fn (MaintenanceWindow $w): array => $w->toCard())->all(),
             'connectedAt' => $machine->created_at?->toIso8601String(),
             'policy' => self::policy($machine),
             'facts' => self::facts($machine, $facts),
             'usage' => self::usage($machine, $facts),
             'services' => self::services($machine, $context),
-            'serviceGroups' => $machine->serviceGroups()->orderBy('name')->get()->map(fn (ServiceGroup $g) => [
+            'serviceGroups' => $machine->serviceGroups()->orderBy('name')->get()->map(fn (ServiceGroup $g): array => [
                 'id' => $g->id,
                 'name' => $g->name,
                 'services' => count($g->services ?? []),
@@ -78,10 +78,10 @@ final class MachineView
             'statusPage' => self::statusPage($machine, $context),
             'updates' => self::lastUpdates($machine),
             'recentJobs' => self::recentJobs($machine),
-            'scheduledTasks' => array_map(fn (array $task) => array_filter([
+            'scheduledTasks' => array_map(fn (array $task): array => array_filter([
                 ...$task,
                 'service' => $task['service']['key'] ?? null,
-            ], fn ($value) => $value !== null), ScheduledTasks::for($machine)),
+            ], fn ($value): bool => $value !== null), ScheduledTasks::for($machine)),
             'settingsUrl' => $context->url("/machines/{$machine->id}/settings"),
         ];
     }
@@ -167,9 +167,9 @@ final class MachineView
                 'instanceType' => $hosting['instance_type'] ?? null,
             ],
             'interfaces' => collect(is_array($facts['interfaces'] ?? null) ? $facts['interfaces'] : [])
-                ->filter(fn ($i) => is_array($i) && is_string($i['name'] ?? null))
+                ->filter(fn ($i): bool => is_array($i) && is_string($i['name'] ?? null))
                 ->take(16)
-                ->map(fn (array $i) => ['name' => $i['name'], 'addresses' => array_values(array_filter((array) ($i['addresses'] ?? []), 'is_string'))])
+                ->map(fn (array $i): array => ['name' => $i['name'], 'addresses' => array_values(array_filter((array) ($i['addresses'] ?? []), 'is_string'))])
                 ->values()
                 ->all(),
         ];
@@ -184,14 +184,14 @@ final class MachineView
         $now = $machine->isReporting();
         $memoryTotal = self::megabytes($facts['memory_bytes'] ?? null);
         $devices = collect(is_array($facts['disks'] ?? null) ? $facts['disks'] : [])
-            ->filter(fn ($disk) => is_array($disk) && is_string($disk['mount'] ?? null))
+            ->filter(fn ($disk): bool => is_array($disk) && is_string($disk['mount'] ?? null))
             ->keyBy('mount');
         $volumes = $machine->volumes();
         $known = $volumes !== []
-            ? array_map(fn (array $d) => [...$d, 'device' => $devices->get($d['mount'])['device'] ?? null, 'fsType' => $devices->get($d['mount'])['fs_type'] ?? null], $volumes)
-            : array_map(fn (array $d) => ['mount' => $d['mount'], 'used' => null, 'total' => $d['total_bytes'], 'device' => $d['device'] ?: null, 'fsType' => $d['fs_type'] ?: null], MachineDisks::facts($facts));
+            ? array_map(fn (array $d): array => [...$d, 'device' => $devices->get($d['mount'])['device'] ?? null, 'fsType' => $devices->get($d['mount'])['fs_type'] ?? null], $volumes)
+            : array_map(fn (array $d): array => ['mount' => $d['mount'], 'used' => null, 'total' => $d['total_bytes'], 'device' => $d['device'] ?: null, 'fsType' => $d['fs_type'] ?: null], MachineDisks::facts($facts));
 
-        $disks = collect($known)->take(16)->map(fn (array $disk) => [
+        $disks = collect($known)->take(16)->map(fn (array $disk): array => [
             'mount' => $disk['mount'],
             'device' => $disk['device'],
             'fsType' => $disk['fsType'],
@@ -217,14 +217,14 @@ final class MachineView
         $services = $context->services($machine);
         $scanned = $machine->inventory['scanned_at'] ?? null;
         /** @var Collection<int, array<string, mixed>> $notRunning */
-        $notRunning = $services->filter(fn (array $s) => ($s['status'] ?? 'unknown') !== 'running');
+        $notRunning = $services->filter(fn (array $s): bool => ($s['status'] ?? 'unknown') !== 'running');
 
         return [
             'total' => $services->count(),
             'byStatus' => $services->countBy(fn (array $s) => is_string($s['status'] ?? null) ? $s['status'] : 'unknown')->sortDesc()->all(),
-            'containers' => $services->filter(fn (array $s) => str_starts_with((string) $s['key'], 'docker:'))->count(),
-            'managed' => $services->filter(fn (array $s) => ($s['details']['managed'] ?? null) === 'true')->count(),
-            'notRunning' => $notRunning->take(15)->map(fn (array $s) => [
+            'containers' => $services->filter(fn (array $s): bool => str_starts_with((string) $s['key'], 'docker:'))->count(),
+            'managed' => $services->filter(fn (array $s): bool => ($s['details']['managed'] ?? null) === 'true')->count(),
+            'notRunning' => $notRunning->take(15)->map(fn (array $s): array => [
                 'key' => $s['key'],
                 'name' => ServiceLabels::display($machine, $s),
                 'status' => $s['status'] ?? 'unknown',
@@ -324,7 +324,7 @@ final class MachineView
             ->latest()
             ->limit(10)
             ->get()
-            ->map(fn (DaemonJob $job) => [
+            ->map(fn (DaemonJob $job): array => [
                 'id' => $job->id,
                 'kind' => $job->kind,
                 'service' => $job->service,

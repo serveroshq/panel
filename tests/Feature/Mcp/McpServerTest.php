@@ -35,7 +35,7 @@ test('it initializes and answers pings without a session', function () {
         ->assertJsonPath('result.protocolVersion', '2025-06-18')
         ->assertJsonPath('result.serverInfo.name', 'serveros')
         ->assertJsonPath('result.capabilities.tools.listChanged', false)
-        ->assertJson(fn ($json) => $json->where('result.instructions', fn ($text) => str_contains($text, 'EXPERIMENTAL'))->etc());
+        ->assertJson(fn ($json) => $json->where('result.instructions', fn ($text): bool => str_contains($text, 'EXPERIMENTAL'))->etc());
 
     mcpRequest($workspace, $key, 'initialize', ['protocolVersion' => '1999-01-01'])->assertJsonPath('result.protocolVersion', McpServer::VERSIONS[0]);
 
@@ -88,7 +88,7 @@ test('read-only connections only see read tools, and calls are logged with secre
 
     $tools = collect(mcpRequest($workspace, $key, 'tools/list')->assertOk()->json('result.tools'));
     expect($tools->pluck('name'))->toContain('get_workspace')
-        ->and($tools->every(fn ($t) => $t['annotations']['readOnlyHint'] === true))->toBeTrue()
+        ->and($tools->every(fn ($t): bool => $t['annotations']['readOnlyHint'] === true))->toBeTrue()
         ->and($tools->first()['inputSchema']['type'])->toBe('object');
 
     mcpCall($workspace, $key, 'get_workspace');
