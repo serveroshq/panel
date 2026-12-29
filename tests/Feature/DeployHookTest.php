@@ -49,7 +49,7 @@ function postHook(string $url, array $body = [], array $headers = []): TestRespo
     return test()->postJson(str_replace(config('app.url'), '', $url), $body, $headers);
 }
 
-test('a deploy hook is shown once, kept only as a hash, and deploys the app’s latest commit', function () {
+test('a deploy hook is shown once, kept only as a hash, and deploys the app’s latest commit', function (): void {
     [$workspace, $machine, $url] = hookedApp();
 
     expect($url)->toMatch('#/api/hooks/deploy/dh_[A-Za-z0-9]{40}$#');
@@ -69,7 +69,7 @@ test('a deploy hook is shown once, kept only as a hash, and deploys the app’s 
     expect(json_encode(Activity::query()->get()))->not->toContain(Str::afterLast($url, '/'));
 });
 
-test('pushes from GitHub, GitLab, Gitea and Bitbucket deploy only the app’s branch', function (array $headers, array $push, array $other) {
+test('pushes from GitHub, GitLab, Gitea and Bitbucket deploy only the app’s branch', function (array $headers, array $push, array $other): void {
     [, $machine, $url] = hookedApp();
 
     postHook($url, $other, $headers)->assertOk()->assertJson(['ignored' => true]);
@@ -87,7 +87,7 @@ test('pushes from GitHub, GitLab, Gitea and Bitbucket deploy only the app’s br
     'Bitbucket' => [['X-Event-Key' => 'repo:push'], ['push' => ['changes' => [['new' => ['type' => 'branch', 'name' => 'main', 'target' => ['hash' => str_repeat('b', 40)]]]]]], ['push' => ['changes' => [['new' => ['type' => 'branch', 'name' => 'dev', 'target' => ['hash' => str_repeat('c', 40)]]]]]]],
 ]);
 
-test('a GitHub ping and a plain post naming another branch do nothing', function () {
+test('a GitHub ping and a plain post naming another branch do nothing', function (): void {
     [, $machine, $url] = hookedApp();
 
     postHook($url, ['zen' => 'Hi'], ['X-GitHub-Event' => 'ping'])->assertOk()->assertJson(['ignored' => true, 'reason' => 'ping']);
@@ -96,7 +96,7 @@ test('a GitHub ping and a plain post naming another branch do nothing', function
     expect(hookDeploys($machine))->toBe(1);
 });
 
-test('a push that comes in while the app deploys waits, as GitHub pushes do', function () {
+test('a push that comes in while the app deploys waits, as GitHub pushes do', function (): void {
     [, $machine, $url] = hookedApp();
 
     postHook($url, ['ref' => 'refs/heads/main', 'after' => str_repeat('b', 40)], ['X-Gitlab-Event' => 'Push Hook', 'Content-Type' => 'application/json'])->assertStatus(200);
@@ -106,7 +106,7 @@ test('a push that comes in while the app deploys waits, as GitHub pushes do', fu
     expect(DaemonJob::query()->where('trigger', 'hook:gitlab')->where('held', true)->count())->toBe(1);
 });
 
-test('a new address replaces the old one, a revoked one stops working, and a busy hook is slowed down', function () {
+test('a new address replaces the old one, a revoked one stops working, and a busy hook is slowed down', function (): void {
     [$workspace, $machine, $url] = hookedApp();
     $base = $workspace->url()."/machines/{$machine->id}/apps/shop/hook";
 

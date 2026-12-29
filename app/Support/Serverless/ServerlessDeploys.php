@@ -180,7 +180,7 @@ final class ServerlessDeploys
     public function activate(ServerlessDeployment $deployment): void
     {
         try {
-            $this->locked($deployment->serverless_app_id, self::LOCK_SECONDS, function () use ($deployment) {
+            $this->locked($deployment->serverless_app_id, self::LOCK_SECONDS, function () use ($deployment): void {
                 $deployment->refresh();
                 if ($deployment->state !== ServerlessDeployment::ACTIVATING) {
                     return;

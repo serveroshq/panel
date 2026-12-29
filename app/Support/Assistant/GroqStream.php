@@ -65,7 +65,7 @@ class GroqStream
 
         $body = $response->toPsrResponse()->getBody();
 
-        return response()->stream(function () use ($body, $done, $trace) {
+        return response()->stream(function () use ($body, $done, $trace): void {
             $buffer = '';
             $answer = '';
             $model = $usage = $finish = null;

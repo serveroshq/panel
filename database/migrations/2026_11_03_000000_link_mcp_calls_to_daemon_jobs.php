@@ -8,10 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('mcp_tool_calls', function (Blueprint $table) {
+        Schema::table('mcp_tool_calls', function (Blueprint $table): void {
             $table->uuid('call_id')->nullable()->index();
         });
-        Schema::table('daemon_jobs', function (Blueprint $table) {
+        Schema::table('daemon_jobs', function (Blueprint $table): void {
             $table->uuid('mcp_call_id')->nullable()->index();
         });
     }

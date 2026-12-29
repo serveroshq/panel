@@ -21,7 +21,7 @@ class EndPlanGrace extends Command
             ->whereNotNull('plan_grace_until')
             ->where('plan_grace_until', '<=', now())
             ->where(fn ($q) => $q->whereNull('plan_source')->orWhere('plan_source', '!=', 'manual'))
-            ->each(function (Workspace $workspace) use (&$ended) {
+            ->each(function (Workspace $workspace) use (&$ended): void {
                 $plan = $workspace->plan?->label();
 
                 $workspace->forceFill([

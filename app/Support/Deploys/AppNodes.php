@@ -441,7 +441,7 @@ final class AppNodes
      */
     public function roll(Machine $entry, string $app, User $user): void
     {
-        self::locked($entry, $app, function () use ($entry, $app, $user) {
+        self::locked($entry, $app, function () use ($entry, $app, $user): void {
             foreach (self::rows($entry, $app) as $row) {
                 $this->follow($row, $user);
             }
@@ -758,7 +758,7 @@ final class AppNodes
                 continue;
             }
             try {
-                self::locked($entry, $job->service, function () use ($entry, $job, $user) {
+                self::locked($entry, $job->service, function () use ($entry, $job, $user): void {
                     if (AppLoadBalancing::routing($entry, (string) $job->service)) {
                         return;
                     }
@@ -1127,7 +1127,7 @@ final class AppNodes
     public function retireLost(Machine $entry, string $app, Machine $node, User $user): void
     {
         try {
-            self::locked($entry, $app, function () use ($entry, $app, $node, $user) {
+            self::locked($entry, $app, function () use ($entry, $app, $node, $user): void {
                 $row = AppRemote::query()->where('machine_id', $entry->id)->where('service', $app)->where('node_machine_id', $node->id)->with(['machine', 'node'])->first();
                 if ($row === null || $row->state !== 'lost' || $row->proxy_owed || $row->job_id !== null) {
                     throw new RuntimeException(ScalingReason::of(':app’s copies on :machine are still changing.', ['app' => $app, 'machine' => $node->name])->translated());
@@ -1455,7 +1455,7 @@ final class AppNodes
 
         // Each app's list is changed under the machine row's lock, so other
         // settings saved meanwhile (load balancing, cloud workers) stay.
-        $unpick = function (Machine $owner, ?int $id) {
+        $unpick = function (Machine $owner, ?int $id): void {
             foreach ($owner->app_settings ?? [] as $app => $setting) {
                 if (! is_array($setting['scaling']['nodes'] ?? null)) {
                     continue;

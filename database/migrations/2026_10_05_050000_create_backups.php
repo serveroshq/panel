@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('backup_destinations', function (Blueprint $table) {
+        Schema::create('backup_destinations', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('name', 60);
@@ -23,12 +23,12 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->foreignId('backup_destination_id')->nullable()->after('machine_group_id')->constrained()->nullOnDelete();
             $table->string('backup_schedule', 16)->default('off')->after('backup_destination_id');
         });
 
-        Schema::create('backups', function (Blueprint $table) {
+        Schema::create('backups', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->foreignId('backup_destination_id')->nullable()->constrained()->nullOnDelete();
@@ -49,7 +49,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('backups');
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('backup_destination_id');
             $table->dropColumn('backup_schedule');
         });

@@ -109,7 +109,7 @@ function answerDatabaseJob(DaemonJob $job, array|string $output, int $code = 0, 
     ])->save();
 }
 
-test('the Database tab is offered for database containers ServerOS manages, and nothing else', function () {
+test('the Database tab is offered for database containers ServerOS manages, and nothing else', function (): void {
     [$workspace, , $url] = databaseMachine();
     $tab = fn (string $key) => $this->actingAs($workspace->owner)->get($url.$key);
 
@@ -125,7 +125,7 @@ test('the Database tab is offered for database containers ServerOS manages, and 
         ->assertStatus(409)->assertJson(['error' => 'Adopt this service first so ServerOS can control it.']);
 });
 
-test('opening a database needs machine access, two-factor and an unlock', function () {
+test('opening a database needs machine access, two-factor and an unlock', function (): void {
     [$workspace, , $url] = databaseMachine();
     $owner = $workspace->owner;
     $ask = fn (User $user) => $this->actingAs($user)->postJson($url.'docker:aaa111aaa111/database', ['action' => 'tables']);
@@ -143,7 +143,7 @@ test('opening a database needs machine access, two-factor and an unlock', functi
     expect(DaemonJob::query()->where('kind', 'database_query')->count())->toBe(1);
 });
 
-test('a query runs read-only in the container unless changes are allowed, and goes in the activity with its SQL', function () {
+test('a query runs read-only in the container unless changes are allowed, and goes in the activity with its SQL', function (): void {
     [$workspace, $machine, $url] = databaseMachine();
     $owner = $workspace->owner;
     unlockDatabases($owner, $workspace);
@@ -194,7 +194,7 @@ test('a query runs read-only in the container unless changes are allowed, and go
         ->assertInertia(fn (Assert $page) => $page->has('jobs', 0)->etc());
 });
 
-test('the rows go to the person who ran the query, once', function () {
+test('the rows go to the person who ran the query, once', function (): void {
     [$workspace, $machine, $url] = databaseMachine();
     $owner = $workspace->owner;
     unlockDatabases($owner, $workspace);
@@ -224,7 +224,7 @@ test('the rows go to the person who ran the query, once', function () {
     $poll($owner)->assertJson(['result' => null, 'error' => ['message' => 'The database’s answer couldn’t be read.']]);
 });
 
-test('the result says how many rows changed, what went wrong, and when it was cut short', function () {
+test('the result says how many rows changed, what went wrong, and when it was cut short', function (): void {
     [$workspace, , $url] = databaseMachine();
     $owner = $workspace->owner;
     unlockDatabases($owner, $workspace);
@@ -257,7 +257,7 @@ test('the result says how many rows changed, what went wrong, and when it was cu
         ->and($result['rows'])->toHaveCount(DatabaseConsole::MAX_ROWS);
 });
 
-test('a database name or query the panel won’t send is turned away', function () {
+test('a database name or query the panel won’t send is turned away', function (): void {
     [$workspace, , $url] = databaseMachine();
     $owner = $workspace->owner;
     unlockDatabases($owner, $workspace);
@@ -276,7 +276,7 @@ test('a database name or query the panel won’t send is turned away', function 
     expect(DaemonJob::query()->count())->toBe(0);
 });
 
-test('results that aren’t plain text still read: cut mid-character, other alphabets, binary columns and token-like values', function () {
+test('results that aren’t plain text still read: cut mid-character, other alphabets, binary columns and token-like values', function (): void {
     [$workspace, , $url] = databaseMachine();
     $owner = $workspace->owner;
     unlockDatabases($owner, $workspace);
@@ -304,7 +304,7 @@ test('results that aren’t plain text still read: cut mid-character, other alph
         ->toMatchArray(['columns' => ['a', 'b', 'c'], 'rows' => [['1', 'token=abc', 'foo']]]);
 });
 
-test('an answer that was changed on the way, or a query that ran too long, says so', function () {
+test('an answer that was changed on the way, or a query that ran too long, says so', function (): void {
     [$workspace, , $url] = databaseMachine();
     $owner = $workspace->owner;
     unlockDatabases($owner, $workspace);
@@ -325,7 +325,7 @@ test('an answer that was changed on the way, or a query that ran too long, says 
         ->assertJson(['result' => null, 'error' => ['message' => 'The database’s answer couldn’t be read.']]);
 });
 
-test('what the machine sends back is encrypted as it arrives, and kept out of Fixes', function () {
+test('what the machine sends back is encrypted as it arrives, and kept out of Fixes', function (): void {
     [$workspace, $machine, $url] = databaseMachine();
     $owner = $workspace->owner;
     unlockDatabases($owner, $workspace);
@@ -345,7 +345,7 @@ test('what the machine sends back is encrypted as it arrives, and kept out of Fi
     expect(FixEvidence::gather($machine, null)['jobs'])->toBe([]);
 });
 
-test('a database the machine runs itself gets the Database tab, and its query goes to the daemon on its own', function () {
+test('a database the machine runs itself gets the Database tab, and its query goes to the daemon on its own', function (): void {
     [$workspace, $machine, $url] = databaseMachine();
     $machine->forceFill(['daemon_version' => 'v0.1.1-pre.39'])->save();
     $owner = $workspace->owner;
@@ -389,7 +389,7 @@ test('a database the machine runs itself gets the Database tab, and its query go
         ->assertUnprocessable();
 });
 
-test('a daemon too old for databases on the machine itself is asked to update, while containers still open', function () {
+test('a daemon too old for databases on the machine itself is asked to update, while containers still open', function (): void {
     [$workspace, $machine, $url] = databaseMachine();
     $machine->forceFill(['daemon_version' => 'v0.1.1-pre.38'])->save();
     $owner = $workspace->owner;
@@ -401,7 +401,7 @@ test('a daemon too old for databases on the machine itself is asked to update, w
     $this->actingAs($owner)->postJson($url.'docker:aaa111aaa111/database', ['action' => 'tables'])->assertAccepted();
 });
 
-test('the answer from a database on the machine itself reads like a container’s', function () {
+test('the answer from a database on the machine itself reads like a container’s', function (): void {
     [$workspace, $machine, $url] = databaseMachine();
     $machine->forceFill(['daemon_version' => 'v0.1.1-pre.39'])->save();
     $owner = $workspace->owner;

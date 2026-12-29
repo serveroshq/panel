@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('workspace_sso_connections', function (Blueprint $table) {
+        Schema::create('workspace_sso_connections', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('uid', 32)->unique();
@@ -47,7 +47,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('workspace_sso_role_mappings', function (Blueprint $table) {
+        Schema::create('workspace_sso_role_mappings', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('group', 255);
@@ -59,7 +59,7 @@ return new class extends Migration
             $table->unique(['workspace_id', 'group']);
         });
 
-        Schema::create('sso_identities', function (Blueprint $table) {
+        Schema::create('sso_identities', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('connection_id')->constrained('workspace_sso_connections')->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -72,14 +72,14 @@ return new class extends Migration
             $table->unique(['connection_id', 'user_id']);
         });
 
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->boolean('require_sso')->default(false);
         });
     }
 
     public function down(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->dropColumn('require_sso');
         });
 

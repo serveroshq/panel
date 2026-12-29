@@ -13,7 +13,7 @@ function welcomeUrl(Workspace $workspace, string $path = ''): string
     return $workspace->url().'/'.$path;
 }
 
-test('only a first workspace someone makes for themselves starts with the welcome flow', function () {
+test('only a first workspace someone makes for themselves starts with the welcome flow', function (): void {
     $user = User::factory()->create();
 
     $first = app(CreateWorkspace::class)->create($user, name: 'First');
@@ -27,7 +27,7 @@ test('only a first workspace someone makes for themselves starts with the welcom
     expect($forThem->onboarded_at)->not->toBeNull();
 });
 
-test('a new owner is sent to the welcome flow, but teammates and existing workspaces are not', function () {
+test('a new owner is sent to the welcome flow, but teammates and existing workspaces are not', function (): void {
     $workspace = Workspace::factory()->welcoming()->create();
     $teammate = User::factory()->create();
     $workspace->members()->attach($teammate, ['role' => 'admin']);
@@ -50,7 +50,7 @@ test('a new owner is sent to the welcome flow, but teammates and existing worksp
         ->assertInertia(fn (Assert $page) => $page->component('workspace/Home'));
 });
 
-test('the answers are kept, and the plan recommended from them', function () {
+test('the answers are kept, and the plan recommended from them', function (): void {
     $workspace = Workspace::factory()->welcoming()->create();
 
     $this->actingAs($workspace->owner)
@@ -66,7 +66,7 @@ test('the answers are kept, and the plan recommended from them', function () {
         ->assertSessionHasErrors('segment');
 });
 
-test('the trial runs on the plan chosen in the welcome flow', function () {
+test('the trial runs on the plan chosen in the welcome flow', function (): void {
     $workspace = Workspace::factory()->welcoming()->create();
 
     $this->actingAs($workspace->owner)
@@ -84,7 +84,7 @@ test('the trial runs on the plan chosen in the welcome flow', function () {
     expect($workspace->fresh()->effectivePlan())->toBeNull();
 });
 
-test('finishing or skipping lands on the dashboard for good', function () {
+test('finishing or skipping lands on the dashboard for good', function (): void {
     $workspace = Workspace::factory()->welcoming()->create();
 
     $this->actingAs($workspace->owner)
@@ -100,7 +100,7 @@ test('finishing or skipping lands on the dashboard for good', function () {
         ->assertForbidden();
 });
 
-test('the recommendation follows the servers and who will use it', function (array $answers, Plan $plan) {
+test('the recommendation follows the servers and who will use it', function (array $answers, Plan $plan): void {
     expect(WorkspaceWelcomeController::recommend($answers))->toBe($plan);
 })->with([
     'no answers yet' => [[], Plan::Pro],

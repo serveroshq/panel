@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     config()->set('daemon.install_ready', true);
@@ -23,7 +23,7 @@ beforeEach(function () {
     Artisan::call('daemon:ca', ['action' => 'init']);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::deleteDirectory($this->caDir);
 });
 
@@ -58,7 +58,7 @@ function hostedFullWorkspace(): Workspace
     return $workspace;
 }
 
-test('a package’s machine joins without using the allowance, and doesn’t count towards it', function () {
+test('a package’s machine joins without using the allowance, and doesn’t count towards it', function (): void {
     $workspace = hostedFullWorkspace();
     $join = app(CreateJoinCommand::class);
 
@@ -75,7 +75,7 @@ test('a package’s machine joins without using the allowance, and doesn’t cou
         ->and(Activity::query()->where('workspace_id', $workspace->id)->where('action', 'machine.connect')->exists())->toBeFalse();
 });
 
-test('a package’s machine can join again as the same record, with a fresh server behind it', function () {
+test('a package’s machine can join again as the same record, with a fresh server behind it', function (): void {
     $workspace = hostedFullWorkspace();
     $machine = new Machine(['name' => 'ServerOS agents', 'ip_address' => '0.0.0.0', 'provider' => 'Latitude.sh', 'environment' => 'production', 'services_count' => 0]);
     $machine->workspace()->associate($workspace);
@@ -100,7 +100,7 @@ test('a package’s machine can join again as the same record, with a fresh serv
         ->and(DaemonEnrolment::query()->find($second['enrolment']->id)->machine_id)->toBe($machine->id);
 });
 
-test('only a package’s own machine can be joined as again', function () {
+test('only a package’s own machine can be joined as again', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $own = Machine::factory()->for($workspace)->create();
 

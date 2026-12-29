@@ -88,7 +88,7 @@ function pkgTick(): void
     app(PackageRollouts::class)->tick();
 }
 
-test('a check from a new daemon is kept in full, with held packages and the OS', function () {
+test('a check from a new daemon is kept in full, with held packages and the OS', function (): void {
     $workspace = pkgWorkspace();
     $machine = pkgMachine($workspace, 'web-1');
 
@@ -125,7 +125,7 @@ test('a check from a new daemon is kept in full, with held packages and the OS',
         ->and($machine->fresh()->security_updates_count)->toBe(0);
 });
 
-test('an older daemon’s lines are parsed, and the list is marked as maybe incomplete', function () {
+test('an older daemon’s lines are parsed, and the list is marked as maybe incomplete', function (): void {
     $workspace = pkgWorkspace();
     $machine = pkgMachine($workspace, 'web-1', ['daemon_version' => 'v0.1.1-pre.20']);
     $line = 'openssl/noble-updates,noble-security 3.0.13-0ubuntu3.5 amd64 [upgradable from: 3.0.13-0ubuntu3.4]';
@@ -142,7 +142,7 @@ test('an older daemon’s lines are parsed, and the list is marked as maybe inco
         ->toBe(['installed' => '3.0.13-0ubuntu3.4', 'candidate' => '3.0.13-0ubuntu3.5', 'security' => true, 'arch' => 'amd64']);
 });
 
-test('installs mark what they installed as done, then a fresh check follows', function () {
+test('installs mark what they installed as done, then a fresh check follows', function (): void {
     $workspace = pkgWorkspace();
     $machine = pkgMachine($workspace, 'web-1');
     $snapshot = ['openssl' => ['3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.5', true], 'curl' => ['8.5.0-2ubuntu10.5', '8.5.0-2ubuntu10.6'], 'vim' => ['2:9.1.0016-1ubuntu7.2', '2:9.1.0016-1ubuntu7.4'], 'libc6' => ['2.39-0ubuntu8.3', '2.39-0ubuntu8.4', true]];
@@ -183,7 +183,7 @@ test('installs mark what they installed as done, then a fresh check follows', fu
     expect($names())->toHaveCount(4);
 });
 
-test('the daily check asks online machines not checked lately, a limited number at a time', function () {
+test('the daily check asks online machines not checked lately, a limited number at a time', function (): void {
     $workspace = pkgWorkspace();
     $never = pkgMachine($workspace, 'never');
     $stale = pkgMachine($workspace, 'stale', ['updates_checked_at' => now()->subDay()]);
@@ -208,7 +208,7 @@ test('the daily check asks online machines not checked lately, a limited number 
     expect(DaemonJob::query()->count())->toBe(0);
 });
 
-test('a rollout goes a batch at a time and finishes', function () {
+test('a rollout goes a batch at a time and finishes', function (): void {
     $workspace = pkgWorkspace();
     $machines = collect(['web-1', 'web-2', 'web-3'])->map(fn (string $name) => pkgMachine($workspace, $name));
     $machines->each(fn (Machine $m) => pkgSnapshot($m, ['openssl' => ['3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.5', true], 'curl' => ['8.5.0-2ubuntu10.5', '8.5.0-2ubuntu10.6']]));
@@ -244,7 +244,7 @@ test('a rollout goes a batch at a time and finishes', function () {
         ->and(Activity::query()->where('action', 'updates.rollout_done')->value('meta'))->toMatchArray(['state' => 'done', 'done' => 3]);
 });
 
-test('a rollout runs nothing more once whoever started it can no longer manage machines', function () {
+test('a rollout runs nothing more once whoever started it can no longer manage machines', function (): void {
     $workspace = pkgWorkspace();
     $admin = User::factory()->create();
     $workspace->members()->attach($admin, ['role' => 'admin']);
@@ -262,7 +262,7 @@ test('a rollout runs nothing more once whoever started it can no longer manage m
         ->and($rollout->targets()->where('machine_id', $machines[1]->id)->value('outcome'))->toContain('can’t manage machines any more');
 });
 
-test('a rollout stops at a failure, and skips machines that are offline or too old', function () {
+test('a rollout stops at a failure, and skips machines that are offline or too old', function (): void {
     $workspace = pkgWorkspace();
     $offline = pkgMachine($workspace, 'a-offline', ['last_seen_at' => now()->subMinutes(10)]);
     $old = pkgMachine($workspace, 'b-old', ['daemon_version' => 'v0.1.1-pre.25']);
@@ -290,7 +290,7 @@ test('a rollout stops at a failure, and skips machines that are offline or too o
         ->and(DaemonJob::query()->where('machine_id', $last->id)->where('kind', 'package_install_versions')->exists())->toBeFalse();
 });
 
-test('a rollout restarts machines that need it, holding their alerts', function () {
+test('a rollout restarts machines that need it, holding their alerts', function (): void {
     $workspace = pkgWorkspace();
     $machine = pkgMachine($workspace, 'web-1');
     pkgSnapshot($machine, ['linux-image-generic' => ['6.8.0-45.45', '6.8.0-47.47', true]]);
@@ -315,7 +315,7 @@ test('a rollout restarts machines that need it, holding their alerts', function 
         ->and($rollout->targets()->value('reboot_job_id'))->toBe($reboot->id);
 });
 
-test('cancelling stops further batches; what’s running finishes without a restart', function () {
+test('cancelling stops further batches; what’s running finishes without a restart', function (): void {
     $workspace = pkgWorkspace();
     $one = pkgMachine($workspace, 'web-1');
     $two = pkgMachine($workspace, 'web-2');
@@ -338,7 +338,7 @@ test('cancelling stops further batches; what’s running finishes without a rest
     $this->deleteJson(pkgUrl($workspace, "/updates/rollouts/{$rollout->id}"))->assertStatus(409);
 });
 
-test('a rollout planned for later waits for its time', function () {
+test('a rollout planned for later waits for its time', function (): void {
     $workspace = pkgWorkspace();
     $machine = pkgMachine($workspace, 'web-1');
     pkgSnapshot($machine, ['curl' => ['8.5.0-2ubuntu10.5', '8.5.0-2ubuntu10.6']]);
@@ -354,7 +354,7 @@ test('a rollout planned for later waits for its time', function () {
     expect(pkgSent())->toBe([['type' => 'package_install', 'packages' => ['curl']]]);
 });
 
-test('exact versions must be offered on every machine chosen', function () {
+test('exact versions must be offered on every machine chosen', function (): void {
     $workspace = pkgWorkspace();
     $noble = pkgMachine($workspace, 'noble-1');
     $jammy = pkgMachine($workspace, 'jammy-1', ['os_release' => ['id' => 'ubuntu', 'version_id' => '22.04', 'pretty_name' => 'Ubuntu 22.04.5 LTS']]);
@@ -377,7 +377,7 @@ test('exact versions must be offered on every machine chosen', function () {
     expect(PackageRollout::query()->sole()->targets()->pluck('outcome', 'machine_id')->all())->toBe([$noble->id => null, $current->id => 'Already on these versions.']);
 });
 
-test('holding packages needs a manager and a daemon that can, and keeps what the daemon reports', function () {
+test('holding packages needs a manager and a daemon that can, and keeps what the daemon reports', function (): void {
     $workspace = pkgWorkspace();
     $new = pkgMachine($workspace, 'web-1');
     $old = pkgMachine($workspace, 'web-2', ['daemon_version' => 'v0.1.1-pre.25']);
@@ -405,7 +405,7 @@ test('holding packages needs a manager and a daemon that can, and keeps what the
     expect($new->fresh()->held_packages)->toBe(['docker-ce', 'nginx']);
 });
 
-test('the Updates page shows every machine’s updates, and viewers can only look', function () {
+test('the Updates page shows every machine’s updates, and viewers can only look', function (): void {
     $workspace = pkgWorkspace();
     $one = pkgMachine($workspace, 'web-1', ['updates_checked_at' => now()->subHours(2)]);
     $two = pkgMachine($workspace, 'web-2', ['os_release' => ['id' => 'ubuntu', 'version_id' => '22.04', 'pretty_name' => 'Ubuntu 22.04.5 LTS']]);
@@ -443,7 +443,7 @@ test('the Updates page shows every machine’s updates, and viewers can only loo
     $this->getJson(pkgUrl($workspace, "/updates/rollouts/{$other->id}"))->assertNotFound();
 });
 
-test('the Updates page says which CVEs each package fixes, which need a restart, and follows the current rollout', function () {
+test('the Updates page says which CVEs each package fixes, which need a restart, and follows the current rollout', function (): void {
     $workspace = pkgWorkspace();
     $one = pkgMachine($workspace, 'web-1', ['updates_checked_at' => now()->subMinutes(12)]);
     $two = pkgMachine($workspace, 'web-2', ['updates_checked_at' => now()->subMinutes(12)]);
@@ -498,7 +498,7 @@ test('the Updates page says which CVEs each package fixes, which need a restart,
         ->where('rollout.machines.1.state', 'running'));
 });
 
-test('machines without a daemon still show on the Updates page, but nothing is sent to them', function () {
+test('machines without a daemon still show on the Updates page, but nothing is sent to them', function (): void {
     $workspace = pkgWorkspace();
     $demo = Machine::factory()->for($workspace)->create(['name' => 'demo-1']);
     MachinePackageUpdate::query()->create(['machine_id' => $demo->id, 'name' => 'openssl', 'installed' => '1', 'candidate' => '2', 'security' => true]);
@@ -512,7 +512,7 @@ test('machines without a daemon still show on the Updates page, but nothing is s
     $this->postJson(pkgUrl($workspace, '/updates/check'))->assertStatus(409);
 });
 
-test('a package listed once per architecture is one update to review, pick and count', function () {
+test('a package listed once per architecture is one update to review, pick and count', function (): void {
     $workspace = pkgWorkspace();
     $machine = pkgMachine($workspace, 'desk', ['daemon_version' => 'v9.9.9']);
     $row = fn (string $name, string $arch, bool $security = false) => ['name' => $name, 'installed' => '1.5.34~rc1', 'candidate' => '1.5.34~rc2-1ubuntu0.1', 'security' => $security, 'arch' => $arch];

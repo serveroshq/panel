@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('install_identity', function (Blueprint $table) {
+        Schema::table('install_identity', function (Blueprint $table): void {
             $table->timestamp('set_up_at')->nullable();
         });
 
@@ -20,7 +20,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('install_identity', function (Blueprint $table) {
+        Schema::table('install_identity', function (Blueprint $table): void {
             $table->dropColumn('set_up_at');
         });
     }

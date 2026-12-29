@@ -215,7 +215,7 @@ final class SshAccess
             ->with(['machine', 'workspace.owner', 'user', 'decidedBy'])
             ->orderBy('id')
             ->get()
-            ->each(function (MachineSshAccess $access) use (&$ended) {
+            ->each(function (MachineSshAccess $access) use (&$ended): void {
                 $reason = $access->expires_at !== null && $access->expires_at->lte(now()) ? 'expired' : 'left';
                 if ($this->end($access, $reason)) {
                     $ended++;
@@ -227,7 +227,7 @@ final class SshAccess
             ->where('updated_at', '<', now()->subMinutes(DaemonJob::STALE_AFTER_MINUTES))
             ->with('machine')
             ->get()
-            ->each(function (MachineSshAccess $access) use (&$stale) {
+            ->each(function (MachineSshAccess $access) use (&$stale): void {
                 $job = $access->job_id === null ? null : DaemonJob::query()->find($access->job_id);
                 if ($job !== null && ! $job->isStale() && $job->isActive()) {
                     return;

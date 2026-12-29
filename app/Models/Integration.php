@@ -125,7 +125,7 @@ class Integration extends Model
      */
     public static function changeSettings(int $id, callable $change): void
     {
-        DB::transaction(function () use ($id, $change) {
+        DB::transaction(function () use ($id, $change): void {
             $integration = self::query()->lockForUpdate()->find($id);
             if ($integration === null) {
                 return;

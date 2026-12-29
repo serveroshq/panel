@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('services.groq.key', 'gsk_ours');
     $this->withoutDefer();
 });
@@ -27,7 +27,7 @@ function aiUrl(Workspace $workspace, string $path = ''): string
     return $workspace->url().$path;
 }
 
-test('a key is checked with its provider, kept encrypted, and never sent back', function () {
+test('a key is checked with its provider, kept encrypted, and never sent back', function (): void {
     Http::fake(['api.anthropic.com/v1/models*' => Http::response(['data' => []])]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -50,7 +50,7 @@ test('a key is checked with its provider, kept encrypted, and never sent back', 
     $this->actingAs($workspace->owner)->get(aiUrl($workspace, '/settings/mcp'))->assertDontSee('aaaaWXYZ', false);
 });
 
-test('a key the provider refuses isn’t kept; only people who manage settings can connect one', function () {
+test('a key the provider refuses isn’t kept; only people who manage settings can connect one', function (): void {
     Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Incorrect API key']], 401)]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -64,7 +64,7 @@ test('a key the provider refuses isn’t kept; only people who manage settings c
     $this->actingAs($viewer)->delete(aiUrl($workspace, '/settings/ai/openai'))->assertForbidden();
 });
 
-test('removing a saved key deletes only that key and is logged', function () {
+test('removing a saved key deletes only that key and is logged', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $other = Workspace::factory()->onPlan(Plan::Pro)->create();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'anthropic', 'key' => 'sk-ant-theirs', 'hint' => '…eirs']);
@@ -84,7 +84,7 @@ test('removing a saved key deletes only that key and is logged', function () {
     expect(Activity::query()->where('action', 'ai.disconnect')->count())->toBe(1);
 });
 
-test('with its own Anthropic key, server fixes run on it', function () {
+test('with its own Anthropic key, server fixes run on it', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'anthropic', 'key' => 'sk-ant-theirs', 'hint' => '…eirs']);
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -104,7 +104,7 @@ test('with its own Anthropic key, server fixes run on it', function () {
     Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'groq.com'));
 });
 
-test('a refused key says where to fix it', function () {
+test('a refused key says where to fix it', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'openai', 'key' => 'sk-revoked', 'hint' => '…oked']);
     $machine = Machine::factory()->for($workspace)->create();
@@ -116,7 +116,7 @@ test('a refused key says where to fix it', function () {
     expect($fix->refresh()->only(['state', 'error']))->toBe(['state' => 'error', 'error' => 'Your OpenAI key was refused. Check it in Settings › AI and MCP.']);
 });
 
-test('coding agents get the workspace’s key for their agent, by name', function () {
+test('coding agents get the workspace’s key for their agent, by name', function (): void {
     Http::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'anthropic', 'key' => 'sk-ant-theirs', 'hint' => '…eirs']);

@@ -5,7 +5,7 @@ use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
 
-test('only someone’s first workspace gets the Pro trial', function () {
+test('only someone’s first workspace gets the Pro trial', function (): void {
     $user = User::factory()->create();
 
     $first = app(CreateWorkspace::class)->create($user, name: 'First');
@@ -20,7 +20,7 @@ test('only someone’s first workspace gets the Pro trial', function () {
         ->and($second->effectivePlan())->toBeNull();
 });
 
-test('with trials turned off, a first workspace has no trial but still gets the welcome steps, and a second doesn’t', function () {
+test('with trials turned off, a first workspace has no trial but still gets the welcome steps, and a second doesn’t', function (): void {
     config()->set('serveros.trials', false);
     $user = User::factory()->create();
 
@@ -36,7 +36,7 @@ test('with trials turned off, a first workspace has no trial but still gets the 
     $this->actingAs($user->fresh())->getJson('/workspaces/movable-machines')->assertJsonPath('trial', false);
 });
 
-test('deleting the trial workspace doesn’t give another trial', function () {
+test('deleting the trial workspace doesn’t give another trial', function (): void {
     $user = User::factory()->create();
     app(CreateWorkspace::class)->create($user, name: 'First')->delete();
 
@@ -44,7 +44,7 @@ test('deleting the trial workspace doesn’t give another trial', function () {
     expect($again->onTrial())->toBeFalse();
 });
 
-test('the dialog says whether a new workspace gets the trial', function () {
+test('the dialog says whether a new workspace gets the trial', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user)->getJson('/workspaces/movable-machines')
         ->assertJsonPath('trial', true)
@@ -56,7 +56,7 @@ test('the dialog says whether a new workspace gets the trial', function () {
         ->assertJsonPath('limit', null);
 });
 
-test('machines moved into a later workspace land without a plan, so there’s no fresh trial to gain', function () {
+test('machines moved into a later workspace land without a plan, so there’s no fresh trial to gain', function (): void {
     $user = User::factory()->create();
     $from = app(CreateWorkspace::class)->create($user, name: 'First');
     $from->forceFill(['trial_ends_at' => now()->subDay()])->save();
@@ -70,7 +70,7 @@ test('machines moved into a later workspace land without a plan, so there’s no
         ->and($to->canAddMachine())->toBeFalse();
 });
 
-test('existing owners count as having had their trial', function () {
+test('existing owners count as having had their trial', function (): void {
     $owner = Workspace::factory()->create()->owner;
     $owner->forceFill(['trial_used_at' => null])->save();
 
@@ -82,7 +82,7 @@ test('existing owners count as having had their trial', function () {
         ->and(User::factory()->create()->fresh()->trial_used_at)->toBeNull();
 });
 
-test('workspaces can’t be created in a flood', function () {
+test('workspaces can’t be created in a flood', function (): void {
     $user = User::factory()->create();
     $this->actingAs($user);
 

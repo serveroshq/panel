@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         // The last few emails the panel couldn't send, so a self-hoster can see why without reading the logs.
-        Schema::create('mail_failures', function (Blueprint $table) {
+        Schema::create('mail_failures', function (Blueprint $table): void {
             $table->id();
             $table->string('mailer', 40);
             $table->text('error');

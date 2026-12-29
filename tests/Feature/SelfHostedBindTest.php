@@ -32,7 +32,7 @@ $bindSettings = function (string $env, string $bind, bool $tunnel = false, array
     return collect($lines)->mapWithKeys(fn (string $line) => [strstr($line, '=', true) => substr(strstr($line, '='), 1)])->except('SERVEROS_DOMAIN')->all();
 };
 
-test('--bind keeps a new install’s panel and gateway to one address, and running it again moves them', function () use ($bindSettings) {
+test('--bind keeps a new install’s panel and gateway to one address, and running it again moves them', function () use ($bindSettings): void {
     $fresh = $bindSettings("SERVEROS_DOMAIN=panel.example.com\n", '203.0.113.10');
     expect($fresh)->toBe([
         'SERVEROS_BIND' => '203.0.113.10',
@@ -50,7 +50,7 @@ test('--bind keeps a new install’s panel and gateway to one address, and runni
     ]);
 });
 
-test('--bind writes an IPv6 address the way the server prints it, in brackets where a port follows', function () use ($bindSettings) {
+test('--bind writes an IPv6 address the way the server prints it, in brackets where a port follows', function () use ($bindSettings): void {
     expect($bindSettings("SERVEROS_DOMAIN=panel.example.com\n", '2001:0DB8:0:0::10'))->toBe([
         'SERVEROS_BIND' => '2001:db8::10',
         'HTTP_PORT' => '[2001:db8::10]:80',
@@ -59,7 +59,7 @@ test('--bind writes an IPv6 address the way the server prints it, in brackets wh
     ]);
 });
 
-test('behind a tunnel --bind moves only the gateway, and a custom gateway port stays what machines are told', function () use ($bindSettings) {
+test('behind a tunnel --bind moves only the gateway, and a custom gateway port stays what machines are told', function () use ($bindSettings): void {
     expect($bindSettings("HTTP_PORT=127.0.0.1:18080\nHTTPS_PORT=127.0.0.1:18443\n", '203.0.113.10', tunnel: true))->toBe([
         'HTTP_PORT' => '127.0.0.1:18080',
         'HTTPS_PORT' => '127.0.0.1:18443',
@@ -74,7 +74,7 @@ test('behind a tunnel --bind moves only the gateway, and a custom gateway port s
     ]);
 });
 
-test('a port taken on another address doesn’t stop --bind, whichever way an IPv6 address is written', function () use ($functions) {
+test('a port taken on another address doesn’t stop --bind, whichever way an IPv6 address is written', function () use ($functions): void {
     $run = fn (string $call): string => trim((string) shell_exec('bash -c '.escapeshellarg($functions('ipv6_canonical', 'only_on')."\n".$call)));
     $listening = 'LISTEN 0 511 198.51.100.7:80 0.0.0.0:* users:(("nginx",pid=10,fd=6))\nLISTEN 0 511 [2001:db8::10]:443 [::]:* users:(("caddy",pid=13,fd=7))';
     $owners = fn (string $address): string => $run("printf '{$listening}\\n' | only_on 4 \"\$(ipv6_canonical '{$address}')\" | sed -n 's/.*((\"\\([a-z]*\\)\".*/\\1/p' | tr '\\n' ' '");
@@ -86,7 +86,7 @@ test('a port taken on another address doesn’t stop --bind, whichever way an IP
         ->and($run('ipv6_canonical fe80:0:0:0:1:0:0:1'))->toBe('fe80::1:0:0:1');
 });
 
-test('--bind refuses an image from before it, and a bound gateway is checked where it listens', function () use ($file) {
+test('--bind refuses an image from before it, and a bound gateway is checked where it listens', function () use ($file): void {
     $script = $file('docker/self-hosted/install.sh');
     $check = strpos($script, 'grep -q GATEWAY_PUBLISH');
     $compose = Yaml::parse($file('docker/self-hosted/compose.yaml'));
@@ -98,7 +98,7 @@ test('--bind refuses an image from before it, and a bound gateway is checked whe
         ->and($compose['x-panel']['environment']['DAEMON_GATEWAY_PROBE_HOST'])->toBe('${DAEMON_GATEWAY_PROBE_HOST-${SERVEROS_BIND:-host.docker.internal}}');
 });
 
-test('serveros-panel bind moves an install that’s running to one address and back, and puts the old settings back when it can’t start there', function () use ($file) {
+test('serveros-panel bind moves an install that’s running to one address and back, and puts the old settings back when it can’t start there', function () use ($file): void {
     if (PHP_OS_FAMILY !== 'Linux') {
         $this->markTestSkipped('serveros-panel runs on Linux (GNU sed).');
     }

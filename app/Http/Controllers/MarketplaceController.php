@@ -67,7 +67,7 @@ class MarketplaceController extends Controller
             'name' => ['required_if:kind,app', 'nullable', 'string', 'max:80'],
             'description' => ['required', 'string', 'min:20', 'max:500'],
             'category' => ['required_if:kind,app', 'nullable', Rule::in(ServiceTemplate::CATEGORIES)],
-            'source' => ['required_if:kind,app', 'nullable', 'string', 'max:300', function (string $attribute, mixed $value, \Closure $fail) {
+            'source' => ['required_if:kind,app', 'nullable', 'string', 'max:300', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (is_string($value) && preg_match(self::REPO, $value) !== 1 && preg_match(self::IMAGE, $value) !== 1) {
                     $fail('Give a public repository on GitHub, GitLab, Bitbucket or Codeberg, or a container image like ghost:5.');
                 }

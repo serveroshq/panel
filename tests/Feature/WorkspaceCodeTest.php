@@ -138,7 +138,7 @@ function fakeCodeGitHub(Workspace $workspace, array $overrides = []): void
     });
 }
 
-test('the workspace is written out as files from what it really runs', function () {
+test('the workspace is written out as files from what it really runs', function (): void {
     [$workspace] = codeWorkspace();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -180,7 +180,7 @@ test('the workspace is written out as files from what it really runs', function 
     expect($everything)->not->toContain('do-not-show-this')->not->toContain('hunter2');
 });
 
-test('needs a look lists what the files can’t describe, from the real inventory, and writes it into the file', function () {
+test('needs a look lists what the files can’t describe, from the real inventory, and writes it into the file', function (): void {
     [$workspace, $web] = codeWorkspace();
     $web->forceFill(['inventory' => [...$web->inventory, 'services' => [
         ...$web->inventory['services'],
@@ -207,7 +207,7 @@ test('needs a look lists what the files can’t describe, from the real inventor
     expect(codeFile($page, 'projects/shop.yml'))->not->toContain('Needs a look');
 });
 
-test('a workspace with nothing in it gets the empty files and nothing to look at', function () {
+test('a workspace with nothing in it gets the empty files and nothing to look at', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
@@ -219,7 +219,7 @@ test('a workspace with nothing in it gets the empty files and nothing to look at
             ->where('needsLook', []));
 });
 
-test('only people who can manage machines are offered to connect GitHub', function () {
+test('only people who can manage machines are offered to connect GitHub', function (): void {
     [$workspace] = codeWorkspace();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -235,7 +235,7 @@ test('only people who can manage machines are offered to connect GitHub', functi
         ->assertInertia(fn (Assert $page) => $page->where('github.connectUrl', null)->where('canManage', false));
 });
 
-test('a connected GitHub account with no repository chosen yet invents none', function () {
+test('a connected GitHub account with no repository chosen yet invents none', function (): void {
     [$workspace] = codeWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'Northwind-HQ', 'account_type' => 'Organization', 'repository_ids' => []]);
 
@@ -249,7 +249,7 @@ test('a connected GitHub account with no repository chosen yet invents none', fu
             ->missing('sample'));
 });
 
-test('the code repository is picked from the repositories the GitHub App reaches, and saving it is recorded', function () {
+test('the code repository is picked from the repositories the GitHub App reaches, and saving it is recorded', function (): void {
     codeGitHubApp();
     [$workspace] = codeWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'northwind', 'account_type' => 'Organization', 'repository_ids' => null]);
@@ -279,7 +279,7 @@ test('the code repository is picked from the repositories the GitHub App reaches
             ->where('repository.pullRequest', null));
 });
 
-test('only people who can manage machines choose the code repository or open pull requests', function () {
+test('only people who can manage machines choose the code repository or open pull requests', function (): void {
     $workspace = codeRepoWorkspace();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -290,7 +290,7 @@ test('only people who can manage machines choose the code repository or open pul
     Http::assertNothingSent();
 });
 
-test('download zip has every file, named after the workspace', function () {
+test('download zip has every file, named after the workspace', function (): void {
     [$workspace] = codeWorkspace();
 
     $response = $this->actingAs($workspace->owner)->get($workspace->url('/code/download'))->assertOk();
@@ -308,7 +308,7 @@ test('download zip has every file, named after the workspace', function () {
     $zip->close();
 });
 
-test('open pull request writes the files to a new branch and opens one', function () {
+test('open pull request writes the files to a new branch and opens one', function (): void {
     $workspace = codeRepoWorkspace();
     fakeCodeGitHub($workspace, [
         'GET repos/northwind/infra' => Http::response(['default_branch' => 'main']),
@@ -360,7 +360,7 @@ test('open pull request writes the files to a new branch and opens one', functio
         ->assertInertia(fn (Assert $page) => $page->where('repository.pullRequest.number', 12));
 });
 
-test('open pull request commits on top of the branch and updates the pull request already open', function () {
+test('open pull request commits on top of the branch and updates the pull request already open', function (): void {
     $workspace = codeRepoWorkspace();
     $files = collect(CodeScreens::export($workspace)['files']);
     $root = implode("\n", $files->firstWhere('path', 'serveros.yml')['lines'])."\n";
@@ -392,7 +392,7 @@ test('open pull request commits on top of the branch and updates the pull reques
     expect(Activity::query()->where('action', 'github.code_pull_request')->sole()->meta)->toMatchArray(['updated' => true]);
 });
 
-test('open pull request says plainly when GitHub turns it down, and changes nothing', function (int $status, array $headers, string $message) {
+test('open pull request says plainly when GitHub turns it down, and changes nothing', function (int $status, array $headers, string $message): void {
     $workspace = codeRepoWorkspace();
     fakeCodeGitHub($workspace, ['GET repos/northwind/infra' => Http::response(['message' => 'nope'], $status, $headers)]);
 
@@ -411,7 +411,7 @@ test('open pull request says plainly when GitHub turns it down, and changes noth
     'rate limited' => [403, ['X-RateLimit-Remaining' => '0'], 'GitHub’s rate limit was hit. Try again in a few minutes.'],
 ]);
 
-test('open pull request needs a repository first', function () {
+test('open pull request needs a repository first', function (): void {
     codeGitHubApp();
     [$workspace] = codeWorkspace();
     Http::fake();
@@ -422,7 +422,7 @@ test('open pull request needs a repository first', function () {
     Http::assertNothingSent();
 });
 
-test('review changes reads the real open pull request that changes the files, its diff and its reviews', function () {
+test('review changes reads the real open pull request that changes the files, its diff and its reviews', function (): void {
     $workspace = codeRepoWorkspace();
     $db = Machine::query()->where('name', 'db-1')->sole();
     $web = Machine::query()->where('name', 'web-1')->sole();
@@ -471,7 +471,7 @@ test('review changes reads the real open pull request that changes the files, it
             ]));
 });
 
-test('review changes keeps GitHub’s answers for a minute', function () {
+test('review changes keeps GitHub’s answers for a minute', function (): void {
     $workspace = codeRepoWorkspace();
     fakeCodeGitHub($workspace);
 
@@ -482,7 +482,7 @@ test('review changes keeps GitHub’s answers for a minute', function () {
     expect($pulls)->toHaveCount(1);
 });
 
-test('the plan compares a pull request’s files with what runs now, line by line', function () {
+test('the plan compares a pull request’s files with what runs now, line by line', function (): void {
     [$workspace] = codeWorkspace();
     $live = ['projects/shop.yml' => [
         'project: shop',
@@ -541,7 +541,7 @@ test('the plan compares a pull request’s files with what runs now, line by lin
         ->and($plan['unreadable'])->toBe(['projects/broken.yml']);
 });
 
-test('review changes says when there are no pull requests to review', function () {
+test('review changes says when there are no pull requests to review', function (): void {
     $workspace = codeRepoWorkspace();
     fakeCodeGitHub($workspace, ['GET repos/northwind/infra/pulls' => Http::response([])]);
 
@@ -554,7 +554,7 @@ test('review changes says when there are no pull requests to review', function (
             ->where('error', null));
 });
 
-test('review changes says plainly when GitHub can’t be read, without breaking the page', function () {
+test('review changes says plainly when GitHub can’t be read, without breaking the page', function (): void {
     $workspace = codeRepoWorkspace();
     fakeCodeGitHub($workspace, ['GET repos/northwind/infra/pulls' => Http::response(['message' => 'API rate limit exceeded'], 403, ['X-RateLimit-Remaining' => '0'])]);
 
@@ -566,7 +566,7 @@ test('review changes says plainly when GitHub can’t be read, without breaking 
             ->where('error', 'GitHub’s rate limit was hit. Try again in a few minutes.'));
 });
 
-test('review changes asks for GitHub and a repository before reading anything', function () {
+test('review changes asks for GitHub and a repository before reading anything', function (): void {
     [$workspace] = codeWorkspace();
     Http::fake();
 
@@ -587,7 +587,7 @@ test('review changes asks for GitHub and a repository before reading anything', 
     Http::assertNothingSent();
 });
 
-test('set up code reads the project’s repository, branch and commit from its last deploy', function () {
+test('set up code reads the project’s repository, branch and commit from its last deploy', function (): void {
     [$workspace, $web] = codeWorkspace();
     $web->forceFill(['app_settings' => ['web' => ['deploy_on_push' => true, 'push_branch' => 'release']]])->save();
     $docs = $workspace->projects()->create(['name' => 'Docs']);
@@ -622,7 +622,7 @@ test('set up code reads the project’s repository, branch and commit from its l
             ->where('source.branch', null));
 });
 
-test('set up code takes the branch from GitHub when pushes don’t deploy, and the stack ServerOS recognised', function () {
+test('set up code takes the branch from GitHub when pushes don’t deploy, and the stack ServerOS recognised', function (): void {
     codeGitHubApp();
     [$workspace, $web] = codeWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'northwind', 'account_type' => 'Organization', 'repository_ids' => null]);
@@ -637,7 +637,7 @@ test('set up code takes the branch from GitHub when pushes don’t deploy, and t
             ->where('source.stack', ['slug' => 'nextjs', 'name' => 'Next.js']));
 });
 
-test('set up code says it was an upload rather than invent a repository', function () {
+test('set up code says it was an upload rather than invent a repository', function (): void {
     [$workspace, $web] = codeWorkspace();
     DaemonJob::query()->where('service', 'web')->sole()->forceFill(['command' => ['job' => ['type' => 'deploy', 'service' => 'web', 'repo' => 'https://panel.test/api/deploy-sources/'.str_repeat('x', 48).'.git']]])->save();
 
@@ -649,7 +649,7 @@ test('set up code says it was an upload rather than invent a repository', functi
             ->where('source.upload', true));
 });
 
-test('set up code says so when there is no project yet', function () {
+test('set up code says so when there is no project yet', function (): void {
     $workspace = Workspace::factory()->create();
     Machine::factory()->for($workspace)->create();
 
@@ -662,7 +662,7 @@ test('set up code says so when there is no project yet', function () {
             ->missing('sample'));
 });
 
-test('two projects with the same name get their own files', function () {
+test('two projects with the same name get their own files', function (): void {
     [$workspace] = codeWorkspace();
     $workspace->projects()->create(['name' => 'shop']);
 

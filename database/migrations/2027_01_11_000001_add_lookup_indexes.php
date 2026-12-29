@@ -44,7 +44,7 @@ return new class extends Migration
                     continue;
                 }
 
-                Schema::table($table, function (Blueprint $blueprint) use ($column, $name) {
+                Schema::table($table, function (Blueprint $blueprint) use ($column, $name): void {
                     $blueprint->index($column, $name);
                 });
             }
@@ -57,7 +57,7 @@ return new class extends Migration
             foreach ($columns as $column) {
                 $name = "{$table}_{$column}_index";
                 if (Schema::hasIndex($table, $name)) {
-                    Schema::table($table, function (Blueprint $blueprint) use ($name) {
+                    Schema::table($table, function (Blueprint $blueprint) use ($name): void {
                         $blueprint->dropIndex($name);
                     });
                 }

@@ -146,7 +146,7 @@ class BackupRunner
             return;
         }
 
-        DB::transaction(function () use ($machine, $from) {
+        DB::transaction(function () use ($machine, $from): void {
             $raw = DB::table('machines')->where('id', $machine->id)->lockForUpdate()->value('backup_kept_from');
             $merged = is_string($raw) && is_array($stored = json_decode($raw, true)) ? $stored : [];
             foreach ($from as $service => $id) {

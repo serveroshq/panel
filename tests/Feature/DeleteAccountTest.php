@@ -4,7 +4,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('deleting your account takes the workspaces only you are in with it', function () {
+test('deleting your account takes the workspaces only you are in with it', function (): void {
     $workspace = Workspace::factory()->create();
     $user = $workspace->owner;
 
@@ -17,7 +17,7 @@ test('deleting your account takes the workspaces only you are in with it', funct
         ->and($workspace->fresh())->toBeNull();
 });
 
-test('you can’t delete your account while you own a workspace others are in', function () {
+test('you can’t delete your account while you own a workspace others are in', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Acme']);
     $workspace->members()->attach(User::factory()->create(), ['role' => 'member']);
     $user = $workspace->owner;
@@ -35,7 +35,7 @@ test('you can’t delete your account while you own a workspace others are in', 
             ->where('deleteAccount.hasPassword', true));
 });
 
-test('an account with no password confirms by typing its email', function () {
+test('an account with no password confirms by typing its email', function (): void {
     $user = User::factory()->create(['password_set_at' => null]);
 
     $this->actingAs($user)

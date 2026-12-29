@@ -162,7 +162,7 @@ class GitHubAppSetupController extends Controller
 
         $stored = GitHubApp::stored();
         if ($stored !== null) {
-            DB::transaction(function () {
+            DB::transaction(function (): void {
                 GitHubInstallation::query()->delete();
                 GitHubAppSetting::query()->delete();
             });
@@ -178,7 +178,7 @@ class GitHubAppSetupController extends Controller
     /** @param  array<string, string|null>  $values */
     private function save(User $user, Workspace $workspace, array $values): void
     {
-        DB::transaction(function () use ($user, $values) {
+        DB::transaction(function () use ($user, $values): void {
             $previous = GitHubAppSetting::query()->latest('id')->first();
             if ($previous !== null && $previous->app_id !== $values['app_id']) {
                 // Installations belong to the app they were made for.

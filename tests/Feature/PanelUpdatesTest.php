@@ -24,7 +24,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 const PANEL_RELEASES = 'https://api.github.com/repos/serveroshq/panel/releases?per_page=100';
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->versionFile = tempnam(sys_get_temp_dir(), 'serveros-version');
     file_put_contents($this->versionFile, "1.3.2\n");
     config()->set('serveros.updates.version_file', $this->versionFile);
@@ -35,7 +35,7 @@ beforeEach(function () {
     panelReleases('v1.4.0');
 });
 
-afterEach(function () {
+afterEach(function (): void {
     @unlink($this->versionFile);
 });
 
@@ -80,7 +80,7 @@ function panelUpdateMachine(Workspace $workspace, string $name): Machine
     return $machine->fresh();
 }
 
-test('only a self-hosted install’s workspace owner sees updates or can start one', function () {
+test('only a self-hosted install’s workspace owner sees updates or can start one', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get(panelSettingsUrl($workspace, 'general'))
@@ -99,7 +99,7 @@ test('only a self-hosted install’s workspace owner sees updates or can start o
     expect(PanelUpdate::query()->count())->toBe(0);
 });
 
-test('someone who signs up later owns a workspace but can’t update the install, unless made an admin', function () {
+test('someone who signs up later owns a workspace but can’t update the install, unless made an admin', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     WorkspaceInvitation::factory()->for($workspace)->create(['email' => 'vic@example.com', 'role' => 'viewer']);
@@ -120,7 +120,7 @@ test('someone who signs up later owns a workspace but can’t update the install
     expect(PanelUpdate::query()->sole()->requested_by)->toBe($vic->id);
 });
 
-test('checking finds a newer release on GitHub, and an unreachable GitHub keeps the last answer', function () {
+test('checking finds a newer release on GitHub, and an unreachable GitHub keeps the last answer', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
 
@@ -154,7 +154,7 @@ test('checking finds a newer release on GitHub, and an unreachable GitHub keeps 
     expect(PanelUpdates::available())->toBeNull();
 });
 
-test('a page of prereleases keeps the last stable release and version choices', function () {
+test('a page of prereleases keeps the last stable release and version choices', function (): void {
     $previous = PanelUpdates::check();
 
     Http::swap(new Factory);
@@ -170,7 +170,7 @@ test('a page of prereleases keeps the last stable release and version choices', 
     ]);
 });
 
-test('releases named for their day come after the numbered ones, and a second one that day after the first', function () {
+test('releases named for their day come after the numbered ones, and a second one that day after the first', function (): void {
     selfHostedPanel();
     file_put_contents($this->versionFile, "4.1.0\n");
 
@@ -194,14 +194,14 @@ test('releases named for their day come after the numbered ones, and a second on
     expect(PanelUpdates::available())->toBeNull();
 });
 
-test('the release check runs every hour on self-hosted installs only', function () {
+test('the release check runs every hour on self-hosted installs only', function (): void {
     $scheduled = fn () => collect(app(Schedule::class)->events())
         ->contains(fn ($event) => str_contains((string) $event->command, 'panel:check-updates'));
 
     expect($scheduled())->toBeFalse();
 });
 
-test('an update can only start once the server runs the updater, and one at a time', function () {
+test('an update can only start once the server runs the updater, and one at a time', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     PanelUpdates::check();
@@ -225,7 +225,7 @@ test('an update can only start once the server runs the updater, and one at a ti
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'panel.update')->sole()))->toContain('started updating ServerOS to 1.4.0');
 });
 
-test('the updater refuses a request that became a rollback before it was claimed', function (int $hours) {
+test('the updater refuses a request that became a rollback before it was claimed', function (int $hours): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     PanelUpdates::check();
@@ -239,7 +239,7 @@ test('the updater refuses a request that became a rollback before it was claimed
         ->and($update->error)->toBe('The panel changed version since this was asked for. Choose a version again.');
 })->with([0, 24]);
 
-test('the updater claims the update, and once the panel is back on it the workspace’s machines get the newest daemon', function () {
+test('the updater claims the update, and once the panel is back on it the workspace’s machines get the newest daemon', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     MachinePolicies::defaultFor($workspace)->update(['updates' => 'approve']);
@@ -280,7 +280,7 @@ test('the updater claims the update, and once the panel is back on it the worksp
             ->where('panelUpdate.update.from', '1.3.2'));
 });
 
-test('an update that fails, comes back on the old version or never finishes says so', function () {
+test('an update that fails, comes back on the old version or never finishes says so', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     PanelUpdates::check();
@@ -310,7 +310,7 @@ test('an update that fails, comes back on the old version or never finishes says
     expect($stuck->fresh()->error)->toContain('/var/log/serveros-panel-update.log');
 });
 
-test('the install’s first account sees an update on the home dashboard until one is on its way', function () {
+test('the install’s first account sees an update on the home dashboard until one is on its way', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     $member = User::factory()->create();
@@ -329,7 +329,7 @@ test('the install’s first account sees an update on the home dashboard until o
     $this->actingAs($workspace->owner)->get($home)->assertInertia(fn (Assert $page) => $page->where('panelUpdate', null));
 });
 
-test('only recent stable releases can be selected and the host claims the exact choice', function () {
+test('only recent stable releases can be selected and the host claims the exact choice', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     updaterRuns();
@@ -366,7 +366,7 @@ test('only recent stable releases can be selected and the host claims the exact 
     expect($update->fresh()->status)->toBe('failed');
 });
 
-test('on the latest version only the previous release can be rolled back to, with confirmation', function (bool $later) {
+test('on the latest version only the previous release can be rolled back to, with confirmation', function (bool $later): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     updaterRuns();
@@ -402,7 +402,7 @@ test('on the latest version only the previous release can be rolled back to, wit
     $this->artisan('panel:update-claim')->expectsOutput("{$update->id} 2026.12.15")->assertSuccessful();
 })->with([false, true]);
 
-test('a scheduled update waits until its UTC start and blocks other requests', function () {
+test('a scheduled update waits until its UTC start and blocks other requests', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     PanelUpdates::check();
@@ -426,7 +426,7 @@ test('a scheduled update waits until its UTC start and blocks other requests', f
     expect($update->refresh()->status)->toBe(PanelUpdate::RUNNING);
 });
 
-test('an invalid, past or distant start never queues an immediate update', function () {
+test('an invalid, past or distant start never queues an immediate update', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     PanelUpdates::check();
@@ -438,7 +438,7 @@ test('an invalid, past or distant start never queues an immediate update', funct
     expect(PanelUpdate::count())->toBe(0);
 });
 
-test('only an install admin can cancel a waiting schedule and release its slot', function () {
+test('only an install admin can cancel a waiting schedule and release its slot', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     $member = User::factory()->create();
@@ -459,7 +459,7 @@ test('only an install admin can cancel a waiting schedule and release its slot',
         ->and(PanelUpdates::claim()?->id)->toBe($immediate->id);
 });
 
-test('only one install-wide request can be submitted and validation releases the lock', function () {
+test('only one install-wide request can be submitted and validation releases the lock', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->create();
@@ -467,7 +467,7 @@ test('only one install-wide request can be submitted and validation releases the
     updaterRuns();
 
     $submit = fn () => PanelUpdates::request($other, $other->owner);
-    PanelUpdate::creating(function (PanelUpdate $pending) use ($submit, $workspace) {
+    PanelUpdate::creating(function (PanelUpdate $pending) use ($submit, $workspace): void {
         if ($pending->workspace_id !== $workspace->id) {
             return;
         }
@@ -481,7 +481,7 @@ test('only one install-wide request can be submitted and validation releases the
     expect($submit()->workspace_id)->toBe($other->id);
 });
 
-test('expiry respects a cancellation made after selection', function () {
+test('expiry respects a cancellation made after selection', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     PanelUpdates::check();
@@ -489,7 +489,7 @@ test('expiry respects a cancellation made after selection', function () {
     $update = PanelUpdates::request($workspace, $workspace->owner, runAt: now()->addHour());
     $this->travel(91)->minutes();
 
-    PanelUpdate::retrieved(function (PanelUpdate $selected) {
+    PanelUpdate::retrieved(function (PanelUpdate $selected): void {
         if ($selected->status === PanelUpdate::REQUESTED) {
             PanelUpdates::cancel($selected);
         }
@@ -501,7 +501,7 @@ test('expiry respects a cancellation made after selection', function () {
         ->and(Activity::where('action', 'panel.update_failed')->count())->toBe(0);
 });
 
-test('a missed schedule expires thirty minutes after its start', function () {
+test('a missed schedule expires thirty minutes after its start', function (): void {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
     PanelUpdates::check();

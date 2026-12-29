@@ -73,7 +73,7 @@ final class MachineIdentity
      */
     public static function swap(Machine $a, Machine $b): void
     {
-        DB::transaction(function () use ($a, $b) {
+        DB::transaction(function () use ($a, $b): void {
             $rows = Machine::query()->whereKey([$a->id, $b->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $first = $rows->get($a->id);
             $second = $rows->get($b->id);

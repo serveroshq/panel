@@ -20,12 +20,12 @@ function weekChart(Machine $machine): array
     return collect(LogCounts::histogram([$machine->id], 7 * 1440)['buckets'])->filter(fn ($b) => $b['lines'] > 0)->mapWithKeys(fn ($b) => [$b['at'] => $b['lines']])->all();
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->travelTo(now()->startOfHour()->addMinutes(20));
     $this->machine = Machine::factory()->for(Workspace::factory())->create();
 });
 
-test('the chart over days reads finished hours from their sums, and the minutes after them', function () {
+test('the chart over days reads finished hours from their sums, and the minutes after them', function (): void {
     LogCounts::add([...hourLines($this->machine, 30, 4), ...hourLines($this->machine, 10, 3, 'error'), ...hourLines($this->machine, 0, 2)]);
     $fromMinutes = weekChart($this->machine);
 
@@ -40,7 +40,7 @@ test('the chart over days reads finished hours from their sums, and the minutes 
     expect(weekChart($this->machine))->toBe($fromMinutes);
 });
 
-test('lines that come in hours late, or are deleted, are summed again at once', function () {
+test('lines that come in hours late, or are deleted, are summed again at once', function (): void {
     LogCounts::add(hourLines($this->machine, 10, 3));
     $this->artisan('logs:roll-up-counts')->assertSuccessful();
 
@@ -51,7 +51,7 @@ test('lines that come in hours late, or are deleted, are summed again at once', 
     expect(DB::table('log_count_hours')->where('machine_id', $this->machine->id)->pluck('n', 'level')->all())->toEqual(['warn' => 2]);
 });
 
-test('each roll-up sums the last few hours again and only finished ones', function () {
+test('each roll-up sums the last few hours again and only finished ones', function (): void {
     LogCounts::add(hourLines($this->machine, 2, 1));
     $this->artisan('logs:roll-up-counts')->assertSuccessful();
 
@@ -63,7 +63,7 @@ test('each roll-up sums the last few hours again and only finished ones', functi
     expect(DB::table('log_count_hours')->where('machine_id', $this->machine->id)->sum('n'))->toEqual(4);
 });
 
-test('pruning old lines and clearing a machine’s logs drop their hourly sums', function () {
+test('pruning old lines and clearing a machine’s logs drop their hourly sums', function (): void {
     LogCounts::add([...hourLines($this->machine, 50, 2), ...hourLines($this->machine, 5, 3, 'info', 'docker:db')]);
     $this->artisan('logs:roll-up-counts')->assertSuccessful();
 
@@ -74,12 +74,12 @@ test('pruning old lines and clearing a machine’s logs drop their hourly sums',
     expect(DB::table('log_count_hours')->where('machine_id', $this->machine->id)->count())->toBe(0);
 });
 
-test('a workspace’s own log database charts from its minutes', function () {
+test('a workspace’s own log database charts from its minutes', function (): void {
     expect(LogCounts::keepsHours())->toBeTrue()
         ->and(LogCounts::keepsHours('their-logs'))->toBeFalse();
 });
 
-test('the admin’s last-day log volume is the same from hourly sums as from minutes', function () {
+test('the admin’s last-day log volume is the same from hourly sums as from minutes', function (): void {
     LogCounts::add([
         ...hourLines($this->machine, 30, 9),
         ...array_map(fn (array $row) => [...$row, 'logged_at' => now()->subDay()->addMinutes(5)->getTimestampMs()], hourLines($this->machine, 0, 2)),

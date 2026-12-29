@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
 });
 
@@ -59,7 +59,7 @@ function lsiRow(int $machineId, string $message): array
     return ['machine_id' => $machineId, 'service_key' => 'docker:aaa', 'service' => 'web', 'logged_at' => 1, 'level' => 'info', 'stream' => 'stdout', 'message' => $message];
 }
 
-test('lines and their counts land in the workspace\'s own store, not ours', function () {
+test('lines and their counts land in the workspace\'s own store, not ours', function (): void {
     [$workspace, $machine, $store] = lsiMachine();
 
     lsiShip($machine, ['one', 'two']);
@@ -72,7 +72,7 @@ test('lines and their counts land in the workspace\'s own store, not ours', func
         ->and($store->fresh()->last_ok_at)->not->toBeNull();
 });
 
-test('the daily allowance doesn\'t apply to a workspace with its own store', function () {
+test('the daily allowance doesn\'t apply to a workspace with its own store', function (): void {
     [$workspace, $machine] = lsiMachine();
     Cache::put('log-quota:'.$workspace->id.':'.now('UTC')->format('Ymd').':kept', $workspace->logLinesPerDay(), now()->addDay());
 
@@ -82,7 +82,7 @@ test('the daily allowance doesn\'t apply to a workspace with its own store', fun
         ->and(LogQuota::today($workspace))->toMatchArray(['exempt' => true, 'dropped' => 0, 'kept' => $workspace->logLinesPerDay()]);
 });
 
-test('an unreachable store gets its lines buffered, never written to ours', function () {
+test('an unreachable store gets its lines buffered, never written to ours', function (): void {
     [$workspace, $machine, $store] = lsiMachine();
     lsiBreak($store);
 
@@ -96,7 +96,7 @@ test('an unreachable store gets its lines buffered, never written to ours', func
         ->and($store->fresh()->last_error)->not->toBeNull();
 });
 
-test('buffered lines are delivered once the store works again', function () {
+test('buffered lines are delivered once the store works again', function (): void {
     [$workspace, $machine, $store] = lsiMachine();
     $path = lsiBreak($store);
     lsiShip($machine, ['one', 'two']);
@@ -117,7 +117,7 @@ test('buffered lines are delivered once the store works again', function () {
     expect(LogStore::entries($workspace)->count())->toBe(3);
 });
 
-test('the buffer drops its oldest lines past the cap, and counts them', function () {
+test('the buffer drops its oldest lines past the cap, and counts them', function (): void {
     $rows = array_map(fn (int $i) => lsiRow(1, "line {$i}"), range(1, LogBuffer::CAP));
     foreach (array_chunk($rows, 700) as $chunk) {
         LogBuffer::push(99, $chunk);

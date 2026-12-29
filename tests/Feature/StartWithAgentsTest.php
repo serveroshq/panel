@@ -2,11 +2,11 @@
 
 use App\Models\User;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.agents', true);
 });
 
-test('starting with Agents signs up and lands on Agents, not connect a machine', function () {
+test('starting with Agents signs up and lands on Agents, not connect a machine', function (): void {
     $this->get('/start/agents')->assertRedirect(route('register'));
 
     $this->post(route('register.store'), [
@@ -23,13 +23,13 @@ test('starting with Agents signs up and lands on Agents, not connect a machine',
         ->assertRedirect(rtrim($workspace->url(), '/').'/agents');
 });
 
-test('signed in, starting with Agents goes straight there', function () {
+test('signed in, starting with Agents goes straight there', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->get('/start/agents')->assertRedirect(route('dashboard', ['to' => '/agents']));
 });
 
-test('there is no Agents to start with while it is off', function () {
+test('there is no Agents to start with while it is off', function (): void {
     config()->set('serveros.agents', false);
 
     $this->get('/start/agents')->assertNotFound();

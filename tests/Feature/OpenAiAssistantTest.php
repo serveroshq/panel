@@ -29,7 +29,7 @@ function openAiAssistantEvents(string $body): array
     return array_values(array_map(fn (string $line) => json_decode($line, true), array_filter(explode("\n", $body))));
 }
 
-test('OpenAI models use the Responses function calling contract', function (string $model) {
+test('OpenAI models use the Responses function calling contract', function (string $model): void {
     $message = openAiAssistantText('There are ');
     $message['content'][] = ['type' => 'output_text', 'text' => 'no machines.', 'annotations' => []];
     Http::preventStrayRequests();
@@ -58,7 +58,7 @@ test('OpenAI models use the Responses function calling contract', function (stri
         && ! isset($r['temperature']) && ! isset($r['reasoning_effort']));
 })->with(['gpt-5', 'gpt-5.4', 'gpt-5.5', 'gpt-5.6-sol', 'gpt-6-sol', 'gpt-6-luna', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra']);
 
-test('OpenAI tool results keep the original call id and encrypted reasoning across chat turns', function () {
+test('OpenAI tool results keep the original call id and encrypted reasoning across chat turns', function (): void {
     $workspace = Workspace::factory()->create();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'openai', 'key' => 'sk-test', 'hint' => '…test', 'model' => 'gpt-6.1-sol']);
     $reasoning = ['type' => 'reasoning', 'id' => 'rs_private', 'summary' => [], 'encrypted_content' => 'private-ciphertext'];
@@ -86,7 +86,7 @@ test('OpenAI tool results keep the original call id and encrypted reasoning acro
     Http::assertSentCount(2);
 });
 
-test('OpenAI resumes a cached tool call only after approval', function (bool $approve) {
+test('OpenAI resumes a cached tool call only after approval', function (bool $approve): void {
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'openai', 'key' => 'sk-test', 'hint' => '…test', 'model' => 'gpt-6.1-sol']);
     $reasoning = ['type' => 'reasoning', 'id' => 'rs_approval', 'summary' => [], 'encrypted_content' => 'approval-ciphertext'];
@@ -116,7 +116,7 @@ test('OpenAI resumes a cached tool call only after approval', function (bool $ap
     Http::assertSentCount(3);
 })->with([true, false]);
 
-test('an OpenAI call waiting for approval keeps its arguments encrypted in the cache, and sends them back unchanged once approved', function () {
+test('an OpenAI call waiting for approval keeps its arguments encrypted in the cache, and sends them back unchanged once approved', function (): void {
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'openai', 'key' => 'sk-test', 'hint' => '…test', 'model' => 'gpt-6.1-sol']);
     $call = openAiAssistantCall('call_add', 'add_backup_destination', [
@@ -156,7 +156,7 @@ test('an OpenAI call waiting for approval keeps its arguments encrypted in the c
         && collect($r['input'])->contains(fn (array $item) => ($item['type'] ?? null) === 'function_call_output' && $item['call_id'] === 'call_add'));
 });
 
-test('a new OpenAI chat message resolves the pending call without running it', function () {
+test('a new OpenAI chat message resolves the pending call without running it', function (): void {
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'openai', 'key' => 'sk-test', 'hint' => '…test', 'model' => 'gpt-6.1-sol']);
     Http::preventStrayRequests();
@@ -181,7 +181,7 @@ test('a new OpenAI chat message resolves the pending call without running it', f
     Http::assertSentCount(3);
 });
 
-test('OpenAI never executes calls from incomplete failed or refused responses', function (array $response) {
+test('OpenAI never executes calls from incomplete failed or refused responses', function (array $response): void {
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'openai', 'key' => 'sk-test', 'hint' => '…test', 'model' => 'gpt-6.1-sol']);
     Http::preventStrayRequests();
@@ -200,7 +200,7 @@ test('OpenAI never executes calls from incomplete failed or refused responses', 
     'incomplete message' => fn () => [openAiAssistantResponse([array_replace(openAiAssistantText('Partial answer.'), ['status' => 'incomplete'])])],
 ]);
 
-test('switching OpenAI models rebuilds call history without replaying another model reasoning', function () {
+test('switching OpenAI models rebuilds call history without replaying another model reasoning', function (): void {
     $call = openAiAssistantCall('call_old', 'list_machines');
     Http::preventStrayRequests();
     Http::fake(['api.openai.com/v1/responses' => Http::response(openAiAssistantResponse([openAiAssistantText('No machines.')], 'gpt-5.4'))]);

@@ -21,7 +21,7 @@ const NEW_PG = 'sha256:'.'111111111111111111111111111111111111111111111111111111
 const OLD_PG = 'sha256:'.'2222222222222222222222222222222222222222222222222222222222222222';
 const NGINX = 'sha256:'.'3333333333333333333333333333333333333333333333333333333333333333';
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->withoutVite();
     Cache::flush();
     config()->set('daemon.commands_enabled', true);
@@ -75,7 +75,7 @@ function imageMachine(array $containers = [], string $version = 'v0.1.1-pre.49')
     return [$workspace, $machine];
 }
 
-test('image references read the way Docker reads them', function () {
+test('image references read the way Docker reads them', function (): void {
     $pg = ImageReference::parse('postgres:16');
     expect([$pg->registry, $pg->repository, $pg->tag, $pg->display()])->toBe(['docker.io', 'library/postgres', '16', 'postgres:16']);
 
@@ -91,7 +91,7 @@ test('image references read the way Docker reads them', function () {
     expect($pg->digestsIn(['postgres@'.OLD_PG, 'docker.io/library/postgres@'.NEW_PG, 'mirror.example.com/postgres@'.NGINX]))->toBe([OLD_PG, NEW_PG]);
 });
 
-test('a check says which containers have a newer image, signing in where the registry asks', function () {
+test('a check says which containers have a newer image, signing in where the registry asks', function (): void {
     fakeRegistries();
     [, $machine] = imageMachine();
 
@@ -114,7 +114,7 @@ test('a check says which containers have a newer image, signing in where the reg
         ->and($machine->containerImages()->first()->available_since->equalTo($since))->toBeTrue();
 });
 
-test('a machine removed while its check asks the registries is skipped, not written to', function () {
+test('a machine removed while its check asks the registries is skipped, not written to', function (): void {
     [, $machine] = imageMachine();
     // Asked first, so it wins over the usual registries below.
     Http::fake(['registry-1.docker.io/v2/library/nginx/manifests/alpine' => function () use ($machine) {
@@ -128,7 +128,7 @@ test('a machine removed while its check asks the registries is skipped, not writ
         ->and(ContainerImage::query()->count())->toBe(0);
 });
 
-test('private images are checked with the workspace’s registry login, and never on a private network', function () {
+test('private images are checked with the workspace’s registry login, and never on a private network', function (): void {
     fakeRegistries();
     [$workspace, $machine] = imageMachine([
         ['private-1', 'ghcr.io/acme/private:1', NGINX, 'ghcr.io/acme/private@'.NGINX],
@@ -148,7 +148,7 @@ test('private images are checked with the workspace’s registry login, and neve
     expect($machine->containerImages()->where('container', 'private-1')->value('state'))->toBe('current');
 });
 
-test('machines on an older daemon aren’t checked, and nothing is recorded for them', function () {
+test('machines on an older daemon aren’t checked, and nothing is recorded for them', function (): void {
     fakeRegistries();
     [, $machine] = imageMachine([], 'v0.1.1-pre.48');
 
@@ -157,7 +157,7 @@ test('machines on an older daemon aren’t checked, and nothing is recorded for 
     expect(ContainerImage::query()->count())->toBe(0);
 });
 
-test('updating a container queues the update with the registry logins, and its result marks it current', function () {
+test('updating a container queues the update with the registry logins, and its result marks it current', function (): void {
     fakeRegistries();
     [$workspace, $machine] = imageMachine();
     $workspace->containerRegistries()->create(['host' => 'docker.io', 'username' => 'me', 'password' => 'hub-token', 'user_id' => $workspace->owner_id]);
@@ -182,7 +182,7 @@ test('updating a container queues the update with the registry logins, and its r
     expect($db->fresh())->state->toBe('current')->service_key->toBe('docker:fff000000000')->image_id->toBe(NEW_PG)->scanned_at->toBeNull();
 });
 
-test('only people who manage machines can update, on machines whose daemon knows how', function () {
+test('only people who manage machines can update, on machines whose daemon knows how', function (): void {
     fakeRegistries();
     [$workspace, $machine] = imageMachine([], 'v0.1.1-pre.49');
     app(ImageUpdates::class)->check($machine);
@@ -202,7 +202,7 @@ test('only people who manage machines can update, on machines whose daemon knows
     $this->actingAs($other->owner)->postJson($other->url().'/container-images/update', ['ids' => [$db->id]])->assertNotFound();
 });
 
-test('the Updates page lists containers, newer images first', function () {
+test('the Updates page lists containers, newer images first', function (): void {
     fakeRegistries();
     [$workspace, $machine] = imageMachine();
     app(ImageUpdates::class)->check($machine);
@@ -217,7 +217,7 @@ test('the Updates page lists containers, newer images first', function () {
             ->has('containers', 3));
 });
 
-test('the machine lists Docker’s images and volumes and removes only what was picked', function () {
+test('the machine lists Docker’s images and volumes and removes only what was picked', function (): void {
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     [$workspace, $machine] = imageMachine();
     $url = $workspace->url().'/machines/'.$machine->id;
@@ -259,7 +259,7 @@ test('the machine lists Docker’s images and volumes and removes only what was 
     $this->actingAs($old->owner)->postJson($old->url().'/machines/'.$oldMachine->id.'/docker')->assertConflict();
 });
 
-test('a machine whose policy keeps Docker images can list them, but nothing can clean them up', function () {
+test('a machine whose policy keeps Docker images can list them, but nothing can clean them up', function (): void {
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     [$workspace, $machine] = imageMachine();
     $url = $workspace->url().'/machines/'.$machine->id;
@@ -286,7 +286,7 @@ test('a machine whose policy keeps Docker images can list them, but nothing can 
     $this->actingAs($workspace->owner)->postJson("{$url}/docker/prune", ['build_cache' => true])->assertAccepted();
 });
 
-test('an image’s packages are matched against OSV, keeping only what its distribution has fixed', function () {
+test('an image’s packages are matched against OSV, keeping only what its distribution has fixed', function (): void {
     Http::fake([
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
         'api.osv.dev/v1/querybatch' => fn (Request $r) => Http::response(['results' => array_map(

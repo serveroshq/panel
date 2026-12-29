@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machine_moves', function (Blueprint $table) {
+        Schema::table('machine_moves', function (Blueprint $table): void {
             // apps: the apps ServerOS deployed are deployed again on the
             // destination and their data copied. machine: everything on the
             // source is copied to a fresh destination as it is, then the two
@@ -25,7 +25,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('machine_moves', function (Blueprint $table) {
+        Schema::table('machine_moves', function (Blueprint $table): void {
             $table->dropColumn(['mode', 'clone']);
         });
     }

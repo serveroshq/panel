@@ -114,7 +114,7 @@ class Machine extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (Machine $machine) {
+        static::creating(function (Machine $machine): void {
             if ($machine->hosted_by === null && ! $machine->workspace->canAddMachine()) {
                 throw MachineLimitReached::for($machine->workspace);
             }

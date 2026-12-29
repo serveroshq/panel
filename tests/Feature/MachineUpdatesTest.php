@@ -24,7 +24,7 @@ function updatesMachine(): array
     return [$workspace, $machine, $workspace->url()."/machines/{$machine->id}"];
 }
 
-test('checking, installing and following updates', function () {
+test('checking, installing and following updates', function (): void {
     [$workspace, $machine, $url] = updatesMachine();
 
     $check = $this->actingAs($workspace->owner)->postJson("{$url}/updates/check")->assertAccepted()->json('jobId');
@@ -53,7 +53,7 @@ test('checking, installing and following updates', function () {
     $this->actingAs($workspace->owner)->postJson("{$url}/updates", ['security_only' => false])->assertStatus(409);
 });
 
-test('restarting holds alerts, and viewers can do neither', function () {
+test('restarting holds alerts, and viewers can do neither', function (): void {
     [$workspace, $machine, $url] = updatesMachine();
 
     $viewer = User::factory()->create();
@@ -66,12 +66,12 @@ test('restarting holds alerts, and viewers can do neither', function () {
     expect($machine->fresh()->inMaintenance())->toBeTrue();
 });
 
-test('dnf lines read as packages too', function () {
+test('dnf lines read as packages too', function (): void {
     expect(MachineUpdatesController::package('openssl.x86_64  1:3.0.7-28.el9  baseos', []))
         ->toBe(['name' => 'openssl', 'from' => null, 'to' => '1:3.0.7-28.el9', 'security' => false]);
 });
 
-test('picking which updates to install needs a daemon that can', function () {
+test('picking which updates to install needs a daemon that can', function (): void {
     [$workspace, $machine, $url] = updatesMachine();
     $pick = ['security_only' => false, 'packages' => ['openssl', 'libc6:amd64']];
 
@@ -85,7 +85,7 @@ test('picking which updates to install needs a daemon that can', function () {
     Http::assertSent(fn ($r) => str_ends_with($r->url(), '/commands') && $r['command']['job'] == ['type' => 'package_install', 'packages' => ['openssl', 'libc6:amd64']]);
 });
 
-test('a package name ending in a dash is refused, since apt would remove it', function () {
+test('a package name ending in a dash is refused, since apt would remove it', function (): void {
     [$workspace, $machine, $url] = updatesMachine();
     $machine->forceFill(['daemon_version' => 'v0.1.1-pre.1'])->save();
 

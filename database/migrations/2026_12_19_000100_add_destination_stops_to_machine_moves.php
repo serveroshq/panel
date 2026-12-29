@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machine_moves', function (Blueprint $table) {
+        Schema::table('machine_moves', function (Blueprint $table): void {
             // The destination's containers the move stopped: at the
             // switch-over, everything but the databases the final copy
             // restores into, so nothing holds them open: [{key, job}]
@@ -18,7 +18,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('machine_moves', function (Blueprint $table) {
+        Schema::table('machine_moves', function (Blueprint $table): void {
             $table->dropColumn('destination_stopped');
         });
     }

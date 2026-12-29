@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('services.groq.key', 'gsk_ours');
     $this->withoutDefer();
     app()->instance(HostResolver::class, new class extends HostResolver
@@ -36,7 +36,7 @@ function customAiKey(Workspace $workspace, string $url = 'https://openrouter.ai/
     return WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'custom', 'key' => 'sk-or-v1-theirs', 'hint' => '…eirs', 'model' => $model, 'base_url' => $url]);
 }
 
-test('an OpenAI-compatible API is checked at its own address, kept with its model, and shown without the key', function () {
+test('an OpenAI-compatible API is checked at its own address, kept with its model, and shown without the key', function (): void {
     Http::fake(['openrouter.ai/api/v1/models' => Http::response(['data' => [['id' => 'deepseek/deepseek-chat']]])]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -60,7 +60,7 @@ test('an OpenAI-compatible API is checked at its own address, kept with its mode
     $this->actingAs($workspace->owner)->get(customAiUrl($workspace, '/settings/mcp'))->assertDontSee('abcdWXYZ', false);
 });
 
-test('an OpenAI-compatible API needs an address and a model, and only it takes an address', function () {
+test('an OpenAI-compatible API needs an address and a model, and only it takes an address', function (): void {
     Http::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -75,7 +75,7 @@ test('an OpenAI-compatible API needs an address and a model, and only it takes a
     Http::assertNothingSent();
 });
 
-test('on ServerOS cloud the address must be https and must not point into a private network', function (string $url, string $error) {
+test('on ServerOS cloud the address must be https and must not point into a private network', function (string $url, string $error): void {
     Http::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -91,7 +91,7 @@ test('on ServerOS cloud the address must be https and must not point into a priv
     'the metadata service' => ['https://169.254.169.254/latest', 'Couldn’t find 169.254.169.254, or it points into a private network.'],
 ]);
 
-test('a self-hosted panel can use a model on its own network, like Ollama, once private addresses are allowed', function () {
+test('a self-hosted panel can use a model on its own network, like Ollama, once private addresses are allowed', function (): void {
     config()->set(['serveros.edition' => 'self-hosted', 'monitors.allow_private' => false]);
     Http::fake(['ollama.internal:11434/v1/models' => Http::response(['object' => 'list', 'data' => [['id' => 'llama3.1']]])]);
     $workspace = Workspace::factory()->create();
@@ -107,7 +107,7 @@ test('a self-hosted panel can use a model on its own network, like Ollama, once 
     expect(WorkspaceAiKey::query()->sole()->only(['base_url', 'hint']))->toBe(['base_url' => 'http://ollama.internal:11434/v1', 'hint' => '']);
 });
 
-test('link-local addresses, like the metadata service, are refused even when private addresses are allowed', function (string $url, string $host) {
+test('link-local addresses, like the metadata service, are refused even when private addresses are allowed', function (string $url, string $host): void {
     config()->set(['serveros.edition' => 'self-hosted', 'monitors.allow_private' => true]);
     app()->instance(HostResolver::class, new class extends HostResolver
     {
@@ -130,7 +130,7 @@ test('link-local addresses, like the metadata service, are refused even when pri
     'IPv6 link-local' => ['http://[fe80::1]:11434/v1', 'fe80::1'],
 ]);
 
-test('an address that answers 200 with something other than a model list isn’t saved', function (mixed $body) {
+test('an address that answers 200 with something other than a model list isn’t saved', function (mixed $body): void {
     Http::fake(['site.example.com/*' => Http::response($body, 200, is_string($body) ? ['Content-Type' => 'text/html'] : [])]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -143,7 +143,7 @@ test('an address that answers 200 with something other than a model list isn’t
     'JSON without a data list' => [['status' => 'ok']],
 ]);
 
-test('an answer larger than 5 MB is refused', function () {
+test('an answer larger than 5 MB is refused', function (): void {
     Http::fake(['huge.example.com/*' => Http::response(['data' => [], 'padding' => str_repeat('a', 5 * 1024 * 1024)])]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -153,7 +153,7 @@ test('an answer larger than 5 MB is refused', function () {
     expect(WorkspaceAiKey::query()->count())->toBe(0);
 });
 
-test('a redirect isn’t followed, a missing API says where to look, and a refused key is shown on the key', function () {
+test('a redirect isn’t followed, a missing API says where to look, and a refused key is shown on the key', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $put = fn (string $url) => $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => $url, 'key' => 'sk-x', 'model' => 'm']);
     Http::fake([
@@ -170,7 +170,7 @@ test('a redirect isn’t followed, a missing API says where to look, and a refus
     Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '169.254.169.254'));
 });
 
-test('moving to another address checks the saved key there first', function () {
+test('moving to another address checks the saved key there first', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     customAiKey($workspace);
     Http::fake([
@@ -188,7 +188,7 @@ test('moving to another address checks the saved key there first', function () {
     Http::assertSent(fn (Request $r) => $r->url() === 'https://api.deepseek.com/models' && $r->header('Authorization')[0] === 'Bearer sk-or-v1-theirs');
 });
 
-test('server fixes run on the OpenAI-compatible API, not on ServerOS’s model', function () {
+test('server fixes run on the OpenAI-compatible API, not on ServerOS’s model', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     customAiKey($workspace, 'https://api.deepseek.com', 'deepseek-chat');
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -213,7 +213,7 @@ test('server fixes run on the OpenAI-compatible API, not on ServerOS’s model',
     Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'groq.com'));
 });
 
-test('Ask AI talks to the OpenAI-compatible API with its tools and none of Groq’s own options', function () {
+test('Ask AI talks to the OpenAI-compatible API with its tools and none of Groq’s own options', function (): void {
     $workspace = Workspace::factory()->create();
     customAiKey($workspace);
     Http::fake(['openrouter.ai/api/v1/chat/completions' => Http::response(['model' => 'deepseek/deepseek-chat', 'choices' => [['message' => [
@@ -238,7 +238,7 @@ test('Ask AI talks to the OpenAI-compatible API with its tools and none of Groq�
         && $r['messages'][1] === ['role' => 'user', 'content' => 'What’s online?']);
 });
 
-test('the chat lists the API’s own models, unfiltered, and a chat can pick one', function () {
+test('the chat lists the API’s own models, unfiltered, and a chat can pick one', function (): void {
     $workspace = Workspace::factory()->create();
     customAiKey($workspace);
     Http::fake([
@@ -259,7 +259,7 @@ test('the chat lists the API’s own models, unfiltered, and a chat can pick one
     Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/chat/completions') && $r['model'] === 'qwen/qwen3-coder');
 });
 
-test('a model call never goes to a private address, even if the saved address now points there', function () {
+test('a model call never goes to a private address, even if the saved address now points there', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     customAiKey($workspace, 'https://llm.internal/v1', 'llama3');
     Http::fake();

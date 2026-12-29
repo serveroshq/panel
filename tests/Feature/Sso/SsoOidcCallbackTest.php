@@ -12,7 +12,7 @@ require_once __DIR__.'/../../SsoHelpers.php';
 
 const SSO_OTHER_ISSUER = 'https://login.other.example';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeDns();
     $GLOBALS['ssoCallbackTokenCalls'] = [];
@@ -66,7 +66,7 @@ function ssoCallbackRefused(TestResponse $response): void
     test()->assertGuest();
 }
 
-test('each connection signs in on a redirect URI of its own', function () {
+test('each connection signs in on a redirect URI of its own', function (): void {
     $workspace = ssoWorkspace();
     $connection = ssoConnection($workspace);
 
@@ -80,7 +80,7 @@ test('each connection signs in on a redirect URI of its own', function () {
         ->and($GLOBALS['ssoCallbackTokenCalls'][0][1]['redirect_uri'])->toBe($params['redirect_uri']);
 });
 
-test('a code that lands on one connection’s callback is never sent to another connection’s provider', function () {
+test('a code that lands on one connection’s callback is never sent to another connection’s provider', function (): void {
     $company = ssoWorkspace();
     $other = ssoCallbackOther();
 
@@ -93,14 +93,14 @@ test('a code that lands on one connection’s callback is never sent to another 
     $response->assertSessionHas('oauth_error', 'That sign-in came back to the wrong place. Start again.');
 });
 
-test('the shared callback takes nothing for a connection that has its own', function () {
+test('the shared callback takes nothing for a connection that has its own', function (): void {
     $workspace = ssoWorkspace();
     $params = ssoCallbackStart($this, $workspace);
 
     ssoCallbackRefused($this->get(ssoRoot('/sso/callback?'.http_build_query(['state' => $params['state'], 'code' => 'c1']))));
 });
 
-test('a connection made before this keeps signing in on the shared callback', function () {
+test('a connection made before this keeps signing in on the shared callback', function (): void {
     $workspace = ssoWorkspace('oidc', ['shared_redirect_uri' => true]);
     $connection = ssoConnection($workspace);
 
@@ -115,7 +115,7 @@ test('a connection made before this keeps signing in on the shared callback', fu
     expect($GLOBALS['ssoCallbackTokenCalls'][0][1]['redirect_uri'])->toBe(ssoRoot('/sso/callback'));
 });
 
-test('a sign-in started at a connection with its own callback is refused on the shared one, even when another connection still uses it', function () {
+test('a sign-in started at a connection with its own callback is refused on the shared one, even when another connection still uses it', function (): void {
     ssoWorkspace('oidc', ['shared_redirect_uri' => true]);
     $other = ssoCallbackOther();
 
@@ -124,7 +124,7 @@ test('a sign-in started at a connection with its own callback is refused on the 
     ssoCallbackRefused($this->get(ssoRoot('/sso/callback?'.http_build_query(['state' => $params['state'], 'code' => 'company-code']))));
 });
 
-test('a test sign-in uses the connection’s own callback, and passing it retires the shared one', function () {
+test('a test sign-in uses the connection’s own callback, and passing it retires the shared one', function (): void {
     $workspace = ssoWorkspace('oidc', ['shared_redirect_uri' => true]);
     $connection = ssoConnection($workspace);
     $this->actingAs($workspace->owner);
@@ -139,7 +139,7 @@ test('a test sign-in uses the connection’s own callback, and passing it retire
     expect(ssoCallbackStart($this, $workspace)['redirect_uri'])->toBe($connection->ownRedirectUri());
 });
 
-test('pointing a connection at another provider or client moves it to its own callback', function (array $change) {
+test('pointing a connection at another provider or client moves it to its own callback', function (array $change): void {
     $workspace = ssoWorkspace('oidc', ['shared_redirect_uri' => true]);
     $connection = ssoConnection($workspace);
 
@@ -151,14 +151,14 @@ test('pointing a connection at another provider or client moves it to its own ca
     'client' => [['client_id' => 'another-client']],
 ]);
 
-test('a response that names another issuer is refused before the code is used', function () {
+test('a response that names another issuer is refused before the code is used', function (): void {
     $workspace = ssoWorkspace();
     $params = ssoCallbackStart($this, $workspace);
 
     ssoCallbackRefused($this->get($params['redirect_uri'].'?'.http_build_query(['state' => $params['state'], 'code' => 'c1', 'iss' => SSO_OTHER_ISSUER])));
 });
 
-test('a response that names the right issuer signs in', function () {
+test('a response that names the right issuer signs in', function (): void {
     $GLOBALS['ssoCallbackIssSupported'] = true;
     $workspace = ssoWorkspace();
     $params = ssoCallbackStart($this, $workspace);
@@ -167,7 +167,7 @@ test('a response that names the right issuer signs in', function () {
     $this->assertAuthenticatedAs(User::query()->where('email', 'ada@acme.com')->sole());
 });
 
-test('a provider that says it names itself must do so', function () {
+test('a provider that says it names itself must do so', function (): void {
     $GLOBALS['ssoCallbackIssSupported'] = true;
     $workspace = ssoWorkspace();
     $params = ssoCallbackStart($this, $workspace);
@@ -175,7 +175,7 @@ test('a provider that says it names itself must do so', function () {
     ssoCallbackRefused($this->get($params['redirect_uri'].'?'.http_build_query(['state' => $params['state'], 'code' => 'c1'])));
 });
 
-test('a sign-in started before the connection was pointed elsewhere is refused', function () {
+test('a sign-in started before the connection was pointed elsewhere is refused', function (): void {
     $workspace = ssoWorkspace();
     $params = ssoCallbackStart($this, $workspace);
     ssoConnection($workspace)->forceFill(['issuer' => SSO_OTHER_ISSUER, 'discovery' => null])->save();
@@ -183,7 +183,7 @@ test('a sign-in started before the connection was pointed elsewhere is refused',
     ssoCallbackRefused($this->get($params['redirect_uri'].'?'.http_build_query(['state' => $params['state'], 'code' => 'c1'])));
 });
 
-test('the settings page shows each connection its own redirect URI', function () {
+test('the settings page shows each connection its own redirect URI', function (): void {
     $workspace = ssoWorkspace('oidc', ['shared_redirect_uri' => true]);
     $connection = ssoConnection($workspace);
 

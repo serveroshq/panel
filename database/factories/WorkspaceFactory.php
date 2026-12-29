@@ -49,7 +49,7 @@ class WorkspaceFactory extends Factory
 
     public function configure(): static
     {
-        return $this->afterCreating(function (Workspace $workspace) {
+        return $this->afterCreating(function (Workspace $workspace): void {
             $workspace->members()->syncWithoutDetaching([$workspace->owner_id => ['role' => 'owner']]);
         });
     }

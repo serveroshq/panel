@@ -72,7 +72,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function requireConfirmedEmailForSignInMethods(): void
     {
-        $this->app->booted(function () {
+        $this->app->booted(function (): void {
             $names = [
                 'passkey.registration-options',
                 'passkey.store',
@@ -158,7 +158,7 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
-            $lockedOut = function (Request $request, array $headers) {
+            $lockedOut = function (Request $request, array $headers): void {
                 $email = Str::lower(trim((string) $request->input(Fortify::username())));
                 AccountEvent::lockout($email === '' ? null : User::query()->whereRaw('lower(email) = ?', [$email])->first());
 

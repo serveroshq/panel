@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->json('restarts')->nullable()->after('reboot_required');
         });
     }
 
     public function down(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn('restarts');
         });
     }

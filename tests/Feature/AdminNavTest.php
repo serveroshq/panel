@@ -16,7 +16,7 @@ function adminNavKeys(Extensions $extensions, User $user): array
     return array_map(fn (array $group) => [$group['key'], array_column($group['items'], 'key')], $extensions->adminNavFor($user));
 }
 
-test('without the packages, the admin sidebar has only the pages the panel serves itself', function () {
+test('without the packages, the admin sidebar has only the pages the panel serves itself', function (): void {
     app()->instance(Extensions::class, $extensions = new Extensions);
     AdminPages::register($extensions);
     $admin = User::factory()->admin()->create();
@@ -40,7 +40,7 @@ test('without the packages, the admin sidebar has only the pages the panel serve
         ->and($extensions->adminNavFor(null))->toBe([]);
 });
 
-test('admin sidebar items go where they say, whichever order they were added in', function () {
+test('admin sidebar items go where they say, whichever order they were added in', function (): void {
     $item = fn (string $key, ?string $after = null, ?string $before = null) => new AdminNavItem(
         key: $key, label: ucfirst($key), icon: 'rocket', path: "/admin/{$key}", group: 'growth', after: $after, before: $before,
     );
@@ -58,7 +58,7 @@ test('admin sidebar items go where they say, whichever order they were added in'
         ->toThrow(InvalidArgumentException::class);
 });
 
-test('a package’s models can be what a staff action is about, under the name it gives', function () {
+test('a package’s models can be what a staff action is about, under the name it gives', function (): void {
     $extensions = app(Extensions::class);
     $extensions->addAuditTarget('test_admin_user', AdminNavTestModel::class, fn (AdminNavTestModel $m) => "Model {$m->getKey()}");
     $admin = User::factory()->admin()->create();

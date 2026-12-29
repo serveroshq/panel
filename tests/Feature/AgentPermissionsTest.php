@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -84,7 +84,7 @@ function apFinish(Machine $machine, DaemonJob $job, string $state = 'succeeded',
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('agent access is off by default, and a step that stops things holds it to ask', function () {
+test('agent access is off by default, and a step that stops things holds it to ask', function (): void {
     [$workspace, $machine] = apWorkspace();
 
     $restart = apRestart($workspace, $machine);
@@ -101,7 +101,7 @@ test('agent access is off by default, and a step that stops things holds it to a
     }
 });
 
-test('a person sets agent access in the editor, and it is in the activity log', function () {
+test('a person sets agent access in the editor, and it is in the activity log', function (): void {
     [$workspace, $machine] = apWorkspace();
     $restart = apRestart($workspace, $machine);
     $stop = apStop($workspace, $machine, 'off');
@@ -128,7 +128,7 @@ test('a person sets agent access in the editor, and it is in the activity log', 
     $this->actingAs($viewer)->put("{$url}/agent-access", ['access' => 'off'])->assertForbidden();
 });
 
-test('changing a workflow’s steps over MCP turns agent access off', function () {
+test('changing a workflow’s steps over MCP turns agent access off', function (): void {
     config()->set('mcp.groups', [WorkflowTools::class]);
     [$workspace, $machine] = apWorkspace();
     $restart = apRestart($workspace, $machine, 'auto');
@@ -146,7 +146,7 @@ test('changing a workflow’s steps over MCP turns agent access off', function (
         ->and($saved['data']['note'])->toContain('agents may no longer run it');
 });
 
-test('run_workflow over MCP refuses a workflow agents may not run', function () {
+test('run_workflow over MCP refuses a workflow agents may not run', function (): void {
     config()->set('mcp.groups', [WorkflowTools::class]);
     [$workspace, $machine] = apWorkspace();
     $restart = apRestart($workspace, $machine);
@@ -158,7 +158,7 @@ test('run_workflow over MCP refuses a workflow agents may not run', function () 
         ->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('an auto workflow runs at once, and the run and activity say which agent started it', function () {
+test('an auto workflow runs at once, and the run and activity say which agent started it', function (): void {
     config()->set('mcp.groups', [WorkflowTools::class]);
     [$workspace, $machine] = apWorkspace();
     $restart = apRestart($workspace, $machine, 'auto');
@@ -175,7 +175,7 @@ test('an auto workflow runs at once, and the run and activity say which agent st
         ->toMatchArray(['run' => $run->id, 'agent' => 'mcp', 'agent_name' => 'Test key', 'via' => 'mcp']);
 });
 
-test('an ask workflow waits for a person instead of running', function () {
+test('an ask workflow waits for a person instead of running', function (): void {
     config()->set('mcp.groups', [WorkflowTools::class]);
     [$workspace, $machine] = apWorkspace();
     $stop = apStop($workspace, $machine);
@@ -195,7 +195,7 @@ test('an ask workflow waits for a person instead of running', function () {
         ->toMatchArray(['run' => $run->id, 'agent' => 'mcp', 'agent_name' => 'Test key']);
 });
 
-test('people, schedules and events are not agents', function () {
+test('people, schedules and events are not agents', function (): void {
     [$workspace, $machine] = apWorkspace();
     $restart = apRestart($workspace, $machine);
 
@@ -215,7 +215,7 @@ function apAsk(Workspace $workspace, Workflow $workflow, string $reason = 'It is
     return $workflow->runs()->latest('id')->firstOrFail();
 }
 
-test('a waiting run shows on the workflow, the workflows list and home, with what the agent asked', function () {
+test('a waiting run shows on the workflow, the workflows list and home, with what the agent asked', function (): void {
     [$workspace, $machine] = apWorkspace();
     $stop = apStop($workspace, $machine);
     $run = apAsk($workspace, $stop);
@@ -238,7 +238,7 @@ test('a waiting run shows on the workflow, the workflows list and home, with wha
         ->where('issues', fn ($issues) => collect($issues)->contains(fn ($i) => $i['id'] === 'agent-runs-waiting' && $i['detail'] === 'Test key wants to run Stop shop.')));
 });
 
-test('approving needs two-factor, then runs it as the workflow and records who approved it', function () {
+test('approving needs two-factor, then runs it as the workflow and records who approved it', function (): void {
     [$workspace, $machine] = apWorkspace();
     $stop = apStop($workspace, $machine);
     $run = apAsk($workspace, $stop);
@@ -265,7 +265,7 @@ test('approving needs two-factor, then runs it as the workflow and records who a
     expect(DaemonJob::query()->count())->toBe(1);
 });
 
-test('declining runs nothing and records why; turning agent access off blocks approving', function () {
+test('declining runs nothing and records why; turning agent access off blocks approving', function (): void {
     [$workspace, $machine] = apWorkspace();
     $stop = apStop($workspace, $machine);
     $run = apAsk($workspace, $stop);
@@ -286,7 +286,7 @@ test('declining runs nothing and records why; turning agent access off blocks ap
     $this->actingAs($viewer)->post("{$url}/decline")->assertForbidden();
 });
 
-test('a request nobody answers expires after a day', function () {
+test('a request nobody answers expires after a day', function (): void {
     [$workspace, $machine] = apWorkspace();
     $stop = apStop($workspace, $machine);
     $run = apAsk($workspace, $stop);
@@ -303,7 +303,7 @@ test('a request nobody answers expires after a day', function () {
         ->and(Activity::query()->where('action', 'workflow.expire')->sole()->meta)->toMatchArray(['run' => $run->id, 'agent' => 'mcp']);
 });
 
-test('the Fixes agent sees and may propose only workflows open to agents', function () {
+test('the Fixes agent sees and may propose only workflows open to agents', function (): void {
     [$workspace, $machine] = apWorkspace();
     $open = apRestart($workspace, $machine, 'auto');
     $closed = apFlow($workspace, [['t', 'trigger', ['event' => 'manual']], ['r', 'restart', ['machine_id' => $machine->id, 'service' => 'docker:aaa'], 't']], 'off', 'Closed');
@@ -319,7 +319,7 @@ test('the Fixes agent sees and may propose only workflows open to agents', funct
     expect($steps)->toBe([['type' => 'workflow', 'service' => '', 'service_name' => 'Restart shop', 'workflow' => $open->id, 'why' => 'Restarting fixes it']]);
 });
 
-test('approving a fix that runs a workflow starts it as the Fixes agent, and the fix waits for the run', function () {
+test('approving a fix that runs a workflow starts it as the Fixes agent, and the fix waits for the run', function (): void {
     [$workspace, $machine] = apWorkspace();
     $stop = apStop($workspace, $machine, 'ask');
     $fix = AgentFix::query()->create([
@@ -344,7 +344,7 @@ test('approving a fix that runs a workflow starts it as the Fixes agent, and the
         ->and($fix->results[0]['state'])->toBe('succeeded');
 });
 
-test('a fix whose workflow was closed to agents meanwhile stops there', function () {
+test('a fix whose workflow was closed to agents meanwhile stops there', function (): void {
     [$workspace, $machine] = apWorkspace();
     $restart = apRestart($workspace, $machine, 'auto');
     $fix = AgentFix::query()->create([
@@ -375,7 +375,7 @@ function apApprove(Workspace $workspace, Workflow $workflow, WorkflowRun $run): 
     test()->actingAs($workspace->owner)->post($workspace->url()."/workflows/{$workflow->id}/runs/{$run->id}/approve")->assertSessionHasNoErrors();
 }
 
-test('an agent’s run snapshots the service before a step that stops it, then runs the step', function () {
+test('an agent’s run snapshots the service before a step that stops it, then runs the step', function (): void {
     [$workspace, $machine] = apWorkspace();
     apBackups($workspace, $machine);
     $stop = apStop($workspace, $machine);
@@ -397,7 +397,7 @@ test('an agent’s run snapshots the service before a step that stops it, then r
         ->and($run->steps['s']['snapshot'])->toBe($backup->id);
 });
 
-test('when the snapshot fails the destructive step never runs', function () {
+test('when the snapshot fails the destructive step never runs', function (): void {
     [$workspace, $machine] = apWorkspace();
     apBackups($workspace, $machine);
     $stop = apStop($workspace, $machine);
@@ -411,7 +411,7 @@ test('when the snapshot fails the destructive step never runs', function () {
         ->and(DaemonJob::query()->where('kind', 'service_action')->count())->toBe(0);
 });
 
-test('without backups set up, or for a person’s run, no snapshot is taken', function () {
+test('without backups set up, or for a person’s run, no snapshot is taken', function (): void {
     [$workspace, $machine] = apWorkspace();
     $stop = apStop($workspace, $machine);
     $run = apAsk($workspace, $stop);
@@ -426,7 +426,7 @@ test('without backups set up, or for a person’s run, no snapshot is taken', fu
     expect(DaemonJob::query()->where('machine_id', $otherMachine->id)->sole()->kind)->toBe('service_action');
 });
 
-test('an agent’s stop can be undone by starting it again, once, and it is in the activity log', function () {
+test('an agent’s stop can be undone by starting it again, once, and it is in the activity log', function (): void {
     [$workspace, $machine] = apWorkspace();
     $stop = apStop($workspace, $machine);
     $run = apAsk($workspace, $stop);
@@ -447,7 +447,7 @@ test('an agent’s stop can be undone by starting it again, once, and it is in t
     $this->actingAs($workspace->owner)->post($url, ['kind' => 'start'])->assertSessionHasErrors('undo');
 });
 
-test('a step with a snapshot can put it back, only when confirmed; a person’s own run offers no undo', function () {
+test('a step with a snapshot can put it back, only when confirmed; a person’s own run offers no undo', function (): void {
     [$workspace, $machine] = apWorkspace();
     apBackups($workspace, $machine);
     $stop = apStop($workspace, $machine);
@@ -467,7 +467,7 @@ test('a step with a snapshot can put it back, only when confirmed; a person’s 
     expect(AgentUndo::options($stop->runs()->latest('id')->first()))->toBe([]);
 });
 
-test('the activity log can be narrowed to what agents did, by kind of agent', function () {
+test('the activity log can be narrowed to what agents did, by kind of agent', function (): void {
     [$workspace, $machine] = apWorkspace();
     $restart = apRestart($workspace, $machine, 'auto');
     config()->set('mcp.groups', [WorkflowTools::class]);
@@ -486,7 +486,7 @@ test('the activity log can be narrowed to what agents did, by kind of agent', fu
     $this->actingAs($workspace->owner)->get($workspace->url().'/activity?agent=robots')->assertSessionHasErrors('agent');
 });
 
-test('workflows made before agent access existed ask first, and new ones start off', function () {
+test('workflows made before agent access existed ask first, and new ones start off', function (): void {
     [$workspace, $machine] = apWorkspace();
     $existing = apRestart($workspace, $machine);
 

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             // How many the daemon was told to keep when it took this backup,
             // or null when it wasn't told (it then counts a failed upload
             // toward those kept, too).
@@ -18,7 +18,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->dropColumn('keep');
         });
     }

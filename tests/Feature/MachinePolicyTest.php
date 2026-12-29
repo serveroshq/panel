@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Http::fake(['127.0.0.1:8090/*' => Http::response(['ok' => true])]);
@@ -66,7 +66,7 @@ function policyCsr(): string
     return $pem;
 }
 
-test('a machine follows its own policy, else the first policy its tags match, else the default', function () {
+test('a machine follows its own policy, else the first policy its tags match, else the default', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create(['welcome' => ['segment' => 'hosting']]);
     $machine = policyMachine($workspace);
 
@@ -88,7 +88,7 @@ test('a machine follows its own policy, else the first policy its tags match, el
         ->and(MachinePolicies::following($own)->pluck('id')->all())->toBe([$machine->id]);
 });
 
-test('a join command can carry a policy and tags, and the daemon gets the settings with its enrolment', function () {
+test('a join command can carry a policy and tags, and the daemon gets the settings with its enrolment', function (): void {
     config()->set('daemon.install_ready', true);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $quiet = $workspace->machinePolicies()->create(['name' => 'Quiet', 'discovery' => false, 'logs' => false, 'updates' => 'approve']);
@@ -126,7 +126,7 @@ test('a join command can carry a policy and tags, and the daemon gets the settin
     }
 });
 
-test('on hello the policy wins: only what the daemon has differently is sent, and only what it reports', function () {
+test('on hello the policy wins: only what the daemon has differently is sent, and only what it reports', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = policyMachine($workspace);
     MachinePolicies::defaultFor($workspace)->update(['logs' => false, 'log_ip_masking' => 'partial']);
@@ -147,7 +147,7 @@ test('on hello the policy wins: only what the daemon has differently is sent, an
     expect(policyControls()[1])->toBe(['uid' => $machine->uid, 'type' => 'reconfigure', 'log_ip_masking' => 'partial']);
 });
 
-test('logs off keeps nothing a daemon still sends', function () {
+test('logs off keeps nothing a daemon still sends', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = policyMachine($workspace);
     $line = ['lines' => [['service' => 'docker:a', 'name' => 'shop', 'ts' => now()->getTimestampMs(), 'stream' => 'stdout', 'line' => 'hello']]];
@@ -158,7 +158,7 @@ test('logs off keeps nothing a daemon still sends', function () {
         ->and(LogEntry::query()->count())->toBe(1);
 });
 
-test('managers create, change, make default and delete policies; changes reach the machines that follow them', function () {
+test('managers create, change, make default and delete policies; changes reach the machines that follow them', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $web = policyMachine($workspace, 'web-1');
     $offline = policyMachine($workspace, 'web-2');
@@ -204,7 +204,7 @@ test('managers create, change, make default and delete policies; changes reach t
     $this->actingAs($viewer)->put(policyUrl($workspace, '/'.$hosting->id), policyForm($hosting, ['logs' => true]))->assertForbidden();
 });
 
-test('a tag rule’s policy reaches the tagged machines that didn’t pick their own', function () {
+test('a tag rule’s policy reaches the tagged machines that didn’t pick their own', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $a = policyMachine($workspace, 'node-a');
     $b = policyMachine($workspace, 'node-b');
@@ -225,7 +225,7 @@ test('a tag rule’s policy reaches the tagged machines that didn’t pick their
         ->and(policyControls()[1])->toMatchArray(['uid' => $a->uid, 'logs' => true]);
 });
 
-test('a machine can pick its policy, and approve a daemon update its policy holds back', function () {
+test('a machine can pick its policy, and approve a daemon update its policy holds back', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = policyMachine($workspace, 'web-1', 'v0.1.1-pre.23');
     $machine->forceFill(['facts' => ['hostname' => 'web-1', 'arch' => 'x86_64']])->save();
@@ -251,7 +251,7 @@ test('a machine can pick its policy, and approve a daemon update its policy hold
     expect($machine->fresh()->machine_policy_id)->toBeNull();
 });
 
-test('a new status page shows new services only when the policy says to', function () {
+test('a new status page shows new services only when the policy says to', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = policyMachine($workspace);
 
@@ -260,7 +260,7 @@ test('a new status page shows new services only when the policy says to', functi
     expect(StatusPage::draftFor($machine->fresh())->include_new)->toBeTrue();
 });
 
-test('with discovery off, a new machine is done once it connects', function () {
+test('with discovery off, a new machine is done once it connects', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     MachinePolicies::defaultFor($workspace)->update(['discovery' => false]);
     $machine = policyMachine($workspace);
@@ -270,7 +270,7 @@ test('with discovery off, a new machine is done once it connects', function () {
         ->assertOk()->assertJson(['state' => 'discovered', 'discovery' => false]);
 });
 
-test('the welcome flow sets the default policy: a preset from what they run, then what they choose', function () {
+test('the welcome flow sets the default policy: a preset from what they run, then what they choose', function (): void {
     $owner = User::factory()->create();
     $workspace = Workspace::factory()->for($owner, 'owner')->create(['onboarded_at' => null, 'trial_ends_at' => now()->addDays(14)]);
     $base = $workspace->url().'/welcome';
@@ -292,7 +292,7 @@ test('the welcome flow sets the default policy: a preset from what they run, the
     $this->actingAs($owner)->get($base)->assertInertia(fn (Assert $page) => $page->where('answers.control.log_ip_masking', 'hash'));
 });
 
-test('the API and AI apps can list, create and change policies, and connect or move machines with one', function () {
+test('the API and AI apps can list, create and change policies, and connect or move machines with one', function (): void {
     config()->set('daemon.install_ready', true);
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $machine = policyMachine($workspace);
@@ -324,7 +324,7 @@ test('the API and AI apps can list, create and change policies, and connect or m
     $this->withToken($apiKey)->getJson('/api/v1/machine-policies')->assertOk()->assertJsonPath('data.policies.1.name', 'Hosting');
 });
 
-test('error reports can be turned off by policy: a daemon that reports them on is told, an older one is not asked', function () {
+test('error reports can be turned off by policy: a daemon that reports them on is told, an older one is not asked', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = policyMachine($workspace);
     MachinePolicies::defaultFor($workspace)->update(['error_reports' => false]);
@@ -344,7 +344,7 @@ test('error reports can be turned off by policy: a daemon that reports them on i
         ->and(MachinePolicies::defaultFor($workspace)->toPageProps())->toHaveKey('error_reports', false);
 });
 
-test('Docker clean-up is set on the policies page and through the API, and stays out of what machines are sent', function () {
+test('Docker clean-up is set on the policies page and through the API, and stays out of what machines are sent', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     policyMachine($workspace);
     $default = MachinePolicies::defaultFor($workspace);

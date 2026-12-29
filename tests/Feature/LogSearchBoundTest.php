@@ -28,7 +28,7 @@ function boundLine(Machine $machine, int $id, string $message, int $minutesAgo =
     ]);
 }
 
-test('a text search reads the newest lines first, in growing slices, and stops once it has enough', function () {
+test('a text search reads the newest lines first, in growing slices, and stops once it has enough', function (): void {
     $visited = [];
     [$lines, $searchedTo] = LogTextSearch::newest(LogStore::ours(), searchSlices([999_990, 900_000, 10], $visited), 2, before: 1_000_000);
 
@@ -37,7 +37,7 @@ test('a text search reads the newest lines first, in growing slices, and stops o
         ->and($visited)->toBe([[950_000, 1_000_000], [850_000, 950_000]]);
 });
 
-test('a search that runs out of time says where it stopped, and going on from there finds the rest', function () {
+test('a search that runs out of time says where it stopped, and going on from there finds the rest', function (): void {
     config()->set('serveros.log_search_budget_ms', 0);
     $visited = [];
     [$lines, $searchedTo] = LogTextSearch::newest(LogStore::ours(), searchSlices([10], $visited), 5, before: 1_000_000);
@@ -50,7 +50,7 @@ test('a search that runs out of time says where it stopped, and going on from th
     expect($lines->pluck('id')->all())->toBe([10])->and($searchedTo)->toBeNull();
 });
 
-test('the logs page searches the newest lines first and loads older matches from where it stopped', function () {
+test('the logs page searches the newest lines first and loads older matches from where it stopped', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['uid' => (string) Str::uuid(), 'last_seen_at' => now()]);
     boundLine($machine, 5, 'payment failed for order 7');
@@ -71,7 +71,7 @@ test('the logs page searches the newest lines first and loads older matches from
         ->assertJsonPath('searchedTo', null);
 });
 
-test('a range only reads lines from that range onwards', function () {
+test('a range only reads lines from that range onwards', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['uid' => (string) Str::uuid(), 'last_seen_at' => now()]);
     boundLine($machine, 5, 'payment failed long ago', 3 * 1440);

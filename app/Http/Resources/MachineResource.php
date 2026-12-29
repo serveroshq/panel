@@ -49,7 +49,7 @@ class MachineResource extends JsonResource
             ->groupBy('machine_id');
 
         $scans = DaemonJob::query()
-            ->joinSub($earliest, 'earliest', function ($join) {
+            ->joinSub($earliest, 'earliest', function ($join): void {
                 $join->on('daemon_jobs.machine_id', '=', 'earliest.machine_id')
                     ->on('daemon_jobs.created_at', '=', 'earliest.first_created_at');
             })

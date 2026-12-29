@@ -77,7 +77,7 @@ echo "Run the tests with: npm test" >>README.md
 echo "Added how to run the tests to the README."
 SH;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.agents', false);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -250,7 +250,7 @@ function agiCanRunAsRoot(): bool
         && collect(['git', 'setpriv', 'node'])->every(fn (string $bin) => trim((string) shell_exec("command -v {$bin} 2>/dev/null")) !== '');
 }
 
-test('the script never runs git as root in the run’s checkout', function () {
+test('the script never runs git as root in the run’s checkout', function (): void {
     $script = AgentSpec::script();
     preg_match('/^safe_git\(\) \{\n(.+)\n\}$/m', $script, $safe);
     preg_match('/^own_git\(\) \{\n(.+)\n\}$/m', $script, $own);
@@ -267,7 +267,7 @@ test('the script never runs git as root in the run’s checkout', function () {
     expect($lines->values()->all())->toBe([]);
 });
 
-test('a filter the run leaves in its checkout runs as the run’s own user, without the tokens, and leaves nothing for the next run', function () {
+test('a filter the run leaves in its checkout runs as the run’s own user, without the tokens, and leaves nothing for the next run', function (): void {
     [$workspace, $machine, $admin] = agiWorkspace();
     $base = agiMachineFiles();
 
@@ -299,7 +299,7 @@ test('a filter the run leaves in its checkout runs as the run’s own user, with
         ->and(file_exists("{$base}/proof/next-run.txt"))->toBeFalse();
 })->skip(fn () => ! agiCanRunAsRoot(), 'Needs root on Linux with git, setpriv and node, as the agent container has.');
 
-test('a push from the container goes from ServerOS’s own copy of the clone, not the run’s checkout', function () {
+test('a push from the container goes from ServerOS’s own copy of the clone, not the run’s checkout', function (): void {
     [$workspace, $machine] = agiWorkspace();
     // No GitHub App here: the container pushes with its own GH_TOKEN.
     $workspace->githubInstallations()->delete();

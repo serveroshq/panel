@@ -14,7 +14,7 @@ function groupsHost(Workspace $workspace): string
     return $workspace->url();
 }
 
-test('services can be grouped, and a service sits in one group at most', function () {
+test('services can be grouped, and a service sits in one group at most', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $base = groupsHost($workspace).'/machines/'.$machine->id.'/service-groups';
@@ -42,7 +42,7 @@ test('services can be grouped, and a service sits in one group at most', functio
     expect(ServiceGroup::query()->count())->toBe(1);
 });
 
-test('machines can be tagged and moved between tags', function () {
+test('machines can be tagged and moved between tags', function (): void {
     $workspace = Workspace::factory()->create();
     [$a, $b, $c] = Machine::factory()->count(3)->for($workspace)->create();
     $owner = $workspace->owner;
@@ -73,7 +73,7 @@ test('machines can be tagged and moved between tags', function () {
         ->and($b->fresh()->tagIds())->toBe([]);
 });
 
-test('tags stay inside their workspace and viewers cannot change them', function () {
+test('tags stay inside their workspace and viewers cannot change them', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $other = Machine::factory()->create();
@@ -92,7 +92,7 @@ test('tags stay inside their workspace and viewers cannot change them', function
     $this->actingAs($viewer)->post(groupsHost($workspace).'/tags', ['name' => 'X'])->assertForbidden();
 });
 
-test('a group can have an icon, removed with it', function () {
+test('a group can have an icon, removed with it', function (): void {
     Storage::fake('public');
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();

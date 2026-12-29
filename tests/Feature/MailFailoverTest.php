@@ -7,12 +7,12 @@ use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 
-test('mail tries Resend first, then Brevo', function () {
+test('mail tries Resend first, then Brevo', function (): void {
     expect(config('mail.mailers.failover.mailers'))->toBe(['resend', 'brevo'])
         ->and(config('mail.mailers.brevo.host'))->toBe('smtp-relay.brevo.com');
 });
 
-test('when the first mailer refuses, like Resend over its quota, the next one sends', function () {
+test('when the first mailer refuses, like Resend over its quota, the next one sends', function (): void {
     Mail::extend('over-quota', fn () => new class extends AbstractTransport
     {
         protected function doSend(SentMessage $message): void

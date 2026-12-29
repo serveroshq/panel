@@ -15,7 +15,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeOidc();
 });
@@ -57,7 +57,7 @@ function requiredSsoSession(Workspace $workspace): array
     return [GoogleTeamAccess::VIA => 'sso', SsoSession::CONNECTION => ssoConnection($workspace)->id];
 }
 
-test('a session the dashboard turns away can’t connect an app to a workspace that requires SSO', function () {
+test('a session the dashboard turns away can’t connect an app to a workspace that requires SSO', function (): void {
     [$workspace, $member] = requiredSsoWorkspace();
     $password = [GoogleTeamAccess::VIA => 'password'];
     $this->actingAs($member)->withSession($password)->get($workspace->url())
@@ -76,7 +76,7 @@ test('a session the dashboard turns away can’t connect an app to a workspace t
     [$client, $verifier, $url] = requiredSsoAuthorize($this, $workspace);
     $nonce = null;
     $this->actingAs($member)->withSession(requiredSsoSession($workspace))->get($url)->assertOk()
-        ->assertInertia(function (Assert $page) use (&$nonce) {
+        ->assertInertia(function (Assert $page) use (&$nonce): void {
             $nonce = $page->toArray()['props']['request'] ?? null;
         });
     $location = $this->actingAs($member)->withSession(requiredSsoSession($workspace))
@@ -86,13 +86,13 @@ test('a session the dashboard turns away can’t connect an app to a workspace t
     expect($params['code'] ?? null)->toBeString();
 });
 
-test('a consent page opened before SSO was required can’t be approved after', function () {
+test('a consent page opened before SSO was required can’t be approved after', function (): void {
     [$workspace, $member] = requiredSsoWorkspace(require: false);
     $password = [GoogleTeamAccess::VIA => 'password'];
     [, , $url] = requiredSsoAuthorize($this, $workspace);
     $nonce = null;
     $this->actingAs($member)->withSession($password)->get($url)->assertOk()
-        ->assertInertia(function (Assert $page) use (&$nonce) {
+        ->assertInertia(function (Assert $page) use (&$nonce): void {
             $nonce = $page->toArray()['props']['request'] ?? null;
         });
     expect($nonce)->not->toBeNull();
@@ -104,7 +104,7 @@ test('a consent page opened before SSO was required can’t be approved after', 
     expect(McpOAuthCode::query()->exists())->toBeFalse();
 });
 
-test('keys and tokens of someone who has never signed in with SSO stop when SSO is required', function () {
+test('keys and tokens of someone who has never signed in with SSO stop when SSO is required', function (): void {
     [$workspace, $member] = requiredSsoWorkspace(require: false);
     [, $mcp] = McpToken::issueKey($workspace, $member, 'Agent', [Scopes::READ]);
     [, $api] = McpToken::issueKey($workspace, $member, 'CI', [Scopes::READ], McpToken::API);
@@ -138,7 +138,7 @@ test('keys and tokens of someone who has never signed in with SSO stop when SSO 
     $api()->assertStatus(403);
 });
 
-test('turning Require SSO on disconnects the apps other members connected, and a refresh token doesn’t bring one back', function () {
+test('turning Require SSO on disconnects the apps other members connected, and a refresh token doesn’t bring one back', function (): void {
     [$workspace, $member] = requiredSsoWorkspace(require: false);
     $client = McpOAuthClient::query()->create(['client_id' => 'app-1', 'name' => 'An app', 'redirect_uris' => ['https://app.example/cb']]);
     $connect = fn (User $user, string $refresh) => McpToken::query()->create([

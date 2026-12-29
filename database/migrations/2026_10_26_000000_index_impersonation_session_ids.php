@@ -20,7 +20,7 @@ return new class extends Migration
     public function up(): void
     {
         foreach (self::TABLES as $name) {
-            Schema::table($name, function (Blueprint $table) {
+            Schema::table($name, function (Blueprint $table): void {
                 $table->index('impersonation_session_id');
             });
         }
@@ -29,7 +29,7 @@ return new class extends Migration
     public function down(): void
     {
         foreach (self::TABLES as $name) {
-            Schema::table($name, function (Blueprint $table) {
+            Schema::table($name, function (Blueprint $table): void {
                 $table->dropIndex(['impersonation_session_id']);
             });
         }

@@ -48,7 +48,7 @@ function teamToolsImages(): void
     ]);
 }
 
-test('tools are listed by what the connection and role allow', function () {
+test('tools are listed by what the connection and role allow', function (): void {
     $workspace = Workspace::factory()->create();
     $names = fn (string $key) => collect(mcpRequest($workspace, $key, 'tools/list')->json('result.tools'))->pluck('name')->all();
 
@@ -69,7 +69,7 @@ test('tools are listed by what the connection and role allow', function () {
         ->and($tools['update_workspace']['inputSchema']['properties'])->not->toHaveKey('slug');
 });
 
-test('a custom role that grants managing members can use the member tools', function () {
+test('a custom role that grants managing members can use the member tools', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $role = $workspace->customRoles()->create(['name' => 'People ops', 'permissions' => [WorkspacePermission::ManageMembers->value]]);
     $sam = teamToolsJoin($workspace, 'viewer', custom: $role);
@@ -79,7 +79,7 @@ test('a custom role that grants managing members can use the member tools', func
         ->not->toContain('update_workspace');
 });
 
-test('list_members lists members by role, then invites, as the Members page does', function () {
+test('list_members lists members by role, then invites, as the Members page does', function (): void {
     $owner = User::factory()->withTwoFactor()->create(['name' => 'Olive', 'email' => 'olive@example.com']);
     $workspace = Workspace::factory()->for($owner, 'owner')->create(['name' => 'Acme']);
     teamToolsJoin($workspace, 'viewer', ['name' => 'Vera', 'email' => 'vera@example.com']);
@@ -121,7 +121,7 @@ test('list_members lists members by role, then invites, as the Members page does
     expect(mcpCall($workspace, mcpKey($workspace), 'list_members', ['limit' => 0])['text'])->toContain('Invalid arguments');
 });
 
-test('list_members shows two-factor as the Members page does when the workspace requires it', function () {
+test('list_members shows two-factor as the Members page does when the workspace requires it', function (): void {
     $owner = User::factory()->withTwoFactor()->create();
     $workspace = Workspace::factory()->for($owner, 'owner')->create();
     $workspace->forceFill(['require_two_factor' => true])->save();
@@ -137,7 +137,7 @@ test('list_members shows two-factor as the Members page does when the workspace 
         ->and($members['Bea'])->toMatchArray(['twoFactor' => true, 'needsTwoFactor' => false]);
 });
 
-test('list_members shows custom role names on every plan', function () {
+test('list_members shows custom role names on every plan', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Essential)->create();
     $role = $workspace->customRoles()->create(['name' => 'Billing manager', 'permissions' => ['manage-billing']]);
     teamToolsJoin($workspace, 'viewer', ['name' => 'Sam'], $role);
@@ -149,7 +149,7 @@ test('list_members shows custom role names on every plan', function () {
         ->and($data['invitations'][0])->toMatchArray(['roleLabel' => 'Billing manager', 'customRole' => ['id' => $role->id, 'name' => 'Billing manager']]);
 });
 
-test('viewers can list members but may not change anything', function () {
+test('viewers can list members but may not change anything', function (): void {
     $workspace = Workspace::factory()->create();
     $viewer = teamToolsJoin($workspace, 'viewer');
     $member = teamToolsJoin($workspace, 'member');
@@ -168,7 +168,7 @@ test('viewers can list members but may not change anything', function () {
         ->and($workspace->invitations()->count())->toBe(0);
 });
 
-test('list_roles explains the built-in roles, the same on every plan', function () {
+test('list_roles explains the built-in roles, the same on every plan', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     teamToolsJoin($workspace, 'admin');
     teamToolsJoin($workspace, 'viewer');
@@ -200,7 +200,7 @@ test('list_roles explains the built-in roles, the same on every plan', function 
         ->and(implode(' ', $data['notes']))->not->toContain('Pro and Scale');
 });
 
-test('list_roles lists the workspace’s own roles', function () {
+test('list_roles lists the workspace’s own roles', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Essential)->create();
     $ops = $workspace->customRoles()->create(['name' => 'Ops', 'description' => 'Runs the servers', 'permissions' => ['manage-machines', 'manage-settings']]);
     $workspace->customRoles()->create(['name' => 'Auditor', 'permissions' => []]);
@@ -218,7 +218,7 @@ test('list_roles lists the workspace’s own roles', function () {
         ->and(collect($data['roles'])->firstWhere('value', 'viewer')['members'])->toBe(1);
 });
 
-test('invite_member invites by email with a role, sends the email and records it', function () {
+test('invite_member invites by email with a role, sends the email and records it', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->create(['name' => 'Northwind']);
     $key = mcpKey($workspace);
@@ -253,7 +253,7 @@ test('invite_member invites by email with a role, sends the email and records it
         ->and($activity->meta)->toMatchArray(['role' => 'viewer', 'via' => 'mcp']);
 });
 
-test('inviting the same email again refreshes the invite and sends it again', function () {
+test('inviting the same email again refreshes the invite and sends it again', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
@@ -274,7 +274,7 @@ test('inviting the same email again refreshes the invite and sends it again', fu
     Notification::assertSentOnDemandTimes(WorkspaceInvitationSent::class, 2);
 });
 
-test('invite_member gives every role on every plan and refuses existing members', function () {
+test('invite_member gives every role on every plan and refuses existing members', function (): void {
     Notification::fake();
     $essential = Workspace::factory()->onPlan(Plan::Essential)->create();
     $key = mcpKey($essential);
@@ -288,7 +288,7 @@ test('invite_member gives every role on every plan and refuses existing members'
     Notification::assertSentOnDemandTimes(WorkspaceInvitationSent::class, 1);
 });
 
-test('invite_member checks its arguments', function () {
+test('invite_member checks its arguments', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
@@ -303,7 +303,7 @@ test('invite_member checks its arguments', function () {
     Notification::assertNothingSent();
 });
 
-test('invite_member gives custom roles, and only this workspace’s', function () {
+test('invite_member gives custom roles, and only this workspace’s', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Essential)->create();
     $role = $workspace->customRoles()->create(['name' => 'Billing manager', 'permissions' => ['manage-billing']]);
@@ -326,7 +326,7 @@ test('invite_member gives custom roles, and only this workspace’s', function (
         ->and(WorkspaceInvitation::query()->where('email', 'max@example.com')->exists())->toBeFalse();
 });
 
-test('invite_member is limited to 20 invites a minute', function () {
+test('invite_member is limited to 20 invites a minute', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
@@ -338,7 +338,7 @@ test('invite_member is limited to 20 invites a minute', function () {
         ->and($workspace->invitations()->count())->toBe(20);
 });
 
-test('read-only connections cannot invite', function () {
+test('read-only connections cannot invite', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->create();
 
@@ -346,7 +346,7 @@ test('read-only connections cannot invite', function () {
         ->and($workspace->invitations()->count())->toBe(0);
 });
 
-test('cancel_invitation revokes an invite by id or email, only in this workspace', function () {
+test('cancel_invitation revokes an invite by id or email, only in this workspace', function (): void {
     $workspace = Workspace::factory()->create();
     $first = WorkspaceInvitation::factory()->for($workspace)->create(['email' => 'sam@example.com']);
     $second = WorkspaceInvitation::factory()->for($workspace)->create(['email' => 'kim@example.com']);
@@ -373,7 +373,7 @@ test('cancel_invitation revokes an invite by id or email, only in this workspace
         ->and(mcpCall($workspace, $key, 'cancel_invitation', [])['text'])->toContain('Invalid arguments');
 });
 
-test('members cannot cancel invites', function () {
+test('members cannot cancel invites', function (): void {
     $workspace = Workspace::factory()->create();
     $invitation = WorkspaceInvitation::factory()->for($workspace)->create();
 
@@ -381,7 +381,7 @@ test('members cannot cancel invites', function () {
         ->and(WorkspaceInvitation::find($invitation->id))->not->toBeNull();
 });
 
-test('change_member_role changes a member’s role and records it', function () {
+test('change_member_role changes a member’s role and records it', function (): void {
     $workspace = Workspace::factory()->create();
     $admin = teamToolsJoin($workspace, 'admin');
     $member = teamToolsJoin($workspace, 'member', ['name' => 'Bea', 'email' => 'bea@example.com']);
@@ -410,7 +410,7 @@ test('change_member_role changes a member’s role and records it', function () 
         ->and(Activity::query()->where('action', 'member.role')->count())->toBe($count);
 });
 
-test('change_member_role protects the owner and your own role', function () {
+test('change_member_role protects the owner and your own role', function (): void {
     $workspace = Workspace::factory()->create();
     $admin = teamToolsJoin($workspace, 'admin');
     $key = mcpKey($workspace, $admin);
@@ -422,7 +422,7 @@ test('change_member_role protects the owner and your own role', function () {
         ->and($workspace->roleOf($admin)->value)->toBe('admin');
 });
 
-test('change_member_role gives every role on every plan and keeps to this workspace', function () {
+test('change_member_role gives every role on every plan and keeps to this workspace', function (): void {
     $essential = Workspace::factory()->onPlan(Plan::Essential)->create();
     $admin = teamToolsJoin($essential, 'admin');
     expect(mcpCall($essential, mcpKey($essential), 'change_member_role', ['member' => $admin->email, 'role' => 'member'])['error'])->toBeFalse()
@@ -451,7 +451,7 @@ test('change_member_role gives every role on every plan and keeps to this worksp
         ->and($other->roleOf($stranger)->value)->toBe('admin');
 });
 
-test('change_member_role says when the person has only been invited, or names several people', function () {
+test('change_member_role says when the person has only been invited, or names several people', function (): void {
     $workspace = Workspace::factory()->create();
     WorkspaceInvitation::factory()->for($workspace)->create(['email' => 'kim@example.com']);
     teamToolsJoin($workspace, 'member', ['name' => 'Alex', 'email' => 'alex1@example.com']);
@@ -463,7 +463,7 @@ test('change_member_role says when the person has only been invited, or names se
         ->and(mcpCall($workspace, $key, 'change_member_role', ['member' => '', 'role' => 'admin'])['error'])->toBeTrue();
 });
 
-test('remove_member needs the member’s email to confirm, and records the removal', function () {
+test('remove_member needs the member’s email to confirm, and records the removal', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Acme']);
     $admin = teamToolsJoin($workspace, 'admin');
     $member = teamToolsJoin($workspace, 'member', ['name' => 'Bea', 'email' => 'bea@example.com']);
@@ -490,7 +490,7 @@ test('remove_member needs the member’s email to confirm, and records the remov
     mcpRequest($workspace, $memberKey, 'tools/list')->assertUnauthorized();
 });
 
-test('the owner cannot be removed and cannot leave', function () {
+test('the owner cannot be removed and cannot leave', function (): void {
     $workspace = Workspace::factory()->create();
     $admin = teamToolsJoin($workspace, 'admin');
     $owner = $workspace->owner;
@@ -501,7 +501,7 @@ test('the owner cannot be removed and cannot leave', function () {
         ->and($workspace->hasMember($owner))->toBeTrue();
 });
 
-test('removing yourself is leaving the workspace', function () {
+test('removing yourself is leaving the workspace', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Acme']);
     $admin = teamToolsJoin($workspace, 'admin', ['name' => 'Ada', 'email' => 'ada@example.com']);
     $key = mcpKey($workspace, $admin);
@@ -516,7 +516,7 @@ test('removing yourself is leaving the workspace', function () {
     mcpRequest($workspace, $key, 'tools/list')->assertUnauthorized();
 });
 
-test('remove_member keeps to this workspace', function () {
+test('remove_member keeps to this workspace', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->create();
     $stranger = teamToolsJoin($other, 'member', ['email' => 'stranger@example.com']);
@@ -526,7 +526,7 @@ test('remove_member keeps to this workspace', function () {
         ->and($other->hasMember($stranger))->toBeTrue();
 });
 
-test('update_workspace renames the workspace like the General tab', function () {
+test('update_workspace renames the workspace like the General tab', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Old', 'slug' => 'old-co']);
     $admin = teamToolsJoin($workspace, 'admin');
     $key = mcpKey($workspace, $admin);
@@ -548,7 +548,7 @@ test('update_workspace renames the workspace like the General tab', function () 
         ->and($workspace->fresh()->only(['name', 'slug']))->toBe(['name' => 'Northwind', 'slug' => 'old-co']);
 });
 
-test('members and read-only connections cannot change the workspace', function () {
+test('members and read-only connections cannot change the workspace', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Old']);
 
     expect(mcpCall($workspace, mcpKey($workspace, teamToolsJoin($workspace, 'member')), 'update_workspace', ['name' => 'Hijacked'])['text'])->toContain('Edit workspace settings')
@@ -556,7 +556,7 @@ test('members and read-only connections cannot change the workspace', function (
         ->and($workspace->fresh()->name)->toBe('Old');
 });
 
-test('update_workspace sets the logo from a public image and removes it', function () {
+test('update_workspace sets the logo from a public image and removes it', function (): void {
     Storage::fake('public');
     teamToolsImages();
     $workspace = Workspace::factory()->create(['logo_path' => 'workspace-logos/old.png']);
@@ -586,7 +586,7 @@ test('update_workspace sets the logo from a public image and removes it', functi
     expect(mcpCall($workspace, $key, 'update_workspace', ['remove_logo' => true])['data']['changed'])->toBe([]);
 });
 
-test('get_my_notifications shows the person’s own email choices', function () {
+test('get_my_notifications shows the person’s own email choices', function (): void {
     $workspace = Workspace::factory()->create();
     $viewer = teamToolsJoin($workspace, 'viewer');
 
@@ -608,7 +608,7 @@ test('get_my_notifications shows the person’s own email choices', function () 
         ->and(implode(' ', $off['notes']))->toContain('turned off for the whole workspace');
 });
 
-test('update_my_notifications changes only the person’s own choices, in this workspace', function () {
+test('update_my_notifications changes only the person’s own choices, in this workspace', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->create();
     $viewer = teamToolsJoin($workspace, 'viewer');
@@ -634,7 +634,7 @@ test('update_my_notifications changes only the person’s own choices, in this w
         ->toMatchArray(['alertEmails' => 'none', 'weeklySummary' => true]);
 });
 
-test('update_my_notifications checks its arguments and needs a connection that may make changes', function () {
+test('update_my_notifications checks its arguments and needs a connection that may make changes', function (): void {
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
 

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('github_app_settings', function (Blueprint $table) {
+        Schema::create('github_app_settings', function (Blueprint $table): void {
             $table->id();
             $table->string('app_id', 32);
             $table->string('slug');

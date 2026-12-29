@@ -40,7 +40,7 @@ class WorkspaceStatusPage extends Model
 
     protected static function booted(): void
     {
-        static::updated(function (WorkspaceStatusPage $page) {
+        static::updated(function (WorkspaceStatusPage $page): void {
             if ($page->wasChanged('slug')) {
                 CustomDomains::forget();
             }

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Notification;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     Notification::fake();
     ssoFakeOidc();
@@ -50,7 +50,7 @@ function ceilingSignOut(object $test): void
     $test->flushSession();
 }
 
-test('a connection made by someone who couldn’t give Member brings people in as Viewer', function () {
+test('a connection made by someone who couldn’t give Member brings people in as Viewer', function (): void {
     [$workspace, $sam] = ceilingWorkspace();
     ceilingConnect($this, $workspace, $sam);
 
@@ -65,7 +65,7 @@ test('a connection made by someone who couldn’t give Member brings people in a
         ->and($workspace->allows($new, WorkspacePermission::ManageMachines))->toBeFalse();
 });
 
-test('an owner’s new connection still brings people in as Member', function () {
+test('an owner’s new connection still brings people in as Member', function (): void {
     [$workspace] = ceilingWorkspace();
     ceilingConnect($this, $workspace, $workspace->owner);
 
@@ -74,7 +74,7 @@ test('an owner’s new connection still brings people in as Member', function ()
     expect($workspace->roleOf(User::query()->where('email', 'new@acme.com')->sole()))->toBe(WorkspaceRole::Member);
 });
 
-test('a connection is only saved or turned on by someone who could give the role people join with', function () {
+test('a connection is only saved or turned on by someone who could give the role people join with', function (): void {
     [$workspace, $sam] = ceilingWorkspace();
     $this->actingAs($workspace->owner)->post(ssoHost($workspace, '/settings/sso'), ['type' => 'oidc', 'name' => 'IdP'])->assertSessionHasNoErrors();
     $this->put(ssoHost($workspace, '/settings/sso/'.ssoConnection($workspace)->uid), ['issuer' => SSO_ISSUER, 'client_id' => 'serveros-client', 'client_secret' => 'shh-secret'])->assertSessionHasNoErrors();
@@ -98,7 +98,7 @@ test('a connection is only saved or turned on by someone who could give the role
     expect(ssoConnection($workspace)->ceiling)->toBe(['manage-settings']);
 });
 
-test('a connection gives nobody more than whoever set it up has, whatever groups it sends', function () {
+test('a connection gives nobody more than whoever set it up has, whatever groups it sends', function (): void {
     [$workspace, $sam] = ceilingWorkspace();
     ceilingConnect($this, $workspace, $sam);
     $connection = ssoConnection($workspace);
@@ -133,7 +133,7 @@ test('a connection gives nobody more than whoever set it up has, whatever groups
     expect($workspace->roleOf($kim))->toBe(WorkspaceRole::Admin);
 });
 
-test('a connection’s word alone doesn’t hand over someone with more access than it may give', function () {
+test('a connection’s word alone doesn’t hand over someone with more access than it may give', function (): void {
     [$workspace, $sam] = ceilingWorkspace();
     ceilingConnect($this, $workspace, $sam);
     $ada = User::factory()->create(['email' => 'ada@acme.com']);
@@ -152,7 +152,7 @@ test('a connection’s word alone doesn’t hand over someone with more access t
     $this->assertAuthenticatedAs($viv);
 });
 
-test('group roles are changed only by someone who could give the roles involved', function () {
+test('group roles are changed only by someone who could give the roles involved', function (): void {
     [$workspace, $sam] = ceilingWorkspace();
     $admins = WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'Admins', 'role' => 'admin', 'custom_role_id' => null]);
     $this->actingAs($sam);

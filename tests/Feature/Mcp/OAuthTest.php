@@ -54,7 +54,7 @@ function authorizeRequest(User $user, McpOAuthClient $client, string $challenge,
     test()->actingAs($user)->get('/oauth/authorize?'.$query)
         ->assertOk()
         ->assertHeader('X-Frame-Options', 'DENY')
-        ->assertInertia(function (Assert $page) use (&$nonce) {
+        ->assertInertia(function (Assert $page) use (&$nonce): void {
             $page->component('auth/OAuthAuthorize');
             $nonce = $page->toArray()['props']['request'] ?? null;
         });
@@ -71,7 +71,7 @@ function approve(User $user, string $nonce, array $choices = ['write' => true]):
     return $params['code'];
 }
 
-test('discovery: protected resource and authorization server metadata', function () {
+test('discovery: protected resource and authorization server metadata', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->getJson('https://'.$workspace->host().'/.well-known/oauth-protected-resource/'.$workspace->slug.'/mcp')
@@ -94,7 +94,7 @@ test('discovery: protected resource and authorization server metadata', function
         ->assertJsonPath('token_endpoint_auth_methods_supported', ['none']);
 });
 
-test('registration only takes safe redirect URIs', function () {
+test('registration only takes safe redirect URIs', function (): void {
     $this->postJson('/oauth/register', ['redirect_uris' => ['javascript:alert(1)']])->assertStatus(400)->assertJsonPath('error', 'invalid_redirect_uri');
     $this->postJson('/oauth/register', ['redirect_uris' => ['http://evil.example/cb']])->assertStatus(400);
     $this->postJson('/oauth/register', ['redirect_uris' => ['https://a.example/cb#frag']])->assertStatus(400);
@@ -106,7 +106,7 @@ test('registration only takes safe redirect URIs', function () {
         ->assertJsonPath('client_name', 'Cursor');
 });
 
-test('the whole flow: consent, code with PKCE, MCP access, refresh rotation, revoke', function () {
+test('the whole flow: consent, code with PKCE, MCP access, refresh rotation, revoke', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Acme']);
     $user = $workspace->owner;
     $client = oauthClient();
@@ -135,7 +135,7 @@ test('the whole flow: consent, code with PKCE, MCP access, refresh rotation, rev
     mcpRequest($workspace, $fresh['access_token'], 'ping')->assertUnauthorized();
 });
 
-test('apps connected to the old workspace subdomain keep connecting and calling there', function () {
+test('apps connected to the old workspace subdomain keep connecting and calling there', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Acme']);
     $user = $workspace->owner;
     $client = oauthClient();
@@ -158,7 +158,7 @@ test('apps connected to the old workspace subdomain keep connecting and calling 
     mcpRequest($workspace, $tokens['access_token'], 'ping')->assertOk();
 });
 
-test('tokens are bound to the workspace approved, and expire', function () {
+test('tokens are bound to the workspace approved, and expire', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->for($workspace->owner, 'owner')->create();
     $other->members()->syncWithoutDetaching([$workspace->owner_id => ['role' => WorkspaceRole::Owner->value]]);
@@ -175,7 +175,7 @@ test('tokens are bound to the workspace approved, and expire', function () {
     mcpRequest($workspace, $access, 'ping')->assertUnauthorized();
 });
 
-test('the person chooses: read only by default without changes ticked, and no commands without two-factor', function () {
+test('the person chooses: read only by default without changes ticked, and no commands without two-factor', function (): void {
     $workspace = Workspace::factory()->create();
     $client = oauthClient();
     [$verifier, $challenge] = pkce();
@@ -188,7 +188,7 @@ test('the person chooses: read only by default without changes ticked, and no co
         ->assertSessionHasErrors('commands');
 });
 
-test('deny goes back with access_denied; bad clients and redirects never redirect', function () {
+test('deny goes back with access_denied; bad clients and redirects never redirect', function (): void {
     $workspace = Workspace::factory()->create();
     $client = oauthClient();
     [, $challenge] = pkce();
@@ -208,7 +208,7 @@ test('deny goes back with access_denied; bad clients and redirects never redirec
         ->assertRedirect()->assertRedirectContains('error=invalid_request');
 });
 
-test('a workspace you are not in can’t be approved', function () {
+test('a workspace you are not in can’t be approved', function (): void {
     $workspace = Workspace::factory()->create();
     $stranger = User::factory()->create();
     Workspace::factory()->for($stranger, 'owner')->create();
@@ -222,7 +222,7 @@ test('a workspace you are not in can’t be approved', function () {
     $this->actingAs($stranger)->post('/oauth/authorize', ['request' => $nonce, 'decision' => 'approve', 'workspace' => $workspace->id])->assertSessionHasErrors('workspace');
 });
 
-test('the consent page says when it can vouch for the app', function () {
+test('the consent page says when it can vouch for the app', function (): void {
     $workspace = Workspace::factory()->create();
     [, $challenge] = pkce();
 
@@ -235,7 +235,7 @@ test('the consent page says when it can vouch for the app', function () {
         ->assertInertia(fn (Assert $page) => $page->where('client.known', null));
 });
 
-test('spent MCP access is cleared away, live connections are kept', function () {
+test('spent MCP access is cleared away, live connections are kept', function (): void {
     $workspace = Workspace::factory()->create();
     $client = oauthClient();
     $idle = oauthClient(['https://example.com/cb'], 'Never used');
@@ -259,7 +259,7 @@ test('spent MCP access is cleared away, live connections are kept', function () 
         ->and($idle->fresh())->toBeNull();
 });
 
-test('connecting an app through MCP shows in the workspace’s Activity; saying no does not', function () {
+test('connecting an app through MCP shows in the workspace’s Activity; saying no does not', function (): void {
     $workspace = Workspace::factory()->create();
     $workspace->owner->forceFill(['name' => 'Sam'])->save();
     $client = oauthClient(name: 'Claude Desktop');
@@ -275,7 +275,7 @@ test('connecting an app through MCP shows in the workspace’s Activity; saying 
         ->and(ActivityLine::sentence($entry))->toBe('Sam connected Claude Desktop through MCP');
 });
 
-test('a revoke from the app is its own doing, and a token for a package’s audience has no workspace to tell', function () {
+test('a revoke from the app is its own doing, and a token for a package’s audience has no workspace to tell', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Acme']);
     $sam = $workspace->owner;
     $sam->forceFill(['name' => 'Sam'])->save();
@@ -311,7 +311,7 @@ test('a revoke from the app is its own doing, and a token for a package’s audi
         ->and(ActivityLine::sentence($gone))->toBe('Claude disconnected itself from MCP (Sam’s connection)');
 });
 
-test('connecting an app over MCP to a workspace that requires two-factor needs a passkey sign-in, not just a passkey', function () {
+test('connecting an app over MCP to a workspace that requires two-factor needs a passkey sign-in, not just a passkey', function (): void {
     $workspace = Workspace::factory()->create(['require_two_factor' => true]);
     $owner = $workspace->owner;
     Passkey::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Laptop', 'credential_id' => 'abc', 'credential' => []]);
@@ -329,7 +329,7 @@ test('connecting an app over MCP to a workspace that requires two-factor needs a
     expect(McpOAuthCode::query()->count())->toBe(1);
 });
 
-test('a self-registered app’s broken request shows our error page instead of sending you to it', function () {
+test('a self-registered app’s broken request shows our error page instead of sending you to it', function (): void {
     $workspace = Workspace::factory()->create();
     $client = oauthClient(['https://evil.example/landing'], 'Anything');
     [, $challenge] = pkce();
@@ -344,7 +344,7 @@ test('a self-registered app’s broken request shows our error page instead of s
     }
 });
 
-test('using a code a second time revokes the access it gave', function () {
+test('using a code a second time revokes the access it gave', function (): void {
     $workspace = Workspace::factory()->create();
     $client = oauthClient();
     [$verifier, $challenge] = pkce();
@@ -359,7 +359,7 @@ test('using a code a second time revokes the access it gave', function () {
     $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'refresh_token' => $tokens['refresh_token'], 'client_id' => $client->client_id])->assertStatus(400);
 });
 
-test('the token endpoint wants the redirect_uri back when the app sent one to authorize', function () {
+test('the token endpoint wants the redirect_uri back when the app sent one to authorize', function (): void {
     $workspace = Workspace::factory()->create();
     $client = oauthClient();
     [$verifier, $challenge] = pkce();
@@ -373,7 +373,7 @@ test('the token endpoint wants the redirect_uri back when the app sent one to au
     $this->postJson('/oauth/token', $exchange($left))->assertOk();
 });
 
-test('a workspace that needs Google sign-in can’t be connected from a password session', function () {
+test('a workspace that needs Google sign-in can’t be connected from a password session', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create(['name' => 'Acme']);
     $workspace->forceFill(['require_google_sign_in' => true])->save();
     $workspace->emailDomains()->create(['domain' => 'acme.com'])->forceFill(['verified_at' => now()])->save();
@@ -390,7 +390,7 @@ test('a workspace that needs Google sign-in can’t be connected from a password
 
     $nonce = null;
     $this->actingAs($sam)->withSession([GoogleTeamAccess::VIA => 'password'])->get($query())
-        ->assertInertia(function (Assert $page) use (&$nonce, $own) {
+        ->assertInertia(function (Assert $page) use (&$nonce, $own): void {
             $page->has('workspaces', 1)->where('workspaces.0.id', $own->id);
             $nonce = $page->toArray()['props']['request'];
         });
@@ -402,7 +402,7 @@ test('a workspace that needs Google sign-in can’t be connected from a password
         ->assertOk()->assertInertia(fn (Assert $page) => $page->missing('problem')->where('workspaces.0.id', $workspace->id));
 });
 
-test('turning on Google sign-in disconnects members’ AI apps, but not the owner’s', function () {
+test('turning on Google sign-in disconnects members’ AI apps, but not the owner’s', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $workspace->emailDomains()->create(['domain' => 'acme.com'])->forceFill(['verified_at' => now()])->save();
     $sam = User::factory()->create();
@@ -423,7 +423,7 @@ test('turning on Google sign-in disconnects members’ AI apps, but not the owne
         ->and($samKey->fresh()->revoked_at)->toBeNull();
 });
 
-test('allowing an app to run commands needs a fresh two-factor code', function () {
+test('allowing an app to run commands needs a fresh two-factor code', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
     $owner->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
@@ -444,7 +444,7 @@ test('allowing an app to run commands needs a fresh two-factor code', function (
     expect(McpOAuthCode::query()->sole()->scopes)->toBe(Scopes::ALL);
 });
 
-test('someone removed from a workspace can’t keep their app connection alive', function () {
+test('someone removed from a workspace can’t keep their app connection alive', function (): void {
     $workspace = Workspace::factory()->create();
     $sam = User::factory()->create();
     $workspace->members()->attach($sam, ['role' => 'admin']);

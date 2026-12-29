@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('workspace_sso_connections', function (Blueprint $table) {
+        Schema::table('workspace_sso_connections', function (Blueprint $table): void {
             if (in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
                 $table->index('workspace_id');
                 $table->dropUnique(['workspace_id']);
@@ -19,7 +19,7 @@ return new class extends Migration
             }
         });
 
-        Schema::table('workspace_sso_connections', function (Blueprint $table) {
+        Schema::table('workspace_sso_connections', function (Blueprint $table): void {
             $table->text('sp_encryption_certificate')->nullable();
             $table->text('sp_encryption_private_key')->nullable();
             $table->text('sp_encryption_next_certificate')->nullable();
@@ -32,18 +32,18 @@ return new class extends Migration
             $table->string('idp_metadata_error', 500)->nullable();
         });
 
-        Schema::table('workspace_sso_connections', function (Blueprint $table) {
+        Schema::table('workspace_sso_connections', function (Blueprint $table): void {
             $table->boolean('require_encrypted_assertions')->default(true)->change();
         });
 
-        Schema::create('workspace_sso_connection_domains', function (Blueprint $table) {
+        Schema::create('workspace_sso_connection_domains', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('connection_id')->constrained('workspace_sso_connections')->cascadeOnDelete();
             $table->foreignId('email_domain_id')->unique()->constrained('workspace_email_domains')->cascadeOnDelete();
             $table->timestamps();
         });
 
-        Schema::create('sso_sessions', function (Blueprint $table) {
+        Schema::create('sso_sessions', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('connection_id')->constrained('workspace_sso_connections')->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -83,7 +83,7 @@ return new class extends Migration
         Schema::dropIfExists('sso_sessions');
         Schema::dropIfExists('workspace_sso_connection_domains');
 
-        Schema::table('workspace_sso_connections', function (Blueprint $table) {
+        Schema::table('workspace_sso_connections', function (Blueprint $table): void {
             $table->dropColumn([
                 'sp_encryption_certificate', 'sp_encryption_private_key',
                 'sp_encryption_next_certificate', 'sp_encryption_next_private_key',
@@ -92,7 +92,7 @@ return new class extends Migration
             ]);
         });
 
-        Schema::table('workspace_sso_connections', function (Blueprint $table) {
+        Schema::table('workspace_sso_connections', function (Blueprint $table): void {
             $table->dropIndex(['workspace_id']);
             $table->unique('workspace_id');
         });

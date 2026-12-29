@@ -93,7 +93,7 @@ function ingestJob(Machine $machine, DaemonJob $job, array $payload): void
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('an S3 bucket is checked with a test upload, and its keys are kept encrypted', function () {
+test('an S3 bucket is checked with a test upload, and its keys are kept encrypted', function (): void {
     [$workspace, , $base] = backupWorkspace();
 
     $this->actingAs($workspace->owner)->post($base.'/backup-destinations', [
@@ -113,7 +113,7 @@ test('an S3 bucket is checked with a test upload, and its keys are kept encrypte
         && str_starts_with($r->header('Authorization')[0], 'AWS4-HMAC-SHA256 Credential=AKIA1/'));
 });
 
-test('an S3 endpoint that points into a private network is refused before anything is sent, except on self-hosted', function () {
+test('an S3 endpoint that points into a private network is refused before anything is sent, except on self-hosted', function (): void {
     [$workspace, , $base] = backupWorkspace();
     $add = fn () => $this->actingAs($workspace->owner)->post($base.'/backup-destinations', [
         'type' => 's3', 'name' => 'LAN', 'endpoint' => 'minio.internal.example:9000', 'region' => 'us-east-1',
@@ -129,7 +129,7 @@ test('an S3 endpoint that points into a private network is refused before anythi
     expect(BackupDestination::query()->count())->toBe(1);
 });
 
-test('the S3 check connects to the address it vetted and does not follow redirects', function () {
+test('the S3 check connects to the address it vetted and does not follow redirects', function (): void {
     [$workspace, , $base] = backupWorkspace(Http::response('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data/']));
     $options = null;
     Http::globalMiddleware(function (callable $handler) use (&$options) {
@@ -152,7 +152,7 @@ test('the S3 check connects to the address it vetted and does not follow redirec
     expect(BackupDestination::query()->count())->toBe(0);
 });
 
-test('a bucket that turns the keys down is not added, and says why', function () {
+test('a bucket that turns the keys down is not added, and says why', function (): void {
     [$workspace, , $base] = backupWorkspace(Http::response('<Error><Code>SignatureDoesNotMatch</Code></Error>', 403));
 
     $this->actingAs($workspace->owner)->post($base.'/backup-destinations', [
@@ -165,7 +165,7 @@ test('a bucket that turns the keys down is not added, and says why', function ()
         ->and(session()->getOldInput())->not->toHaveKey('secret_key')->not->toHaveKey('access_key');
 });
 
-test('setting a receiver up again makes a new key pair, and is recorded', function () {
+test('setting a receiver up again makes a new key pair, and is recorded', function (): void {
     [$workspace, , $base] = backupWorkspace();
     $receiver = onlineMachine($workspace, 'vault');
     $this->actingAs($workspace->owner)->post($base.'/backup-destinations', ['type' => 'machine', 'name' => 'Vault', 'machine_id' => $receiver->id])->assertSessionHasNoErrors();
@@ -179,7 +179,7 @@ test('setting a receiver up again makes a new key pair, and is recorded', functi
         ->and(Activity::query()->orderBy('id')->pluck('action')->all())->toBe(['backup_destination.add', 'backup_destination.retry']);
 });
 
-test('another machine is set up as a receiver and becomes ready with its host key', function () {
+test('another machine is set up as a receiver and becomes ready with its host key', function (): void {
     [$workspace, , $base] = backupWorkspace();
     $receiver = onlineMachine($workspace, 'vault');
 
@@ -205,7 +205,7 @@ test('another machine is set up as a receiver and becomes ready with its host ke
         ]);
 });
 
-test('a receiver is always told every key its destinations use, so a removed one stops working there', function () {
+test('a receiver is always told every key its destinations use, so a removed one stops working there', function (): void {
     [$workspace, , $base] = backupWorkspace();
     $receiver = onlineMachine($workspace, 'vault');
     foreach (['Vault', 'Vault 2'] as $name) {
@@ -225,7 +225,7 @@ test('a receiver is always told every key its destinations use, so a removed one
     expect(DaemonJob::query()->where('kind', 'backup_receiver')->orderByDesc('created_at')->orderByDesc('id')->first()->command['job']['public_keys'])->toBe([]);
 });
 
-test('a receiver that moves workspace takes its destination, and machines left behind lose it and its key', function () {
+test('a receiver that moves workspace takes its destination, and machines left behind lose it and its key', function (): void {
     [$workspace, , $base] = backupWorkspace();
     $receiver = onlineMachine($workspace, 'vault');
     $mover = onlineMachine($workspace, 'web');
@@ -249,7 +249,7 @@ test('a receiver that moves workspace takes its destination, and machines left b
     expect($last->command['job']['public_keys'])->toBe([$destination->fresh()->public_key]);
 });
 
-test('a machine that moves away from a receiver leaves it with a new key', function () {
+test('a machine that moves away from a receiver leaves it with a new key', function (): void {
     [$workspace, , $base] = backupWorkspace();
     $receiver = onlineMachine($workspace, 'vault');
     $mover = onlineMachine($workspace, 'web');
@@ -267,7 +267,7 @@ test('a machine that moves away from a receiver leaves it with a new key', funct
         ->and(DaemonJob::query()->where('kind', 'backup_receiver')->orderByDesc('created_at')->orderByDesc('id')->first()->command['job']['public_keys'])->toBe([$destination->fresh()->public_key]);
 });
 
-test('a machine picks a destination and schedule, but never itself', function () {
+test('a machine picks a destination and schedule, but never itself', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
 
@@ -290,7 +290,7 @@ test('a machine picks a destination and schedule, but never itself', function ()
         ->assertSessionHasErrors('destination_id');
 });
 
-test('backing up sends each managed service with the destination, and results land in history', function () {
+test('backing up sends each managed service with the destination, and results land in history', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
 
@@ -323,7 +323,7 @@ test('backing up sends each managed service with the destination, and results la
             ->etc());
 });
 
-test('a container with nothing outside it is skipped, not failed', function () {
+test('a container with nothing outside it is skipped, not failed', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id, 'last_backup_at' => null])->save();
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")->assertAccepted();
@@ -337,7 +337,7 @@ test('a container with nothing outside it is skipped, not failed', function () {
         ->and($machine->fresh()->last_backup_at)->toBeNull();
 });
 
-test('a failed backup says why in the tool’s own words, not only its exit code', function () {
+test('a failed backup says why in the tool’s own words, not only its exit code', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")->assertAccepted();
@@ -355,7 +355,7 @@ test('a failed backup says why in the tool’s own words, not only its exit code
         ->error->toBe('pg_dumpall exited 1: pg_dumpall: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "root" does not exist');
 });
 
-test('services the daemon says have nothing to copy aren’t backed up', function () {
+test('services the daemon says have nothing to copy aren’t backed up', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
@@ -375,7 +375,7 @@ test('services the daemon says have nothing to copy aren’t backed up', functio
     expect(app(BackupRunner::class)->unavailable($only))->toBe('Nothing ServerOS manages on it has data to back up. Deploy or adopt an app or database first.');
 });
 
-test('a service with no data the daemon can copy is skipped, not failed', function () {
+test('a service with no data the daemon can copy is skipped, not failed', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")->assertAccepted();
@@ -389,7 +389,7 @@ test('a service with no data the daemon can copy is skipped, not failed', functi
         ->and(Activity::query()->where('action', 'backup.failed')->exists())->toBeFalse();
 });
 
-test('backing up needs a destination and something managed', function () {
+test('backing up needs a destination and something managed', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
 
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")
@@ -403,7 +403,7 @@ test('backing up needs a destination and something managed', function () {
     $this->actingAs(User::factory()->create())->postJson($base."/machines/{$machine->id}/backups/run")->assertForbidden();
 });
 
-test('scheduled backups run when due and not again until the next one', function () {
+test('scheduled backups run when due and not again until the next one', function (): void {
     [$workspace, $machine] = backupWorkspace();
     $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id, 'backup_schedule' => 'daily'])->save();
     $off = onlineMachine($workspace, 'off', [['key' => 'docker:x', 'name' => 'x', 'kind' => 'app', 'ports' => [], 'details' => ['managed' => 'true']]]);
@@ -420,7 +420,7 @@ test('scheduled backups run when due and not again until the next one', function
     expect(Backup::query()->where('machine_id', $machine->id)->count())->toBe(2);
 });
 
-test('removing a destination turns off the schedules that used it', function () {
+test('removing a destination turns off the schedules that used it', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
     $machine->forceFill(['backup_destination_id' => $destination->id, 'backup_schedule' => 'daily'])->save();
@@ -430,7 +430,7 @@ test('removing a destination turns off the schedules that used it', function () 
     expect($machine->fresh())->backup_destination_id->toBeNull()->backup_schedule->toBe('off');
 });
 
-test('S3 requests are signed the AWS way', function () {
+test('S3 requests are signed the AWS way', function (): void {
     $headers = app(S3Probe::class)->sign(
         ['region' => 'us-east-1', 'access_key' => 'AKIAIOSFODNN7EXAMPLE', 'secret_key' => 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'],
         'examplebucket.s3.amazonaws.com',
@@ -463,7 +463,7 @@ function backedUp(Workspace $workspace, Machine $machine, string $base, string $
     return $backup->fresh();
 }
 
-test('a backup keeps the snapshot the daemon took, so it can be restored', function () {
+test('a backup keeps the snapshot the daemon took, so it can be restored', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")->assertAccepted();
@@ -476,7 +476,7 @@ test('a backup keeps the snapshot the daemon took, so it can be restored', funct
         ->assertInertia(fn (Assert $page) => $page->where('history.0.cannotRestore', null)->where('history.0.restore', null)->etc());
 });
 
-test('restoring needs the service name typed, then sends the snapshot to the machine', function () {
+test('restoring needs the service name typed, then sends the snapshot to the machine', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $backup = finishedBackup($machine, '1760000000-manual');
 
@@ -495,7 +495,7 @@ test('restoring needs the service name typed, then sends the snapshot to the mac
         ->assertStatus(409)->assertJsonPath('error', 'serveros-mc-mc-1 is being restored now. Wait for it to finish.');
 });
 
-test('a container recreated since its backup is restored under its new key', function () {
+test('a container recreated since its backup is restored under its new key', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $backup = finishedBackup($machine, 'snap');
     $backup->forceFill(['service' => 'docker:gone'])->save();
@@ -505,7 +505,7 @@ test('a container recreated since its backup is restored under its new key', fun
     expect(commandsSent()[0]['command']['job'])->toMatchArray(['service' => 'docker:mc', 'snapshot' => 'snap']);
 });
 
-test('a finished restore adds the snapshot taken before it, which undoes it', function () {
+test('a finished restore adds the snapshot taken before it, which undoes it', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $backup = finishedBackup($machine, '1760000000-manual');
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
@@ -523,7 +523,7 @@ test('a finished restore adds the snapshot taken before it, which undoes it', fu
     expect(commandsSent()[1]['command']['job']['snapshot'])->toBe('1760009999-prerestore');
 });
 
-test('only the backups still kept on the machine can be restored', function () {
+test('only the backups still kept on the machine can be restored', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $old = finishedBackup($machine, 'old');
     foreach (range(1, 7) as $i) {
@@ -537,7 +537,7 @@ test('only the backups still kept on the machine can be restored', function () {
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$failed->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertStatus(409);
 });
 
-test('two machines with the same name send their backups to different folders', function () {
+test('two machines with the same name send their backups to different folders', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $twin = onlineMachine($workspace, 'game-box', $machine->inventory['services']);
     $long = onlineMachine($workspace, str_repeat('é', 255), $machine->inventory['services']);
@@ -556,7 +556,7 @@ test('two machines with the same name send their backups to different folders', 
     ]);
 });
 
-test('backups in the folder from before it had the machine’s id are still listed and restored, and removing the destination leaves them there', function () {
+test('backups in the folder from before it had the machine’s id are still listed and restored, and removing the destination leaves them there', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
     $machine->forceFill(['backup_destination_id' => $destination->id])->save();
@@ -591,7 +591,7 @@ test('backups in the folder from before it had the machine’s id are still list
     Http::assertNotSent(fn (GatewayRequest $r) => $r->method() === 'DELETE');
 });
 
-test('while no daemon release can keep another number, the page doesn’t offer one and a request says it can’t be chosen yet', function () {
+test('while no daemon release can keep another number, the page doesn’t offer one and a request says it can’t be chosen yet', function (): void {
     // Set empty: no release named.
     config()->set('daemon.backup_keep_since', null);
     [$workspace, $machine, $base] = backupWorkspace();
@@ -620,7 +620,7 @@ test('while no daemon release can keep another number, the page doesn’t offer 
     expect($machine->fresh()->backup_keep)->toBe(14);
 });
 
-test('once a daemon release can, a machine on an older daemon is told to update it', function () {
+test('once a daemon release can, a machine on an older daemon is told to update it', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
@@ -633,7 +633,7 @@ test('once a daemon release can, a machine on an older daemon is told to update 
     expect($machine->fresh()->backup_keep)->toBe(7);
 });
 
-test('unless told otherwise, the panel takes v0.1.1-pre.59 as the first daemon release that keeps another number', function (string $version, bool $canChoose) {
+test('unless told otherwise, the panel takes v0.1.1-pre.59 as the first daemon release that keeps another number', function (string $version, bool $canChoose): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
     $machine->forceFill(['backup_destination_id' => $destination->id, 'daemon_version' => $version])->save();
@@ -648,7 +648,7 @@ test('unless told otherwise, the panel takes v0.1.1-pre.59 as the first daemon r
     'that release' => ['v0.1.1-pre.59', true],
 ]);
 
-test('the oldest backup a machine keeps can’t be restored on a daemon whose pre-restore snapshot would remove it', function () {
+test('the oldest backup a machine keeps can’t be restored on a daemon whose pre-restore snapshot would remove it', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $kept = array_map(fn (int $i) => finishedBackup($machine, "snap-{$i}"), range(1, 7));
 
@@ -668,7 +668,7 @@ test('the oldest backup a machine keeps can’t be restored on a daemon whose pr
 
 });
 
-test('keeping more never offers backups the machine already removed, even after a second raise', function () {
+test('keeping more never offers backups the machine already removed, even after a second raise', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
@@ -698,7 +698,7 @@ test('keeping more never offers backups the machine already removed, even after 
     expect($kept())->toBe(array_reverse(array_slice($new, 6)));
 });
 
-test('a machine keeps fewer only once each service has backed up on a daemon that was sent the number', function () {
+test('a machine keeps fewer only once each service has backed up on a daemon that was sent the number', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
@@ -752,7 +752,7 @@ function backupAnswered(Workspace $workspace, Machine $machine, string $base, ar
     return $backup->fresh();
 }
 
-test('a refused run, or one that failed before its snapshot, takes no place', function () {
+test('a refused run, or one that failed before its snapshot, takes no place', function (): void {
     $this->withoutMiddleware(ThrottlePerRoute::class);
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
@@ -777,7 +777,7 @@ test('a refused run, or one that failed before its snapshot, takes no place', fu
     expect($restorable())->toContain('oldest backup game-box keeps');
 });
 
-test('the migration marks the failed runs from before that may have left a snapshot', function () {
+test('the migration marks the failed runs from before that may have left a snapshot', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
     $upload = backedUp($workspace, $machine, $base, 'a', 'failed');
@@ -794,7 +794,7 @@ test('the migration marks the failed runs from before that may have left a snaps
         ->toBe([true, false, false, true, true]);
 });
 
-test('a restore queued before keeping more offers what its own prune left, and its snapshot', function () {
+test('a restore queued before keeping more offers what its own prune left, and its snapshot', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.60', 'backup_keep' => 2])->save();
@@ -818,7 +818,7 @@ test('a restore queued before keeping more offers what its own prune left, and i
         ->and(app(BackupRunner::class)->cannotRestore($a->fresh()))->toBeNull();
 });
 
-test('a restore on a daemon that wasn’t sent the number counts its snapshot at once', function () {
+test('a restore on a daemon that wasn’t sent the number counts its snapshot at once', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $kept = array_map(fn (int $i) => finishedBackup($machine, "snap-{$i}")->id, range(1, 7));
 
@@ -837,7 +837,7 @@ test('a restore on a daemon that wasn’t sent the number counts its snapshot at
         ->and(app(BackupRunner::class)->cannotRestore(Backup::query()->findOrFail($kept[1])))->toContain('oldest backup game-box keeps');
 });
 
-test('a failed upload on a daemon that wasn’t sent the number takes one of the places kept', function () {
+test('a failed upload on a daemon that wasn’t sent the number takes one of the places kept', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
     $good = array_map(fn (int $i) => backedUp($workspace, $machine, $base, "good-{$i}")->id, range(1, 6));
@@ -855,7 +855,7 @@ test('a failed upload on a daemon that wasn’t sent the number takes one of the
     expect(app(BackupRunner::class)->cannotRestore(Backup::query()->findOrFail($good[0])))->toContain('no longer kept on game-box');
 });
 
-test('remembering where a service’s backups start never drops another service’s', function () {
+test('remembering where a service’s backups start never drops another service’s', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [, $machine] = backupWorkspace();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.60'])->save();
@@ -872,7 +872,7 @@ test('remembering where a service’s backups start never drops another service�
         ->and($stale->isDirty('backup_kept_from'))->toBeFalse();
 });
 
-test('a backup queued before keeping more still prunes to the number it was sent', function () {
+test('a backup queued before keeping more still prunes to the number it was sent', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
@@ -890,7 +890,7 @@ test('a backup queued before keeping more still prunes to the number it was sent
     expect(BackupRunner::keptOnMachine($machine->fresh(), 'docker:mc'))->toBe([$running->id, $ids[2], $ids[1]]);
 });
 
-test('History reloaded after the number kept changes says which backups can still be restored', function () {
+test('History reloaded after the number kept changes says which backups can still be restored', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
@@ -912,7 +912,7 @@ test('History reloaded after the number kept changes says which backups can stil
     expect(collect($reload()->json('props.history'))->map(fn (array $b) => $b['cannotRestore'] === null)->all())->toBe([true, true, true, false, false]);
 });
 
-test('only people who manage machines change how many backups are kept', function () {
+test('only people who manage machines change how many backups are kept', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
@@ -925,7 +925,7 @@ test('only people who manage machines change how many backups are kept', functio
     expect($machine->fresh()->backup_keep)->toBe(7);
 });
 
-test('a daemon that can keeps the number chosen, which decides what can still be restored', function () {
+test('a daemon that can keeps the number chosen, which decides what can still be restored', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
@@ -970,7 +970,7 @@ test('a daemon that can keeps the number chosen, which decides what can still be
         ->assertInertia(fn (Assert $page) => $page->where('machines.0.keep', 3)->where('machines.0.canChooseKeep', true)->etc());
 });
 
-test('a failed restore’s pre-restore snapshot never counts, so retrying it still finds the backup', function () {
+test('a failed restore’s pre-restore snapshot never counts, so retrying it still finds the backup', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $base] = backupWorkspace();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.60', 'backup_keep' => 2])->save();
@@ -1003,7 +1003,7 @@ test('a failed restore’s pre-restore snapshot never counts, so retrying it sti
         ->and(app(BackupRunner::class)->cannotRestore($a->fresh()))->toContain('no longer kept on game-box');
 });
 
-test('a restore the machine can’t find says why, in the activity too', function () {
+test('a restore the machine can’t find says why, in the activity too', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $backup = finishedBackup($machine, 'gone');
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
@@ -1016,7 +1016,7 @@ test('a restore the machine can’t find says why, in the activity too', functio
         ->and(Activity::query()->where('action', 'backup.restore_failed')->exists())->toBeTrue();
 });
 
-test('only people who manage machines can restore, and only in their workspace', function () {
+test('only people who manage machines can restore, and only in their workspace', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $backup = finishedBackup($machine, 'snap');
     $viewer = User::factory()->create();
@@ -1028,7 +1028,7 @@ test('only people who manage machines can restore, and only in their workspace',
     expect(commandsSent())->toBe([]);
 });
 
-test('AI apps restore with the name typed back, and see what can be restored', function () {
+test('AI apps restore with the name typed back, and see what can be restored', function (): void {
     [$workspace, $machine] = backupWorkspace();
     $backup = finishedBackup($machine, 'snap');
     $key = mcpKey($workspace);
@@ -1044,7 +1044,7 @@ test('AI apps restore with the name typed back, and see what can be restored', f
         ->and(commandsSent()[0]['command']['job']['type'])->toBe('restore');
 });
 
-test('the Backups page sums up coverage, the last day and what each destination holds', function () {
+test('the Backups page sums up coverage, the last day and what each destination holds', function (): void {
     [$workspace, $machine, $base] = backupWorkspace();
     $destination = s3Destination($workspace);
     $machine->forceFill(['backup_destination_id' => $destination->id, 'backup_schedule' => 'daily', 'inventory' => ['services' => [

@@ -49,7 +49,7 @@ class Workflow extends Model
      */
     protected static function booted(): void
     {
-        static::saving(function (Workflow $workflow) {
+        static::saving(function (Workflow $workflow): void {
             if (! $workflow->exists || $workflow->isDirty(['graph', 'run_as'])) {
                 $workflow->host_control = HostControl::allowed();
             }

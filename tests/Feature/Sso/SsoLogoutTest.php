@@ -19,12 +19,12 @@ use RobRichards\XMLSecLibs\XMLSecurityKey;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeOidc();
 });
 
-test('the session killer deletes a session row with the database driver', function () {
+test('the session killer deletes a session row with the database driver', function (): void {
     config()->set('session.driver', 'database');
     app('session')->forgetDrivers();
     DB::table('sessions')->insert(['id' => 'victim-session', 'user_id' => null, 'ip_address' => null, 'user_agent' => null, 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
@@ -34,7 +34,7 @@ test('the session killer deletes a session row with the database driver', functi
         ->and(DB::table('sessions')->pluck('id')->all())->toBe(['bystander']);
 });
 
-test('the session killer deletes the session file with the file driver', function () {
+test('the session killer deletes the session file with the file driver', function (): void {
     $dir = sys_get_temp_dir().'/sso-sessions-'.Str::random(8);
     mkdir($dir);
     config()->set(['session.driver' => 'file', 'session.files' => $dir]);
@@ -49,7 +49,7 @@ test('the session killer deletes the session file with the file driver', functio
     rmdir($dir);
 });
 
-test('the session killer forgets the key with a cache-backed driver (redis, memcached)', function () {
+test('the session killer forgets the key with a cache-backed driver (redis, memcached)', function (): void {
     $store = Cache::store('array');
     app('session')->extend('cachey', fn () => new CacheBasedSessionHandler($store, 120));
     config()->set('session.driver', 'cachey');
@@ -62,14 +62,14 @@ test('the session killer forgets the key with a cache-backed driver (redis, memc
         ->and($store->has('bystander'))->toBeTrue();
 });
 
-test('the session killer says it can’t with the cookie driver', function () {
+test('the session killer says it can’t with the cookie driver', function (): void {
     config()->set('session.driver', 'cookie');
     app('session')->forgetDrivers();
 
     expect(app(SessionKiller::class)->destroy('anything'))->toBeFalse();
 });
 
-test('a SAML sign-in remembers its NameID and SessionIndex against the session', function () {
+test('a SAML sign-in remembers its NameID and SessionIndex against the session', function (): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -88,7 +88,7 @@ test('a SAML sign-in remembers its NameID and SessionIndex against the session',
         ->and(session(SsoSession::TRACKED))->toBe($tracked->id);
 });
 
-test('an OIDC sign-in remembers its sid, sub and ID token, the token encrypted', function () {
+test('an OIDC sign-in remembers its sid, sub and ID token, the token encrypted', function (): void {
     $workspace = ssoWorkspace();
 
     ssoOidcSignIn($this, $workspace, ['sid' => 'kc-session-1']);
@@ -100,7 +100,7 @@ test('an OIDC sign-in remembers its sid, sub and ID token, the token encrypted',
         ->and(DB::table('sso_sessions')->value('id_token'))->not->toBe($tracked->id_token)->not->toContain('.');
 });
 
-test('logging out of a SAML session sends a signed LogoutRequest to the IdP', function () {
+test('logging out of a SAML session sends a signed LogoutRequest to the IdP', function (): void {
     $workspace = ssoWorkspace('saml', ['idp_slo_url' => 'https://idp.example.com/saml/slo']);
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -126,7 +126,7 @@ test('logging out of a SAML session sends a signed LogoutRequest to the IdP', fu
     expect(TrackedSsoSession::query()->count())->toBe(0);
 });
 
-test('logging out of an OIDC session goes to the provider’s end_session_endpoint with the ID token', function () {
+test('logging out of an OIDC session goes to the provider’s end_session_endpoint with the ID token', function (): void {
     $workspace = ssoWorkspace();
     $connection = ssoConnection($workspace);
     $connection->forceFill(['discovery' => ['end_session_endpoint' => SSO_ISSUER.'/logout'] + app(OidcClient::class)->fetchDiscovery(SSO_ISSUER), 'discovery_fetched_at' => now()])->save();
@@ -143,7 +143,7 @@ test('logging out of an OIDC session goes to the provider’s end_session_endpoi
     $this->assertGuest();
 });
 
-test('with nowhere to log out at the IdP, it’s just ServerOS', function () {
+test('with nowhere to log out at the IdP, it’s just ServerOS', function (): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -153,7 +153,7 @@ test('with nowhere to log out at the IdP, it’s just ServerOS', function () {
     $this->assertGuest();
 });
 
-test('a password session logs out as it always did', function () {
+test('a password session logs out as it always did', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->post(ssoRoot('/logout'), [], ['X-Inertia' => 'true'])->assertHeader('X-Inertia-Location', ssoRoot(''));
@@ -197,7 +197,7 @@ function ssoSamlSignedIn(object $test, array $connection = []): WorkspaceSsoConn
     return $model->fresh();
 }
 
-test('a signed LogoutRequest from the IdP ends the session and is answered with a signed LogoutResponse', function () {
+test('a signed LogoutRequest from the IdP ends the session and is answered with a signed LogoutResponse', function (): void {
     $connection = ssoSamlSignedIn($this);
     $tracked = TrackedSsoSession::query()->sole();
     $handler = app('session')->driver()->getHandler();
@@ -224,7 +224,7 @@ test('a signed LogoutRequest from the IdP ends the session and is answered with 
         ->and($line->user_id)->toBe(User::query()->where('email', 'ada@acme.com')->value('id'));
 });
 
-test('a LogoutRequest for another SessionIndex leaves the session alone', function () {
+test('a LogoutRequest for another SessionIndex leaves the session alone', function (): void {
     $connection = ssoSamlSignedIn($this);
 
     $this->get(ssoLogoutRequestUrl($connection, ['sessionIndexes' => ['_some-other-session']]))->assertRedirect();
@@ -233,7 +233,7 @@ test('a LogoutRequest for another SessionIndex leaves the session alone', functi
     $this->assertAuthenticated();
 });
 
-test('LogoutRequests that don’t check out are refused', function (array $o) {
+test('LogoutRequests that don’t check out are refused', function (array $o): void {
     $connection = ssoSamlSignedIn($this);
 
     $this->get(ssoLogoutRequestUrl($connection, $o))->assertStatus(400);
@@ -247,7 +247,7 @@ test('LogoutRequests that don’t check out are refused', function (array $o) {
     'too old' => [['issueInstant' => time() - 3600]],
 ]);
 
-test('the same LogoutRequest works once', function () {
+test('the same LogoutRequest works once', function (): void {
     $connection = ssoSamlSignedIn($this);
     $url = ssoLogoutRequestUrl($connection, ['id' => '_replayed']);
 
@@ -255,7 +255,7 @@ test('the same LogoutRequest works once', function () {
     $this->get($url)->assertStatus(400);
 });
 
-test('a LogoutRequest posted with an XML signature is answered with a form that posts back', function () {
+test('a LogoutRequest posted with an XML signature is answered with a form that posts back', function (): void {
     $connection = ssoSamlSignedIn($this);
     $signed = ssoSignXml(ssoLogoutRequestXml($connection), ssoSamlKeys());
 
@@ -266,7 +266,7 @@ test('a LogoutRequest posted with an XML signature is answered with a form that 
         ->and(TrackedSsoSession::query()->count())->toBe(0);
 });
 
-test('a posted LogoutRequest signed by someone else is refused', function () {
+test('a posted LogoutRequest signed by someone else is refused', function (): void {
     $connection = ssoSamlSignedIn($this);
 
     $this->call('POST', $connection->slsUrl(), ['SAMLRequest' => base64_encode(ssoSignXml(ssoLogoutRequestXml($connection), ssoSamlKeys('mallory')))])->assertStatus(400);
@@ -274,7 +274,7 @@ test('a posted LogoutRequest signed by someone else is refused', function () {
     expect(TrackedSsoSession::query()->count())->toBe(1);
 });
 
-test('the IdP’s LogoutResponse to ours lands on the sign-in page', function () {
+test('the IdP’s LogoutResponse to ours lands on the sign-in page', function (): void {
     $connection = ssoSamlSignedIn($this);
     $xml = '<samlp:LogoutResponse xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_resp1" Version="2.0" IssueInstant="'.gmdate('Y-m-d\TH:i:s\Z').'" Destination="'.$connection->slsUrl().'" InResponseTo="_ours">'
         .'<saml:Issuer>'.SSO_IDP_ENTITY.'</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status></samlp:LogoutResponse>';
@@ -284,7 +284,7 @@ test('the IdP’s LogoutResponse to ours lands on the sign-in page', function ()
     $this->get($connection->slsUrl().'?'.$query.'&Signature='.urlencode(base64_encode($signature)))->assertRedirect(ssoRoot('/login'));
 });
 
-test('the SLS address keeps no session and needs no CSRF token', function () {
+test('the SLS address keeps no session and needs no CSRF token', function (): void {
     $connection = ssoSamlSignedIn($this);
 
     $response = $this->call('POST', $connection->slsUrl(), ['SAMLRequest' => base64_encode(ssoSignXml(ssoLogoutRequestXml($connection), ssoSamlKeys()))]);
@@ -307,7 +307,7 @@ function ssoLogoutToken(array $claims = [], string $kid = 'key-1', array $header
     return JWT::encode(array_filter($claims, fn ($v) => $v !== null), ssoOidcKeys($kid)['private'], 'RS256', $kid, $header);
 }
 
-test('a back-channel logout token ends the matching sessions', function () {
+test('a back-channel logout token ends the matching sessions', function (): void {
     $workspace = ssoWorkspace();
     ssoOidcSignIn($this, $workspace, ['sid' => 'kc-session-1']);
     $tracked = TrackedSsoSession::query()->sole();
@@ -323,7 +323,7 @@ test('a back-channel logout token ends the matching sessions', function () {
     expect($tracked->id)->toBeInt();
 });
 
-test('a logout token with only sub ends every session of that person', function () {
+test('a logout token with only sub ends every session of that person', function (): void {
     $workspace = ssoWorkspace();
     ssoOidcSignIn($this, $workspace, ['sid' => 'kc-session-1']);
 
@@ -332,7 +332,7 @@ test('a logout token with only sub ends every session of that person', function 
     expect(TrackedSsoSession::query()->count())->toBe(0);
 });
 
-test('a logout token for another session answers 200 and ends nothing', function () {
+test('a logout token for another session answers 200 and ends nothing', function (): void {
     $workspace = ssoWorkspace();
     ssoOidcSignIn($this, $workspace, ['sid' => 'kc-session-1']);
 
@@ -341,7 +341,7 @@ test('a logout token for another session answers 200 and ends nothing', function
     expect(TrackedSsoSession::query()->count())->toBe(1);
 });
 
-test('logout tokens that don’t check out get a 400 and end nothing', function (Closure $token) {
+test('logout tokens that don’t check out get a 400 and end nothing', function (Closure $token): void {
     $workspace = ssoWorkspace();
     ssoOidcSignIn($this, $workspace, ['sid' => 'kc-session-1']);
 
@@ -363,7 +363,7 @@ test('logout tokens that don’t check out get a 400 and end nothing', function 
     'alg none' => [fn () => rtrim(strtr(base64_encode('{"alg":"none"}'), '+/', '-_'), '=').'.'.rtrim(strtr(base64_encode(json_encode(['iss' => SSO_ISSUER, 'aud' => 'serveros-client'])), '+/', '-_'), '=').'.'],
 ]);
 
-test('the same logout token works once', function () {
+test('the same logout token works once', function (): void {
     $workspace = ssoWorkspace();
     ssoOidcSignIn($this, $workspace, ['sid' => 'kc-session-1']);
     $token = ssoLogoutToken(['jti' => 'once']);
@@ -372,14 +372,14 @@ test('the same logout token works once', function () {
     $this->post(ssoRoot('/sso/oidc/backchannel-logout'), ['logout_token' => $token])->assertStatus(400);
 });
 
-test('the back-channel address needs no CSRF token or session', function () {
+test('the back-channel address needs no CSRF token or session', function (): void {
     $response = $this->post(ssoRoot('/sso/oidc/backchannel-logout'), ['logout_token' => 'a.b.c']);
 
     $response->assertStatus(400);
     expect($response->headers->getCookies())->toBe([]);
 });
 
-test('the logout token ends sessions on every connection it checks out for, not just the first', function () {
+test('the logout token ends sessions on every connection it checks out for, not just the first', function (): void {
     $first = ssoWorkspace();
     $second = ssoWorkspace(domain: 'other.com');
     ssoOidcSignIn($this, $first, ['sid' => 'kc-session-1']);
@@ -395,7 +395,7 @@ test('the logout token ends sessions on every connection it checks out for, not 
         ->toBe(collect([$first->id, $second->id])->sort()->values()->all());
 });
 
-test('a logout token only counts for connections that are on, in workspaces with SSO', function () {
+test('a logout token only counts for connections that are on, in workspaces with SSO', function (): void {
     $first = ssoWorkspace();
     $second = ssoWorkspace(domain: 'other.com');
     ssoOidcSignIn($this, $first, ['sid' => 'kc-session-1']);
@@ -409,7 +409,7 @@ test('a logout token only counts for connections that are on, in workspaces with
     expect(TrackedSsoSession::query()->sole()->connection_id)->toBe(ssoConnection($second)->id);
 });
 
-test('a logout query naming a field twice is refused, so the value checked is the value used', function (Closure $tamper) {
+test('a logout query naming a field twice is refused, so the value checked is the value used', function (Closure $tamper): void {
     $connection = ssoSamlSignedIn($this);
     $url = ssoLogoutRequestUrl($connection, ['sessionIndexes' => ['_some-other-session']]);
     $evil = urlencode(base64_encode(gzdeflate(ssoLogoutRequestXml($connection))));
@@ -426,7 +426,7 @@ test('a logout query naming a field twice is refused, so the value checked is th
     'request and response' => [fn (string $url, string $evil) => $url.'&SAMLResponse='.$evil],
 ]);
 
-test('a posted LogoutRequest signed with SHA-1 is refused', function () {
+test('a posted LogoutRequest signed with SHA-1 is refused', function (): void {
     $connection = ssoSamlSignedIn($this);
 
     $this->call('POST', $connection->slsUrl(), ['SAMLRequest' => base64_encode(ssoSignXml(ssoLogoutRequestXml($connection), ssoSamlKeys(), XMLSecurityKey::RSA_SHA1))])->assertStatus(400);
@@ -435,7 +435,7 @@ test('a posted LogoutRequest signed with SHA-1 is refused', function () {
     expect(TrackedSsoSession::query()->count())->toBe(1);
 });
 
-test('logouts by the IdP read as a sentence and sit under Security', function () {
+test('logouts by the IdP read as a sentence and sit under Security', function (): void {
     $line = ActivityLine::describe(new Activity(['action' => 'sso.logout_by_idp', 'subject' => 'Okta', 'meta' => ['via' => 'saml']]), true);
 
     expect($line['verb'])->toBe('was signed out by')

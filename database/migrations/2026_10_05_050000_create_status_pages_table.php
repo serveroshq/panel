@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('status_pages', function (Blueprint $table) {
+        Schema::create('status_pages', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('slug', 60)->unique();

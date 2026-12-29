@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Http::fake(['127.0.0.1:8090/*' => Http::response(['ok' => true])]);
@@ -26,7 +26,7 @@ function skipMachine(string $version = 'v0.1.1-pre.22'): array
     return [$workspace, $machine, $workspace->url().'/machines/'.$machine->id];
 }
 
-test('saving skip rules tidies them, tells the daemon and records it', function () {
+test('saving skip rules tidies them, tells the daemon and records it', function (): void {
     [$workspace, $machine, $url] = skipMachine();
 
     $this->actingAs($workspace->owner)->put("{$url}/log-skip", [
@@ -48,7 +48,7 @@ test('saving skip rules tidies them, tells the daemon and records it', function 
         ->assertInertia(fn (Assert $page) => $page->where('logSkip.rules', $rules)->where('logSkip.available', true));
 });
 
-test('patterns the daemon can’t run are turned down', function (string $pattern) {
+test('patterns the daemon can’t run are turned down', function (string $pattern): void {
     [$workspace, $machine, $url] = skipMachine();
 
     $this->actingAs($workspace->owner)->put("{$url}/log-skip", ['services' => [], 'patterns' => [['service' => null, 'pattern' => $pattern]]])
@@ -57,7 +57,7 @@ test('patterns the daemon can’t run are turned down', function (string $patter
     expect($machine->fresh()->log_skip)->toBeNull();
 })->with(['(unclosed', 'foo(?=bar)', '(?<!x)y', '(a)\1', str_repeat('a', 301)]);
 
-test('an old daemon can’t be given rules', function () {
+test('an old daemon can’t be given rules', function (): void {
     [$workspace, $machine, $url] = skipMachine('v0.1.1-pre.21');
 
     $this->actingAs($workspace->owner)->put("{$url}/log-skip", ['services' => ['wings'], 'patterns' => []])
@@ -67,7 +67,7 @@ test('an old daemon can’t be given rules', function () {
         ->assertInertia(fn (Assert $page) => $page->where('logSkip.available', false)->where('logSkip.rules', LogSkipRules::none()));
 });
 
-test('the daemon reports its rules when it connects', function () {
+test('the daemon reports its rules when it connects', function (): void {
     [, $machine] = skipMachine();
     $hello = fn (array $extra) => $this->postJson('/api/gateway/hello', [
         'serial' => $machine->certificate_serial,

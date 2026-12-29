@@ -7,7 +7,7 @@ use App\Models\Workspace;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -26,7 +26,7 @@ function diskMachine(string $version = 'v0.1.1-pre.19'): array
     return [$workspace, $machine, $workspace->url().'/machines/'.$machine->id];
 }
 
-test('the machine page scans the disk and shows what\'s safe to clear', function () {
+test('the machine page scans the disk and shows what\'s safe to clear', function (): void {
     [$workspace, $machine, $url] = diskMachine();
 
     $jobId = $this->actingAs($workspace->owner)->postJson("{$url}/disk-usage")
@@ -46,7 +46,7 @@ test('the machine page scans the disk and shows what\'s safe to clear', function
         ->assertJsonPath('suggestions.0.command', 'apt-get clean');
 });
 
-test('only people who manage machines can scan, and only daemons that know how', function () {
+test('only people who manage machines can scan, and only daemons that know how', function (): void {
     [$workspace, , $url] = diskMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -59,7 +59,7 @@ test('only people who manage machines can scan, and only daemons that know how',
     expect(DaemonJob::query()->count())->toBe(0);
 });
 
-test('a scan is only shown on its own machine', function () {
+test('a scan is only shown on its own machine', function (): void {
     [$workspace, $machine, $url] = diskMachine();
     $other = Machine::factory()->for($workspace)->create();
     $job = DaemonJob::query()->forceCreate(['id' => (string) Str::uuid(), 'machine_id' => $other->id, 'kind' => 'disk_usage', 'state' => 'queued']);

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     config()->set('daemon.gateway_secret', 'wis-secret');
     Notification::fake();
@@ -44,7 +44,7 @@ function wisService(string $status, mixed $mounts): array
     ];
 }
 
-test('a report with a list where text belongs is stored in the shape the protocol says, and the watcher goes on to other workspaces', function () {
+test('a report with a list where text belongs is stored in the shape the protocol says, and the watcher goes on to other workspaces', function (): void {
     [$reporting, $victim, $second] = wisMachines();
     $inventory = fn (array $service) => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [$service]];
 
@@ -63,7 +63,7 @@ test('a report with a list where text belongs is stored in the shape the protoco
     expect(Activity::query()->where('workspace_id', $second->id)->where('action', 'machine.offline')->exists())->toBeTrue();
 });
 
-test('every field of a stored inventory has the type its readers expect, whatever was sent', function () {
+test('every field of a stored inventory has the type its readers expect, whatever was sent', function (): void {
     [$reporting] = wisMachines();
 
     wisIngest($reporting, [
@@ -104,7 +104,7 @@ test('every field of a stored inventory has the type its readers expect, whateve
     wisIngest($reporting, ['services' => 'none', 'listeners' => []])->assertStatus(422);
 });
 
-test('a machine whose check fails is reported and skipped, and the machines after it are still checked', function () {
+test('a machine whose check fails is reported and skipped, and the machines after it are still checked', function (): void {
     [$reporting, $victim, $second] = wisMachines();
     // A report stored before reports were checked on the way in, or anything else that goes wrong for one machine.
     $reporting->forceFill(['inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [wisService('running', '')]]])->saveQuietly();

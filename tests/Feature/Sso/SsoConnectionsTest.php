@@ -20,7 +20,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeOidc();
 });
@@ -48,7 +48,7 @@ function twoConnections(): array
     return [$workspace->refresh(), $oidc, $saml];
 }
 
-test('finding SSO by email picks the connection for the email’s domain', function () {
+test('finding SSO by email picks the connection for the email’s domain', function (): void {
     [, $oidc, $saml] = twoConnections();
 
     $this->post(ssoRoot('/sso/discover'), ['email' => 'grace@acme.io'], ['X-Inertia' => 'true'])
@@ -57,7 +57,7 @@ test('finding SSO by email picks the connection for the email’s domain', funct
         ->assertHeader('X-Inertia-Location', $oidc->connectionStartUrl().'&email=ada%40acme.com');
 });
 
-test('the workspace’s SSO link asks which connection, unless an email or connection says', function () {
+test('the workspace’s SSO link asks which connection, unless an email or connection says', function (): void {
     [$workspace, , $saml] = twoConnections();
 
     $this->get(ssoRoot('/sso/'.$workspace->slug))
@@ -75,7 +75,7 @@ test('the workspace’s SSO link asks which connection, unless an email or conne
         ->and((string) $this->get($saml->connectionStartUrl())->headers->get('Location'))->toStartWith('https://idp.example.com/saml/sso?SAMLRequest=');
 });
 
-test('a connection signs in only emails on its own domains', function () {
+test('a connection signs in only emails on its own domains', function (): void {
     [$workspace, , $saml] = twoConnections();
 
     [$requestId, $relay] = ssoSamlStart($this, $workspace, '?connection='.$saml->uid);
@@ -90,7 +90,7 @@ test('a connection signs in only emails on its own domains', function () {
     $this->assertAuthenticatedAs(User::query()->where('email', 'grace@acme.io')->sole());
 });
 
-test('a session from any of the workspace’s connections passes Require SSO, and identities stay per connection', function () {
+test('a session from any of the workspace’s connections passes Require SSO, and identities stay per connection', function (): void {
     [$workspace, $oidc, $saml] = twoConnections();
     $workspace->forceFill(['require_sso' => true])->save();
     $member = User::factory()->create(['email' => 'ada@acme.com']);
@@ -108,7 +108,7 @@ test('a session from any of the workspace’s connections passes Require SSO, an
     $this->actingAs($workspace->owner)->delete(ssoHost($workspace, "/settings/sso/{$saml->uid}"))->assertSessionHasErrors('connection');
 });
 
-test('a domain belongs to one connection at most', function () {
+test('a domain belongs to one connection at most', function (): void {
     [$workspace, $oidc, $saml] = twoConnections();
     $io = $workspace->emailDomains()->where('domain', 'acme.io')->sole();
     $other = ssoWorkspace(domain: 'other.com')->emailDomains()->sole();
@@ -127,7 +127,7 @@ test('a domain belongs to one connection at most', function () {
         ->and(Activity::query()->where('action', 'sso.connection_update')->latest('id')->first()->meta['changed'])->toBe(['domains']);
 });
 
-test('a new connection takes the verified domains no other connection has', function () {
+test('a new connection takes the verified domains no other connection has', function (): void {
     $workspace = ssoWorkspace();
     $io = $workspace->emailDomains()->create(['domain' => 'acme.io']);
     $io->forceFill(['verified_at' => now()])->save();
@@ -139,7 +139,7 @@ test('a new connection takes the verified domains no other connection has', func
         ->and(WorkspaceSsoConnection::forWorkspace($workspace)->count())->toBe(2);
 });
 
-test('the settings page lists every connection with its domains, and which connection each domain uses', function () {
+test('the settings page lists every connection with its domains, and which connection each domain uses', function (): void {
     [$workspace, $oidc, $saml] = twoConnections();
 
     $this->actingAs($workspace->owner)->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security'))
@@ -154,7 +154,7 @@ test('the settings page lists every connection with its domains, and which conne
             ->where('sso.domains.1.connection', $saml->uid));
 });
 
-test('another workspace’s connection isn’t this one’s to change', function () {
+test('another workspace’s connection isn’t this one’s to change', function (): void {
     $workspace = ssoWorkspace();
     $theirs = ssoConnection(ssoWorkspace(domain: 'other.com'));
 
@@ -162,7 +162,7 @@ test('another workspace’s connection isn’t this one’s to change', function
     $this->actingAs($workspace->owner)->delete(ssoHost($workspace, "/settings/sso/{$theirs->uid}"))->assertNotFound();
 });
 
-test('an admin can unlink someone’s SSO identity; their next sign-in links again by email', function () {
+test('an admin can unlink someone’s SSO identity; their next sign-in links again by email', function (): void {
     $workspace = ssoWorkspace();
     ssoOidcSignIn($this, $workspace);
     auth()->logout();
@@ -185,7 +185,7 @@ test('an admin can unlink someone’s SSO identity; their next sign-in links aga
     expect(SsoIdentity::query()->sole()->subject)->toBe('idp-user-2');
 });
 
-test('unlinking is for the workspace’s own identities and its managers', function () {
+test('unlinking is for the workspace’s own identities and its managers', function (): void {
     $workspace = ssoWorkspace();
     $other = ssoWorkspace(domain: 'other.com');
     ssoOidcSignIn($this, $other, ['email' => 'x@other.com']);
@@ -215,7 +215,7 @@ function metadataXml(array $certs, string $entity = SSO_IDP_ENTITY): string
         .'</md:IDPSSODescriptor></md:EntityDescriptor>';
 }
 
-test('the daily metadata refresh picks up new certificates and notes only real changes', function () {
+test('the daily metadata refresh picks up new certificates and notes only real changes', function (): void {
     $workspace = ssoWorkspace('saml', ['idp_metadata_url' => 'https://idp.example.com/metadata']);
     $connection = ssoConnection($workspace);
     ownHttpFakes();
@@ -236,7 +236,7 @@ test('the daily metadata refresh picks up new certificates and notes only real c
     expect(Activity::query()->where('action', 'sso.metadata_certificates_changed')->count())->toBe(1);
 });
 
-test('a certificate the daily refresh brings in unlinks the accounts that have their own way in', function () {
+test('a certificate the daily refresh brings in unlinks the accounts that have their own way in', function (): void {
     $workspace = ssoWorkspace('saml', ['idp_metadata_url' => 'https://idp.example.com/metadata']);
     $connection = ssoConnection($workspace);
     $owner = $workspace->owner;
@@ -260,7 +260,7 @@ test('a certificate the daily refresh brings in unlinks the accounts that have t
         ->and($line->user_id)->toBeNull();
 });
 
-test('when the metadata can’t be read, the saved copy stays and the log hears it once', function () {
+test('when the metadata can’t be read, the saved copy stays and the log hears it once', function (): void {
     $workspace = ssoWorkspace('saml', ['idp_metadata_url' => 'https://idp.example.com/metadata']);
     $connection = ssoConnection($workspace);
     $before = $connection->idp_certificates;
@@ -284,7 +284,7 @@ test('when the metadata can’t be read, the saved copy stays and the log hears 
     expect(Activity::query()->where('action', 'sso.metadata_refresh_failed')->count())->toBe(2);
 });
 
-test('metadata that now describes another IdP is refused, the saved copy kept', function () {
+test('metadata that now describes another IdP is refused, the saved copy kept', function (): void {
     $workspace = ssoWorkspace('saml', ['idp_metadata_url' => 'https://idp.example.com/metadata']);
     $connection = ssoConnection($workspace);
     ownHttpFakes();
@@ -295,7 +295,7 @@ test('metadata that now describes another IdP is refused, the saved copy kept', 
         ->and($connection->fresh()->idp_metadata_error)->toContain('different identity provider');
 });
 
-test('the refresh replaces a logout URL from the metadata, never one typed in', function () {
+test('the refresh replaces a logout URL from the metadata, never one typed in', function (): void {
     $workspace = ssoWorkspace('saml', ['idp_metadata_url' => 'https://idp.example.com/metadata']);
     $connection = ssoConnection($workspace);
     ownHttpFakes();
@@ -314,7 +314,7 @@ test('the refresh replaces a logout URL from the metadata, never one typed in', 
     expect($connection->fresh()->idp_slo_url)->toBe('https://idp.example.com/custom-logout');
 });
 
-test('one connection failing doesn’t stop the refresh for the rest', function () {
+test('one connection failing doesn’t stop the refresh for the rest', function (): void {
     $first = ssoWorkspace('saml', ['idp_metadata_url' => 'https://idp.example.com/metadata']);
     $second = ssoWorkspace('saml', ['idp_metadata_url' => 'https://idp.example.com/metadata'], domain: 'other.com');
     $seen = [];
@@ -338,7 +338,7 @@ test('one connection failing doesn’t stop the refresh for the rest', function 
     expect($seen)->toHaveCount(2);
 });
 
-test('answers bigger than 1 MB are refused, and no proxy from the environment is used', function () {
+test('answers bigger than 1 MB are refused, and no proxy from the environment is used', function (): void {
     ownHttpFakes();
     $options = null;
     Http::fake(function (HttpRequest $request, array $o) use (&$options) {
@@ -353,11 +353,11 @@ test('answers bigger than 1 MB are refused, and no proxy from the environment is
     expect(fn () => $options['progress'](SsoHttp::MAX_BYTES + 1, 0))->toThrow(SsoException::class);
 });
 
-test('the refresh is scheduled daily', function () {
+test('the refresh is scheduled daily', function (): void {
     $this->artisan('schedule:list')->expectsOutputToContain('sso:refresh-metadata');
 });
 
-test('private, loopback, link-local and reserved addresses aren’t public', function (string $ip, bool $public) {
+test('private, loopback, link-local and reserved addresses aren’t public', function (string $ip, bool $public): void {
     expect(SsoHttp::isPublic($ip))->toBe($public);
 })->with([
     ['93.184.216.34', true], ['2606:2800:220:1:248:1893:25c8:1946', true],
@@ -367,7 +367,7 @@ test('private, loopback, link-local and reserved addresses aren’t public', fun
     ['::127.0.0.1', false], ['::a9fe:a9fe', false], ['::5db8:d822', false],
 ]);
 
-test('a host that resolves to any private address is refused before anything is sent', function (array $addresses) {
+test('a host that resolves to any private address is refused before anything is sent', function (array $addresses): void {
     ownHttpFakes();
     ssoFakeDns(['idp.example.com' => $addresses]);
     Http::fake();
@@ -381,7 +381,7 @@ test('a host that resolves to any private address is refused before anything is 
     'nothing' => [[]],
 ]);
 
-test('requests connect to the address that was checked', function () {
+test('requests connect to the address that was checked', function (): void {
     ownHttpFakes();
     ssoFakeDns(['idp.example.com' => ['93.184.216.40']]);
     $seen = null;
@@ -396,7 +396,7 @@ test('requests connect to the address that was checked', function () {
     expect($seen)->toBe(['idp.example.com:443:93.184.216.40']);
 });
 
-test('a redirect to a private address isn’t followed', function () {
+test('a redirect to a private address isn’t followed', function (): void {
     ownHttpFakes();
     ssoFakeDns(['idp.example.com' => ['93.184.216.40'], 'internal.example.com' => ['10.0.0.1']]);
     Http::fake([
@@ -408,7 +408,7 @@ test('a redirect to a private address isn’t followed', function () {
     Http::assertSentCount(1);
 });
 
-test('a redirect to a public address is followed, pinned too', function () {
+test('a redirect to a public address is followed, pinned too', function (): void {
     ownHttpFakes();
     ssoFakeDns(['idp.example.com' => ['93.184.216.40'], 'cdn.example.com' => ['93.184.216.41']]);
     $pins = [];
@@ -424,7 +424,7 @@ test('a redirect to a public address is followed, pinned too', function () {
         ->and($pins)->toBe(['idp.example.com:443:93.184.216.40', 'cdn.example.com:443:93.184.216.41']);
 });
 
-test('SAML metadata on a private address is refused from the settings page', function () {
+test('SAML metadata on a private address is refused from the settings page', function (): void {
     $workspace = ssoWorkspace('saml');
     ownHttpFakes();
     ssoFakeDns(['metadata.internal' => ['192.168.0.10']]);
@@ -436,14 +436,14 @@ test('SAML metadata on a private address is refused from the settings page', fun
     Http::assertNothingSent();
 });
 
-test('SSO_ALLOW_INSECURE_URLS lets a local IdP through, unpinned', function () {
+test('SSO_ALLOW_INSECURE_URLS lets a local IdP through, unpinned', function (): void {
     config()->set('sso.allow_insecure_urls', true);
 
     expect(SsoHttp::problemWith('http://localhost:8080/realms/test'))->toBeNull()
         ->and(SsoHttp::target('http://localhost:8080/realms/test'))->toBeNull();
 });
 
-test('SSO and SCIM keep working while the site is coming soon', function () {
+test('SSO and SCIM keep working while the site is coming soon', function (): void {
     config()->set('serveros.coming_soon', true);
     $workspace = ssoWorkspace();
 
@@ -453,7 +453,7 @@ test('SSO and SCIM keep working while the site is coming soon', function () {
     $this->getJson(ssoRoot('/scim/v2/'.$workspace->id.'/ServiceProviderConfig'))->assertStatus(401);
 });
 
-test('connections made before there could be several serve all their workspace’s verified domains', function () {
+test('connections made before there could be several serve all their workspace’s verified domains', function (): void {
     $workspace = Workspace::factory()->create();
     $a = $workspace->emailDomains()->create(['domain' => 'one.com']);
     $a->forceFill(['verified_at' => now()])->save();

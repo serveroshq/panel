@@ -31,7 +31,7 @@ function domainCheck(): array
     return [$workspace, $workspace->url().'/machines/'.$machine->id.'/domain-check'];
 }
 
-test('a domain is ready once its A record points at the machine', function () {
+test('a domain is ready once its A record points at the machine', function (): void {
     [$workspace, $url] = domainCheck();
     fakeDns(['blog.example.com' => ['203.0.113.7']]);
 
@@ -45,7 +45,7 @@ test('a domain is ready once its A record points at the machine', function () {
         ]);
 });
 
-test('a missing, misdirected or Cloudflare-proxied domain says so', function () {
+test('a missing, misdirected or Cloudflare-proxied domain says so', function (): void {
     [$workspace, $url] = domainCheck();
     fakeDns([
         'elsewhere.example.com' => ['198.51.100.9'],
@@ -66,7 +66,7 @@ test('a missing, misdirected or Cloudflare-proxied domain says so', function () 
         ->assertUnprocessable()->assertJsonValidationErrors(['domain']);
 });
 
-test('viewers cannot check domains', function () {
+test('viewers cannot check domains', function (): void {
     [$workspace, $url] = domainCheck();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);

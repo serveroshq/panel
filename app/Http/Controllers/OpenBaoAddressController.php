@@ -63,7 +63,7 @@ class OpenBaoAddressController extends Controller
         $fingerprint = Integration::fingerprintOf('openbao', $credentials);
         $from = (string) ($meta['address'] ?? $integration->credential('url'));
 
-        DB::transaction(function () use ($request, $workspace, $integration, $credentials, $fingerprint, $account, $from, $meta) {
+        DB::transaction(function () use ($request, $workspace, $integration, $credentials, $fingerprint, $account, $from, $meta): void {
             // Checked again with the row locked: another move may have saved while this one was asking OpenBao.
             $fresh = Integration::query()->lockForUpdate()->find($integration->id);
             if ($fresh === null || $fresh->fingerprint !== $integration->fingerprint || ! OpenBaoProvider::plainHttp($fresh)) {

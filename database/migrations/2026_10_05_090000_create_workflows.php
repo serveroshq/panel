@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('workflows', function (Blueprint $table) {
+        Schema::create('workflows', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('run_as')->nullable()->constrained('users')->nullOnDelete();
@@ -26,7 +26,7 @@ return new class extends Migration
             $table->index(['workspace_id', 'trigger']);
         });
 
-        Schema::create('workflow_runs', function (Blueprint $table) {
+        Schema::create('workflow_runs', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workflow_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
@@ -44,7 +44,7 @@ return new class extends Migration
             $table->index('state');
         });
 
-        Schema::table('daemon_jobs', function (Blueprint $table) {
+        Schema::table('daemon_jobs', function (Blueprint $table): void {
             $table->foreignId('workflow_run_id')->nullable()->constrained()->nullOnDelete();
             $table->string('workflow_node', 64)->nullable();
         });
@@ -52,7 +52,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('daemon_jobs', function (Blueprint $table) {
+        Schema::table('daemon_jobs', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('workflow_run_id');
             $table->dropColumn('workflow_node');
         });

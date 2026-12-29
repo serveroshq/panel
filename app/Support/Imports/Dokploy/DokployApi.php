@@ -137,7 +137,7 @@ final class DokployApi
         for ($attempt = 1; ; $attempt++) {
             // Stopped once it's more than any answer of Dokploy's needs, so a server answering forever can't fill the panel's memory.
             $tooLarge = false;
-            $limit = ['progress' => function ($total, $received) use (&$tooLarge) {
+            $limit = ['progress' => function ($total, $received) use (&$tooLarge): void {
                 if ($received > self::MAX_RESPONSE_BYTES) {
                     $tooLarge = true;
                     throw new \RuntimeException('Too large.');

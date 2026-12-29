@@ -49,7 +49,7 @@ final class PackageUpdates
         [$rows, $complete] = self::rows($result);
         $now = now();
 
-        DB::transaction(function () use ($machine, $rows, $complete, $result, $job, $now) {
+        DB::transaction(function () use ($machine, $rows, $complete, $result, $job, $now): void {
             // Two checks finishing together would each delete, then each insert: every row twice.
             Machine::query()->whereKey($machine->id)->lockForUpdate()->first();
             MachinePackageUpdate::query()->where('machine_id', $machine->id)->delete();

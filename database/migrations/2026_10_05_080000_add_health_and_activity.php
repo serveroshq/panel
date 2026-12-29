@@ -8,13 +8,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->json('disks')->nullable();
             $table->unsignedTinyInteger('disk_percent')->nullable();
             $table->json('alert_state')->nullable();
         });
 
-        Schema::create('activities', function (Blueprint $table) {
+        Schema::create('activities', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
@@ -32,7 +32,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('activities');
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn(['disks', 'disk_percent', 'alert_state']);
         });
     }

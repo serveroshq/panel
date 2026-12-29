@@ -111,7 +111,7 @@ function autoscaleOn(Machine $machine, User $user, int $min = 1, int $max = 6, i
     $machine->forceFill(['app_settings' => $settings])->save();
 }
 
-test('a number of copies set by hand is sent to the machine straight away and logged', function () {
+test('a number of copies set by hand is sent to the machine straight away and logged', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     runningCopies($machine, 1);
 
@@ -143,7 +143,7 @@ test('a number of copies set by hand is sent to the machine straight away and lo
         ->and(AppScalingEvent::query()->latest('id')->first()->reason)->toBe('Scaling was turned off, so the app runs as one copy again.');
 });
 
-test('deploys keep a scaled app’s copies, and say nothing for one that isn’t scaled', function () {
+test('deploys keep a scaled app’s copies, and say nothing for one that isn’t scaled', function (): void {
     [$workspace, $machine] = scaledApp();
     $deploy = fn () => app(DaemonJobQueue::class)->deploy($machine->fresh(), $workspace->owner, ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('b', 40), 'domains' => ['shop.example.com'], 'health' => ['path' => '/up'], 'replicas' => 9]);
 
@@ -178,7 +178,7 @@ test('deploys keep a scaled app’s copies, and say nothing for one that isn’t
     expect(sentScaleJobs('deploy')[4])->not->toHaveKey('replicas');
 });
 
-test('apps that aren’t safe to copy are refused, and so is an older daemon', function (array $job, ?string $version, string $message) {
+test('apps that aren’t safe to copy are refused, and so is an older daemon', function (array $job, ?string $version, string $message): void {
     [$workspace, , $url] = scaledApp($version ?? '0.1.1-pre.54', $job);
 
     $this->actingAs($workspace->owner)->putJson($url, ['mode' => 'manual', 'replicas' => 2])->assertUnprocessable()
@@ -195,7 +195,7 @@ test('apps that aren’t safe to copy are refused, and so is an older daemon', f
     'old daemon' => [[], '0.1.1-pre.53', 'web-1’s daemon is too old to run an app as several copies. It updates itself, or run “sudo serverosd update” on the server.'],
 ]);
 
-test('an app with scheduled commands is refused', function () {
+test('an app with scheduled commands is refused', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     $machine->forceFill(['app_settings' => ['shop' => ['schedules' => [['id' => 'abc123', 'command' => 'php artisan schedule:run', 'cron' => '* * * * *']]]]])->save();
 
@@ -203,7 +203,7 @@ test('an app with scheduled commands is refused', function () {
         ->assertJsonValidationErrors(['scaling' => 'This app runs scheduled commands, which have to run once. Move them to an app of their own first.']);
 });
 
-test('copies aren’t started during a deploy, beyond the machine’s memory, or by people who can’t manage machines', function () {
+test('copies aren’t started during a deploy, beyond the machine’s memory, or by people who can’t manage machines', function (): void {
     [$workspace, $machine, $url, $live] = scaledApp();
     runningCopies($machine, 1, memUsed: 1024 * 1024 * 1024);
 
@@ -224,7 +224,7 @@ test('copies aren’t started during a deploy, beyond the machine’s memory, or
     expect(sentScaleJobs())->toBe([]);
 });
 
-test('the autoscaler scales up fast when CPU is over the target, and waits a minute before the next', function () {
+test('the autoscaler scales up fast when CPU is over the target, and waits a minute before the next', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 6, target: 60);
     setReplicas($machine, 2);
@@ -262,7 +262,7 @@ test('the autoscaler scales up fast when CPU is over the target, and waits a min
     expect(sentScaleJobs()[1]['replicas'])->toBe(6);
 });
 
-test('the autoscaler scales down one copy at a time, and only after ten quiet minutes since the last change', function () {
+test('the autoscaler scales down one copy at a time, and only after ten quiet minutes since the last change', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 6, target: 60);
     setReplicas($machine, 4);
@@ -292,7 +292,7 @@ test('the autoscaler scales down one copy at a time, and only after ten quiet mi
         ->and(AppScalingEvent::query()->latest('id')->first()->reason)->toBe('CPU peaked at 10% a copy over 10 minutes: one fewer stays under the 60% target.');
 });
 
-test('one busy minute in the last ten keeps every copy', function () {
+test('one busy minute in the last ten keeps every copy', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 6, target: 60);
     setReplicas($machine, 3);
@@ -312,7 +312,7 @@ test('one busy minute in the last ten keeps every copy', function () {
         ->and($decision['reason']->english())->toEndWith('near the 60% target.');
 });
 
-test('the autoscaler holds steady when usage is missing, while deploying, and when there’s no memory for another copy', function () {
+test('the autoscaler holds steady when usage is missing, while deploying, and when there’s no memory for another copy', function (): void {
     [$workspace, $machine, , $live] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 6, target: 60);
     setReplicas($machine, 3);
@@ -359,7 +359,7 @@ test('the autoscaler holds steady when usage is missing, while deploying, and wh
     expect(sentScaleJobs())->toBe([]);
 });
 
-test('the autoscaler keeps an app within its limits, and refuses one that became unsafe', function () {
+test('the autoscaler keeps an app within its limits, and refuses one that became unsafe', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 2, max: 3, target: 60);
     runningCopies($machine, 1, cpu: 1.0);
@@ -389,7 +389,7 @@ test('the autoscaler keeps an app within its limits, and refuses one that became
         ->and(sentScaleJobs())->toHaveCount(1);
 });
 
-test('turning on auto-scaling is logged, and the Scaling tab shows the log with CPU a copy', function () {
+test('turning on auto-scaling is logged, and the Scaling tab shows the log with CPU a copy', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     runningCopies($machine, 1, cpu: 10.0);
 
@@ -401,7 +401,7 @@ test('turning on auto-scaling is logged, and the Scaling tab shows the log with 
         ->and(AppScaling::setting($machine->fresh(), 'shop')['userId'])->toBe($workspace->owner_id);
 });
 
-test('a scaled app’s copies are listed as the app, not as services of their own', function () {
+test('a scaled app’s copies are listed as the app, not as services of their own', function (): void {
     expect(AppReleases::parse('serveros-shop-aaaaaaaaaaaa-c3'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 3])
         ->and(AppReleases::parse('serveros-shop-aaaaaaaaaaaa-b-c2'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 2])
         ->and(AppReleases::parse('serveros-shop-aaaaaaaaaaaa'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 1]);
@@ -414,7 +414,7 @@ test('a scaled app’s copies are listed as the app, not as services of their ow
         ->and(AppScaling::containers($machine->fresh(), 'shop'))->toHaveCount(3);
 });
 
-test('a scale up that took a while isn’t followed by another for the same spike', function () {
+test('a scale up that took a while isn’t followed by another for the same spike', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 8, target: 60);
     runningCopies($machine, 4);
@@ -444,7 +444,7 @@ test('a scale up that took a while isn’t followed by another for the same spik
         ->and($decision['metrics']['cpu'])->toEqual(30);
 });
 
-test('after the machine says it hasn’t the memory, the autoscaler waits before asking again', function () {
+test('after the machine says it hasn’t the memory, the autoscaler waits before asking again', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 6, target: 60);
     setReplicas($machine, 2);
@@ -464,7 +464,7 @@ test('after the machine says it hasn’t the memory, the autoscaler waits before
     expect(app(Autoscaler::class)->decide($machine->fresh(), 'shop')['action'])->toBe('up');
 });
 
-test('a change that matches what runs still waits for a scale being made', function () {
+test('a change that matches what runs still waits for a scale being made', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     runningCopies($machine, 1);
     $this->actingAs($workspace->owner)->putJson($url, ['mode' => 'manual', 'replicas' => 3])->assertOk();
@@ -474,7 +474,7 @@ test('a change that matches what runs still waits for a scale being made', funct
     expect(AppScaling::setting($machine->fresh(), 'shop')['replicas'])->toBe(3);
 });
 
-test('holds that differ only in their numbers count up one row', function () {
+test('holds that differ only in their numbers count up one row', function (): void {
     [, $machine] = scaledApp();
     AppScaling::record($machine, 'shop', 'hold', 3, 3, ScalingReason::of('CPU is :cpu% a copy, near the :target% target.', ['cpu' => 54.2, 'target' => 60]), ['cpu' => 54.2]);
     AppScaling::record($machine, 'shop', 'hold', 3, 3, ScalingReason::of('CPU is :cpu% a copy, near the :target% target.', ['cpu' => 51.9, 'target' => 60]), ['cpu' => 51.9]);
@@ -485,7 +485,7 @@ test('holds that differ only in their numbers count up one row', function () {
         ->and($event->metrics['cpu'])->toEqual(51.9);
 });
 
-test('the autoscaler waits on a memory refusal below the minimum too, and while another app on the machine scales', function () {
+test('the autoscaler waits on a memory refusal below the minimum too, and while another app on the machine scales', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 3, max: 6, target: 60);
     runningCopies($machine, 1, cpu: 1.0);
@@ -506,7 +506,7 @@ test('the autoscaler waits on a memory refusal below the minimum too, and while 
     expect(app(Autoscaler::class)->decide($machine->fresh(), 'shop')['reason']->english())->toBe('Below the minimum of 3. Holding steady: blog is being scaled on web-1.');
 });
 
-test('a deploy counts as a change, so new copies’ first minutes never scale an app down', function () {
+test('a deploy counts as a change, so new copies’ first minutes never scale an app down', function (): void {
     [$workspace, $machine, , $live] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 6, target: 60);
     setReplicas($machine, 4);
@@ -517,7 +517,7 @@ test('a deploy counts as a change, so new copies’ first minutes never scale an
         ->toBe('CPU peaked at 10% a copy, so one fewer would do, but the last change was under 10 minutes ago.');
 });
 
-test('a held deploy, and a deploy tried again, carry the copies the app should run now', function () {
+test('a held deploy, and a deploy tried again, carry the copies the app should run now', function (): void {
     [$workspace, $machine, , $live] = scaledApp();
     $settings = ['shop' => ['scaling' => ['mode' => 'manual', 'replicas' => 3]]];
     $machine->forceFill(['app_settings' => $settings])->save();
@@ -533,13 +533,13 @@ test('a held deploy, and a deploy tried again, carry the copies the app should r
     expect(sentScaleJobs('deploy')[1]['replicas'])->toBe(2);
 });
 
-test('one app’s failure is reported and the autoscaler carries on with the next', function () {
+test('one app’s failure is reported and the autoscaler carries on with the next', function (): void {
     Exceptions::fake();
     [$workspace, $first] = scaledApp();
     autoscaleOn($first, $workspace->owner, min: 2, max: 4);
     [$other, $second] = scaledApp();
     autoscaleOn($second, $other->owner, min: 2, max: 4);
-    DaemonJob::creating(function (DaemonJob $job) use ($first) {
+    DaemonJob::creating(function (DaemonJob $job) use ($first): void {
         if ($job->machine_id === $first->id) {
             throw new LogicException('boom');
         }
@@ -552,7 +552,7 @@ test('one app’s failure is reported and the autoscaler carries on with the nex
         ->and(DaemonJob::query()->where('kind', 'scale')->where('machine_id', $second->id)->sole()->command['job']['replicas'])->toBe(2);
 });
 
-test('a scale down needs usage over the whole ten minutes, and over its maximum goes down even after a memory refusal', function () {
+test('a scale down needs usage over the whole ten minutes, and over its maximum goes down even after a memory refusal', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 6, target: 60);
     setReplicas($machine, 4);
@@ -581,7 +581,7 @@ test('a scale down needs usage over the whole ten minutes, and over its maximum 
     expect(app(Autoscaler::class)->decide($machine->fresh(), 'shop'))->toMatchArray(['action' => 'down', 'from' => 4, 'to' => 3]);
 });
 
-test('copies aren’t added by hand while another app on the machine is being scaled', function () {
+test('copies aren’t added by hand while another app on the machine is being scaled', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     runningCopies($machine, 1);
     DaemonJob::query()->create([
@@ -593,7 +593,7 @@ test('copies aren’t added by hand while another app on the machine is being sc
         ->assertJsonValidationErrors(['scaling' => 'blog is being scaled on web-1. Add copies once that’s finished.']);
 });
 
-test('with no daemon release set for scaling, no machine scales and apps have no Scaling tab', function () {
+test('with no daemon release set for scaling, no machine scales and apps have no Scaling tab', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     expect(AppPage::props($machine, 'shop')['canScale'])->toBeTrue();
 
@@ -604,7 +604,7 @@ test('with no daemon release set for scaling, no machine scales and apps have no
     expect(sentScaleJobs())->toBe([]);
 });
 
-test('the workspace’s copy limit caps what can be set, and brings down an app set higher', function () {
+test('the workspace’s copy limit caps what can be set, and brings down an app set higher', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     runningCopies($machine, 1);
     app()->instance(Entitlements::class, new class(app(Entitlements::class)) implements Entitlements
@@ -637,7 +637,7 @@ test('the workspace’s copy limit caps what can be set, and brings down an app 
     expect(app(Autoscaler::class)->decide($machine->fresh(), 'shop'))->toMatchArray(['action' => 'down', 'from' => 5, 'to' => 3]);
 });
 
-test('a save waits for the autoscaler, and the autoscaler skips an app being saved', function () {
+test('a save waits for the autoscaler, and the autoscaler skips an app being saved', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 2, max: 4);
     runningCopies($machine, 1);
@@ -656,7 +656,7 @@ test('a save waits for the autoscaler, and the autoscaler skips an app being sav
     expect(sentScaleJobs()[0]['replicas'])->toBe(2);
 });
 
-test('copies that stopped are started again, for an app on auto and one scaled by hand', function () {
+test('copies that stopped are started again, for an app on auto and one scaled by hand', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 6, target: 60);
     setReplicas($machine, 3);
@@ -691,7 +691,7 @@ test('copies that stopped are started again, for an app on auto and one scaled b
     expect(sentScaleJobs())->toHaveCount(1);
 });
 
-test('copies that keep stopping are started again three times in half an hour, then it holds', function () {
+test('copies that keep stopping are started again three times in half an hour, then it holds', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 1, max: 6);
     setReplicas($machine, 3);
@@ -711,14 +711,14 @@ test('copies that keep stopping are started again three times in half an hour, t
         ->and(AppScalingEvent::query()->latest('id')->first()->reason)->toBe('Holding steady: copies stopped again after being started 3 times in 30 minutes. Check the app’s logs.');
 });
 
-test('a copy limit left empty in a self-hosted panel’s .env is no limit', function () {
+test('a copy limit left empty in a self-hosted panel’s .env is no limit', function (): void {
     config()->set('serveros.self_hosted.app_copies', '');
     expect((new SelfHostedEntitlements)->limit(Workspace::factory()->create(), Limit::AppCopies))->toBeNull();
     config()->set('serveros.self_hosted.app_copies', '4');
     expect((new SelfHostedEntitlements)->limit(Workspace::factory()->create(), Limit::AppCopies))->toBe(4);
 });
 
-test('copies set by hand are never started again over a limit lowered since', function () {
+test('copies set by hand are never started again over a limit lowered since', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     runningCopies($machine, 1);
     $this->actingAs($workspace->owner)->putJson($url, ['mode' => 'manual', 'replicas' => 5])->assertOk();
@@ -732,11 +732,11 @@ test('copies set by hand are never started again over a limit lowered since', fu
     expect(sentScaleJobs()[1]['replicas'])->toBe(3);
 });
 
-test('a scale up that keeps failing waits longer each time, then holds', function () {
+test('a scale up that keeps failing waits longer each time, then holds', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 3, max: 6);
     runningCopies($machine, 1);
-    $fail = function () {
+    $fail = function (): void {
         DaemonJob::query()->where('kind', 'scale')->where('state', 'queued')
             ->update(['state' => 'failed', 'error' => json_encode(['phase' => 'health', 'message' => 'the copy never answered']), 'finished_at' => now()]);
     };
@@ -778,12 +778,12 @@ test('a scale up that keeps failing waits longer each time, then holds', functio
         ->toBe('Below the minimum of 3. Holding steady: the last 3 scale-ups failed within 30 minutes. Check the failed jobs and the app’s logs.');
 });
 
-test('removing the app takes its scaling and log with it, and removing an older release doesn’t', function () {
+test('removing the app takes its scaling and log with it, and removing an older release doesn’t', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 2, max: 4);
     runningCopies($machine, 2);
     AppScaling::record($machine, 'shop', 'up', 1, 2, 'earlier');
-    $remove = function (string $key) use ($machine, $workspace) {
+    $remove = function (string $key) use ($machine, $workspace): void {
         $job = app(DaemonJobQueue::class)->queue($machine->fresh(), $workspace->owner, 'service_remove', ['type' => 'service_remove', 'service' => $key, 'delete_data' => false, 'delete_adopted_volumes' => false], $key);
         $this->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', [
             'envelopes' => [['v' => 1, 'kind' => 'job_update', 'payload' => ['job_id' => $job->id, 'state' => 'succeeded', 'log' => ['ok'], 'result' => []]]],
@@ -804,7 +804,7 @@ test('removing the app takes its scaling and log with it, and removing an older 
         ->and(AppScalingEvent::query()->count())->toBe(0);
 });
 
-test('schedules can’t be added to a scaled app', function () {
+test('schedules can’t be added to a scaled app', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 2, max: 4);
 
@@ -814,7 +814,7 @@ test('schedules can’t be added to a scaled app', function () {
         ->assertJsonValidationErrors(['schedules' => 'This app runs as several copies, and each would run its schedules. Turn off its scaling first, or move them to an app of their own.']);
 });
 
-test('with no daemon release set for scaling, the autoscaler reads nothing', function () {
+test('with no daemon release set for scaling, the autoscaler reads nothing', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 2, max: 4);
     config()->set('daemon.scaling_since', null);
@@ -824,7 +824,7 @@ test('with no daemon release set for scaling, the autoscaler reads nothing', fun
         ->and(DB::getQueryLog())->toBe([]);
 });
 
-test('a scaled app counts as one service, and a copy that stops raises no alert', function () {
+test('a scaled app counts as one service, and a copy that stops raises no alert', function (): void {
     Notification::fake();
     [$workspace, $machine] = scaledApp();
     runningCopies($machine, 3);
@@ -841,7 +841,7 @@ test('a scaled app counts as one service, and a copy that stops raises no alert'
     Notification::assertNothingSent();
 });
 
-test('the scaling log reads in the reader’s language', function () {
+test('the scaling log reads in the reader’s language', function (): void {
     [$workspace, $machine, $url] = scaledApp();
     AppScaling::record($machine, 'shop', 'hold', 2, 2, ScalingReason::of('Holding steady: :machine isn’t reporting.', ['machine' => 'web-1']));
     $workspace->owner->forceFill(['locale' => 'es'])->save();
@@ -853,7 +853,7 @@ test('the scaling log reads in the reader’s language', function () {
         ->assertJsonPath('events.0.reason', fn (string $reason) => $reason !== 'Holding steady: web-1 isn’t reporting.');
 });
 
-test('a deploy, or saving the settings again, starts the count of failed scale ups over', function (string $how) {
+test('a deploy, or saving the settings again, starts the count of failed scale ups over', function (string $how): void {
     [$workspace, $machine, , $live] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 3, max: 6);
     runningCopies($machine, 1);
@@ -875,7 +875,7 @@ test('a deploy, or saving the settings again, starts the count of failed scale u
     expect(app(Autoscaler::class)->decide($machine->fresh(), 'shop'))->toMatchArray(['action' => 'up', 'from' => 1, 'to' => 3]);
 })->with(['deployed again', 'saved again']);
 
-test('an app whose containers went without a removal has its scaling turned off, once its machine’s list is complete and late enough', function () {
+test('an app whose containers went without a removal has its scaling turned off, once its machine’s list is complete and late enough', function (): void {
     [$workspace, $machine] = scaledApp();
     autoscaleOn($machine, $workspace->owner, min: 2, max: 4);
     $other = ['key' => 'docker:other0000001', 'name' => 'redis', 'kind' => 'container', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'origin' => 'found', 'details' => []];
@@ -897,7 +897,7 @@ test('an app whose containers went without a removal has its scaling turned off,
         ->toBe(['action' => 'refused', 'reason' => 'Scaling was turned off: web-1 no longer runs any container of shop. Deploy it again to scale it.']);
 });
 
-test('one machine’s odd app settings never stop the autoscaler for the others', function () {
+test('one machine’s odd app settings never stop the autoscaler for the others', function (): void {
     [$workspace, $first] = scaledApp();
     $first->forceFill(['app_settings' => ['junk' => 'text', 'other' => ['scaling' => 'on']]])->save();
     [$other, $second] = scaledApp();

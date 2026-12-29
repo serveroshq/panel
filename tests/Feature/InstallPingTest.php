@@ -34,14 +34,14 @@ function installPingShown(): array
     return [$output, json_decode($json, true, flags: JSON_THROW_ON_ERROR)];
 }
 
-test('serveros.com never schedules the install ping', function () {
+test('serveros.com never schedules the install ping', function (): void {
     expect(collect(app(Schedule::class)->events())
         ->contains(fn (Event $event) => str_contains((string) $event->command, 'install:ping')))->toBeFalse();
 
     expect(installPingEvent())->toBeNull();
 });
 
-test('a self-hosted install sends it once a day at its own minute, unless telemetry is off', function () {
+test('a self-hosted install sends it once a day at its own minute, unless telemetry is off', function (): void {
     config(['serveros.edition' => 'self-hosted']);
 
     $event = installPingEvent();
@@ -52,13 +52,13 @@ test('a self-hosted install sends it once a day at its own minute, unless teleme
         ->and($event->withoutOverlapping)->toBeTrue();
 });
 
-test('SERVEROS_TELEMETRY=false keeps it off the schedule', function () {
+test('SERVEROS_TELEMETRY=false keeps it off the schedule', function (): void {
     config(['serveros.edition' => 'self-hosted', 'serveros.telemetry.enabled' => false]);
 
     expect(installPingEvent())->toBeNull();
 });
 
-test('the minute comes from the install id, so installs spread out', function () {
+test('the minute comes from the install id, so installs spread out', function (): void {
     $id = InstallPing::installId();
     $at = InstallPing::dailyAt();
 
@@ -76,7 +76,7 @@ test('the minute comes from the install id, so installs spread out', function ()
     expect($minutes->unique()->count())->toBeGreaterThan(30);
 });
 
-test('the install id is made once and kept in the database', function () {
+test('the install id is made once and kept in the database', function (): void {
     $id = InstallPing::installId();
 
     expect($id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/')
@@ -88,7 +88,7 @@ test('the install id is made once and kept in the database', function () {
     expect($new)->not->toBe($id)->and(InstallPing::installId())->toBe($new);
 });
 
-test('it sends only the allowed fields, as plain counts', function () {
+test('it sends only the allowed fields, as plain counts', function (): void {
     config(['serveros.edition' => 'self-hosted']);
     $workspace = Workspace::factory()->create();
     User::factory()->count(2)->create();
@@ -117,7 +117,7 @@ test('it sends only the allowed fields, as plain counts', function () {
     }
 });
 
-test('it counts deploys of the catalog\'s one-click apps, and never anything of anyone\'s own', function () {
+test('it counts deploys of the catalog\'s one-click apps, and never anything of anyone\'s own', function (): void {
     config(['serveros.edition' => 'self-hosted']);
     $machine = Machine::factory()->create();
     AppInstall::record($machine, null, 'postgres', null, 'panel');
@@ -129,7 +129,7 @@ test('it counts deploys of the catalog\'s one-click apps, and never anything of 
         ->and(json_encode(InstallPing::payload()))->not->toContain('acme-internal-billing');
 });
 
-test('--show prints exactly what would be sent, and sends nothing', function () {
+test('--show prints exactly what would be sent, and sends nothing', function (): void {
     config(['serveros.edition' => 'self-hosted']);
     Http::fake();
     Workspace::factory()->create();
@@ -143,7 +143,7 @@ test('--show prints exactly what would be sent, and sends nothing', function () 
     Http::assertNothingSent();
 });
 
-test('install:ping sends the payload as JSON to serveros.com', function () {
+test('install:ping sends the payload as JSON to serveros.com', function (): void {
     config(['serveros.edition' => 'self-hosted']);
     Http::fake(['serveros.com/*' => Http::response(null, 204)]);
 
@@ -156,7 +156,7 @@ test('install:ping sends the payload as JSON to serveros.com', function () {
         && $request->header('User-Agent') === ['ServerOS install ping']);
 });
 
-test('the address can be changed', function () {
+test('the address can be changed', function (): void {
     config(['serveros.edition' => 'self-hosted', 'serveros.telemetry.url' => 'https://telemetry.example.test/ping']);
     Http::fake();
 
@@ -165,7 +165,7 @@ test('the address can be changed', function () {
     Http::assertSent(fn (Request $request) => $request->url() === 'https://telemetry.example.test/ping');
 });
 
-test('serveros.com, or an install with telemetry off, sends nothing even when asked', function () {
+test('serveros.com, or an install with telemetry off, sends nothing even when asked', function (): void {
     Http::fake();
 
     $this->artisan('install:ping')->expectsOutputToContain('Only self-hosted installs')->assertSuccessful();
@@ -176,7 +176,7 @@ test('serveros.com, or an install with telemetry off, sends nothing even when as
     Http::assertNothingSent();
 });
 
-test('a ping that fails is logged and never fails anything', function (Closure $answer, string $error) {
+test('a ping that fails is logged and never fails anything', function (Closure $answer, string $error): void {
     config(['serveros.edition' => 'self-hosted']);
     Log::spy();
     Http::fake($answer);
@@ -190,7 +190,7 @@ test('a ping that fails is logged and never fails anything', function (Closure $
     'an error' => [fn () => fn () => Http::response('down', 503), 'answered 503'],
 ]);
 
-test('packages add numbers or yes/no answers, and nothing else', function () {
+test('packages add numbers or yes/no answers, and nothing else', function (): void {
     $extensions = app(Extensions::class);
     $extensions->addInstallStat('licensed', fn () => true);
     $extensions->addInstallStat('sso_workspaces', fn () => 2);

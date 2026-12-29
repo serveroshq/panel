@@ -52,7 +52,7 @@ function lastAppDeploy(): array
     return json_decode($request->body(), true)['command']['job'];
 }
 
-test('an app whose first deploy failed still has a page, with its settings and why it failed', function () {
+test('an app whose first deploy failed still has a page, with its settings and why it failed', function (): void {
     [$workspace, $machine] = failedApp();
     $this->withoutVite();
 
@@ -86,7 +86,7 @@ test('an app whose first deploy failed still has a page, with its settings and w
             ->where('deploy.proxyNote', 'shop is on 127.0.0.1:8080. No reverse proxy was installed or started.'));
 });
 
-test('fixing the build settings of a failed app deploys it again with them, on the same commit', function () {
+test('fixing the build settings of a failed app deploys it again with them, on the same commit', function (): void {
     [$workspace, , $url] = failedApp();
 
     $this->actingAs($workspace->owner)->putJson($url.'/build', [
@@ -107,7 +107,7 @@ test('fixing the build settings of a failed app deploys it again with them, on t
     $this->actingAs($workspace->owner)->putJson($url.'/build', ['port' => 4000])->assertStatus(409)->assertJsonPath('error', 'shop is deploying now. Wait for it to finish, or stop waiting on it first.');
 });
 
-test('switching to Railpack drops the Dockerfile, and nothing changing deploys nothing', function () {
+test('switching to Railpack drops the Dockerfile, and nothing changing deploys nothing', function (): void {
     [$workspace, , $url] = failedApp();
 
     $this->actingAs($workspace->owner)->putJson($url.'/build', ['port' => 8080])->assertOk()->assertJsonPath('jobId', null);
@@ -122,7 +122,7 @@ test('switching to Railpack drops the Dockerfile, and nothing changing deploys n
     $this->actingAs($workspace->owner)->putJson($url.'/build', ['method' => 'image'])->assertUnprocessable()->assertJsonValidationErrors(['method' => 'can’t switch to a prebuilt image']);
 });
 
-test('settings are changed one by one or pasted as a .env, and each says where it goes', function () {
+test('settings are changed one by one or pasted as a .env, and each says where it goes', function (): void {
     [$workspace, $machine, $url] = failedApp();
 
     $this->actingAs($workspace->owner)->putJson($url.'/env', [
@@ -143,7 +143,7 @@ test('settings are changed one by one or pasted as a .env, and each says where i
     $this->actingAs($workspace->owner)->putJson($url.'/env', ['dotenv' => 'A="open'])->assertUnprocessable()->assertJsonValidationErrors('dotenv');
 });
 
-test('an older daemon can’t split settings or take new build settings, and says to update', function () {
+test('an older daemon can’t split settings or take new build settings, and says to update', function (): void {
     [$workspace, , $url] = failedApp('0.1.1-pre.49');
 
     $this->actingAs($workspace->owner)->putJson($url.'/env', ['set' => ['A' => '1'], 'env_flags' => ['A' => 'build']])
@@ -157,7 +157,7 @@ test('an older daemon can’t split settings or take new build settings, and say
         ->and(lastAppDeploy()['health'])->toBe(['path' => '/health', 'expected_status' => 200, 'timeout_secs' => 30, 'retries' => 5]);
 });
 
-test('deploying again takes the latest commit of the app’s branch, a commit asked for, or builds from scratch', function () {
+test('deploying again takes the latest commit of the app’s branch, a commit asked for, or builds from scratch', function (): void {
     [$workspace, , $url] = failedApp();
     $finish = fn () => DaemonJob::query()->where('state', 'queued')->update(['state' => 'succeeded']);
 
@@ -177,7 +177,7 @@ test('deploying again takes the latest commit of the app’s branch, a commit as
     expect(lastAppDeploy()['build'])->not->toHaveKey('no_cache');
 });
 
-test('the app’s deploys are listed with where each came from, and one opens with its log', function () {
+test('the app’s deploys are listed with where each came from, and one opens with its log', function (): void {
     [$workspace, , $url, $failed] = failedApp();
     $failed->forceFill(['log' => ['Step 1/3', 'health check failed']])->save();
     $this->actingAs($workspace->owner)->postJson($url.'/redeploy', ['latest' => false])->assertAccepted();
@@ -192,7 +192,7 @@ test('the app’s deploys are listed with where each came from, and one opens wi
     $this->actingAs($workspace->owner)->getJson($url.'/jobs/'.Str::uuid())->assertNotFound();
 });
 
-test('deploying each push needs the GitHub app to see the repository, and an upload turns it off', function () {
+test('deploying each push needs the GitHub app to see the repository, and an upload turns it off', function (): void {
     [$workspace, $machine, $url] = failedApp();
 
     $this->actingAs($workspace->owner)->putJson($url.'/settings', ['deploy_on_push' => true])
@@ -210,7 +210,7 @@ test('deploying each push needs the GitHub app to see the repository, and an upl
     expect($machine->fresh()->app_settings['shop']['deploy_on_push'])->toBeFalse();
 });
 
-test('a read-only volume is refused when the build settings are saved, saying whether any daemon release has them yet', function () {
+test('a read-only volume is refused when the build settings are saved, saying whether any daemon release has them yet', function (): void {
     [$workspace, $machine, $url] = failedApp();
     $save = fn () => $this->actingAs($workspace->owner)->putJson($url.'/build', [
         'volumes' => [['name' => 'config', 'path' => '/etc/app', 'read_only' => true]],

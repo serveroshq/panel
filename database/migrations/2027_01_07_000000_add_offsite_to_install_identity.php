@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('install_identity', function (Blueprint $table) {
+        Schema::table('install_identity', function (Blueprint $table): void {
             // Where the install's own backups also go, encrypted; null keeps them on the server only.
             // No foreign key: a destination removed from under it should show, not quietly turn sending off.
             $table->unsignedBigInteger('backup_destination_id')->nullable();
@@ -26,7 +26,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('install_identity', function (Blueprint $table) {
+        Schema::table('install_identity', function (Blueprint $table): void {
             $table->dropColumn([
                 'backup_destination_id', 'backup_offsite_keep', 'backup_public_key', 'backup_public_key_pending',
                 'backup_offsite_since', 'backup_offsite_at', 'backup_offsite_failed_at', 'backup_offsite_error',

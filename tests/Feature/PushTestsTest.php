@@ -12,7 +12,7 @@ function pushTestWorkspace(): Workspace
     return $workspace;
 }
 
-test('with the phone layout on, Settings › Profile has sample phone alerts about the workspace’s own machines, opening its own pages', function () {
+test('with the phone layout on, Settings › Profile has sample phone alerts about the workspace’s own machines, opening its own pages', function (): void {
     config(['serveros.mobile' => true]);
     $workspace = pushTestWorkspace();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-01']);
@@ -30,7 +30,7 @@ test('with the phone layout on, Settings › Profile has sample phone alerts abo
             ->where('pushTests.4.message.path', parse_url($workspace->url('/settings/security'), PHP_URL_PATH)));
 });
 
-test('a locked phone only sees the title, so no title names a machine, and every link stays on the panel', function () {
+test('a locked phone only sees the title, so no title names a machine, and every link stays on the panel', function (): void {
     config(['serveros.mobile' => true]);
     $workspace = pushTestWorkspace();
     Machine::factory()->for($workspace)->create(['name' => 'db-main']);
@@ -45,7 +45,7 @@ test('a locked phone only sees the title, so no title names a machine, and every
     }
 });
 
-test('without the phone layout there are no sample alerts', function () {
+test('without the phone layout there are no sample alerts', function (): void {
     config(['serveros.mobile' => false]);
     $workspace = pushTestWorkspace();
 

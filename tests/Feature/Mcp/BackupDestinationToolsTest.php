@@ -112,7 +112,7 @@ function expectNoSecrets(string $text): void
     expect($text)->not->toContain(DEST_SECRET)->not->toContain(DEST_ACCESS);
 }
 
-test('add_backup_destination adds a bucket once a test upload works, and never shows or logs its keys', function () {
+test('add_backup_destination adds a bucket once a test upload works, and never shows or logs its keys', function (): void {
     [$workspace, , $key] = destToolSetup();
 
     $result = mcpCall($workspace, $key, 'add_backup_destination', destToolS3Fields(['type' => null]));
@@ -141,7 +141,7 @@ test('add_backup_destination adds a bucket once a test upload works, and never s
     expectNoSecrets(McpToolCall::query()->get()->toJson().Activity::query()->get()->toJson());
 });
 
-test('add_backup_destination checks a bucket’s fields as the Backups page does', function () {
+test('add_backup_destination checks a bucket’s fields as the Backups page does', function (): void {
     [$workspace, , $key] = destToolSetup();
     $add = fn (array $overrides) => mcpCall($workspace, $key, 'add_backup_destination', destToolS3Fields($overrides));
 
@@ -158,7 +158,7 @@ test('add_backup_destination checks a bucket’s fields as the Backups page does
         ->and(Activity::query()->where('action', 'backup_destination.add')->count())->toBe(0);
 });
 
-test('a bucket that turns the keys down is not added, and the answer says why', function () {
+test('a bucket that turns the keys down is not added, and the answer says why', function (): void {
     [$workspace, , $key] = destToolSetup(Http::response('<Error><Code>SignatureDoesNotMatch</Code></Error>', 403));
 
     $result = mcpCall($workspace, $key, 'add_backup_destination', destToolS3Fields());
@@ -169,7 +169,7 @@ test('a bucket that turns the keys down is not added, and the answer says why', 
     expectNoSecrets($result['text']);
 });
 
-test('add_backup_destination sets another machine up to take backups, if it’s online', function () {
+test('add_backup_destination sets another machine up to take backups, if it’s online', function (): void {
     [$workspace, , $key] = destToolSetup();
     $vault = destToolMachine($workspace, 'vault');
     destToolMachine($workspace, 'asleep', online: false);
@@ -195,7 +195,7 @@ test('add_backup_destination sets another machine up to take backups, if it’s 
         ->and(Activity::query()->where('action', 'backup_destination.add')->sole()->meta)->toMatchArray(['type' => 'machine', 'via' => 'mcp']);
 });
 
-test('check_backup_destination tries a test upload with the saved keys, and changes nothing', function () {
+test('check_backup_destination tries a test upload with the saved keys, and changes nothing', function (): void {
     [$workspace, , $key] = destToolSetup();
     $r2 = destToolBucket($workspace);
     $before = $r2->fresh()->updated_at;
@@ -213,7 +213,7 @@ test('check_backup_destination tries a test upload with the saved keys, and chan
         ->and(Activity::query()->count())->toBe(0);
 });
 
-test('check_backup_destination says why a bucket turns the upload down', function () {
+test('check_backup_destination says why a bucket turns the upload down', function (): void {
     [$workspace, , $key] = destToolSetup(Http::response('<Error><Code>NoSuchBucket</Code></Error>', 404));
     $r2 = destToolBucket($workspace);
 
@@ -225,7 +225,7 @@ test('check_backup_destination says why a bucket turns the upload down', functio
         ->and($r2->fresh()->status)->toBe('ready');
 });
 
-test('check_backup_destination never names the endpoint, as the list doesn’t', function () {
+test('check_backup_destination never names the endpoint, as the list doesn’t', function (): void {
     [$workspace, , $key] = destToolSetup();
     $r2 = destToolBucket($workspace);
     $r2->forceFill(['settings' => [...$r2->settings, 'endpoint' => 'minio.internal.example:9000']])->save();
@@ -237,7 +237,7 @@ test('check_backup_destination never names the endpoint, as the list doesn’t',
         ->and(destApi('POST', "backups/destinations/{$r2->id}/check", McpToken::issueKey($workspace, $workspace->owner, 'CI', Scopes::ALL, McpToken::API)[1])->json('data.problem'))->toBe("Couldn't reach the storage endpoint, or it points into a private network.");
 });
 
-test('check_backup_destination looks at a machine’s set up and whether it’s online', function () {
+test('check_backup_destination looks at a machine’s set up and whether it’s online', function (): void {
     [$workspace, , $key] = destToolSetup();
     $vault = destToolMachine($workspace, 'vault');
     $receiver = destToolReceiver($workspace, $vault, 'setting_up');
@@ -256,7 +256,7 @@ test('check_backup_destination looks at a machine’s set up and whether it’s 
         ->and(destToolPuts())->toBe(0);
 });
 
-test('checks and adds share one limit per person with the Backups page: 20 a minute in all', function () {
+test('checks and adds share one limit per person with the Backups page: 20 a minute in all', function (): void {
     [$workspace, , $key] = destToolSetup();
     $r2 = destToolBucket($workspace);
     foreach (range(1, 18) as $_) {
@@ -274,7 +274,7 @@ test('checks and adds share one limit per person with the Backups page: 20 a min
         ->and(BackupDestination::query()->count())->toBe(1);
 });
 
-test('remove_backup_destination needs the name typed back, and turns off the schedules that used it', function () {
+test('remove_backup_destination needs the name typed back, and turns off the schedules that used it', function (): void {
     [$workspace, $machine, $key] = destToolSetup();
     $r2 = destToolBucket($workspace);
     $machine->forceFill(['backup_destination_id' => $r2->id, 'backup_schedule' => 'daily'])->save();
@@ -294,7 +294,7 @@ test('remove_backup_destination needs the name typed back, and turns off the sch
     expectNoSecrets($result['text']);
 });
 
-test('removing a machine destination stops its key working there', function () {
+test('removing a machine destination stops its key working there', function (): void {
     [$workspace, , $key] = destToolSetup();
     $vault = destToolMachine($workspace, 'vault');
     destToolReceiver($workspace, $vault);
@@ -307,7 +307,7 @@ test('removing a machine destination stops its key working there', function () {
         ->and($job->command['job'])->toMatchArray(['public_key' => '', 'public_keys' => []]);
 });
 
-test('destination tools need a role that manages machines, a connection that may change things, and stay in the workspace', function () {
+test('destination tools need a role that manages machines, a connection that may change things, and stay in the workspace', function (): void {
     [$workspace, , $key] = destToolSetup();
     $r2 = destToolBucket($workspace);
     $theirs = destToolBucket(Workspace::factory()->create(), 'Theirs');
@@ -329,7 +329,7 @@ test('destination tools need a role that manages machines, a connection that may
         ->and(destToolPuts())->toBe(0);
 });
 
-test('the API adds, lists, checks and removes destinations, and never echoes or logs the secret', function () {
+test('the API adds, lists, checks and removes destinations, and never echoes or logs the secret', function (): void {
     [$workspace] = destToolSetup();
     [, $key] = McpToken::issueKey($workspace, $workspace->owner, 'CI', Scopes::ALL, McpToken::API);
 
@@ -365,7 +365,7 @@ test('the API adds, lists, checks and removes destinations, and never echoes or 
     expectNoSecrets(McpToolCall::query()->get()->toJson());
 });
 
-test('the API refuses a secret in the query string, where access logs would keep it', function () {
+test('the API refuses a secret in the query string, where access logs would keep it', function (): void {
     [$workspace] = destToolSetup();
     [, $key] = McpToken::issueKey($workspace, $workspace->owner, 'CI', Scopes::ALL, McpToken::API);
     $fields = destToolS3Fields();
@@ -396,7 +396,7 @@ test('the API refuses a secret in the query string, where access logs would keep
     destApi('POST', 'backups/destinations?name=Worlds', $key, array_diff_key($fields, ['name' => true]))->assertOk();
 });
 
-test('the OpenAPI spec lists the destination routes with their scopes', function () {
+test('the OpenAPI spec lists the destination routes with their scopes', function (): void {
     $spec = $this->getJson('/api/v1/openapi.json')->assertOk()->json();
 
     expect($spec['paths']['/backups/destinations']['post']['x-scope'])->toBe(Scopes::WRITE)

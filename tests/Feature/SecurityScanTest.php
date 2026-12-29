@@ -27,7 +27,7 @@ function checksByKey(array $report): array
     return collect($report['checks'])->keyBy('key')->all();
 }
 
-test('databases open to the internet are flagged, local ones are fine', function () {
+test('databases open to the internet are flagged, local ones are fine', function (): void {
     $machine = scannedMachine([
         ['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 22, 'exe' => '/usr/sbin/sshd', 'pid' => 1],
         ['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 5432, 'exe' => '/usr/lib/postgresql/16/bin/postgres', 'pid' => 2],
@@ -45,7 +45,7 @@ test('databases open to the internet are flagged, local ones are fine', function
     expect(checksByKey(app(SecurityScan::class)->report($safe, null))['ports']['state'])->toBe('ok');
 });
 
-test('the updates check follows its job, and the report finishes when it does', function () {
+test('the updates check follows its job, and the report finishes when it does', function (): void {
     $machine = scannedMachine([]);
     $job = DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'package_updates', 'state' => 'running', 'log' => [],
@@ -64,7 +64,7 @@ test('the updates check follows its job, and the report finishes when it does', 
         ->and($report['finished'])->toBeTrue();
 });
 
-test('the system check reads Docker from discovery when the daemon gives no version', function () {
+test('the system check reads Docker from discovery when the daemon gives no version', function (): void {
     $withDocker = scannedMachine([], [['key' => 'systemd:docker.service', 'name' => 'docker', 'status' => 'running']]);
     $without = scannedMachine([], [['key' => 'systemd:nginx.service', 'name' => 'nginx', 'status' => 'running']]);
     $scan = app(SecurityScan::class);
@@ -73,7 +73,7 @@ test('the system check reads Docker from discovery when the daemon gives no vers
         ->and(collect(checksByKey($scan->report($without, null))['system']['items'])->pluck('text'))->toContain('Docker isn’t installed, so deploys won’t run yet');
 });
 
-test('starting a scan queues an updates check, and polling reports it', function () {
+test('starting a scan queues an updates check, and polling reports it', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -92,7 +92,7 @@ test('starting a scan queues an updates check, and polling reports it', function
         ->assertJsonPath('checks.1.state', 'scanning');
 });
 
-test('a new server walks through its setup stages, and the first scan starts on its own', function () {
+test('a new server walks through its setup stages, and the first scan starts on its own', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');

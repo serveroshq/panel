@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     unset($GLOBALS['agentHeadRef'], $GLOBALS['agentHeadRepo']);
     config()->set('serveros.agents', true);
     config()->set('daemon.commands_enabled', true);
@@ -92,14 +92,14 @@ function agentTaskInput(Machine $machine, array $extra = []): array
     ];
 }
 
-test('the Agents page is hidden unless the preview is on', function () {
+test('the Agents page is hidden unless the preview is on', function (): void {
     [$workspace] = agentTaskWorkspace();
     config()->set('serveros.agents', false);
 
     $this->actingAs($workspace->owner)->get(agentsUrl($workspace))->assertNotFound();
 });
 
-test('a task starts its agents side by side, each on its own branch, and stays off the Workflows page', function () {
+test('a task starts its agents side by side, each on its own branch, and stays off the Workflows page', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
 
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine))->assertRedirect();
@@ -136,7 +136,7 @@ test('a task starts its agents side by side, each on its own branch, and stays o
             ->where('boxes.0.containers.0', ['key' => 'docker:agent1', 'name' => 'coding-agent-agent-1', 'agent' => true]));
 });
 
-test('a follow-up starts a new agent on the earlier pull request’s branch, with what to change', function () {
+test('a follow-up starts a new agent on the earlier pull request’s branch, with what to change', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
@@ -165,7 +165,7 @@ test('a follow-up starts a new agent on the earlier pull request’s branch, wit
             ->where('task.agents.1.followsOn', true));
 });
 
-test('only people who manage machines, with two-factor on, start agents', function () {
+test('only people who manage machines, with two-factor on, start agents', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -178,7 +178,7 @@ test('only people who manage machines, with two-factor on, start agents', functi
     expect(AgentTask::query()->count())->toBe(0)->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('a task must run in one of the machine’s containers', function () {
+test('a task must run in one of the machine’s containers', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
 
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['service' => 'systemd:nginx.service']))
@@ -190,7 +190,7 @@ test('a task must run in one of the machine’s containers', function () {
     expect(AgentTask::query()->count())->toBe(0);
 });
 
-test('stopping a task stops its agents, and deleting it removes its workflow and runs', function () {
+test('stopping a task stops its agents, and deleting it removes its workflow and runs', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine));
     $task = AgentTask::query()->sole();
@@ -206,7 +206,7 @@ test('stopping a task stops its agents, and deleting it removes its workflow and
         ->and(WorkflowRun::query()->count())->toBe(0);
 });
 
-test('the Changes panel shows what an agent’s pull request changed, from GitHub', function () {
+test('the Changes panel shows what an agent’s pull request changed, from GitHub', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
@@ -224,7 +224,7 @@ test('the Changes panel shows what an agent’s pull request changed, from GitHu
     $this->actingAs($workspace->owner)->getJson(agentsUrl($workspace, "/{$task->id}/runs/{$other}/changes"))->assertNotFound();
 });
 
-test('the machine picker can load a machine’s templates to set up a Coding agent', function () {
+test('the machine picker can load a machine’s templates to set up a Coding agent', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
 
     $this->actingAs($workspace->owner)->getJson(agentsUrl($workspace, "/machines/{$machine->id}/templates"))
@@ -246,7 +246,7 @@ function agentRunWithPr(AgentTask $task, string $pr = 'https://github.com/acme/s
     return $run;
 }
 
-test('a task can start from a failed deploy, with its log handed to the agent', function () {
+test('a task can start from a failed deploy, with its log handed to the agent', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $failed = DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy',
@@ -274,7 +274,7 @@ test('a task can start from a failed deploy, with its log handed to the agent', 
         ->assertSessionHasErrors('prompt');
 });
 
-test('agents wait for room on a small machine, and start as it frees up', function () {
+test('agents wait for room on a small machine, and start as it frees up', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $machine->forceFill(['facts' => ['memory_bytes' => 2 * 1024 ** 3]])->save();
 
@@ -300,7 +300,7 @@ test('agents wait for room on a small machine, and start as it frees up', functi
     expect(AgentQueued::query()->count())->toBe(0);
 });
 
-test('tonight’s agents wait for 1am and a quiet machine', function () {
+test('tonight’s agents wait for 1am and a quiet machine', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
 
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1, 'when' => 'tonight']))->assertRedirect();
@@ -324,7 +324,7 @@ test('tonight’s agents wait for 1am and a quiet machine', function () {
         ->and($task->runs()->count())->toBe(1);
 });
 
-test('a merged pull request deploys where its repository already runs', function () {
+test('a merged pull request deploys where its repository already runs', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'acme', 'account_type' => 'Organization']);
     $machine->forceFill(['daemon_version' => '9.9.9-local'])->save();
@@ -354,7 +354,7 @@ test('a merged pull request deploys where its repository already runs', function
             ->where('task.agents.0.canDeploy.service', 'shop'));
 });
 
-test('a pull request shows its preview when a project builds previews of the repository', function () {
+test('a pull request shows its preview when a project builds previews of the repository', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
@@ -380,7 +380,7 @@ test('a pull request shows its preview when a project builds previews of the rep
             ->where('task.agents.0.preview.url', 'https://shop-pr-7.preview.acme.test'));
 });
 
-test('OpenCode on a local model gets no key, so nothing leaves the machine', function () {
+test('OpenCode on a local model gets no key, so nothing leaves the machine', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'anthropic', 'key' => 'sk-ant-theirs', 'hint' => '…eirs']);
 
@@ -398,7 +398,7 @@ test('OpenCode on a local model gets no key, so nothing leaves the machine', fun
         ->and($env['SERVEROS_AGENT_SCRIPT'])->toContain('opencode run');
 });
 
-test('the agent’s steps and plan show as it works, from the machine’s output', function () {
+test('the agent’s steps and plan show as it works, from the machine’s output', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
@@ -424,7 +424,7 @@ test('the agent’s steps and plan show as it works, from the machine’s output
     expect(AgentSpec::script())->toContain('--output-format stream-json')->toContain('::serveros-step::');
 });
 
-test('a pull request the agent prints for another repository is ignored, never merged', function () {
+test('a pull request the agent prints for another repository is ignored, never merged', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'acme', 'account_type' => 'Organization']);
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
@@ -441,7 +441,7 @@ test('a pull request the agent prints for another repository is ignored, never m
     Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
 });
 
-test('people who can only view see a task, but not what ran on the machine', function () {
+test('people who can only view see a task, but not what ran on the machine', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -459,7 +459,7 @@ test('people who can only view see a task, but not what ran on the machine', fun
     $this->actingAs($viewer)->getJson(agentsUrl($workspace, "/{$task->id}/runs/{$task->runs()->value('id')}/changes"))->assertForbidden();
 });
 
-test('stopping a working agent ends its processes on the machine', function () {
+test('stopping a working agent ends its processes on the machine', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
@@ -475,7 +475,7 @@ test('stopping a working agent ends its processes on the machine', function () {
         ->and($run->fresh()->state)->toBe('cancelled');
 });
 
-test('merging one agent’s pull request closes the others from the same message', function () {
+test('merging one agent’s pull request closes the others from the same message', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'acme', 'account_type' => 'Organization']);
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 2]));
@@ -492,7 +492,7 @@ test('merging one agent’s pull request closes the others from the same message
         ->assertInertia(fn (Assert $page) => $page->where('task.agents.0.prState', 'merged')->where('task.agents.1.prState', 'closed'));
 });
 
-test('output that isn’t ServerOS’s can’t pass for its markers', function () {
+test('output that isn’t ServerOS’s can’t pass for its markers', function (): void {
     $script = AgentSpec::script();
 
     expect($script)->toContain("sed 's/::serveros-/:: serveros-/g'")
@@ -500,7 +500,7 @@ test('output that isn’t ServerOS’s can’t pass for its markers', function (
         ->and($script)->toContain('tr \'\r\n\' \'  \'');
 });
 
-test('a pull request in the right repository but from another branch is refused', function () {
+test('a pull request in the right repository but from another branch is refused', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'acme', 'account_type' => 'Organization']);
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
@@ -517,7 +517,7 @@ test('a pull request in the right repository but from another branch is refused'
     Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
 });
 
-test('waiting agents are dropped when whoever asked can no longer start them', function () {
+test('waiting agents are dropped when whoever asked can no longer start them', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $member = User::factory()->create(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()]);
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -531,7 +531,7 @@ test('waiting agents are dropped when whoever asked can no longer start them', f
         ->and(AgentQueued::query()->count())->toBe(0);
 });
 
-test('a machine that is offline keeps its agents waiting, and caps stop the line growing without end', function () {
+test('a machine that is offline keeps its agents waiting, and caps stop the line growing without end', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $machine->forceFill(['facts' => ['memory_bytes' => 2 * 1024 ** 3]])->save();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 2]));
@@ -550,7 +550,7 @@ test('a machine that is offline keeps its agents waiting, and caps stop the line
         ->assertSessionHasErrors('notes');
 });
 
-test('capacity comes from the machine’s total memory, and tonight from its own clock', function () {
+test('capacity comes from the machine’s total memory, and tonight from its own clock', function (): void {
     [, $machine] = agentTaskWorkspace();
     $machine->forceFill(['facts' => ['memory_bytes' => 16 * 1024 ** 3, 'timezone' => 'America/Los_Angeles']])->save();
     MachineSample::query()->create(['machine_id' => $machine->id, 'ts' => now()->getTimestamp(), 'samples' => 1, 'cpu' => 5, 'mem_used' => 1e9, 'mem_max' => 1e9]);
@@ -560,7 +560,7 @@ test('capacity comes from the machine’s total memory, and tonight from its own
         ->and(AgentTasks::tonight($machine)->toIso8601String())->toBe('2026-11-16T09:00:00+00:00');
 });
 
-test('a follow-up to a merged pull request starts from the task’s branch, not the merged one', function () {
+test('a follow-up to a merged pull request starts from the task’s branch, not the merged one', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
@@ -573,7 +573,7 @@ test('a follow-up to a merged pull request starts from the task’s branch, not 
     expect($env['SERVEROS_AGENT_BRANCH'])->toBe('main');
 });
 
-test('a member’s follow-up runs as them, without the key only admins may hand out', function () {
+test('a member’s follow-up runs as them, without the key only admins may hand out', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'anthropic', 'key' => 'sk-ant-admin', 'hint' => '…dmin']);
     $member = User::factory()->create(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()]);
@@ -591,7 +591,7 @@ test('a member’s follow-up runs as them, without the key only admins may hand 
         ->and($job->user_id)->toBe($member->id);
 });
 
-test('an agent task keeps {{ }} in what it was asked, and its workflow stays out of the Workflows page and MCP', function () {
+test('an agent task keeps {{ }} in what it was asked, and its workflow stays out of the Workflows page and MCP', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1, 'prompt' => 'Fix the {{ total }} label']));
 
@@ -600,7 +600,7 @@ test('an agent task keeps {{ }} in what it was asked, and its workflow stays out
         ->and(AgentTask::query()->sole()->workflow->internal)->toBeTrue();
 });
 
-test('the step feed is kept on the run as the machine’s log rolls over', function () {
+test('the step feed is kept on the run as the machine’s log rolls over', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
     $task = AgentTask::query()->sole();
@@ -618,7 +618,7 @@ test('the step feed is kept on the run as the machine’s log rolls over', funct
         ]));
 });
 
-test('a pull request cached in an older shape still shows, and isn’t acted on', function () {
+test('a pull request cached in an older shape still shows, and isn’t acted on', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 42, 'account_login' => 'acme', 'account_type' => 'Organization']);
     $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine, ['agents' => 1]));
@@ -633,7 +633,7 @@ test('a pull request cached in an older shape still shows, and isn’t acted on'
         ->toMatchArray(['headRef' => null, 'headRepo' => null]);
 });
 
-test('a task on an empty repository, or a branch that isn’t there, is refused before any agent starts', function () {
+test('a task on an empty repository, or a branch that isn’t there, is refused before any agent starts', function (): void {
     [$workspace, $machine] = agentTaskWorkspace();
     Http::swap(new Factory);
     Http::fake([

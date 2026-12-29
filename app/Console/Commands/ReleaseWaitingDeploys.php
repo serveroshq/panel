@@ -22,7 +22,7 @@ class ReleaseWaitingDeploys extends Command
             ->with('machine')
             ->get()
             ->unique(fn (DaemonJob $job) => $job->machine_id.'|'.$job->service)
-            ->each(function (DaemonJob $job) use ($pushes, &$sent) {
+            ->each(function (DaemonJob $job) use ($pushes, &$sent): void {
                 if (is_string($job->service) && $pushes->release($job->machine, $job->service) !== null) {
                     $sent++;
                 }

@@ -43,6 +43,6 @@ function importsFromDevOnlyPackages(string $lockPath): array
     return $found;
 }
 
-test('the app only imports classes from packages a production install has', function () {
+test('the app only imports classes from packages a production install has', function (): void {
     expect(importsFromDevOnlyPackages(base_path('composer.lock')))->toBe([]);
 });

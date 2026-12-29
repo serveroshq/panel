@@ -8,7 +8,7 @@ use App\Support\Auth\TxtRecords;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     config()->set('services.google.client_id', null);
     config()->set('services.google.client_secret', null);
@@ -39,7 +39,7 @@ function vdVerify(Workspace $workspace, string $name = 'acme.com'): WorkspaceEma
     return $domain->fresh();
 }
 
-test('verified domains show on Pro and Scale without Google sign-in set up', function (Plan $plan) {
+test('verified domains show on Pro and Scale without Google sign-in set up', function (Plan $plan): void {
     $workspace = Workspace::factory()->onPlan($plan)->create();
     $workspace->emailDomains()->create(['domain' => 'acme.com']);
 
@@ -53,7 +53,7 @@ test('verified domains show on Pro and Scale without Google sign-in set up', fun
         ->where('emailDomains.domains.0.record.name', '_serveros-verify.acme.com'));
 })->with([Plan::Pro, Plan::Business]);
 
-test('verified domains aren’t shown without a plan or to people who can’t manage settings', function () {
+test('verified domains aren’t shown without a plan or to people who can’t manage settings', function (): void {
     config(['serveros.hard_paywall' => false]);
     $essential = Workspace::factory()->trialExpired()->create();
     vdSecurity($essential)->assertInertia(fn (Assert $page) => $page->where('emailDomains', null));
@@ -64,7 +64,7 @@ test('verified domains aren’t shown without a plan or to people who can’t ma
     vdSecurity($business, $member)->assertInertia(fn (Assert $page) => $page->where('emailDomains', null));
 });
 
-test('with Google sign-in set up, its section has only the verified domains', function () {
+test('with Google sign-in set up, its section has only the verified domains', function (): void {
     config()->set('services.google.client_id', 'id');
     config()->set('services.google.client_secret', 'secret');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();

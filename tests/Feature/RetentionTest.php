@@ -11,7 +11,7 @@ function usedOn(Workspace $workspace, string $day): void
     DB::table('workspace_visits')->insert(['workspace_id' => $workspace->id, 'user_id' => $workspace->owner_id, 'day' => $day]);
 }
 
-test('opening a workspace page counts one day of use, not one per page', function () {
+test('opening a workspace page counts one day of use, not one per page', function (): void {
     $user = User::factory()->create();
     $workspace = Workspace::factory()->for($user, 'owner')->create();
 
@@ -21,7 +21,7 @@ test('opening a workspace page counts one day of use, not one per page', functio
     expect(DB::table('workspace_visits')->where('workspace_id', $workspace->id)->count())->toBe(1);
 });
 
-test('the setup guide only ticks off services once one is adopted or deployed', function () {
+test('the setup guide only ticks off services once one is adopted or deployed', function (): void {
     $user = User::factory()->create();
     $workspace = Workspace::factory()->for($user, 'owner')->create();
     $machine = Machine::factory()->for($workspace)->create(['inventory' => ['services' => [['name' => 'nginx', 'details' => []]]]]);

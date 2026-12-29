@@ -33,7 +33,7 @@ function settingsPageLogs(Machine $machine, string $service, int $lines): void
     ]);
 }
 
-test('the settings page passes what the daemon detected and the providers in use', function () {
+test('the settings page passes what the daemon detected and the providers in use', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = settingsPageMachine($workspace, ['updates_count' => 4]);
     Machine::factory()->for($workspace)->create(['provider' => 'Vultr']);
@@ -51,7 +51,7 @@ test('the settings page passes what the daemon detected and the providers in use
             ->missing('skippedLogs'));
 });
 
-test('a machine the daemon knows nothing about detects nothing', function () {
+test('a machine the daemon knows nothing about detects nothing', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = settingsPageMachine($workspace, ['facts' => null]);
 
@@ -64,7 +64,7 @@ test('a machine the daemon knows nothing about detects nothing', function () {
             ->where('updatesWaiting', 0));
 });
 
-test('stored lines are counted for each skipped service once asked', function () {
+test('stored lines are counted for each skipped service once asked', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = settingsPageMachine($workspace, ['log_skip' => [
         'services' => ['shop-*', 'worker'],
@@ -87,7 +87,7 @@ test('stored lines are counted for each skipped service once asked', function ()
         ]);
 });
 
-test('saving the whole form with an empty region goes back to the detected one', function () {
+test('saving the whole form with an empty region goes back to the detected one', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = settingsPageMachine($workspace, ['region' => 'nbg1', 'region_manual' => true]);
 
@@ -106,7 +106,7 @@ test('saving the whole form with an empty region goes back to the detected one',
         ->and($machine->tags->pluck('name')->all())->toBe(['customer:acme']);
 });
 
-test('people who can only view still get the page without the collected data', function () {
+test('people who can only view still get the page without the collected data', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = settingsPageMachine($workspace);
     $viewer = User::factory()->create();

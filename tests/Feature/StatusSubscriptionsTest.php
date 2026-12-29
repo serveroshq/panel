@@ -40,7 +40,7 @@ function confirmedSubscriber($page, string $email): StatusSubscriber
     return $page->subscribers()->create(['email' => $email, 'token' => Str::random(48), 'confirmed_at' => now()]);
 }
 
-test('a visitor subscribes, confirms from the email, and the page offers it', function () {
+test('a visitor subscribes, confirms from the email, and the page offers it', function (): void {
     Mail::fake();
     [, , $page] = subscriptionsSetup();
 
@@ -61,7 +61,7 @@ test('a visitor subscribes, confirms from the email, and the page offers it', fu
     $this->get('/status/web-one/subscribe/not-a-token')->assertNotFound();
 });
 
-test('private pages and pages that are off can’t be subscribed to', function () {
+test('private pages and pages that are off can’t be subscribed to', function (): void {
     [, , $page] = subscriptionsSetup();
     $page->update(['public' => false]);
     $this->postJson('/status/web-one/subscribe', ['email' => 'ada@example.com'])->assertNotFound();
@@ -70,7 +70,7 @@ test('private pages and pages that are off can’t be subscribed to', function (
     $this->postJson('/status/web-one/subscribe', ['email' => 'ada@example.com'])->assertNotFound();
 });
 
-test('a full page turns new subscribers away', function () {
+test('a full page turns new subscribers away', function (): void {
     Mail::fake();
     [, , $page] = subscriptionsSetup();
     $page->machine->workspace->forceFill(['plan' => Plan::Pro])->save();
@@ -82,7 +82,7 @@ test('a full page turns new subscribers away', function () {
     $this->postJson('/status/web-one/subscribe', ['email' => 'late@example.com'])->assertConflict();
 });
 
-test('incidents email confirmed subscribers once each, never the unconfirmed or unsubscribed', function () {
+test('incidents email confirmed subscribers once each, never the unconfirmed or unsubscribed', function (): void {
     Mail::fake();
     [$workspace, $machine, $page, $fleet] = subscriptionsSetup();
     confirmedSubscriber($page, 'both@example.com');
@@ -106,7 +106,7 @@ test('incidents email confirmed subscribers once each, never the unconfirmed or 
     Mail::assertQueued(StatusPageUpdate::class, fn ($mail) => $mail->hasTo('both@example.com') && $mail->pageTitle === $workspace->name);
 });
 
-test('a monitor the page shows going down and coming back emails subscribers, except in maintenance', function () {
+test('a monitor the page shows going down and coming back emails subscribers, except in maintenance', function (): void {
     Mail::fake();
     [, $machine, $page, , $monitor] = subscriptionsSetup();
     confirmedSubscriber($page, 'ada@example.com');
@@ -128,7 +128,7 @@ test('a monitor the page shows going down and coming back emails subscribers, ex
     Mail::assertNothingQueued();
 });
 
-test('unsubscribing asks first, and a one-click POST does it without a CSRF token', function () {
+test('unsubscribing asks first, and a one-click POST does it without a CSRF token', function (): void {
     [, , $page] = subscriptionsSetup();
     $subscriber = confirmedSubscriber($page, 'ada@example.com');
 
@@ -140,7 +140,7 @@ test('unsubscribing asks first, and a one-click POST does it without a CSRF toke
     $this->get("/status/web-one/unsubscribe/{$subscriber->token}")->assertOk()->assertSee('You’re unsubscribed', false);
 });
 
-test('an unsubscribe token only works on the status page it belongs to', function () {
+test('an unsubscribe token only works on the status page it belongs to', function (): void {
     [, , $page] = subscriptionsSetup();
     $subscriber = confirmedSubscriber($page, 'ada@example.com');
 
@@ -153,7 +153,7 @@ test('an unsubscribe token only works on the status page it belongs to', functio
     expect($subscriber->fresh())->toBeNull();
 });
 
-test('the feed lists incident updates as Atom', function () {
+test('the feed lists incident updates as Atom', function (): void {
     Mail::fake();
     [$workspace, $machine] = subscriptionsSetup();
     $incident = StatusIncidents::open($workspace, $machine, null, 'Checkout is failing', 'major', 'investigating', 'Looking into it.');
@@ -167,7 +167,7 @@ test('the feed lists incident updates as Atom', function () {
         ->assertSee('<title>Investigating: Checkout is failing</title>', false);
 });
 
-test('owners see how many people subscribed', function () {
+test('owners see how many people subscribed', function (): void {
     [$workspace, $machine, $page, $fleet] = subscriptionsSetup();
     confirmedSubscriber($page, 'ada@example.com');
     $page->subscribers()->create(['email' => 'pending@example.com', 'token' => Str::random(48)]);

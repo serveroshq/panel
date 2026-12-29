@@ -40,7 +40,7 @@ function unlockSchedules(User $user, Workspace $workspace): void
     test()->actingAs($user)->postJson($workspace->url().'/console/unlock', ['code' => '123456'])->assertOk();
 }
 
-test('scheduling a command needs what the console needs: two-factor on and the console unlocked', function () {
+test('scheduling a command needs what the console needs: two-factor on and the console unlocked', function (): void {
     [$workspace, , $url] = scheduledApp();
     $schedule = ['schedules' => [['command' => 'php artisan schedule:run', 'cron' => '* * * * *']]];
 
@@ -57,7 +57,7 @@ test('scheduling a command needs what the console needs: two-factor on and the c
     expect(Activity::query()->where('action', 'app.schedules')->sole()->meta)->toMatchArray(['added' => 1]);
 });
 
-test('a due schedule runs in the app’s live container once a minute, as whoever saved it, and never on top of itself', function () {
+test('a due schedule runs in the app’s live container once a minute, as whoever saved it, and never on top of itself', function (): void {
     Carbon::setTestNow(now()->startOfMinute()->addSeconds(5));
     [$workspace, $machine, $url] = scheduledApp();
     unlockSchedules($workspace->owner, $workspace);
@@ -91,7 +91,7 @@ test('a due schedule runs in the app’s live container once a minute, as whoeve
     $this->actingAs($workspace->owner)->getJson($workspace->url()."/machines/{$machine->id}/apps/shop/jobs/{$run->id}")->assertOk()->assertJsonPath('result.exit_code', 0);
 });
 
-test('a Compose app can’t have scheduled commands', function () {
+test('a Compose app can’t have scheduled commands', function (): void {
     [$workspace, , $url] = scheduledApp(['compose_file' => 'compose.yaml']);
     unlockSchedules($workspace->owner, $workspace);
 

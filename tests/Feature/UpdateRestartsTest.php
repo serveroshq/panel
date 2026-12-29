@@ -93,7 +93,7 @@ function urFinish(Machine $machine, string $jobId, array $result): void
         ->assertOk();
 }
 
-test('a machine with a PostgreSQL update waiting says postgresql.service will restart before anything is installed', function () {
+test('a machine with a PostgreSQL update waiting says postgresql.service will restart before anything is installed', function (): void {
     $workspace = urWorkspace();
     $machine = urPostgresMachine($workspace);
 
@@ -118,7 +118,7 @@ test('a machine with a PostgreSQL update waiting says postgresql.service will re
             ->etc());
 });
 
-test('install_updates tells an agent what may restart, and needs confirm_protected for a protected service', function () {
+test('install_updates tells an agent what may restart, and needs confirm_protected for a protected service', function (): void {
     $workspace = urWorkspace();
     $machine = urPostgresMachine($workspace, ['protected_services' => ['postgresql.service']]);
     $key = mcpKey($workspace);
@@ -143,7 +143,7 @@ test('install_updates tells an agent what may restart, and needs confirm_protect
         ->and(array_column($waiting['heldBack'], 'name'))->toBe(['postgresql-16', 'postgresql-common']);
 });
 
-test('an older daemon sends no restart list, and the panel says nothing about restarts as before', function () {
+test('an older daemon sends no restart list, and the panel says nothing about restarts as before', function (): void {
     $workspace = urWorkspace();
     $machine = urMachine($workspace, 'old-1', ['daemon_version' => 'v0.1.1-pre.26']);
     urCheck($machine, ['postgresql-16' => ['16.4-1', '16.6-1', true], 'curl' => ['8.5.0-2', '8.5.0-3']]);
@@ -162,7 +162,7 @@ test('an older daemon sends no restart list, and the panel says nothing about re
     expect(urSent()[0])->toBe(['type' => 'package_updates', 'apply' => true, 'security_only' => false]);
 });
 
-test('updates can be set for a later time on one machine, wait, and can be cancelled', function () {
+test('updates can be set for a later time on one machine, wait, and can be cancelled', function (): void {
     $workspace = urWorkspace();
     $machine = urPostgresMachine($workspace);
     $at = now()->addDay()->startOfHour();
@@ -212,7 +212,7 @@ test('updates can be set for a later time on one machine, wait, and can be cance
     test()->actingAs($viewer)->postJson($url, ['security_only' => false, 'at' => now()->addHour()->toIso8601String()])->assertForbidden();
 });
 
-test('a machine that protects postgresql.service installs its other updates on a scheduled run and leaves PostgreSQL waiting, with the reason', function () {
+test('a machine that protects postgresql.service installs its other updates on a scheduled run and leaves PostgreSQL waiting, with the reason', function (): void {
     $workspace = urWorkspace();
     $machine = urPostgresMachine($workspace, ['protected_services' => ['postgresql.service']]);
     $url = $workspace->url()."/machines/{$machine->id}/updates";
@@ -262,7 +262,7 @@ test('a machine that protects postgresql.service installs its other updates on a
     expect($done->meta)->toMatchArray(['restarted' => ['nginx.service'], 'held' => ['postgresql-16', 'postgresql-common']]);
 });
 
-test('a scheduled run where every update is held back installs nothing and says why', function () {
+test('a scheduled run where every update is held back installs nothing and says why', function (): void {
     $workspace = urWorkspace();
     $machine = urMachine($workspace, 'db-1', ['protected_services' => ['postgresql.service']]);
     urCheck($machine, ['postgresql-16' => ['16.4-1', '16.6-1', true, [['unit' => 'postgresql@16-main.service', 'running' => true, 'via' => 'program']]]]);
@@ -280,7 +280,7 @@ test('a scheduled run where every update is held back installs nothing and says 
         ->and(MachinePackageUpdate::query()->where('machine_id', $machine->id)->count())->toBe(1);
 });
 
-test('rollouts across machines leave out what each machine protects, from its policy too', function () {
+test('rollouts across machines leave out what each machine protects, from its policy too', function (): void {
     $workspace = urWorkspace();
     $db = urPostgresMachine($workspace);
     $web = urMachine($workspace, 'web-1');
@@ -301,7 +301,7 @@ test('rollouts across machines leave out what each machine protects, from its po
     expect(PackageRollouts::detail($rollout)['machines'][0]['heldBack'][0]['name'])->toBe('postgresql-16');
 });
 
-test('installing a protected service’s update by hand needs a confirm that names it', function () {
+test('installing a protected service’s update by hand needs a confirm that names it', function (): void {
     $workspace = urWorkspace();
     $machine = urPostgresMachine($workspace, ['protected_services' => ['postgresql.service']]);
     $url = $workspace->url()."/machines/{$machine->id}/updates";
@@ -321,7 +321,7 @@ test('installing a protected service’s update by hand needs a confirm that nam
         ->and(Activity::query()->where('action', 'machine.update')->latest('id')->first()->meta)->toMatchArray(['protected' => ['postgresql@16-main.service']]);
 });
 
-test('the services a machine protects are set on the machine, cleaned, and only by those who manage machines', function () {
+test('the services a machine protects are set on the machine, cleaned, and only by those who manage machines', function (): void {
     $workspace = urWorkspace();
     $machine = urPostgresMachine($workspace);
     $url = $workspace->url()."/machines/{$machine->id}/updates/protected";

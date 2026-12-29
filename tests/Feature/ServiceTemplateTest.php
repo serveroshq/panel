@@ -47,7 +47,7 @@ function sentJob(): array
     return json_decode($command->body(), true)['command']['job'];
 }
 
-test('the catalog has four hundred and fifty-eight valid templates and every compose variable is provided', function () {
+test('the catalog has four hundred and fifty-eight valid templates and every compose variable is provided', function (): void {
     $templates = app(ServiceTemplateCatalog::class)->all();
 
     expect($templates)->toHaveCount(458);
@@ -88,7 +88,7 @@ test('the catalog has four hundred and fifty-eight valid templates and every com
     }
 });
 
-test('a database template deploys its compose file with a generated password', function () {
+test('a database template deploys its compose file with a generated password', function (): void {
     [$workspace, $machine, $url] = templateMachine();
 
     $response = $this->actingAs($workspace->owner)->postJson($url, [
@@ -114,7 +114,7 @@ test('a database template deploys its compose file with a generated password', f
         ->and($response->json('generated.0.value'))->toBe($job['env']['POSTGRES_PASSWORD']);
 });
 
-test('Kylrix deploys a pinned image with generated secrets and a public URL', function () {
+test('Kylrix deploys a pinned image with generated secrets and a public URL', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $response = $this->actingAs($workspace->owner)->postJson($url, [
@@ -146,7 +146,7 @@ test('Kylrix deploys a pinned image with generated secrets and a public URL', fu
     }
 });
 
-test('Kylrix lets email/password sign-ups be turned off after the first account', function () {
+test('Kylrix lets email/password sign-ups be turned off after the first account', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -158,7 +158,7 @@ test('Kylrix lets email/password sign-ups be turned off after the first account'
     expect(sentJob()['env']['AUTH_EMAIL_PASSWORD_SIGNUP'])->toBe('false');
 });
 
-test('a database template runs another tag of its image when one is asked for, and is the same deploy as before without one', function () {
+test('a database template runs another tag of its image when one is asked for, and is the same deploy as before without one', function (): void {
     $template = app(ServiceTemplateCatalog::class)->find('postgres');
     $machine = Machine::factory()->create();
     $plain = new TemplateDeployment($template, $machine, ['service' => 'db']);
@@ -179,7 +179,7 @@ test('a database template runs another tag of its image when one is asked for, a
         ->and($sent(new TemplateDeployment($template, $machine, ['service' => 'db', 'tag' => '16 && rm']))['files']['compose.yaml'])->toBe($template->files['compose.yaml']);
 });
 
-test('Mongonaut deploys with its own MongoDB and generated secrets', function () {
+test('Mongonaut deploys with its own MongoDB and generated secrets', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -198,7 +198,7 @@ test('Mongonaut deploys with its own MongoDB and generated secrets', function ()
         ->and($job['files']['compose.yaml'])->toContain('ghcr.io/withzu/mongonaut:1', '127.0.0.1:${PORT}:8081');
 });
 
-test('Mongonaut encodes the database password before it goes into the connection URL', function () {
+test('Mongonaut encodes the database password before it goes into the connection URL', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -215,7 +215,7 @@ test('Mongonaut encodes the database password before it goes into the connection
         ->and($job['files']['compose.yaml'])->not->toContain(':${MONGO_PASSWORD}@');
 });
 
-test('OrangePost offers Cloudflare setup and deploys a persistent local SMTP installation', function () {
+test('OrangePost offers Cloudflare setup and deploys a persistent local SMTP installation', function (): void {
     [$workspace, , $url] = templateMachine();
     $template = app(ServiceTemplateCatalog::class)->find('orangepost');
 
@@ -248,7 +248,7 @@ test('OrangePost offers Cloudflare setup and deploys a persistent local SMTP ins
         ->and($response->json('generated.0.value'))->toBe($job['env']['ADMIN_TOKEN']);
 });
 
-test('OrangePost requires an SMTP host before queuing a local installation', function () {
+test('OrangePost requires an SMTP host before queuing a local installation', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -258,7 +258,7 @@ test('OrangePost requires an SMTP host before queuing a local installation', fun
     Http::assertNothingSent();
 });
 
-test('Stalwart 1 keeps its config and publishes the domain as its public URL', function () {
+test('Stalwart 1 keeps its config and publishes the domain as its public URL', function (): void {
     [$workspace, $machine, $url] = templateMachine();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.52'])->save();
 
@@ -284,7 +284,7 @@ test('Stalwart 1 keeps its config and publishes the domain as its public URL', f
         ->and($compose)->not->toContain('"443:443"');
 });
 
-test('Stalwart without a domain does not pass an empty public URL', function () {
+test('Stalwart without a domain does not pass an empty public URL', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -300,7 +300,7 @@ test('Stalwart without a domain does not pass an empty public URL', function () 
         ->and($job['files']['compose.yaml'])->toContain('stalwart-etc:/etc/stalwart');
 });
 
-test('a typed Stalwart public URL is kept', function () {
+test('a typed Stalwart public URL is kept', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -314,7 +314,7 @@ test('a typed Stalwart public URL is kept', function () {
     expect(sentJob()['env']['STALWART_PUBLIC_URL'])->toBe('https://mail.acme.io:8443');
 });
 
-test('ChainOS takes its https domain as its address, and the tunnel address when it has none', function () {
+test('ChainOS takes its https domain as its address, and the tunnel address when it has none', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -336,7 +336,7 @@ test('ChainOS takes its https domain as its address, and the tunnel address when
         ->and($compose)->toContain('data:/data');
 });
 
-test('OpenBao keeps its data in raft on the 2.7 image, since OpenBao 2.7.0 has no file storage', function () {
+test('OpenBao keeps its data in raft on the 2.7 image, since OpenBao 2.7.0 has no file storage', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -360,7 +360,7 @@ test('OpenBao keeps its data in raft on the 2.7 image, since OpenBao 2.7.0 has n
         ->and($config)->not->toContain('storage "file"');
 });
 
-test('Next-Identity Server runs its migrations before a pinned release, on https at its domain, with secrets it generates', function () {
+test('Next-Identity Server runs its migrations before a pinned release, on https at its domain, with secrets it generates', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $response = $this->actingAs($workspace->owner)->postJson($url, [
@@ -398,7 +398,7 @@ test('Next-Identity Server runs its migrations before a pinned release, on https
         ]);
 });
 
-test('Next-Identity Server takes a database password with URL characters, since it stays out of the URL', function () {
+test('Next-Identity Server takes a database password with URL characters, since it stays out of the URL', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -421,7 +421,7 @@ test('Next-Identity Server takes a database password with URL characters, since 
         ->and($job['files']['compose.yaml'])->not->toContain(':${DB_PASSWORD}@');
 });
 
-test('Next-Identity Server needs its SMTP settings, since it only sends email over SMTP', function () {
+test('Next-Identity Server needs its SMTP settings, since it only sends email over SMTP', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -431,7 +431,7 @@ test('Next-Identity Server needs its SMTP settings, since it only sends email ov
     Http::assertNothingSent();
 });
 
-test('Supabase gets its anon and service role keys signed with the JWT secret it generates', function () {
+test('Supabase gets its anon and service role keys signed with the JWT secret it generates', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'supabase', 'service' => 'supabase'])->assertAccepted();
@@ -451,7 +451,7 @@ test('Supabase gets its anon and service role keys signed with the JWT secret it
         ->and($claims($env['ANON_KEY'])['exp'])->toBeGreaterThan(now()->addYears(9)->timestamp);
 });
 
-test('Supabase passes Google, GitHub and Discord sign-in settings to the auth service, off when left blank', function () {
+test('Supabase passes Google, GitHub and Discord sign-in settings to the auth service, off when left blank', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -478,7 +478,7 @@ test('Supabase passes Google, GitHub and Discord sign-in settings to the auth se
     ]);
 });
 
-test('Appwrite gets its console and API on the domain, with its own keys and health check', function () {
+test('Appwrite gets its console and API on the domain, with its own keys and health check', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -520,7 +520,7 @@ test('Appwrite gets its console and API on the domain, with its own keys and hea
         ->and(substr_count($compose, '      - runtimes'))->toBeGreaterThanOrEqual(2);
 });
 
-test('an install from the app installer is recorded with its app, for the admin Stats', function () {
+test('an install from the app installer is recorded with its app, for the admin Stats', function (): void {
     [$workspace, $machine, $url] = templateMachine();
 
     $response = $this->actingAs($workspace->owner)->postJson($url, ['template' => 'postgres', 'service' => 'main-db'])->assertAccepted();
@@ -533,7 +533,7 @@ test('an install from the app installer is recorded with its app, for the admin 
         ->and($install->source)->toBe('panel');
 });
 
-test('stacks publish to apps on the machine at its own Docker bridge, and the notes say where', function () {
+test('stacks publish to apps on the machine at its own Docker bridge, and the notes say where', function (): void {
     [$workspace, $machine, $url] = templateMachine();
     $machine->forceFill(['facts' => ['interfaces' => [
         ['name' => 'eth0', 'addresses' => ['203.0.113.7']],
@@ -557,7 +557,7 @@ test('stacks publish to apps on the machine at its own Docker bridge, and the no
     expect(json_decode(collect(Http::recorded())->last()[0]->body(), true)['command']['job']['env']['DOCKER_BRIDGE'])->toBe('172.17.0.1');
 });
 
-test('on a local test node a web service opens through its Caddy, with no tunnel', function () {
+test('on a local test node a web service opens through its Caddy, with no tunnel', function (): void {
     [$workspace, $machine, $url] = templateMachine();
     config()->set('daemon.local_node_port', '8088');
     $machine->update(['ip_address' => '127.0.0.1']);
@@ -572,7 +572,7 @@ test('on a local test node a web service opens through its Caddy, with no tunnel
     expect(sentJob()['env']['WP_URL'])->toBe('http://8080.localhost:8088');
 });
 
-test('a real machine on 127.0.0.1 gets no local address unless the local node port is set', function () {
+test('a real machine on 127.0.0.1 gets no local address unless the local node port is set', function (): void {
     config()->set('daemon.local_node_port', null);
     $machine = Machine::factory()->create(['ip_address' => '127.0.0.1']);
 
@@ -585,7 +585,7 @@ test('a real machine on 127.0.0.1 gets no local address unless the local node po
     expect($machine->localAddress(3000))->toBeNull();
 });
 
-test('WordPress installs itself with an admin account at its domain', function () {
+test('WordPress installs itself with an admin account at its domain', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $response = $this->actingAs($workspace->owner)->postJson($url, [
@@ -607,7 +607,7 @@ test('WordPress installs itself with an admin account at its domain', function (
     expect(array_column($response->json('generated'), 'key'))->toContain('WP_ADMIN_PASSWORD', 'DB_PASSWORD');
 });
 
-test('an app template builds the repository with our Dockerfile behind a domain', function () {
+test('an app template builds the repository with our Dockerfile behind a domain', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -634,7 +634,7 @@ test('an app template builds the repository with our Dockerfile behind a domain'
         ->and($job['env']['MAIL_MAILER'])->toBe('log');
 });
 
-test('a Discord bot builds from its repository with the token, and no web page or domain to check', function () {
+test('a Discord bot builds from its repository with the token, and no web page or domain to check', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -655,7 +655,7 @@ test('a Discord bot builds from its repository with the token, and no web page o
         ->and($job['env']['START_COMMAND'])->toBe('npm start');
 });
 
-test('a Discord bot needs its token', function () {
+test('a Discord bot needs its token', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -666,7 +666,7 @@ test('a Discord bot needs its token', function () {
     ])->assertUnprocessable()->assertJsonValidationErrors('env.DISCORD_TOKEN');
 });
 
-test('public build variables reach the build, secrets stay at runtime only', function () {
+test('public build variables reach the build, secrets stay at runtime only', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -686,7 +686,7 @@ test('public build variables reach the build, secrets stay at runtime only', fun
         ->and($job['env']['DATABASE_URL'])->toBe('postgres://secret@db/app');
 });
 
-test('an app template without a commit deploys the default branch’s latest, a branch takes its own, and it says which', function () {
+test('an app template without a commit deploys the default branch’s latest, a branch takes its own, and it says which', function (): void {
     [$workspace, , $url] = templateMachine();
     config()->set('services.github.token', null);
     Http::fake([
@@ -705,7 +705,7 @@ test('an app template without a commit deploys the default branch’s latest, a 
         ->toBe(str_repeat('e', 40));
 });
 
-test('refs from other Git hosts stop at 8 MB, whatever the status', function () {
+test('refs from other Git hosts stop at 8 MB, whatever the status', function (): void {
     app()->instance(HostResolver::class, new class extends HostResolver
     {
         public function resolve(string $host): array
@@ -731,7 +731,7 @@ test('refs from other Git hosts stop at 8 MB, whatever the status', function () 
     }
 });
 
-test('app templates need a repository, and game servers need the EULA accepted', function () {
+test('app templates need a repository, and game servers need the EULA accepted', function (): void {
     [$workspace, , $url] = templateMachine();
     $owner = $workspace->owner;
 
@@ -760,7 +760,7 @@ test('app templates need a repository, and game servers need the EULA accepted',
     expect(sentJob()['env']['EULA'])->toBe('TRUE');
 });
 
-test('viewers cannot deploy templates', function () {
+test('viewers cannot deploy templates', function (): void {
     [$workspace, , $url] = templateMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -769,7 +769,7 @@ test('viewers cannot deploy templates', function () {
         ->assertForbidden();
 });
 
-test('without a domain a web service has no public URL, only its local address and a tunnel', function () {
+test('without a domain a web service has no public URL, only its local address and a tunnel', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'umami', 'service' => 'stats'])
@@ -781,7 +781,7 @@ test('without a domain a web service has no public URL, only its local address a
         ]);
 });
 
-test('a machine without Docker is told how to install it instead of queueing a deploy that fails', function () {
+test('a machine without Docker is told how to install it instead of queueing a deploy that fails', function (): void {
     [$workspace, $machine, $url] = templateMachine();
     $machine->forceFill(['inventory' => ['services' => [['key' => 'systemd:nginx.service']]], 'facts' => ['os' => 'Ubuntu']])->save();
 
@@ -793,7 +793,7 @@ test('a machine without Docker is told how to install it instead of queueing a d
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'redis', 'service' => 'cache'])->assertAccepted();
 });
 
-test('a pasted URL in the domain box becomes its host', function () {
+test('a pasted URL in the domain box becomes its host', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -807,7 +807,7 @@ test('a pasted URL in the domain box becomes its host', function () {
     expect(sentJob()['domains'])->toBe(['unemployment66.com']);
 });
 
-test('a template with a slow first start gives its health check longer', function () {
+test('a template with a slow first start gives its health check longer', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -818,7 +818,7 @@ test('a template with a slow first start gives its health check longer', functio
     expect(sentJob()['health'])->toMatchArray(['path' => '/health', 'retries' => 20]);
 });
 
-test('the deploy dialog learns which names and ports are taken, so a second database gets its own', function () {
+test('the deploy dialog learns which names and ports are taken, so a second database gets its own', function (): void {
     [$workspace, $machine, $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'postgres', 'service' => 'postgres'])->assertAccepted();
@@ -841,7 +841,7 @@ test('the deploy dialog learns which names and ports are taken, so a second data
     $this->actingAs(User::factory()->create())->getJson($url.'/taken')->assertForbidden();
 });
 
-test('the deploy dialog can install a template that ships its own Compose file, sending the fields it leaves empty as null', function () {
+test('the deploy dialog can install a template that ships its own Compose file, sending the fields it leaves empty as null', function (): void {
     [$workspace, , $url] = templateMachine();
 
     // What DeployServiceDialog posts for Excalidraw: every field the
@@ -861,7 +861,7 @@ test('the deploy dialog can install a template that ships its own Compose file, 
     expect(sentJob()['compose_file'])->toBe('compose.yaml');
 });
 
-test('a template that doesn\'t run a Compose file from the repository still turns down a compose_file', function () {
+test('a template that doesn\'t run a Compose file from the repository still turns down a compose_file', function (): void {
     [$workspace, , $url] = templateMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -871,7 +871,7 @@ test('a template that doesn\'t run a Compose file from the repository still turn
     ])->assertUnprocessable()->assertJsonValidationErrors('compose_file');
 });
 
-test('Laravel Rust and Laravel Go apps are told apart from plain Rust and Go', function () {
+test('Laravel Rust and Laravel Go apps are told apart from plain Rust and Go', function (): void {
     $detector = app(RepositoryDetector::class);
 
     $rust = $detector->match(['Cargo.toml', 'package.json'], [
@@ -896,7 +896,7 @@ test('Laravel Rust and Laravel Go apps are told apart from plain Rust and Go', f
     }
 });
 
-test('Cloudflare setup copy belongs to its template and is optional for other apps', function () {
+test('Cloudflare setup copy belongs to its template and is optional for other apps', function (): void {
     $data = require resource_path('service-templates/orangepost.php');
     $data['name'] = 'Another app';
     $data['cloudflare_notes'] = 'Deploy Another app with its own bindings.';
@@ -913,7 +913,7 @@ test('Cloudflare setup copy belongs to its template and is optional for other ap
         ->cloudflareNotes->toBeNull()->setupWarnings->toBe([]);
 });
 
-test('both OrangePost deployment destinations use the same immutable upstream revision', function () {
+test('both OrangePost deployment destinations use the same immutable upstream revision', function (): void {
     $data = require resource_path('service-templates/orangepost.php');
     preg_match('#orangepost/tar.gz/([a-f0-9]{40})#', $data['files']['Dockerfile'], $revision);
     expect($data['cloudflare_url'])->toEndWith('/tree/'.$revision[1]);

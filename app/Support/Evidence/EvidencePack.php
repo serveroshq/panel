@@ -440,7 +440,7 @@ final class EvidencePack
             throw new RuntimeException('Couldn’t make the pack.');
         }
         fputcsv($out, ['Time (UTC)', 'Who', 'Email', 'Source', 'Action', 'What happened', 'Machine', 'Details', 'IP address', 'User agent', 'Request ID'], escape: '');
-        $query->with(['user:id,name,email', 'machine:id,name'])->chunkById(500, function (Collection $chunk) use ($out) {
+        $query->with(['user:id,name,email', 'machine:id,name'])->chunkById(500, function (Collection $chunk) use ($out): void {
             foreach ($chunk as $a) {
                 /** @var Activity $a */
                 $line = ActivityLine::describe($a, true);

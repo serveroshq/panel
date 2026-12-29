@@ -82,7 +82,7 @@ function statusToolsSections(array $preview): array
     return array_map(fn (array $s) => [$s['name'], array_column($s['components'], 'label')], $preview['sections']);
 }
 
-test('read tools are for everyone, changes need a write key and a role that manages machines', function () {
+test('read tools are for everyone, changes need a write key and a role that manages machines', function (): void {
     [$workspace] = statusToolsSetup();
 
     $all = collect(mcpRequest($workspace, mcpKey($workspace), 'tools/list')->json('result.tools'))->keyBy('name');
@@ -106,7 +106,7 @@ test('read tools are for everyone, changes need a write key and a role that mana
         ->and(StatusPage::query()->count())->toBe(0);
 });
 
-test('list_status_pages shows each machine’s page and the fleet page', function () {
+test('list_status_pages shows each machine’s page and the fleet page', function (): void {
     [$workspace, $web, $key] = statusToolsSetup(Plan::Business);
     statusToolsMachine($workspace, 'db-1');
     statusToolsPage($web, ['title' => 'Acme status', 'services' => ['docker:bbb' => ['shown' => false, 'label' => null]]]);
@@ -142,7 +142,7 @@ test('list_status_pages shows each machine’s page and the fleet page', functio
     expect(mcpCall($pro, $proKey, 'list_status_pages')['data']['fleet'])->toMatchArray(['exists' => false, 'available' => false]);
 });
 
-test('get_status_page shows the draft a machine without a page starts from: empty, until things are picked', function () {
+test('get_status_page shows the draft a machine without a page starts from: empty, until things are picked', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     $api = statusToolsMonitor($workspace, $machine, ['name' => 'API', 'url' => 'https://api.example.com/']);
     statusToolsMonitor($workspace, $machine, ['name' => 'Old', 'url' => 'https://old.example.com/', 'paused' => true]);
@@ -165,7 +165,7 @@ test('get_status_page shows the draft a machine without a page starts from: empt
     expect(StatusPage::query()->count())->toBe(0);
 });
 
-test('get_status_page shows what a saved page shows, with labels and sections', function () {
+test('get_status_page shows what a saved page shows, with labels and sections', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     statusToolsPage($machine, ['title' => 'Acme', 'services' => [
         'docker:aaa' => ['shown' => true, 'label' => 'Analytics'],
@@ -185,7 +185,7 @@ test('get_status_page shows what a saved page shows, with labels and sections', 
         ->and(statusToolsSections($data['preview']))->toBe([['Web', ['Analytics', 'Nginx']], [null, ['Postgres', 'Redis']]]);
 });
 
-test('machines are found by id or name only within the workspace', function () {
+test('machines are found by id or name only within the workspace', function (): void {
     [$workspace, , $key] = statusToolsSetup();
     [, $other] = statusToolsSetup(Plan::Pro, 'Other');
 
@@ -197,7 +197,7 @@ test('machines are found by id or name only within the workspace', function () {
         ->and(StatusPage::query()->count())->toBe(0);
 });
 
-test('update_status_page creates the page, changes only what it’s given, and is noted like the dashboard', function () {
+test('update_status_page creates the page, changes only what it’s given, and is noted like the dashboard', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
 
     $result = mcpCall($workspace, $key, 'update_status_page', ['machine' => 'web-1', 'title' => '  Acme status  ', 'services' => [
@@ -249,7 +249,7 @@ test('update_status_page creates the page, changes only what it’s given, and i
         ->and(Activity::query()->count())->toBe(5);
 });
 
-test('update_status_page sets notices, clears fields and handles monitors', function () {
+test('update_status_page sets notices, clears fields and handles monitors', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     $shop = statusToolsMonitor($workspace, $machine, ['name' => 'Shop', 'url' => 'https://shop.example.com/']);
     statusToolsPage($machine, ['description' => 'Our servers']);
@@ -281,7 +281,7 @@ test('update_status_page sets notices, clears fields and handles monitors', func
     expect(mcpCall($workspace, $key, 'update_status_page', ['machine' => 'web-1', 'services' => [['service' => 'monitor:999']]])['text'])->toContain('No monitor');
 });
 
-test('turning include_new off keeps what shows now and hides what comes later', function () {
+test('turning include_new off keeps what shows now and hides what comes later', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     statusToolsPage($machine, ['services' => ['docker:bbb' => ['shown' => false, 'label' => 'DB']]]);
 
@@ -302,7 +302,7 @@ test('turning include_new off keeps what shows now and hides what comes later', 
     expect($services->all())->toBe(['docker:aaa' => true, 'docker:bbb' => false, 'systemd:nginx.service' => true, 'docker:ccc' => true, 'docker:ddd' => true, 'docker:eee' => false]);
 });
 
-test('settings for services that are gone are dropped after a complete scan', function () {
+test('settings for services that are gone are dropped after a complete scan', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     statusToolsPage($machine, ['services' => ['docker:gone' => ['shown' => true, 'label' => 'Old'], 'docker:aaa' => ['shown' => false, 'label' => null]]]);
 
@@ -310,7 +310,7 @@ test('settings for services that are gone are dropped after a complete scan', fu
     expect($machine->fresh()->statusPage->services)->toBe(['docker:aaa' => ['shown' => false, 'label' => null]]);
 });
 
-test('update_status_page checks settings as the dashboard does', function () {
+test('update_status_page checks settings as the dashboard does', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     [, $other] = statusToolsSetup(Plan::Pro, 'Other');
     statusToolsPage($other, ['slug' => 'taken']);
@@ -337,7 +337,7 @@ test('update_status_page checks settings as the dashboard does', function () {
     expect($call(['slug' => 'web-one'])['data']['page']['slug'])->toBe('web-one');
 });
 
-test('status pages are a Pro feature', function () {
+test('status pages are a Pro feature', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup(Plan::Essential);
 
     expect(mcpCall($workspace, $key, 'update_status_page', ['machine' => 'web-1', 'enabled' => true])['text'])->toContain('Status pages come with Pro')
@@ -352,7 +352,7 @@ test('status pages are a Pro feature', function () {
         ->and(mcpCall($workspace, $key, 'update_status_page', ['machine' => 'web-1', 'enabled' => false])['error'])->toBeFalse();
 });
 
-test('arrange_status_page organises the page into sections and groups the dashboard the same way', function () {
+test('arrange_status_page organises the page into sections and groups the dashboard the same way', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     statusToolsPage($machine, ['title' => 'Acme']);
 
@@ -394,7 +394,7 @@ test('arrange_status_page organises the page into sections and groups the dashbo
         ->and(Activity::query()->count())->toBe(2);
 });
 
-test('arrange_status_page reuses groups by name, moves services between them, and keeps unlisted ones unless told', function () {
+test('arrange_status_page reuses groups by name, moves services between them, and keeps unlisted ones unless told', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     Storage::fake('public');
     Storage::disk('public')->put('service-icons/old.png', 'icon');
@@ -432,7 +432,7 @@ test('arrange_status_page reuses groups by name, moves services between them, an
     Storage::disk('public')->assertExists('service-icons/old.png');
 });
 
-test('arrange_status_page chooses monitors, which always lead the page', function () {
+test('arrange_status_page chooses monitors, which always lead the page', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     $shop = statusToolsMonitor($workspace, $machine, ['name' => 'Shop', 'url' => 'https://shop.example.com/']);
     $api = statusToolsMonitor($workspace, $machine, ['name' => 'API', 'url' => 'https://api.example.com/']);
@@ -453,7 +453,7 @@ test('arrange_status_page chooses monitors, which always lead the page', functio
         ->and($machine->fresh()->statusPage->services['monitor:'.$api->id])->toBe(['shown' => false, 'label' => null]);
 });
 
-test('arrange_status_page refuses unclear arrangements before changing anything', function () {
+test('arrange_status_page refuses unclear arrangements before changing anything', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     $call = fn (array $args) => mcpCall($workspace, $key, 'arrange_status_page', ['machine' => 'web-1', ...$args]);
 
@@ -471,7 +471,7 @@ test('arrange_status_page refuses unclear arrangements before changing anything'
         ->and(Activity::query()->count())->toBe(0);
 });
 
-test('arrange_status_page sets section icons from the web, safely', function () {
+test('arrange_status_page sets section icons from the web, safely', function (): void {
     Storage::fake('public');
     app()->instance(HostResolver::class, new class extends HostResolver
     {
@@ -512,7 +512,7 @@ test('arrange_status_page sets section icons from the web, safely', function () 
     Storage::disk('public')->assertMissing($path);
 });
 
-test('arrange_status_page takes deployed apps out of groups the dashboard filed them in', function () {
+test('arrange_status_page takes deployed apps out of groups the dashboard filed them in', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $commit = str_repeat('b', 40);
     $machine = statusToolsMachine($workspace, 'web-1', [
@@ -539,7 +539,7 @@ test('arrange_status_page takes deployed apps out of groups the dashboard filed 
         ->and(statusToolsSections($result['data']['preview']))->toBe([['Shop', ['Shop']]]);
 });
 
-test('arrange_status_page works on a plan without status pages, but says the page can’t go live', function () {
+test('arrange_status_page works on a plan without status pages, but says the page can’t go live', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup(Plan::Essential);
 
     $result = mcpCall($workspace, $key, 'arrange_status_page', ['machine' => 'web-1', 'sections' => [['name' => 'Web', 'services' => ['docker:aaa']]]]);
@@ -552,7 +552,7 @@ test('arrange_status_page works on a plan without status pages, but says the pag
         ->and(ServiceGroup::query()->count())->toBe(1);
 });
 
-test('the fleet page is read and changed like its settings page', function () {
+test('the fleet page is read and changed like its settings page', function (): void {
     [$workspace, $web, $key] = statusToolsSetup(Plan::Business);
     $db = statusToolsMachine($workspace, 'db-1', [statusToolsService('docker:pg', 'postgres')]);
     statusToolsPage($web, ['enabled' => false, 'services' => ['docker:bbb' => ['shown' => false, 'label' => null]]]);
@@ -595,7 +595,7 @@ test('the fleet page is read and changed like its settings page', function () {
         ->and($page->fresh()->notice_kind)->toBe('maintenance');
 });
 
-test('update_fleet_status_page checks what it’s given', function () {
+test('update_fleet_status_page checks what it’s given', function (): void {
     [$workspace, $web, $key] = statusToolsSetup(Plan::Business);
     [, $other] = statusToolsSetup(Plan::Pro, 'Other');
     statusToolsPage($other, ['slug' => 'taken']);
@@ -615,7 +615,7 @@ test('update_fleet_status_page checks what it’s given', function () {
     expect(mcpCall($workspace, $key, 'update_status_page', ['machine' => 'web-1', 'slug' => 'acme-fleet'])['text'])->toContain('That address is taken.');
 });
 
-test('the fleet page is Scale only', function () {
+test('the fleet page is Scale only', function (): void {
     [$workspace, , $key] = statusToolsSetup(Plan::Pro);
 
     expect(mcpCall($workspace, $key, 'get_fleet_status_page')['data'])->toMatchArray(['planAllows' => false])
@@ -624,7 +624,7 @@ test('the fleet page is Scale only', function () {
         ->and(WorkspaceStatusPage::query()->count())->toBe(0);
 });
 
-test('preview_status_page shows what visitors see and who they are', function () {
+test('preview_status_page shows what visitors see and who they are', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     $preview = fn (array $args) => mcpCall($workspace, $key, 'preview_status_page', $args)['data'];
 
@@ -662,7 +662,7 @@ test('preview_status_page shows what visitors see and who they are', function ()
         ->and(mcpCall($workspace, $key, 'preview_status_page', ['machine' => 'web-1', 'fleet' => true])['text'])->toContain('Give either machine');
 });
 
-test('preview_status_page previews the fleet page and folds long pages', function () {
+test('preview_status_page previews the fleet page and folds long pages', function (): void {
     [$workspace, $web, $key] = statusToolsSetup(Plan::Business);
     statusToolsMachine($workspace, 'db-1');
     statusToolsMachine($workspace, 'cache-1');
@@ -690,7 +690,7 @@ test('preview_status_page previews the fleet page and folds long pages', functio
         ->and(collect($data['report']['sections'])->pluck('startsFolded')->all())->toBe([true, true, true]);
 });
 
-test('a fleet page covering one machine shows that machine’s own sections, not the machine', function () {
+test('a fleet page covering one machine shows that machine’s own sections, not the machine', function (): void {
     [$workspace, $web, $key] = statusToolsSetup(Plan::Business);
     $monitor = statusToolsMonitor($workspace, $web, ['name' => 'Website', 'url' => 'https://acme.test']);
     mcpCall($workspace, $key, 'arrange_status_page', [
@@ -714,7 +714,7 @@ test('a fleet page covering one machine shows that machine’s own sections, not
         ->and($report['sections'][1]['components'][0]['label'])->toBe('Website (Websites)');
 });
 
-test('the fleet page can show uptime monitors that aren’t on a machine', function () {
+test('the fleet page can show uptime monitors that aren’t on a machine', function (): void {
     [$workspace, , $key] = statusToolsSetup(Plan::Business);
     $site = $workspace->monitors()->create(['name' => 'Website', 'type' => 'http', 'url' => 'https://www.example.com/', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);
 
@@ -733,7 +733,7 @@ test('the fleet page can show uptime monitors that aren’t on a machine', funct
     expect($workspace->fresh()->fleetStatusPage->monitors)->toBeNull();
 });
 
-test('incidents are posted, listed, updated and resolved over MCP', function () {
+test('incidents are posted, listed, updated and resolved over MCP', function (): void {
     [$workspace, , $key] = statusToolsSetup();
 
     $posted = mcpCall($workspace, $key, 'post_status_incident', ['title' => 'Checkout is failing', 'impact' => 'major', 'state' => 'investigating', 'message' => 'Looking into it.', 'machine' => 'web-1']);
@@ -754,7 +754,7 @@ test('incidents are posted, listed, updated and resolved over MCP', function () 
         ->and(mcpCall($workspace, statusToolsViewer($workspace), 'post_status_incident', ['title' => 'X', 'impact' => 'major', 'state' => 'investigating', 'message' => 'x'])['text'])->toContain('doesn’t allow that');
 });
 
-test('AI apps can show a service only during problems, and arrange the fleet page', function () {
+test('AI apps can show a service only during problems, and arrange the fleet page', function (): void {
     [$workspace, $web, $key] = statusToolsSetup(Plan::Business);
     statusToolsMachine($workspace, 'db-1', [statusToolsService('docker:pg', 'postgres')]);
 
@@ -782,7 +782,7 @@ test('AI apps can show a service only during problems, and arrange the fleet pag
         ->and(mcpCall($workspace, $key, 'update_fleet_status_page', ['machine_groups' => ['Nope']])['text'])->toContain('No tag “Nope”');
 });
 
-test('a monitor can have a section of its own, kept when the page is saved from the dashboard', function () {
+test('a monitor can have a section of its own, kept when the page is saved from the dashboard', function (): void {
     [$workspace, $machine, $key] = statusToolsSetup();
     $shop = statusToolsMonitor($workspace, $machine, ['name' => 'Shop', 'url' => 'https://shop.example.com/']);
     $uk = statusToolsMonitor($workspace, $machine, ['name' => 'UK', 'type' => 'tcp', 'host' => '203.0.113.10', 'port' => 443]);

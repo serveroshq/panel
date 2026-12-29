@@ -41,14 +41,14 @@ function shownActions(Workspace $workspace, array $query = [], ?User $as = null)
     test()->actingAs($as ?? $workspace->owner)
         ->get($workspace->url().'/activity'.($query ? '?'.http_build_query($query) : ''))
         ->assertOk()
-        ->assertInertia(function (Assert $page) use (&$actions) {
+        ->assertInertia(function (Assert $page) use (&$actions): void {
             $actions = array_column($page->toArray()['props']['entries'], 'action');
         });
 
     return $actions;
 }
 
-test('Activity filters by person, including people who left and accounts that are gone', function () {
+test('Activity filters by person, including people who left and accounts that are gone', function (): void {
     $workspace = Workspace::factory()->create();
     $workspace->owner->forceFill(['name' => 'Ada'])->save();
     $grace = User::factory()->create(['name' => 'Grace']);
@@ -64,7 +64,7 @@ test('Activity filters by person, including people who left and accounts that ar
 
     $people = [];
     $this->actingAs($workspace->owner)->get($workspace->url().'/activity')
-        ->assertInertia(function (Assert $page) use (&$people) {
+        ->assertInertia(function (Assert $page) use (&$people): void {
             $people = $page->toArray()['props']['people'];
         });
 
@@ -82,7 +82,7 @@ test('Activity filters by person, including people who left and accounts that ar
     $this->get($workspace->url().'/activity?person='.User::factory()->create()->id)->assertSessionHasErrors('person');
 });
 
-test('Activity filters by kind of action and by day in the reader’s time zone', function () {
+test('Activity filters by kind of action and by day in the reader’s time zone', function (): void {
     $workspace = Workspace::factory()->create();
     $this->travelTo('2026-05-10 01:00:00');
 
@@ -104,7 +104,7 @@ test('Activity filters by kind of action and by day in the reader’s time zone'
     $this->get($workspace->url().'/activity?from=2026-05-08&to=2026-05-01')->assertSessionHasErrors('to');
 });
 
-test('every action the app records is in a group', function () {
+test('every action the app records is in a group', function (): void {
     $actions = collect(File::allFiles(app_path()))
         ->flatMap(function ($file) {
             preg_match_all("/(?:Activity::(?:record|system)\([^,]+,|->record\()\s*'([a-z_]+\.[a-z_.]+)'/", $file->getContents(), $m);
@@ -117,7 +117,7 @@ test('every action the app records is in a group', function () {
     expect($actions)->not->toBeEmpty()->and($ungrouped)->toBe([]);
 });
 
-test('owners and admins see where an entry came from, never staff’s own IP or browser', function () {
+test('owners and admins see where an entry came from, never staff’s own IP or browser', function (): void {
     $workspace = Workspace::factory()->create();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -144,7 +144,7 @@ test('owners and admins see where an entry came from, never staff’s own IP or 
         ->not->toContain('198.51.100.9')->not->toContain('StaffBrowser')->not->toContain('Boss')->not->toContain('boss@serveros.com');
 });
 
-test('the export takes the filters on screen, and says so in the log', function () {
+test('the export takes the filters on screen, and says so in the log', function (): void {
     $workspace = Workspace::factory()->create();
     logged($workspace, 'service.restart', ['user_id' => $workspace->owner_id]);
     logged($workspace, 'backup.run', ['user_id' => $workspace->owner_id]);
@@ -162,7 +162,7 @@ test('the export takes the filters on screen, and says so in the log', function 
     expect(Activity::query()->where('action', 'activity.export')->latest('id')->first()->meta)->toBeNull();
 });
 
-test('activity is kept for a year on every plan', function () {
+test('activity is kept for a year on every plan', function (): void {
     expect(Plan::Essential->activityRetentionDays())->toBe(365)
         ->and(Plan::Pro->activityRetentionDays())->toBe(365)
         ->and(Plan::Business->activityRetentionDays())->toBe(365);
@@ -188,7 +188,7 @@ test('activity is kept for a year on every plan', function () {
     expect(mcpCall($pro, mcpKey($pro), 'get_activity')['data']['keepDays'])->toBe(365);
 });
 
-test('get_activity finds ServerOS Support, kinds of action, and people whose account is gone', function () {
+test('get_activity finds ServerOS Support, kinds of action, and people whose account is gone', function (): void {
     $workspace = Workspace::factory()->create();
     logged($workspace, 'service.deploy', ['user_id' => $workspace->owner_id, 'source' => 'web']);
     logged($workspace, 'service.restart', ['user_id' => $workspace->owner_id]);
@@ -210,7 +210,7 @@ test('get_activity finds ServerOS Support, kinds of action, and people whose acc
         ->and(mcpCall($workspace, $key, 'get_activity', ['person' => 'Nobody'])['error'])->toBeTrue();
 });
 
-test('Activity search finds words from what happened, who did it and the machine', function () {
+test('Activity search finds words from what happened, who did it and the machine', function (): void {
     $workspace = Workspace::factory()->create();
     $grace = User::factory()->create(['name' => 'Grace']);
     $machine = Machine::factory()->for($workspace)->create(['name' => 'db-1']);
@@ -231,7 +231,7 @@ test('Activity search finds words from what happened, who did it and the machine
         ->assertInertia(fn (Assert $page) => $page->where('filters.q', 'docs'));
 });
 
-test('Activity says where each entry came from, naming the workflow that did it', function () {
+test('Activity says where each entry came from, naming the workflow that did it', function (): void {
     $workspace = Workspace::factory()->create();
 
     logged($workspace, 'service.restart', ['subject' => 'api', 'source' => 'workflow', 'meta' => ['via' => 'workflow', 'workflow' => 'Restart on outage']]);

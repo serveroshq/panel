@@ -11,7 +11,7 @@ return new class extends Migration
         // A workspace's logins for container registries (Docker Hub, GHCR, a
         // self-hosted one), sent only with deploys that pull from one. The
         // password is encrypted and never shown again.
-        Schema::create('container_registries', function (Blueprint $table) {
+        Schema::create('container_registries', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('host', 253);

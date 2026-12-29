@@ -152,7 +152,7 @@ if (app()->isLocal()) {
 }
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['guest', 'throttle:20,1'])->group(function () {
+Route::middleware(['guest', 'throttle:20,1'])->group(function (): void {
     Route::get('auth/{provider}/redirect', [SocialLoginController::class, 'redirect'])->whereIn('provider', SocialAccount::PROVIDERS)->name('oauth.redirect');
     Route::post('auth/{provider}/credential', [SocialLoginController::class, 'credential'])->whereIn('provider', ['google'])->name('oauth.credential');
 });
@@ -182,7 +182,7 @@ Route::get('robots.txt', RobotsTxtController::class)->middleware('throttle:60,1'
 
 Route::post('locale', [LocaleController::class, 'update'])->middleware('throttle:30,1')->name('locale.update');
 
-Route::middleware('throttle:120,1')->group(function () {
+Route::middleware('throttle:120,1')->group(function (): void {
     Route::get('status/{slug}', [PublicStatusController::class, 'show'])->name('status.show');
     Route::get('status/{slug}/badge.svg', [PublicStatusController::class, 'badge'])->name('status.badge');
     Route::get('status/{slug}/embed', [PublicStatusController::class, 'embed'])->name('status.embed');
@@ -199,14 +199,14 @@ Route::middleware('throttle:120,1')->group(function () {
 });
 
 // One-click unsubscribe POSTs without a CSRF token; the signature stands in for it.
-Route::middleware(['signed', 'throttle:30,1'])->group(function () {
+Route::middleware(['signed', 'throttle:30,1'])->group(function (): void {
     Route::get('unsubscribe', [UnsubscribeController::class, 'show'])->name('unsubscribe');
     Route::post('unsubscribe', [UnsubscribeController::class, 'store'])
         ->withoutMiddleware(PreventRequestForgery::class)
         ->name('unsubscribe.store');
 });
 
-Route::middleware(['auth', 'verified', StaffTwoFactor::class, 'can:viewAdmin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'verified', StaffTwoFactor::class, 'can:viewAdmin'])->prefix('admin')->name('admin.')->group(function (): void {
     app(Extensions::class)->loadRoutes(Extensions::ADMIN);
 });
 
@@ -215,7 +215,7 @@ Route::middleware(['auth', 'verified'])->get('discord/callback', [DiscordConnect
 Route::middleware(['auth', 'verified'])->get('integrations/oauth/{provider}/callback', [IntegrationOAuthController::class, 'callback'])->where('provider', '[a-z0-9-]+')->middleware('throttle:20,1')->name('integrations.oauth.callback');
 Route::middleware(['auth', 'verified'])->get('github/app/created', [GitHubAppSetupController::class, 'created'])->middleware('throttle:10,1')->name('github.app.created');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('oauth/authorize', [OAuthAuthorizeController::class, 'show'])->name('mcp.oauth.authorize');
     Route::post('oauth/authorize', [OAuthAuthorizeController::class, 'store'])->middleware('throttle:30,1')->name('mcp.oauth.approve');
 });
@@ -226,7 +226,7 @@ Route::get('workspaces/availability', WorkspaceAvailabilityController::class)
     ->middleware('throttle:60,1')
     ->name('workspaces.availability');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('dashboard', DashboardRedirectController::class)->name('dashboard');
     Route::get('workspaces', WorkspaceIndexController::class)->name('workspaces.index');
     Route::post('workspaces', [WorkspaceController::class, 'store'])->middleware('throttle:10,60')->name('workspaces.store');
@@ -237,12 +237,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::post('admin/return', ImpersonationController::class)->middleware('auth')->name('impersonation.stop');
 
 Route::get('themes/{token}', [ThemeShareController::class, 'show'])->where('token', '[a-z0-9]{8,32}')->middleware('throttle:120,1')->name('themes.show');
-Route::middleware('auth')->group(function () {
+Route::middleware('auth')->group(function (): void {
     Route::get('themes/{token}/add', [ThemeShareController::class, 'add'])->where('token', '[a-z0-9]{8,32}')->name('themes.add');
     Route::post('themes/{token}/import', [ThemeShareController::class, 'import'])->where('token', '[a-z0-9]{8,32}')->middleware('throttle:20,1')->name('themes.import');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware('auth')->group(function (): void {
     Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
     Route::post('invitations/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
 });
@@ -256,7 +256,7 @@ Route::domain(Dashboard::host())
     ->prefix('{workspace:slug}')
     ->where(['workspace' => WorkspaceSlugs::routePattern()])
     ->middleware(['auth', 'verified', 'can:view,workspace', RequireWorkspaceGoogleSignIn::class, ...app(Extensions::class)->middleware(Extensions::WORKSPACE_SIGN_IN), RequireWorkspaceTwoFactor::class, ...app(Extensions::class)->middleware(Extensions::WORKSPACE), RecordWorkspaceVisit::class, SendToCustomDomain::class])
-    ->group(function () {
+    ->group(function (): void {
         Route::get('/', WorkspaceHomeController::class)->name('workspace.home');
         Route::post('issues/dismiss', [WorkspaceHomeController::class, 'dismiss'])->name('workspace.issues.dismiss');
         Route::get('switch', WorkspaceSwitchController::class)->name('workspace.switch');

@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('daemon_jobs', function (Blueprint $table) {
+        Schema::table('daemon_jobs', function (Blueprint $table): void {
             $table->longText('command')->nullable()->after('kind');
         });
     }
 
     public function down(): void
     {
-        Schema::table('daemon_jobs', function (Blueprint $table) {
+        Schema::table('daemon_jobs', function (Blueprint $table): void {
             $table->dropColumn('command');
         });
     }

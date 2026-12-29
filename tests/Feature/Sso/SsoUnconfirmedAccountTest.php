@@ -10,7 +10,7 @@ use App\Support\Activity\ActivityLine;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeOidc();
 });
@@ -31,7 +31,7 @@ function ssoUnconfirmedUseBrowser(array $saved = []): void
     auth('web')->forgetUser();
 }
 
-test('an account moved to an address it never confirmed is taken over by that address’s first SSO sign-in, and whoever set it up is signed out for good', function () {
+test('an account moved to an address it never confirmed is taken over by that address’s first SSO sign-in, and whoever set it up is signed out for good', function (): void {
     // Someone's own workspace and identity provider: one SSO sign-in makes an account with no password.
     $own = ssoWorkspace('oidc', domain: 'attacker.example');
     ssoOidcSignIn($this, $own, ['sub' => 'mallory-1', 'email' => 'mallory@attacker.example', 'name' => 'New Hire'])->assertRedirect($own->url());
@@ -68,7 +68,7 @@ test('an account moved to an address it never confirmed is taken over by that ad
     expect($planted->refresh()->password_set_at)->toBeNull();
 });
 
-test('an unconfirmed account with a password, a connected account and a key is taken over too, and none of them work afterwards', function () {
+test('an unconfirmed account with a password, a connected account and a key is taken over too, and none of them work afterwards', function (): void {
     $company = ssoWorkspace('oidc');
     $elsewhere = ssoWorkspace('oidc', domain: 'attacker.example');
     $squatter = User::factory()->unverified()->create(['email' => 'newhire@acme.com', 'password' => 'the-squatters-password-1']);
@@ -96,7 +96,7 @@ test('an unconfirmed account with a password, a connected account and a key is t
     $this->assertGuest();
 });
 
-test('a confirmed account with a password still has to prove itself before SSO links to it', function () {
+test('a confirmed account with a password still has to prove itself before SSO links to it', function (): void {
     $company = ssoWorkspace('oidc');
     $existing = User::factory()->create(['email' => 'newhire@acme.com']);
 
@@ -107,7 +107,7 @@ test('a confirmed account with a password still has to prove itself before SSO l
         ->and($existing->fresh()->sessions_ended_at)->toBeNull();
 });
 
-test('a confirmed account with no way in of its own is linked, and anything still signed in to it is signed out', function () {
+test('a confirmed account with no way in of its own is linked, and anything still signed in to it is signed out', function (): void {
     $company = ssoWorkspace('oidc');
     $existing = User::factory()->create(['email' => 'newhire@acme.com']);
     $existing->forceFill(['password_set_at' => null])->save();
@@ -124,7 +124,7 @@ test('a confirmed account with no way in of its own is linked, and anything stil
     $this->assertGuest();
 });
 
-test('an unconfirmed install admin is never taken over by SSO', function () {
+test('an unconfirmed install admin is never taken over by SSO', function (): void {
     $company = ssoWorkspace('oidc');
     $admin = User::factory()->unverified()->create(['email' => 'newhire@acme.com']);
     $admin->forceFill(['is_admin' => true])->save();
@@ -138,7 +138,7 @@ test('an unconfirmed install admin is never taken over by SSO', function () {
         ->and($admin->fresh()->email_verified_at)->toBeNull();
 });
 
-test('taking over an unconfirmed account reads as a sentence in the activity log', function () {
+test('taking over an unconfirmed account reads as a sentence in the activity log', function (): void {
     $line = ActivityLine::describe(new Activity(['action' => 'sso.account_reclaimed', 'meta' => []]), true);
 
     expect($line['verb'])->toContain('took over an account');

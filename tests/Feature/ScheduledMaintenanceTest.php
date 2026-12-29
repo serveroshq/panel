@@ -57,7 +57,7 @@ function planMaintenance(Workspace $workspace, Machine $machine, array $fields =
     return MaintenanceWindow::query()->latest('id')->firstOrFail();
 }
 
-test('planned maintenance shows on the status page and in status.json from the moment it is planned', function () {
+test('planned maintenance shows on the status page and in status.json from the moment it is planned', function (): void {
     [$workspace, $machine, $page] = plannedSetup();
 
     $window = planMaintenance($workspace, $machine);
@@ -79,7 +79,7 @@ test('planned maintenance shows on the status page and in status.json from the m
     expect((new StatusReport($page->fresh()))->toArray()['upcoming'])->toHaveCount(1);
 });
 
-test('windows can’t overlap, and must be in the future and within 60 days', function () {
+test('windows can’t overlap, and must be in the future and within 60 days', function (): void {
     [$workspace, $machine] = plannedSetup();
     $first = planMaintenance($workspace, $machine);
     $url = plannedUrl($workspace, "/machines/{$machine->id}/maintenance/scheduled");
@@ -92,7 +92,7 @@ test('windows can’t overlap, and must be in the future and within 60 days', fu
     expect(MaintenanceWindow::query()->count())->toBe(1);
 });
 
-test('it starts on time, holds alerts, and the status page says when it ends; with no work it runs its full time', function () {
+test('it starts on time, holds alerts, and the status page says when it ends; with no work it runs its full time', function (): void {
     [$workspace, $machine, $page] = plannedSetup();
     $window = planMaintenance($workspace, $machine);
 
@@ -114,7 +114,7 @@ test('it starts on time, holds alerts, and the status page says when it ends; wi
         ->and($machine->fresh()->inMaintenance())->toBeFalse();
 });
 
-test('a planned restart runs when it starts, and maintenance ends early once the machine is back', function () {
+test('a planned restart runs when it starts, and maintenance ends early once the machine is back', function (): void {
     [$workspace, $machine] = plannedSetup();
     $window = planMaintenance($workspace, $machine, ['action' => 'reboot', 'minutes' => 60]);
 
@@ -142,7 +142,7 @@ test('a planned restart runs when it starts, and maintenance ends early once the
         ->and(Activity::query()->where('action', 'machine.maintenance_done')->exists())->toBeTrue();
 });
 
-test('planned updates restart only when they need to', function () {
+test('planned updates restart only when they need to', function (): void {
     [$workspace, $machine] = plannedSetup();
     $window = planMaintenance($workspace, $machine, ['action' => 'updates']);
 
@@ -169,7 +169,7 @@ test('planned updates restart only when they need to', function () {
         ->and($box->fresh()->inMaintenance())->toBeFalse();
 });
 
-test('a machine that isn’t reporting when it starts gets the window, but nothing is run', function () {
+test('a machine that isn’t reporting when it starts gets the window, but nothing is run', function (): void {
     [$workspace, $machine] = plannedSetup();
     $window = planMaintenance($workspace, $machine, ['action' => 'reboot']);
     $this->travelTo($window->starts_at->copy()->addSeconds(5));
@@ -182,7 +182,7 @@ test('a machine that isn’t reporting when it starts gets the window, but nothi
         ->and($window->fresh()->outcome)->toContain('wasn’t reporting');
 });
 
-test('a planned restart runs nothing once whoever planned it has been removed from the workspace', function () {
+test('a planned restart runs nothing once whoever planned it has been removed from the workspace', function (): void {
     [$workspace, $machine] = plannedSetup();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -199,7 +199,7 @@ test('a planned restart runs nothing once whoever planned it has been removed fr
         ->and($window->fresh()->outcome)->toContain('can’t manage machines any more');
 });
 
-test('calling it off takes it off the status page, and ending one under way ends maintenance', function () {
+test('calling it off takes it off the status page, and ending one under way ends maintenance', function (): void {
     [$workspace, $machine, $page] = plannedSetup();
     $window = planMaintenance($workspace, $machine);
 
@@ -221,7 +221,7 @@ test('calling it off takes it off the status page, and ending one under way ends
     $this->actingAs($viewer)->post(plannedUrl($workspace, "/machines/{$machine->id}/maintenance/scheduled"), ['starts_at' => now()->addDay()->toIso8601String(), 'minutes' => 30, 'public' => true, 'action' => 'none'])->assertForbidden();
 });
 
-test('the dialog suggests the quietest hour of the week from the machine’s CPU history', function () {
+test('the dialog suggests the quietest hour of the week from the machine’s CPU history', function (): void {
     [$workspace, $machine] = plannedSetup();
     $this->travelTo(now()->startOfWeek()->addDays(2)->setTime(12, 0));
 
@@ -245,7 +245,7 @@ test('the dialog suggests the quietest hour of the week from the machine’s CPU
     $this->getJson(plannedUrl($workspace, "/machines/{$machine->id}/maintenance/quiet-time"))->assertJsonPath('quiet', null);
 });
 
-test('AI apps plan and call off maintenance through MCP', function () {
+test('AI apps plan and call off maintenance through MCP', function (): void {
     [$workspace, $machine] = plannedSetup();
     $key = mcpKey($workspace);
 
@@ -271,7 +271,7 @@ test('AI apps plan and call off maintenance through MCP', function () {
     expect(mcpCall($workspace, $key, 'start_maintenance', ['machine' => 'web-1', 'starts_at' => now()->subDay()->toIso8601String()])['error'])->toBeTrue();
 });
 
-test('a fleet status page lists planned maintenance with each machine’s name', function () {
+test('a fleet status page lists planned maintenance with each machine’s name', function (): void {
     [$workspace, $machine] = plannedSetup();
     $db = Machine::factory()->for($workspace)->create(['name' => 'db-1']);
     $db->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()])->save();

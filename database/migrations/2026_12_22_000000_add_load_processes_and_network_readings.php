@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machine_samples', function (Blueprint $table) {
+        Schema::table('machine_samples', function (Blueprint $table): void {
             $table->float('load_1')->nullable();
             $table->float('load_5')->nullable();
             $table->float('load_15')->nullable();
@@ -17,7 +17,7 @@ return new class extends Migration
             $table->unsignedBigInteger('net_tx')->nullable();
         });
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->float('load_1')->nullable();
             $table->float('load_5')->nullable();
             $table->float('load_15')->nullable();
@@ -32,11 +32,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('machine_samples', function (Blueprint $table) {
+        Schema::table('machine_samples', function (Blueprint $table): void {
             $table->dropColumn(['load_1', 'load_5', 'load_15', 'processes', 'net_rx', 'net_tx']);
         });
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn(['load_1', 'load_5', 'load_15', 'processes', 'net_rx_rate', 'net_tx_rate', 'net_rx_bytes', 'net_tx_bytes', 'telemetry_ts']);
         });
     }

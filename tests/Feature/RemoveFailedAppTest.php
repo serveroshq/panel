@@ -43,7 +43,7 @@ function neverRanApp(string $state = 'failed'): array
     return [$workspace, $machine, $workspace->url()."/machines/{$machine->id}/services/app:shop/actions"];
 }
 
-test('an app that never ran can be removed from its page, and its page and settings go', function () {
+test('an app that never ran can be removed from its page, and its page and settings go', function (): void {
     [$workspace, $machine, $actions] = neverRanApp();
     $this->withoutVite();
     AppScalingEvent::query()->create(['machine_id' => $machine->id, 'service' => 'shop', 'action' => 'hold', 'from_replicas' => 1, 'to_replicas' => 1, 'reason' => 'Holding steady.']);
@@ -68,7 +68,7 @@ test('an app that never ran can be removed from its page, and its page and setti
     $this->actingAs($workspace->owner)->get($page)->assertNotFound();
 });
 
-test('deploying the same name again after removing it starts fresh', function () {
+test('deploying the same name again after removing it starts fresh', function (): void {
     [$workspace, $machine, $actions] = neverRanApp();
     $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'remove', 'confirm' => 'shop'])->assertOk();
 
@@ -81,7 +81,7 @@ test('deploying the same name again after removing it starts fresh', function ()
     expect(AppDeploys::current($machine->refresh(), 'shop')?->id)->toBe($again->id);
 });
 
-test('an app that never ran can’t be removed while its first deploy is still going', function () {
+test('an app that never ran can’t be removed while its first deploy is still going', function (): void {
     [$workspace, $machine, $actions] = neverRanApp('running');
 
     $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'remove', 'confirm' => 'shop'])
@@ -90,7 +90,7 @@ test('an app that never ran can’t be removed while its first deploy is still g
     expect(AppDeploys::current($machine->refresh(), 'shop'))->not->toBeNull();
 });
 
-test('remove_service removes an app that never ran by its name, after a confirm', function () {
+test('remove_service removes an app that never ran by its name, after a confirm', function (): void {
     config()->set('mcp.groups', [ServiceTools::class, DeployTools::class]);
     [$workspace, $machine] = neverRanApp();
     $key = mcpKey($workspace);
@@ -105,7 +105,7 @@ test('remove_service removes an app that never ran by its name, after a confirm'
         ->and(AppDeploys::current($machine->refresh(), 'shop'))->toBeNull();
 });
 
-test('an app refused and removed within the same second stays removed', function () {
+test('an app refused and removed within the same second stays removed', function (): void {
     [$workspace, $machine, $actions] = neverRanApp();
     $this->freezeTime();
     DaemonJob::query()->create([
@@ -120,7 +120,7 @@ test('an app refused and removed within the same second stays removed', function
     expect(AppDeploys::current($machine->refresh(), 'shop'))->toBeNull();
 });
 
-test('removing an app that never ran cancels push deploys held for it, so none starts later', function () {
+test('removing an app that never ran cancels push deploys held for it, so none starts later', function (): void {
     [$workspace, $machine, $actions] = neverRanApp();
     $held = DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'shop',
@@ -136,7 +136,7 @@ test('removing an app that never ran cancels push deploys held for it, so none s
     Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/commands'));
 });
 
-test('an app that never ran can be removed while its machine is offline', function () {
+test('an app that never ran can be removed while its machine is offline', function (): void {
     [$workspace, $machine, $actions] = neverRanApp();
     $machine->forceFill(['last_seen_at' => now()->subDay()])->save();
 
@@ -145,7 +145,7 @@ test('an app that never ran can be removed while its machine is offline', functi
     expect(AppDeploys::current($machine->refresh(), 'shop'))->toBeNull();
 });
 
-test('a failed first deploy leads to its app’s page, and leaves the lists once the app is removed', function () {
+test('a failed first deploy leads to its app’s page, and leaves the lists once the app is removed', function (): void {
     [$workspace, $machine, $actions] = neverRanApp();
     $this->withoutVite();
     $machinePage = $workspace->url()."/machines/{$machine->id}";
@@ -161,7 +161,7 @@ test('a failed first deploy leads to its app’s page, and leaves the lists once
     $this->get($servicesPage)->assertInertia(fn (Assert $page) => $page->where('deploys.0.removed', true));
 });
 
-test('a failed template deploy has no app page to lead to', function () {
+test('a failed template deploy has no app page to lead to', function (): void {
     [$workspace, $machine] = neverRanApp();
     $this->withoutVite();
     $job = DaemonJob::query()->sole();

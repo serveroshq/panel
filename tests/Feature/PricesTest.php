@@ -15,7 +15,7 @@ function pricesWelcomeUrl(Workspace $workspace): string
     return $workspace->url().'/welcome';
 }
 
-test('without prices the panel shows plans and usage with no price', function () {
+test('without prices the panel shows plans and usage with no price', function (): void {
     app()->instance(Prices::class, new NoPrices);
     app()->instance(Extensions::class, new Extensions);
     $workspace = Workspace::factory()->welcoming()->create();
@@ -32,7 +32,7 @@ test('without prices the panel shows plans and usage with no price', function ()
             ->missing('pricing'));
 });
 
-test('prices come from whatever is bound to Prices', function () {
+test('prices come from whatever is bound to Prices', function (): void {
     app()->instance(Prices::class, new class implements Prices
     {
         public function plan(Plan $plan, BillingInterval $interval, Currency $currency, ?Workspace $workspace = null): ?int

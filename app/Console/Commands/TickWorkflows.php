@@ -25,7 +25,7 @@ class TickWorkflows extends Command
             ->where('next_run_at', '<=', now())
             ->limit(200)
             ->get()
-            ->each(function (Workflow $workflow) use ($engine, &$started) {
+            ->each(function (Workflow $workflow) use ($engine, &$started): void {
                 $workflow->forceFill(['next_run_at' => WorkflowSchedule::next($workflow->triggerRules())])->save();
                 if ($engine->start($workflow, 'schedule', 'On schedule') !== null) {
                     $started++;

@@ -52,7 +52,7 @@ function signInMethodsOwnerResets(object $test, User $account): void
     $test->flushSession();
 }
 
-test('adding a passkey or two-factor needs a confirmed email', function () {
+test('adding a passkey or two-factor needs a confirmed email', function (): void {
     $user = User::factory()->unverified()->create();
     $confirmed = ['auth.password_confirmed_at' => now()->timestamp];
 
@@ -63,7 +63,7 @@ test('adding a passkey or two-factor needs a confirmed email', function () {
     expect($user->fresh()->two_factor_secret)->toBeNull();
 });
 
-test('a confirmed account can still add a passkey', function () {
+test('a confirmed account can still add a passkey', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -72,7 +72,7 @@ test('a confirmed account can still add a passkey', function () {
         ->assertOk();
 });
 
-test('resetting the password of an unconfirmed account drops its passkeys and two-factor', function () {
+test('resetting the password of an unconfirmed account drops its passkeys and two-factor', function (): void {
     $user = User::factory()->unverified()->create([
         'two_factor_secret' => encrypt('secret'),
         'two_factor_recovery_codes' => encrypt('[]'),
@@ -91,7 +91,7 @@ test('resetting the password of an unconfirmed account drops its passkeys and tw
         ->and($user->two_factor_confirmed_at)->toBeNull();
 });
 
-test('resetting the password of a confirmed account keeps its passkeys and two-factor', function () {
+test('resetting the password of a confirmed account keeps its passkeys and two-factor', function (): void {
     $user = User::factory()->create([
         'two_factor_secret' => encrypt('secret'),
         'two_factor_confirmed_at' => now(),
@@ -108,7 +108,7 @@ test('resetting the password of a confirmed account keeps its passkeys and two-f
         ->and($user->two_factor_secret)->not->toBeNull();
 });
 
-test('connecting GitHub or Google needs a confirmed email', function () {
+test('connecting GitHub or Google needs a confirmed email', function (): void {
     config()->set(['services.github.client_id' => 'id', 'services.github.client_secret' => 'secret']);
     $user = User::factory()->unverified()->create();
 
@@ -117,7 +117,7 @@ test('connecting GitHub or Google needs a confirmed email', function () {
     expect(session('oauth.connect'))->toBeNull();
 });
 
-test('a GitHub sign-in connected before the address changed no longer gets in once the owner resets the password', function () {
+test('a GitHub sign-in connected before the address changed no longer gets in once the owner resets the password', function (): void {
     $account = signInMethodsMoved($this);
     expect($account->email_verified_at)->toBeNull()
         ->and($account->socialAccounts()->count())->toBe(1);
@@ -136,7 +136,7 @@ test('a GitHub sign-in connected before the address changed no longer gets in on
     $this->assertAuthenticatedAs($account->fresh());
 });
 
-test('resetting the password of an unconfirmed account drops every other way in', function () {
+test('resetting the password of an unconfirmed account drops every other way in', function (): void {
     $workspace = Workspace::factory()->create();
     $user = User::factory()->unverified()->create();
     $workspace->members()->attach($user, ['role' => 'admin']);
@@ -160,7 +160,7 @@ test('resetting the password of an unconfirmed account drops every other way in'
     $this->withHeaders(['Authorization' => "Bearer {$secret}"])->getJson('/api/v1/machines')->assertUnauthorized();
 });
 
-test('resetting the password of a confirmed account keeps its connected accounts, SSO links and keys', function () {
+test('resetting the password of a confirmed account keeps its connected accounts, SSO links and keys', function (): void {
     $workspace = Workspace::factory()->create();
     $user = $workspace->owner;
     $user->socialAccounts()->create(['provider' => 'github', 'provider_id' => 'gh-1', 'email' => $user->email]);
@@ -175,7 +175,7 @@ test('resetting the password of a confirmed account keeps its connected accounts
         ->and($key->fresh()->revoked_at)->toBeNull();
 });
 
-test('a session from before a sign-out everywhere is turned away, whatever the session driver', function () {
+test('a session from before a sign-out everywhere is turned away, whatever the session driver', function (): void {
     $user = User::factory()->create(['password' => 'correct horse battery staple']);
     $this->post('/login', ['email' => $user->email, 'password' => 'correct horse battery staple']);
     $this->assertAuthenticatedAs($user);
@@ -195,7 +195,7 @@ test('a session from before a sign-out everywhere is turned away, whatever the s
     $this->assertAuthenticatedAs($user);
 });
 
-test('an account that was never signed out everywhere is left alone', function () {
+test('an account that was never signed out everywhere is left alone', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->get('/settings/profile')->assertOk();

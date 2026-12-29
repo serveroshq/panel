@@ -36,7 +36,7 @@ function hiddenMachine(): array
     return [$workspace, $machine, $workspace->url().'/machines/'.$machine->id];
 }
 
-test('services are hidden and shown again in bulk, without touching the machine', function () {
+test('services are hidden and shown again in bulk, without touching the machine', function (): void {
     [$workspace, $machine, $url] = hiddenMachine();
 
     $this->actingAs($workspace->owner)
@@ -60,7 +60,7 @@ test('services are hidden and shown again in bulk, without touching the machine'
         ->and(Activity::query()->latest('id')->first()->only('action', 'subject'))->toBe(['action' => 'service.unhide', 'subject' => 'multipathd']);
 });
 
-test('a hidden container stays hidden when it is recreated with a new id, and the next scan keeps the count', function () {
+test('a hidden container stays hidden when it is recreated with a new id, and the next scan keeps the count', function (): void {
     [, $machine] = hiddenMachine();
     ServiceLabels::setHidden($machine, [$machine->inventory['services'][1]], true);
 
@@ -71,7 +71,7 @@ test('a hidden container stays hidden when it is recreated with a new id, and th
         ->and(ServiceLabels::shownCount($machine, $inventory['services']))->toBe(3);
 });
 
-test('hidden services are not problems, and are left off status pages', function () {
+test('hidden services are not problems, and are left off status pages', function (): void {
     [$workspace, $machine] = hiddenMachine();
     $titles = fn () => array_column(app(WorkspaceHealth::class)->issues($workspace, $workspace->machines()->get()), 'title');
 
@@ -89,7 +89,7 @@ test('hidden services are not problems, and are left off status pages', function
     $this->getJson('/status/web-one/status.json')->assertOk()->assertJsonCount(2, 'components');
 });
 
-test('viewers cannot hide services, and unknown services are not found', function () {
+test('viewers cannot hide services, and unknown services are not found', function (): void {
     [$workspace, , $url] = hiddenMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);

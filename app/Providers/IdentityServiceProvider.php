@@ -29,10 +29,10 @@ class IdentityServiceProvider extends ServiceProvider
     {
         $extensions = $this->app->make(Extensions::class);
 
-        $extensions->routes(Extensions::SIGN_IN, function () {
+        $extensions->routes(Extensions::SIGN_IN, function (): void {
             require base_path('routes/sso.php');
         });
-        $extensions->routes(Extensions::WORKSPACE, function () {
+        $extensions->routes(Extensions::WORKSPACE, function (): void {
             require base_path('routes/sso-workspace.php');
         });
         $this->loadRoutesFrom(base_path('routes/scim.php'));

@@ -17,7 +17,7 @@ trait HasStatusBranding
 
     public static function bootHasStatusBranding(): void
     {
-        static::deleted(function (self $page) {
+        static::deleted(function (self $page): void {
             foreach (self::BRANDING_IMAGES as $column) {
                 if ($page->{$column} !== null) {
                     Storage::disk('public')->delete($page->{$column});

@@ -11,7 +11,7 @@ require_once __DIR__.'/../../SsoHelpers.php';
 
 const SSO_SCRIPT_ADDRESS = "javascript://serveros/%0Avoid(document.title='MARKER')";
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeDns();
     Http::preventStrayRequests();
@@ -40,7 +40,7 @@ function ssoAddressLogoutPost(object $test, WorkspaceSsoConnection $connection):
     return $test->call('POST', $connection->slsUrl(), ['SAMLRequest' => base64_encode(ssoSignXml($xml, ssoSamlKeys())), 'RelayState' => 'x']);
 }
 
-test('only web addresses count as safe to send a browser to', function (string $url, bool $safe) {
+test('only web addresses count as safe to send a browser to', function (string $url, bool $safe): void {
     expect(SsoHttp::isBrowserSafe($url))->toBe($safe);
 })->with([
     ['https://idp.example.com/saml/slo', true],
@@ -55,14 +55,14 @@ test('only web addresses count as safe to send a browser to', function (string $
     ['', false],
 ]);
 
-test('http addresses are safe only where insecure URLs are allowed', function () {
+test('http addresses are safe only where insecure URLs are allowed', function (): void {
     config()->set('sso.allow_insecure_urls', true);
 
     expect(SsoHttp::isBrowserSafe('http://idp.test/slo'))->toBeTrue()
         ->and(SsoHttp::isBrowserSafe(SSO_SCRIPT_ADDRESS))->toBeFalse();
 });
 
-test('metadata with an address that is not a web address is refused when saved', function (array $metadata) {
+test('metadata with an address that is not a web address is refused when saved', function (array $metadata): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
 
@@ -80,7 +80,7 @@ test('metadata with an address that is not a web address is refused when saved',
     'sign-in address' => [['sso' => SSO_SCRIPT_ADDRESS]],
 ]);
 
-test('the daily metadata refresh refuses the same addresses and keeps what it had', function (array $metadata) {
+test('the daily metadata refresh refuses the same addresses and keeps what it had', function (array $metadata): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     $served = ssoAddressMetadata(['response' => 'https://idp.example.com/saml/slo-done']);
@@ -106,7 +106,7 @@ test('the daily metadata refresh refuses the same addresses and keeps what it ha
     'sign-in address' => [['sso' => SSO_SCRIPT_ADDRESS]],
 ]);
 
-test('a stored address that is not a web address never reaches the logout page', function (array $stored) {
+test('a stored address that is not a web address never reaches the logout page', function (array $stored): void {
     $workspace = ssoWorkspace('saml', $stored);
     $connection = ssoConnection($workspace);
 
@@ -119,7 +119,7 @@ test('a stored address that is not a web address never reaches the logout page',
     'logout address' => [['idp_slo_url' => SSO_SCRIPT_ADDRESS]],
 ]);
 
-test('a stored sign-in address that is not a web address stops the sign-in', function () {
+test('a stored sign-in address that is not a web address stops the sign-in', function (): void {
     $workspace = ssoWorkspace('saml', ['idp_sso_url' => SSO_SCRIPT_ADDRESS]);
 
     $response = $this->get(ssoRoot('/sso/'.$workspace->slug));
@@ -128,7 +128,7 @@ test('a stored sign-in address that is not a web address stops the sign-in', fun
     expect((string) $response->headers->get('Location'))->not->toContain('javascript');
 });
 
-test('the logout page lets its one script run and its form post to the provider only', function () {
+test('the logout page lets its one script run and its form post to the provider only', function (): void {
     $workspace = ssoWorkspace('saml', ['idp_slo_url' => 'https://idp.example.com/saml/slo']);
 
     $response = ssoAddressLogoutPost($this, ssoConnection($workspace))->assertOk();
@@ -144,7 +144,7 @@ test('the logout page lets its one script run and its form post to the provider 
         ->and($response->headers->get('X-Content-Type-Options'))->toBe('nosniff');
 });
 
-test('a connection that is off, or in a workspace without SSO, ends the sessions and sends the browser nowhere else', function (string $case) {
+test('a connection that is off, or in a workspace without SSO, ends the sessions and sends the browser nowhere else', function (string $case): void {
     $workspace = ssoWorkspace('saml', ['idp_slo_url' => 'https://idp.example.com/saml/slo', 'enabled' => $case !== 'off']);
     if ($case === 'no plan') {
         $workspace->forceFill(['plan' => null, 'trial_ends_at' => now()->subDay()])->save();
@@ -154,7 +154,7 @@ test('a connection that is off, or in a workspace without SSO, ends the sessions
     ssoAddressLogoutPost($this, ssoConnection($workspace))->assertRedirect(ssoRoot('/login'));
 })->with(['off', 'no plan']);
 
-test('addresses saved before the check are cleared', function () {
+test('addresses saved before the check are cleared', function (): void {
     $bad = ssoConnection(ssoWorkspace('saml', [
         'idp_slo_url' => 'JavaScript:alert(1)', 'idp_slo_response_url' => SSO_SCRIPT_ADDRESS, 'idp_metadata_slo_url' => 'data:text/html,x',
     ]));

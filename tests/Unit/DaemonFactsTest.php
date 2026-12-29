@@ -2,13 +2,13 @@
 
 use App\Support\DaemonFacts;
 
-test('Docker\'s bridge is docker0\'s IPv4, or the usual 172.17.0.1', function () {
+test('Docker\'s bridge is docker0\'s IPv4, or the usual 172.17.0.1', function (): void {
     expect(DaemonFacts::dockerBridge(['interfaces' => [['name' => 'docker0', 'addresses' => ['fe80::42:1', '172.18.0.1/16']]]]))->toBe('172.18.0.1')
         ->and(DaemonFacts::dockerBridge(['interfaces' => [['name' => 'br-1a2b', 'addresses' => ['172.19.0.1']]]]))->toBe('172.17.0.1')
         ->and(DaemonFacts::dockerBridge([]))->toBe('172.17.0.1');
 });
 
-test('a machine shows its public IPv4 even when the daemon dials in over IPv6', function () {
+test('a machine shows its public IPv4 even when the daemon dials in over IPv6', function (): void {
     $facts = ['interfaces' => [
         ['name' => 'lo', 'addresses' => ['127.0.0.1', '::1']],
         ['name' => 'docker0', 'addresses' => ['172.17.0.1']],
@@ -20,7 +20,7 @@ test('a machine shows its public IPv4 even when the daemon dials in over IPv6', 
         ->and(DaemonFacts::address($facts, '127.0.0.1'))->toBe('127.0.0.1');
 });
 
-test('addresses the internet can\'t reach are never a machine\'s public address, whatever the interface is called', function (string $address) {
+test('addresses the internet can\'t reach are never a machine\'s public address, whatever the interface is called', function (string $address): void {
     $facts = ['interfaces' => [['name' => 'eth0', 'addresses' => ['10.0.0.5/24']], ['name' => 'anything0', 'addresses' => [$address]]]];
 
     expect(DaemonFacts::publicAddress($facts))->toBeNull()
@@ -35,7 +35,7 @@ test('addresses the internet can\'t reach are never a machine\'s public address,
     'link-local' => '169.254.10.1',
 ]);
 
-test('a public address next to an overlay address is still found', function () {
+test('a public address next to an overlay address is still found', function (): void {
     $facts = ['interfaces' => [
         ['name' => 'wt0', 'addresses' => ['100.92.14.7/16']],
         ['name' => 'eth0', 'addresses' => ['10.0.0.5/24', '203.0.113.10/24']],
@@ -45,7 +45,7 @@ test('a public address next to an overlay address is still found', function () {
         ->and(DaemonFacts::publicAddress(['interfaces' => [['name' => 'eth0', 'addresses' => ['100.128.0.1/24']]]]))->toBe('100.128.0.1');
 });
 
-test('a private address is replaced only once the machine no longer has it', function () {
+test('a private address is replaced only once the machine no longer has it', function (): void {
     $facts = ['interfaces' => [
         ['name' => 'cni0', 'addresses' => ['10.42.0.1']],
         ['name' => 'eth0', 'addresses' => ['192.168.8.21/24']],
@@ -59,7 +59,7 @@ test('a private address is replaced only once the machine no longer has it', fun
         ->and(DaemonFacts::address(['interfaces' => []], '192.168.1.21'))->toBe('192.168.1.21');
 });
 
-test('an address the machine still has on a skipped interface is kept', function () {
+test('an address the machine still has on a skipped interface is kept', function (): void {
     $facts = ['interfaces' => [
         ['name' => 'eth0', 'addresses' => ['192.168.1.20/24']],
         ['name' => 'wg0', 'addresses' => ['10.8.0.5/24']],
@@ -72,7 +72,7 @@ test('an address the machine still has on a skipped interface is kept', function
         ->and(DaemonFacts::address($facts, '2604:a00::1'))->toBe('2604:a00::1');
 });
 
-test('a new private address never comes from a container or cluster interface', function (string $name) {
+test('a new private address never comes from a container or cluster interface', function (string $name): void {
     $facts = ['interfaces' => [
         ['name' => $name, 'addresses' => ['10.0.0.81/24']],
         ['name' => 'eno1', 'addresses' => ['192.168.4.135/24']],
@@ -81,7 +81,7 @@ test('a new private address never comes from a container or cluster interface', 
     expect(DaemonFacts::address($facts, '192.168.1.135'))->toBe('192.168.4.135');
 })->with(['cilium_host', 'kube-ipvs0', 'podman0', 'lxdbr0', 'incusbr0', 'docker0', 'wg0']);
 
-test('a machine on wifi gets its wifi address, not a vpn or project network listed before it', function () {
+test('a machine on wifi gets its wifi address, not a vpn or project network listed before it', function (): void {
     // The daemon sends interfaces sorted by name, so wlan0 comes last.
     $facts = ['interfaces' => [
         ['name' => 'docker0', 'addresses' => ['172.17.0.1/16']],

@@ -2,11 +2,11 @@
 
 use Tests\Support\BareWorkspacePaths;
 
-test('the frontend builds workspace links with the workspace in them', function () {
+test('the frontend builds workspace links with the workspace in them', function (): void {
     expect(BareWorkspacePaths::in(resource_path('js')))->toBe([], 'Build these with a Wayfinder route and onWorkspace(), or workspacePath(\'/...\') from @/lib/workspaceRoute.');
 });
 
-test('the check finds bare workspace paths and leaves wrapped and account paths alone', function () {
+test('the check finds bare workspace paths and leaves wrapped and account paths alone', function (): void {
     $source = <<<'JS'
         router.post('/projects', data);
         fetch(`/machines/${id}/files`);

@@ -18,7 +18,7 @@ use App\Support\Evidence\EvidencePack;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('evidence packs come with every plan, and not with self-hosted unless licensed', function () {
+test('evidence packs come with every plan, and not with self-hosted unless licensed', function (): void {
     foreach (Plan::cases() as $plan) {
         expect(Workspace::factory()->onPlan($plan)->create()->hasFeature(Feature::EvidencePacks))->toBeTrue();
     }
@@ -26,7 +26,7 @@ test('evidence packs come with every plan, and not with self-hosted unless licen
         ->and(in_array(Feature::EvidencePacks, SelfHostedEntitlements::FREE_FEATURES, true))->toBeFalse();
 });
 
-test('the Evidence page sums up the period for owners and admins', function () {
+test('the Evidence page sums up the period for owners and admins', function (): void {
     $this->withoutVite();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -62,7 +62,7 @@ test('the Evidence page sums up the period for owners and admins', function () {
     $this->actingAs($member)->get($workspace->url('/evidence'))->assertForbidden();
 });
 
-test('without evidence packs the page says so and the pack can’t be downloaded', function () {
+test('without evidence packs the page says so and the pack can’t be downloaded', function (): void {
     $this->withoutVite();
     $inner = app(Entitlements::class);
     app()->instance(Entitlements::class, new class($inner) implements Entitlements
@@ -92,7 +92,7 @@ test('without evidence packs the page says so and the pack can’t be downloaded
     $this->get($workspace->url('/evidence/download'))->assertForbidden();
 });
 
-test('the pack is a ZIP of the summary and its rows, with a hash for every file', function () {
+test('the pack is a ZIP of the summary and its rows, with a hash for every file', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create(['name' => 'Acme']);
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     Activity::system($workspace->id, 'service.deploy_done', 'Shop', $machine, ['seconds' => 40]);
@@ -124,7 +124,7 @@ test('the pack is a ZIP of the summary and its rows, with a hash for every file'
     expect(Activity::query()->where('action', 'evidence.export')->sole()->meta['framework'])->toBe('ISO 27001');
 });
 
-test('an access review takes the list from the workspace, and keeps each decision', function () {
+test('an access review takes the list from the workspace, and keeps each decision', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $sam = User::factory()->create(['name' => 'Sam']);
     $workspace->members()->attach($sam, ['role' => 'admin']);
@@ -157,7 +157,7 @@ function packFile(TestResponse $response, string $file): string
     return $content;
 }
 
-test('a pack can cover the dates of an audit', function () {
+test('a pack can cover the dates of an audit', function (): void {
     $this->withoutVite();
     $this->travelTo('2026-12-28 12:00:00');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create(['name' => 'Acme']);
@@ -190,7 +190,7 @@ test('a pack can cover the dates of an audit', function () {
         ->and(packFile($response, 'open-vulnerabilities.csv'))->toContain('CVE-2026-1')->not->toContain('CVE-2026-2')->not->toContain('CVE-2026-3');
 });
 
-test('dates outside the record come back to it, and a custom period needs both', function () {
+test('dates outside the record come back to it, and a custom period needs both', function (): void {
     $this->withoutVite();
     $this->travelTo('2026-12-28 12:00:00');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -201,7 +201,7 @@ test('dates outside the record come back to it, and a custom period needs both',
     $this->get($workspace->url('/evidence?period=custom&from=2026-07-01&to=soon'))->assertSessionHasErrors('to');
 });
 
-test('a workspace can set its own fix targets, and packs measure against them', function () {
+test('a workspace can set its own fix targets, and packs measure against them', function (): void {
     $this->withoutVite();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -230,7 +230,7 @@ test('a workspace can set its own fix targets, and packs measure against them', 
     $this->actingAs($member)->put($url, EvidencePack::TARGET_DAYS)->assertForbidden();
 });
 
-test('backups stay in the pack after their machine is removed, for a year', function () {
+test('backups stay in the pack after their machine is removed, for a year', function (): void {
     $this->travelTo('2026-12-28 12:00:00');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'old-db']);
@@ -252,7 +252,7 @@ test('backups stay in the pack after their machine is removed, for a year', func
     expect(PastBackup::query()->count())->toBe(0);
 });
 
-test('a machine that moves away leaves its backups in the pack, without counting them twice if it comes back', function () {
+test('a machine that moves away leaves its backups in the pack, without counting them twice if it comes back', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $other = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create();

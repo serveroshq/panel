@@ -7,7 +7,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Licensing\SupportAsk;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     config()->set('serveros.edition', 'self-hosted');
     app()->forgetInstance(Entitlements::class);
@@ -22,7 +22,7 @@ function supportWorkspace(int $daysOld = 10): Workspace
     return $workspace;
 }
 
-test('a self-hosted workspace’s admins are asked to donate or get a license after a week', function () {
+test('a self-hosted workspace’s admins are asked to donate or get a license after a week', function (): void {
     $workspace = supportWorkspace();
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/')
@@ -39,7 +39,7 @@ test('a self-hosted workspace’s admins are asked to donate or get a license af
         ->and(SupportAsk::for(supportWorkspace(3), $workspace->owner, 1))->toBeNull();
 });
 
-test('nobody is asked on serveros.com, in a licensed workspace, or without a say in it', function () {
+test('nobody is asked on serveros.com, in a licensed workspace, or without a say in it', function (): void {
     $workspace = supportWorkspace();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'viewer']);

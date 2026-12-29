@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
 });
 
@@ -58,7 +58,7 @@ function logsUrl(Workspace $workspace, string $path = '/logs'): string
     return $workspace->url().$path;
 }
 
-test('shipped lines are stored with a level and a stable service name', function () {
+test('shipped lines are stored with a level and a stable service name', function (): void {
     [, $machine] = logsMachine();
 
     shipLogs($machine, [
@@ -77,7 +77,7 @@ test('shipped lines are stored with a level and a stable service name', function
         ->and($lines[2]->only(['service', 'level']))->toBe(['service' => 'nginx.service', 'level' => 'warn']);
 });
 
-test('an unknown envelope kind is skipped, not the whole batch', function () {
+test('an unknown envelope kind is skipped, not the whole batch', function (): void {
     [, $machine] = logsMachine();
 
     shipLogs($machine, [logLine('hello')], [['v' => 1, 'kind' => 'something_new', 'payload' => ['x' => 1]]]);
@@ -85,7 +85,7 @@ test('an unknown envelope kind is skipped, not the whole batch', function () {
     expect(LogEntry::query()->count())->toBe(1);
 });
 
-test('levels are read the way people read them', function (string $line, ?int $priority, string $level) {
+test('levels are read the way people read them', function (string $line, ?int $priority, string $level): void {
     expect(LogLevel::detect($line, $priority))->toBe($level);
 })->with([
     ['plain line', null, 'info'],
@@ -105,7 +105,7 @@ test('levels are read the way people read them', function (string $line, ?int $p
     ['debug: noisy', 5, 'debug'],
 ]);
 
-test('the logs page filters by service, level and text', function () {
+test('the logs page filters by service, level and text', function (): void {
     [$workspace, $machine] = logsMachine();
     shipLogs($machine, [
         logLine('GET /health 200'),
@@ -136,7 +136,7 @@ test('the logs page filters by service, level and text', function () {
         ->assertInertia(fn (Assert $page) => $page->has('lines', 0));
 });
 
-test('the feed follows new lines, pages back, and shows a line in context', function () {
+test('the feed follows new lines, pages back, and shows a line in context', function (): void {
     [$workspace, $machine] = logsMachine();
     shipLogs($machine, array_map(fn ($i) => logLine("line {$i}"), range(1, 5)));
     $ids = LogEntry::query()->orderBy('id')->pluck('id');
@@ -154,7 +154,7 @@ test('the feed follows new lines, pages back, and shows a line in context', func
         ->assertJsonCount(5, 'lines');
 });
 
-test('logs stay inside their workspace', function () {
+test('logs stay inside their workspace', function (): void {
     [$workspace, $machine] = logsMachine();
     [$other] = logsMachine();
     shipLogs($machine, [logLine('secret-ish')]);
@@ -169,7 +169,7 @@ test('logs stay inside their workspace', function () {
     $this->actingAs($stranger)->get(logsUrl($workspace))->assertForbidden();
 });
 
-test('old lines are pruned by the plan\'s retention', function () {
+test('old lines are pruned by the plan\'s retention', function (): void {
     [, $machine] = logsMachine(Plan::Essential);
     shipLogs($machine, [logLine('fresh')]);
     LogEntry::query()->insert([
@@ -182,7 +182,7 @@ test('old lines are pruned by the plan\'s retention', function () {
     expect(LogEntry::query()->pluck('message')->all())->toBe(['fresh']);
 });
 
-test('with several machines the newest lines come back in order, across machines', function () {
+test('with several machines the newest lines come back in order, across machines', function (): void {
     [$workspace, $web] = logsMachine();
     $db = Machine::factory()->for($workspace)->create(['name' => 'DB', 'uid' => (string) Str::uuid(), 'last_seen_at' => now()]);
     foreach (range(1, 6) as $i) {
@@ -201,7 +201,7 @@ test('with several machines the newest lines come back in order, across machines
         ->assertJsonCount(4, 'lines');
 });
 
-test('the service filter offers every service a machine has logged under', function () {
+test('the service filter offers every service a machine has logged under', function (): void {
     [$workspace, $machine] = logsMachine();
     shipLogs($machine, [
         logLine('a', ['service' => 'docker:old', 'name' => 'old-worker-1']),
@@ -215,7 +215,7 @@ test('the service filter offers every service a machine has logged under', funct
             && collect($services)->pluck('name')->contains('cron.service')));
 });
 
-test('the chart counts lines per minute as they arrive, by level', function () {
+test('the chart counts lines per minute as they arrive, by level', function (): void {
     $this->travelTo(now()->startOfMinute()->addSeconds(30));
     [$workspace, $machine] = logsMachine();
 
@@ -248,7 +248,7 @@ test('the chart counts lines per minute as they arrive, by level', function () {
             ->where('histogram.buckets', fn ($buckets) => collect($buckets)->sum('lines') === 1)));
 });
 
-test('counting the lines stored before the chart replaces counts rather than adding to them', function () {
+test('counting the lines stored before the chart replaces counts rather than adding to them', function (): void {
     [, $machine] = logsMachine();
     $at = now()->subHours(3)->startOfMinute()->getTimestampMs();
     foreach (['one', 'two', '[ERROR] three'] as $message) {
@@ -264,7 +264,7 @@ test('counting the lines stored before the chart replaces counts rather than add
     expect(DB::table('log_counts')->where('minute', $at)->pluck('n', 'level')->all())->toEqual(['info' => 2, 'error' => 1]);
 });
 
-test('pruning old lines prunes their counts too', function () {
+test('pruning old lines prunes their counts too', function (): void {
     [, $machine] = logsMachine(Plan::Essential);
     shipLogs($machine, [logLine('fresh')]);
     DB::table('log_counts')->insert(['machine_id' => $machine->id, 'minute' => now()->subDays(4)->startOfMinute()->getTimestampMs(), 'service' => 'umami-umami-1', 'level' => 'info', 'n' => 9]);
@@ -274,7 +274,7 @@ test('pruning old lines prunes their counts too', function () {
     expect(DB::table('log_counts')->sum('n'))->toEqual(1);
 });
 
-test('lines past the plan\'s daily allowance are dropped and shown on the logs page', function () {
+test('lines past the plan\'s daily allowance are dropped and shown on the logs page', function (): void {
     [$workspace, $machine] = logsMachine(Plan::Essential);
     Cache::put('log-quota:'.$workspace->id.':'.now('UTC')->format('Ymd').':kept', Plan::Essential->logLinesPerDay() - 2, now()->addDay());
 
@@ -295,7 +295,7 @@ test('lines past the plan\'s daily allowance are dropped and shown on the logs p
         ->and(LogQuota::today($workspace)['dropped'])->toBe(0);
 });
 
-test('a service whose logs are muted has its lines dropped, and they don\'t count', function () {
+test('a service whose logs are muted has its lines dropped, and they don\'t count', function (): void {
     [$workspace, $machine] = logsMachine();
     $url = $workspace->url().'/machines/'.$machine->id.'/services/docker:aaa/logs';
 
@@ -313,7 +313,7 @@ test('a service whose logs are muted has its lines dropped, and they don\'t coun
         ->and($machine->fresh()->log_muted_services)->toBeNull();
 });
 
-test('only people who manage machines can mute a service\'s logs', function () {
+test('only people who manage machines can mute a service\'s logs', function (): void {
     [$workspace, $machine] = logsMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -323,7 +323,7 @@ test('only people who manage machines can mute a service\'s logs', function () {
     expect($machine->fresh()->log_muted_services)->toBeNull();
 });
 
-test('admin stats list the workspaces sending the most log lines', function () {
+test('admin stats list the workspaces sending the most log lines', function (): void {
     [$workspace, $machine] = logsMachine();
     shipLogs($machine, [logLine('a'), logLine('b'), logLine('c', ['service' => 'systemd:nginx.service', 'name' => 'nginx.service'])]);
 
@@ -333,7 +333,7 @@ test('admin stats list the workspaces sending the most log lines', function () {
     ]]);
 });
 
-test('admin stats rank workspaces by their lines, name each one’s busiest service, and use no word MySQL reserves', function () {
+test('admin stats rank workspaces by their lines, name each one’s busiest service, and use no word MySQL reserves', function (): void {
     [$quiet, $quietMachine] = logsMachine();
     [$busy, $busyMachine] = logsMachine();
     shipLogs($quietMachine, [logLine('a')]);
@@ -354,7 +354,7 @@ test('admin stats rank workspaces by their lines, name each one’s busiest serv
         ->and(preg_match('/\bas\s+[`"]?lines\b/i', $sql))->toBe(0);
 });
 
-test('logs:relevel moves journald lines stored as info to the level they show', function () {
+test('logs:relevel moves journald lines stored as info to the level they show', function (): void {
     [, $machine] = logsMachine();
     $at = now()->startOfMinute()->getTimestampMs();
     $line = fn (string $message) => ['machine_id' => $machine->id, 'service_key' => 'systemd:docker.service', 'service' => 'docker.service', 'logged_at' => $at, 'level' => 'info', 'stream' => 'journal', 'message' => $message];

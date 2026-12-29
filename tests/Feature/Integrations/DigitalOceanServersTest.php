@@ -59,11 +59,11 @@ function oceanUrl(Machine $machine, string $path): string
     return $machine->workspace->url("/machines/{$machine->id}/server{$path}");
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
 });
 
-test('connecting DigitalOcean checks the token, names the account after the team and links droplets by address', function () {
+test('connecting DigitalOcean checks the token, names the account after the team and links droplets by address', function (): void {
     FakeDigitalOcean::install()
         ->droplet(101, 'web-1', '198.51.100.7')
         ->droplet(102, 'v6-only', null, '2001:db8:66::1')
@@ -104,7 +104,7 @@ test('connecting DigitalOcean checks the token, names the account after the team
             ->where('cloudServer.rules', ['powerOff' => true, 'disk' => 'optional', 'down' => true, 'gracefulRestart' => true, 'snapshotsPerServer' => true, 'sizing' => 'types', 'powerCycleSteps' => false, 'stopChangesIp' => false, 'rootPassword' => true]));
 });
 
-test('a token DigitalOcean turns down is never saved', function () {
+test('a token DigitalOcean turns down is never saved', function (): void {
     FakeDigitalOcean::install();
     $workspace = Workspace::factory()->create();
 
@@ -114,7 +114,7 @@ test('a token DigitalOcean turns down is never saved', function () {
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('making a droplet sends a cloud-init that installs ServerOS, follows its create action, and links it when it joins', function () {
+test('making a droplet sends a cloud-init that installs ServerOS, follows its create action, and links it when it joins', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $do = FakeDigitalOcean::install();
@@ -171,7 +171,7 @@ test('making a droplet sends a cloud-init that installs ServerOS, follows its cr
         ->and($operation->fresh()->state)->toBe('done');
 });
 
-test('a CPU and RAM resize shuts the droplet down, keeps its disk so it can go back down, and starts it again', function () {
+test('a CPU and RAM resize shuts the droplet down, keeps its disk so it can go back down, and starts it again', function (): void {
     [$workspace, $machine, $integration, $do] = oceanLinkedMachine();
     $do->actionPolls = 1;
 
@@ -202,7 +202,7 @@ test('a CPU and RAM resize shuts the droplet down, keeps its disk so it can go b
     expect(collect($back->json('types'))->pluck('name')->all())->toBe(['s-1vcpu-2gb']);
 });
 
-test('growing the disk is for good: smaller sizes are no longer offered', function () {
+test('growing the disk is for good: smaller sizes are no longer offered', function (): void {
     [$workspace, $machine, $integration, $do] = oceanLinkedMachine();
 
     $this->actingAs($workspace->owner)->postJson(oceanUrl($machine, '/resize'), ['type' => 's-2vcpu-4gb', 'grow_disk' => true])->assertCreated();
@@ -213,7 +213,7 @@ test('growing the disk is for good: smaller sizes are no longer offered', functi
     $this->actingAs($workspace->owner)->getJson(oceanUrl($machine, '/types'))->assertOk()->assertJsonPath('types', []);
 });
 
-test('when DigitalOcean can’t resize, the droplet is started again and the reason is kept', function () {
+test('when DigitalOcean can’t resize, the droplet is started again and the reason is kept', function (): void {
     [$workspace, $machine, $integration, $do] = oceanLinkedMachine();
     $do->failActions = 'resize';
 
@@ -226,7 +226,7 @@ test('when DigitalOcean can’t resize, the droplet is started again and the rea
         ->and($do->droplets[101]['size_slug'])->toBe('s-1vcpu-2gb');
 });
 
-test('restart and power cycle are droplet actions, need permission and are recorded', function () {
+test('restart and power cycle are droplet actions, need permission and are recorded', function (): void {
     [$workspace, $machine, $integration, $do] = oceanLinkedMachine();
 
     $this->actingAs($workspace->owner)->postJson(oceanUrl($machine, '/reboot'))->assertOk()
@@ -249,7 +249,7 @@ test('restart and power cycle are droplet actions, need permission and are recor
     expect(Activity::query()->count())->toBe(2);
 });
 
-test('snapshots list the droplet’s own, show one being taken, and only finished ones can be deleted', function () {
+test('snapshots list the droplet’s own, show one being taken, and only finished ones can be deleted', function (): void {
     [$workspace, $machine, $integration, $do] = oceanLinkedMachine();
     $do->snapshots[880] = FakeDigitalOcean::snapshotOf(880, 'before upgrade', 101, created: '2026-11-20T10:00:00Z');
     $do->snapshots[881] = FakeDigitalOcean::snapshotOf(881, 'someone else', 999);
@@ -279,7 +279,7 @@ test('snapshots list the droplet’s own, show one being taken, and only finishe
         ->and(Activity::query()->orderBy('id')->pluck('action')->all())->toBe(['machine.snapshot_create', 'machine.snapshot_delete']);
 });
 
-test('deleting the server deletes the droplet and the machine', function () {
+test('deleting the server deletes the droplet and the machine', function (): void {
     [$workspace, $machine, $integration, $do] = oceanLinkedMachine();
 
     $this->actingAs($workspace->owner)->delete(oceanUrl($machine, ''), ['confirm' => 'web-1'])
@@ -291,7 +291,7 @@ test('deleting the server deletes the droplet and the machine', function () {
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_delete')->sole()))->toBe($workspace->owner->name.' deleted the server of web-1 at DigitalOcean, and removed the machine');
 });
 
-test('busy DigitalOcean reads are tried again, but an action is never sent twice after a server error', function () {
+test('busy DigitalOcean reads are tried again, but an action is never sent twice after a server error', function (): void {
     [$workspace, $machine, $integration, $do] = oceanLinkedMachine();
 
     $do->failNext('GET', 'droplets', 429, ['id' => 'too_many_requests', 'message' => 'API Rate limit exceeded.'], ['ratelimit-reset' => (string) (time() + 1)]);

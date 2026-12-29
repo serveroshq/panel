@@ -192,7 +192,7 @@ final class AppSchedules
         $skipped = 0;
         $now = now();
 
-        Machine::query()->whereNotNull('app_settings')->with('workspace')->each(function (Machine $machine) use ($now, &$started, &$skipped) {
+        Machine::query()->whereNotNull('app_settings')->with('workspace')->each(function (Machine $machine) use ($now, &$started, &$skipped): void {
             foreach (array_keys($machine->app_settings ?? []) as $app) {
                 foreach (self::of($machine, (string) $app) as $schedule) {
                     if (! $schedule['enabled'] || ! (new CronExpression(self::expression($schedule['cron'])))->isDue($now)) {

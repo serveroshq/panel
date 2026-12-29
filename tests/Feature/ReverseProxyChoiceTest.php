@@ -7,7 +7,7 @@ use App\Support\Deploys\DeployFailure;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -41,7 +41,7 @@ function queuedDeploy(): ?array
         ->last();
 }
 
-test('the daemon says which reverse proxy the machine uses when it connects', function () {
+test('the daemon says which reverse proxy the machine uses when it connects', function (): void {
     [, $machine] = proxyMachine(proxy: null);
     $hello = fn (array $extra) => $this->postJson('/api/gateway/hello', [
         'serial' => $machine->certificate_serial,
@@ -66,7 +66,7 @@ test('the daemon says which reverse proxy the machine uses when it connects', fu
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertUnprocessable();
 });
 
-test('a deploy can move the machine to another reverse proxy', function (string $proxy) {
+test('a deploy can move the machine to another reverse proxy', function (string $proxy): void {
     [$workspace, , $url] = proxyMachine();
 
     $this->actingAs($workspace->owner)
@@ -76,7 +76,7 @@ test('a deploy can move the machine to another reverse proxy', function (string 
     expect(queuedDeploy())->toMatchArray(['domains' => ['status.acme.io'], 'proxy' => $proxy]);
 })->with(['nginx', 'apache', 'traefik']);
 
-test('picking the proxy the machine already uses, or deploying without a domain, leaves the proxy alone', function () {
+test('picking the proxy the machine already uses, or deploying without a domain, leaves the proxy alone', function (): void {
     [$workspace, , $url] = proxyMachine(proxy: 'nginx');
 
     $this->actingAs($workspace->owner)
@@ -90,7 +90,7 @@ test('picking the proxy the machine already uses, or deploying without a domain,
     expect(queuedDeploy())->not->toHaveKey('proxy');
 });
 
-test('a machine that never said which proxy it uses is on Caddy', function () {
+test('a machine that never said which proxy it uses is on Caddy', function (): void {
     [$workspace, , $url] = proxyMachine(proxy: null);
 
     $this->actingAs($workspace->owner)
@@ -100,7 +100,7 @@ test('a machine that never said which proxy it uses is on Caddy', function () {
     expect(queuedDeploy())->not->toHaveKey('proxy');
 });
 
-test('an older daemon can’t switch proxy, and only the four proxies can be picked', function () {
+test('an older daemon can’t switch proxy, and only the four proxies can be picked', function (): void {
     [$workspace, , $url] = proxyMachine('0.1.1-pre.39');
 
     $this->actingAs($workspace->owner)
@@ -117,7 +117,7 @@ test('an older daemon can’t switch proxy, and only the four proxies can be pic
     expect(queuedDeploy())->toBeNull();
 });
 
-test('the deploy dialog is told the machine’s proxy and whether it can switch', function () {
+test('the deploy dialog is told the machine’s proxy and whether it can switch', function (): void {
     [$workspace, , $url] = proxyMachine(proxy: 'apache');
 
     $this->actingAs($workspace->owner)->getJson($url.'/deploy/taken')
@@ -130,7 +130,7 @@ test('the deploy dialog is told the machine’s proxy and whether it can switch'
         ->assertJson(['proxy' => null, 'canChooseProxy' => false]);
 });
 
-test('a finished deploy records the proxy the machine ended up on', function () {
+test('a finished deploy records the proxy the machine ended up on', function (): void {
     [, $machine] = proxyMachine();
     $job = DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'status',
@@ -158,7 +158,7 @@ test('a finished deploy records the proxy the machine ended up on', function () 
     expect($machine->fresh()->proxy)->toBe('none');
 });
 
-test('an older daemon cannot deploy without a reverse proxy', function () {
+test('an older daemon cannot deploy without a reverse proxy', function (): void {
     [$workspace, , $url] = proxyMachine('0.1.1-pre.51');
 
     $this->actingAs($workspace->owner)
@@ -169,7 +169,7 @@ test('an older daemon cannot deploy without a reverse proxy', function () {
     expect(queuedDeploy())->toBeNull();
 });
 
-test('none deploys the app and leaves the proxy that already has ports 80 and 443', function () {
+test('none deploys the app and leaves the proxy that already has ports 80 and 443', function (): void {
     [$workspace, $machine, $url] = proxyMachine('0.1.1-pre.52');
     $machine->forceFill(['inventory' => ['listeners' => [
         ['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 80, 'pid' => 2482, 'exe' => '/usr/bin/docker-proxy'],
@@ -183,7 +183,7 @@ test('none deploys the app and leaves the proxy that already has ports 80 and 44
     expect(queuedDeploy())->toMatchArray(['domains' => ['mail.acme.io'], 'proxy' => 'none']);
 });
 
-test('a free address with no reverse proxy is queued, and the default proxy is still refused', function () {
+test('a free address with no reverse proxy is queued, and the default proxy is still refused', function (): void {
     [$workspace, $machine, $url] = proxyMachine('0.1.1-pre.52');
     $machine->forceFill(['inventory' => ['listeners' => [
         ['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 80, 'pid' => 2482, 'exe' => '/usr/bin/docker-proxy'],
@@ -217,7 +217,7 @@ test('a free address with no reverse proxy is queued, and the default proxy is s
     expect(queuedDeploy())->toMatchArray(['proxy' => 'none']);
 });
 
-test('a taken web port blocks provisioning a proxy and says what holds it', function () {
+test('a taken web port blocks provisioning a proxy and says what holds it', function (): void {
     [$workspace, $machine, $url] = proxyMachine('0.1.1-pre.52');
     $machine->forceFill(['inventory' => ['listeners' => [
         ['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 80, 'pid' => 2482, 'exe' => '/usr/bin/docker-proxy'],
@@ -239,7 +239,7 @@ test('a taken web port blocks provisioning a proxy and says what holds it', func
         ->assertAccepted();
 });
 
-test('a deploy dialog on a new daemon can choose no reverse proxy', function () {
+test('a deploy dialog on a new daemon can choose no reverse proxy', function (): void {
     [$workspace, , $url] = proxyMachine('0.1.1-pre.52');
 
     $this->actingAs($workspace->owner)->getJson($url.'/deploy/taken')
@@ -252,7 +252,7 @@ test('a deploy dialog on a new daemon can choose no reverse proxy', function () 
         ->assertJson(['canUseExternalProxy' => false]);
 });
 
-test('ports already in use are explained without telling anyone to start caddy over them', function () {
+test('ports already in use are explained without telling anyone to start caddy over them', function (): void {
     $explained = DeployFailure::fromError('proxy', 'listen tcp :80: bind: address already in use', []);
 
     expect($explained['cause'])->toContain('did not stop that program')
@@ -260,7 +260,7 @@ test('ports already in use are explained without telling anyone to start caddy o
         ->and($explained['command'])->toBe('ss -ltnp');
 });
 
-test('a proxy that won’t start is explained by name', function () {
+test('a proxy that won’t start is explained by name', function (): void {
     $nginx = DeployFailure::fromError('proxy', 'nginx is not running and would not start', []);
     expect($nginx['cause'])->toContain('nginx (the web server that gives it HTTPS)')
         ->and($nginx['command'])->toBe('systemctl enable --now nginx');

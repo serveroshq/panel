@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('workspace_log_stores', function (Blueprint $table) {
+        Schema::create('workspace_log_stores', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('driver', 10)->default('pgsql');

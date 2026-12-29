@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -93,7 +93,7 @@ function agentJobDone(Machine $machine, DaemonJob $job, array $log, int $exit = 
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('an agent step runs in its container with the prompt, the repo and a read-only token, all handed in by name', function () {
+test('an agent step runs in its container with the prompt, the repo and a read-only token, all handed in by name', function (): void {
     [$workspace, $machine] = agentWorkspace();
     $workflow = agentFlow($workspace, $machine);
 
@@ -148,7 +148,7 @@ function agentChangeLog(array $files, string $base): array
     ];
 }
 
-test('ServerOS opens the agent’s pull request itself, so no token that can write ever goes to the machine', function () {
+test('ServerOS opens the agent’s pull request itself, so no token that can write ever goes to the machine', function (): void {
     [$workspace, $machine] = agentWorkspace();
     $base = str_repeat('a', 40);
     Http::swap(new Factory);
@@ -190,7 +190,7 @@ test('ServerOS opens the agent’s pull request itself, so no token that can wri
     Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Agent: https://github.com/acme/shop/pull/9');
 });
 
-test('without the GitHub App on the repository, the agent pushes with the container’s own token as before', function () {
+test('without the GitHub App on the repository, the agent pushes with the container’s own token as before', function (): void {
     [$workspace, $machine] = agentWorkspace();
     Http::swap(new Factory);
     Http::fake([
@@ -206,11 +206,11 @@ test('without the GitHub App on the repository, the agent pushes with the contai
         ->and($env['SERVEROS_AGENT_PR_BRANCH'])->toStartWith('serveros/agent-');
 });
 
-test('the agent’s summary can’t pass itself off as the change ServerOS sends back', function () {
+test('the agent’s summary can’t pass itself off as the change ServerOS sends back', function (): void {
     expect(substr_count(AgentSpec::script(), "head -c 6000 \"\$ctl/out.txt\" | grep -v '^::serveros-' | head -n 200"))->toBe(2);
 });
 
-test('a change that comes back damaged, or touches .git, opens no pull request', function () {
+test('a change that comes back damaged, or touches .git, opens no pull request', function (): void {
     [$workspace, $machine] = agentWorkspace();
     $workflow = agentFlow($workspace, $machine);
     app(WorkflowEngine::class)->start($workflow, 'manual', 'Run by hand', [], $workspace->owner);
@@ -229,7 +229,7 @@ test('a change that comes back damaged, or touches .git, opens no pull request',
     expect(fn () => AgentSpec::changes(new DaemonJob(['log' => $broken])))->toThrow(RuntimeException::class, 'whole');
 });
 
-test('the workspace’s AI key only goes to agents in workflows last saved by an owner or admin', function () {
+test('the workspace’s AI key only goes to agents in workflows last saved by an owner or admin', function (): void {
     [$workspace, $machine] = agentWorkspace();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'anthropic', 'key' => 'sk-ant-theirs', 'hint' => '…eirs']);
     $member = User::factory()->create(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()]);
@@ -250,7 +250,7 @@ test('the workspace’s AI key only goes to agents in workflows last saved by an
     expect(DaemonJob::query()->latest('created_at')->get()->first(fn ($j) => isset($j->command['job']['env']['ANTHROPIC_API_KEY']))?->command['job']['env']['ANTHROPIC_API_KEY'])->toBe('sk-ant-theirs');
 });
 
-test('the model, setup and check go to the agent, and the prompt asks it to pass the check', function () {
+test('the model, setup and check go to the agent, and the prompt asks it to pass the check', function (): void {
     [$workspace, $machine] = agentWorkspace();
     $workflow = agentFlow($workspace, $machine, ['model' => 'haiku', 'setup' => 'npm ci', 'check' => 'npm test']);
     app(WorkflowEngine::class)->start($workflow, 'manual', 'Run by hand', [], $workspace->owner);
@@ -260,7 +260,7 @@ test('the model, setup and check go to the agent, and the prompt asks it to pass
         ->and($env['SERVEROS_AGENT_PROMPT'])->toContain('run `npm test` and make it pass');
 });
 
-test('a failed check keeps the agent’s summary but not the error line', function () {
+test('a failed check keeps the agent’s summary but not the error line', function (): void {
     $job = new DaemonJob(['log' => ['Checking: npm test', '::serveros-summary::', 'Changed i to 0.', '::serveros-error:: The check failed after the agent\'s change, so no pull request was opened.']]);
 
     expect(AgentSpec::outcome($job))->toMatchArray([
@@ -271,7 +271,7 @@ test('a failed check keeps the agent’s summary but not the error line', functi
     ]);
 });
 
-test('when the agent finishes, its pull request and summary go to the run and to later steps', function () {
+test('when the agent finishes, its pull request and summary go to the run and to later steps', function (): void {
     [$workspace, $machine] = agentWorkspace();
     $workflow = agentFlow($workspace, $machine);
     app(WorkflowEngine::class)->start($workflow, 'manual', 'Run by hand', [], $workspace->owner);
@@ -299,7 +299,7 @@ test('when the agent finishes, its pull request and summary go to the run and to
     Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Agent: https://github.com/acme/shop/pull/7');
 });
 
-test('an agent that fails leaves by failed with what its script said', function () {
+test('an agent that fails leaves by failed with what its script said', function (): void {
     [$workspace, $machine] = agentWorkspace();
     $workflow = agentFlow($workspace, $machine);
     app(WorkflowEngine::class)->start($workflow, 'manual', 'Run by hand', [], $workspace->owner);
@@ -314,7 +314,7 @@ test('an agent that fails leaves by failed with what its script said', function 
         ->and($run->steps)->not->toHaveKey('tell');
 });
 
-test('after a failed deploy, the agent works in the app’s own repository with the end of its build log', function () {
+test('after a failed deploy, the agent works in the app’s own repository with the end of its build log', function (): void {
     [$workspace, $machine] = agentWorkspace();
     $deploy = DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'failed',
@@ -337,7 +337,7 @@ test('after a failed deploy, the agent works in the app’s own repository with 
         ->and($env['SERVEROS_AGENT_PROMPT'])->toContain('- Machine: web-1');
 });
 
-test('an agent step says what it needs before it can be turned on', function () {
+test('an agent step says what it needs before it can be turned on', function (): void {
     [$workspace, $machine] = agentWorkspace();
     $problem = fn (array $rules, array $trigger = ['event' => 'manual']) => WorkflowSteps::problems(agentFlow($workspace, $machine, $rules, $trigger)->graph, $workspace)['fix'] ?? null;
 
@@ -356,7 +356,7 @@ test('an agent step says what it needs before it can be turned on', function () 
     expect(WorkflowSteps::hasCommand(agentFlow($workspace, $machine)->graph))->toBeTrue();
 });
 
-test('the agent templates find the Coding agent container', function () {
+test('the agent templates find the Coding agent container', function (): void {
     [$workspace, $machine] = agentWorkspace();
 
     foreach (['agent-fix-deploy', 'agent-issues'] as $key) {
@@ -370,7 +370,7 @@ test('the agent templates find the Coding agent container', function () {
         ->and(WorkflowSteps::problems(WorkflowTemplates::build('agent-issues', $workspace)['graph'], $workspace))->toBe([]);
 });
 
-test('a labelled GitHub issue sent to the webhook becomes the agent’s task, in the issue’s repository', function () {
+test('a labelled GitHub issue sent to the webhook becomes the agent’s task, in the issue’s repository', function (): void {
     [$workspace, $machine] = agentWorkspace();
     $built = WorkflowTemplates::build('agent-issues', $workspace);
     $workflow = $workspace->workflows()->create(['name' => $built['name'], 'graph' => $built['graph'], 'enabled' => true, 'run_as' => $workspace->owner_id, 'trigger' => 'webhook']);
@@ -413,7 +413,7 @@ function agentShotLog(string $name, int $parts = 0): array
     ];
 }
 
-test('screenshots the agent took of its change go in the pull request and on its page; damaged ones are dropped', function () {
+test('screenshots the agent took of its change go in the pull request and on its page; damaged ones are dropped', function (): void {
     Storage::fake('public', ['url' => 'https://serveros.test/storage']);
     [$workspace, $machine] = agentWorkspace();
     $base = str_repeat('a', 40);
@@ -450,7 +450,7 @@ test('screenshots the agent took of its change go in the pull request and on its
         && str_contains($r['body'], '<img src="'.$shots[0]['url'].'" alt="Checkout total" width="640">'));
 });
 
-test('the agent gets a browser when its container has one, and sends back what it took as itself', function () {
+test('the agent gets a browser when its container has one, and sends back what it took as itself', function (): void {
     expect(AgentSpec::script())
         ->toContain('serveros-browser')
         ->toContain('node -e \'require("playwright")\'')

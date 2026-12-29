@@ -97,14 +97,14 @@ function networkUp(Machine $machine, string $key): void
     app(ProjectNetwork::class)->jobFinished($job->fresh());
 }
 
-test('the add menu installs each kind from a template a project knows how to connect', function () {
+test('the add menu installs each kind from a template a project knows how to connect', function (): void {
     foreach (Connections::DEFAULTS as $kind => $slug) {
         expect(app(ServiceTemplateCatalog::class)->find($slug))->not->toBeNull()
             ->and(Connections::TEMPLATES[$slug]['kind'])->toBe($kind);
     }
 });
 
-test('a postgres deploy is recognised by its template and gives an app its settings', function () {
+test('a postgres deploy is recognised by its template and gives an app its settings', function (): void {
     [, , $db] = projectSetup();
     $deploy = DaemonJob::query()->where('service', 'shop-db')->sole();
     $connections = app(Connections::class);
@@ -127,7 +127,7 @@ function projectOpenBao(Workspace $workspace): void
     ]);
 }
 
-test('an app is given a database’s secret reference as it is, and no URL built from it, once an OpenBao is connected', function () {
+test('an app is given a database’s secret reference as it is, and no URL built from it, once an OpenBao is connected', function (): void {
     [$workspace, , $db] = projectSetup();
     $deploy = DaemonJob::query()->where('service', 'shop-db')->sole();
     $job = $deploy->command['job'];
@@ -147,7 +147,7 @@ test('an app is given a database’s secret reference as it is, and no URL built
         ->toMatchArray(['REDIS_PASSWORD' => 'bao://secret/cache#password', 'REDIS_HOST' => '10.64.1.3']);
 });
 
-test('a copy whose original signs in with a secret in OpenBao is refused, since the panel never has its value', function () {
+test('a copy whose original signs in with a secret in OpenBao is refused, since the panel never has its value', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $web->forceFill(['daemon_version' => '0.1.1-pre.40'])->save();
     $project = $workspace->projects()->create(['name' => 'Shop']);
@@ -171,7 +171,7 @@ test('a copy whose original signs in with a secret in OpenBao is refused, since 
         ->and(DaemonJob::query()->where('kind', 'service_exec')->exists())->toBeFalse();
 });
 
-test('linking a database whose password is in OpenBao gives the app the reference, and takes away a URL it had from before', function () {
+test('linking a database whose password is in OpenBao gives the app the reference, and takes away a URL it had from before', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $bao = FakeOpenBao::install();
     $bao->secrets = ['secret/data/shop-db' => ['password' => 'value-the-panel-never-sees']];
@@ -219,7 +219,7 @@ test('linking a database whose password is in OpenBao gives the app the referenc
     expect($unlink['env'])->toBe(['APP_ENV' => 'production'])->and($unlink)->not->toHaveKey('secrets');
 });
 
-test('taking a link off removes the reference it set, even when the database’s password has moved or its deploy is gone', function (string $then) {
+test('taking a link off removes the reference it set, even when the database’s password has moved or its deploy is gone', function (string $then): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $bao = FakeOpenBao::install();
     $bao->secrets = ['secret/data/shop-db' => ['password' => 'value-the-panel-never-sees'], 'secret/data/shop-db-v2' => ['password' => 'value-the-panel-never-sees']];
@@ -256,7 +256,7 @@ test('taking a link off removes the reference it set, even when the database’s
     expect($unlink['env'])->toBe(['APP_ENV' => 'production'])->and($unlink)->not->toHaveKey('secrets');
 })->with(['the database’s password moved to another reference' => ['moved'], 'the database’s deploy is gone' => ['gone']]);
 
-test('linking a database whose password is in OpenBao keeps a URL the app holds as a reference of its own', function () {
+test('linking a database whose password is in OpenBao keeps a URL the app holds as a reference of its own', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $bao = FakeOpenBao::install();
     $bao->secrets = ['secret/data/shop-db' => ['password' => 'value-the-panel-never-sees'], 'secret/data/shop' => ['database_url' => 'value-the-panel-never-sees']];
@@ -293,7 +293,7 @@ test('linking a database whose password is in OpenBao keeps a URL the app holds 
         ->assertInertia(fn (Assert $page) => $page->where('links.0.state', 'applied')->where('links.0.note', null));
 });
 
-test('linking a MongoDB whose login is in OpenBao is refused, since its only setting is a URI the panel can’t build', function () {
+test('linking a MongoDB whose login is in OpenBao is refused, since its only setting is a URI the panel can’t build', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $template = app(ServiceTemplateCatalog::class)->find('mongodb');
     $spec = (new TemplateDeployment($template, $web, ['service' => 'docs-db', 'port' => 27017, 'env' => ['MONGO_PASSWORD' => 's3cret']]))->job();
@@ -316,7 +316,7 @@ test('linking a MongoDB whose login is in OpenBao is refused, since its only set
         ->and(collect(projectCommands())->slice($before)->where('job.type', 'deploy')->all())->toBe([]);
 });
 
-test('linking a MongoDB whose login is in OpenBao applies once the app holds the whole URI as a reference of its own', function () {
+test('linking a MongoDB whose login is in OpenBao applies once the app holds the whole URI as a reference of its own', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $template = app(ServiceTemplateCatalog::class)->find('mongodb');
     $spec = (new TemplateDeployment($template, $web, ['service' => 'docs-db', 'port' => 27017, 'env' => ['MONGO_PASSWORD' => 's3cret']]))->job();
@@ -344,7 +344,7 @@ test('linking a MongoDB whose login is in OpenBao applies once the app holds the
         ->and(DaemonJob::query()->where('service', 'shop')->sole()->command['job']['env']['MONGODB_URI'])->toBe('bao://secret/shop#mongodb_uri');
 });
 
-test('taking a link off leaves a MongoDB URI the app came to hold as a reference of its own, after the link first set a plain one', function () {
+test('taking a link off leaves a MongoDB URI the app came to hold as a reference of its own, after the link first set a plain one', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $template = app(ServiceTemplateCatalog::class)->find('mongodb');
     $spec = json_decode(json_encode((new TemplateDeployment($template, $web, ['service' => 'docs-db', 'port' => 27017, 'env' => ['MONGO_PASSWORD' => 's3cret']]))->job()), true);
@@ -376,7 +376,7 @@ test('taking a link off leaves a MongoDB URI the app came to hold as a reference
         ->and($latest()['MONGODB_URI'])->toBe('bao://secret/shop#mongodb_uri');
 });
 
-test('across two machines the app is connected over the project network once both are up', function () {
+test('across two machines the app is connected over the project network once both are up', function (): void {
     [$workspace, $web, $db, $base] = projectSetup();
     $owner = $workspace->owner;
 
@@ -415,7 +415,7 @@ test('across two machines the app is connected over the project network once bot
     expect($link->fresh()->state)->toBe('applied');
 });
 
-test('on one machine the app is connected straight away through the docker bridge', function () {
+test('on one machine the app is connected straight away through the docker bridge', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $owner = $workspace->owner;
     $project = $workspace->projects()->create(['name' => 'Shop']);
@@ -435,7 +435,7 @@ test('on one machine the app is connected straight away through the docker bridg
     expect(ProjectLink::query()->count())->toBe(0);
 });
 
-test('adding a database from the toolbar deploys it and connects the app once it is up', function () {
+test('adding a database from the toolbar deploys it and connects the app once it is up', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $owner = $workspace->owner;
     $project = $workspace->projects()->create(['name' => 'Shop']);
@@ -456,7 +456,7 @@ test('adding a database from the toolbar deploys it and connects the app once it
         ->and($redeploy['env']['REDIS_PORT'])->toBe((string) $deploy->command['job']['port']);
 });
 
-test('people outside the workspace can’t see or change its projects', function () {
+test('people outside the workspace can’t see or change its projects', function (): void {
     [$workspace, , , $base] = projectSetup();
     $project = $workspace->projects()->create(['name' => 'Shop']);
     $other = Workspace::factory()->create();
@@ -487,7 +487,7 @@ function projectWithProduction(): array
     return [$workspace, $project->fresh(), $web, $db, $stage, $base];
 }
 
-test('a staging copy gets its own database, the app without its domain, and the same connection', function () {
+test('a staging copy gets its own database, the app without its domain, and the same connection', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $production = $project->production();
 
@@ -520,7 +520,7 @@ test('a staging copy gets its own database, the app without its domain, and the 
     expect($dbNetwork['expose'])->toBe([['port' => 5432, 'target' => '127.0.0.1:5432']]);
 });
 
-test('a staging copy of a database on another version than its template’s runs that version', function () {
+test('a staging copy of a database on another version than its template’s runs that version', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     // Made on PostgreSQL 16, as a database moved from Dokploy is.
     $spec = (new TemplateDeployment(app(ServiceTemplateCatalog::class)->find('postgres'), $db, ['service' => 'shop-db', 'port' => 5432, 'tag' => '16-alpine']))->job();
@@ -537,7 +537,7 @@ test('a staging copy of a database on another version than its template’s runs
         ->not->toContain('postgres:17');
 });
 
-test('the copy is filled from production over the network, with the password kept out of the command', function () {
+test('the copy is filled from production over the network, with the password kept out of the command', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $this->actingAs($workspace->owner)->post($base."/projects/{$project->uid}/environments", [
         'name' => 'Staging', 'source' => $project->production()->id,
@@ -568,7 +568,7 @@ test('the copy is filled from production over the network, with the password kep
     expect($copy->fresh()->data_state)->toBe('copied')->and($copy->fresh()->data_at)->not->toBeNull();
 });
 
-test('production is never written into, and a copy that exits badly is marked failed', function () {
+test('production is never written into, and a copy that exits badly is marked failed', function (): void {
     [$workspace, $project] = projectWithProduction();
     $original = $project->nodes()->where('name', 'shop-db')->sole();
     app(ProjectData::class)->start($original, $workspace->owner);
@@ -579,7 +579,7 @@ test('production is never written into, and a copy that exits badly is marked fa
         ->assertSessionHasErrors('environment');
 });
 
-test('promoting deploys production at the code staging runs, keeping production’s settings and domain', function () {
+test('promoting deploys production at the code staging runs, keeping production’s settings and domain', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $production = $project->production();
     $this->actingAs($workspace->owner)->post($base."/projects/{$project->uid}/environments", [
@@ -607,7 +607,7 @@ test('promoting deploys production at the code staging runs, keeping production�
         ->and($deploy['env']['DATABASE_URL'])->toContain('s3cret');
 });
 
-test('an app’s settings change from the canvas, but not the ones a connection writes', function () {
+test('an app’s settings change from the canvas, but not the ones a connection writes', function (): void {
     [$workspace, $project, , , , $base] = projectWithProduction();
     $app = $project->nodes()->where('name', 'shop')->sole();
 
@@ -627,7 +627,7 @@ test('an app’s settings change from the canvas, but not the ones a connection 
         ->and($deploy['domains'])->toBe(['shop.example.com']);
 });
 
-test('an environment set to refresh nightly is copied again once a day', function () {
+test('an environment set to refresh nightly is copied again once a day', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $this->actingAs($workspace->owner)->post($base."/projects/{$project->uid}/environments", [
         'name' => 'Staging', 'source' => $project->production()->id,
@@ -660,7 +660,7 @@ function makeStaging(Workspace $workspace, Project $project, Machine $web, Machi
     return $project->environments()->where('name', 'Staging')->sole();
 }
 
-test('an app only connects to services in its own environment', function () {
+test('an app only connects to services in its own environment', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $staging = makeStaging($workspace, $project, $web, $db, $stage, $base);
     $prodDb = $project->nodes()->where('name', 'shop-db')->sole();
@@ -672,7 +672,7 @@ test('an app only connects to services in its own environment', function () {
         ->toBe([$staging->nodes()->where('kind', 'database')->value('id')]);
 });
 
-test('a new database from the menu in Staging connects Staging’s apps only', function () {
+test('a new database from the menu in Staging connects Staging’s apps only', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $staging = makeStaging($workspace, $project, $web, $db, $stage, $base);
 
@@ -684,7 +684,7 @@ test('a new database from the menu in Staging connects Staging’s apps only', f
         ->toBe([$staging->nodes()->where('kind', 'app')->value('id')]);
 });
 
-test('an environment isn’t made on a machine without Docker', function () {
+test('an environment isn’t made on a machine without Docker', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $stage->forceFill(['facts' => ['interfaces' => []], 'inventory' => ['services' => []]])->save();
 
@@ -695,7 +695,7 @@ test('an environment isn’t made on a machine without Docker', function () {
         ->and(DaemonJob::query()->where('machine_id', $stage->id)->where('kind', 'deploy')->exists())->toBeFalse();
 });
 
-test('environment names are unique in a project, and Production can be renamed', function () {
+test('environment names are unique in a project, and Production can be renamed', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     makeStaging($workspace, $project, $web, $db, $stage, $base);
 
@@ -706,7 +706,7 @@ test('environment names are unique in a project, and Production can be renamed',
     expect($project->production()->name)->toBe('Live');
 });
 
-test('on the same machine a copy is filled through Docker’s bridge without waiting for the network', function () {
+test('on the same machine a copy is filled through Docker’s bridge without waiting for the network', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $web->forceFill(['daemon_version' => '0.1.1-pre.40'])->save();
     $project = $workspace->projects()->create(['name' => 'Shop']);
@@ -729,7 +729,7 @@ test('on the same machine a copy is filled through Docker’s bridge without wai
         ->and($exec['timeout_secs'])->toBe(3600);
 });
 
-test('a copy on an old daemon, or one that exits badly, says why', function () {
+test('a copy on an old daemon, or one that exits badly, says why', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     makeStaging($workspace, $project, $web, $db, $stage, $base, copyData: true);
     $copy = ProjectNode::query()->where('name', 'shop-db-staging')->sole();
@@ -754,7 +754,7 @@ test('a copy on an old daemon, or one that exits badly, says why', function () {
     expect(DaemonJob::query()->where('kind', 'service_exec')->count())->toBe($before);
 });
 
-test('each database’s copy gets the original’s login by name, never in its command', function (string $template, array $env, array $expect) {
+test('each database’s copy gets the original’s login by name, never in its command', function (string $template, array $env, array $expect): void {
     $sourceEnv = ProjectData::sourceEnv($template, $env, '10.64.1.3', '3306');
     expect($sourceEnv)->toMatchArray($expect);
     $command = ProjectData::command($template);
@@ -768,7 +768,7 @@ test('each database’s copy gets the original’s login by name, never in its c
     'mongodb' => ['mongodb', ['MONGO_USER' => 'shopadmin', 'MONGO_PASSWORD' => 'p@ss/word'], ['SOURCE_URI' => 'mongodb://shopadmin:p%40ss%2Fword@10.64.1.3:3306/?authSource=admin']],
 ]);
 
-test('promoting refuses when nothing would change', function () {
+test('promoting refuses when nothing would change', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $staging = makeStaging($workspace, $project, $web, $db, $stage, $base);
     projectDeploy($stage, 'shop-staging', ['type' => 'deploy', 'service' => 'shop-staging', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('a', 40), 'env' => [], 'domains' => [], 'port' => 3000]);
@@ -779,7 +779,7 @@ test('promoting refuses when nothing would change', function () {
         ->assertSessionHasErrors('to');
 });
 
-test('settings refuse bad names and a name both set and removed, an unchanged save deploys nothing, and a build-time one reaches the build', function () {
+test('settings refuse bad names and a name both set and removed, an unchanged save deploys nothing, and a build-time one reaches the build', function (): void {
     [$workspace, $project, , , , $base] = projectWithProduction();
     $app = $project->nodes()->where('name', 'shop')->sole();
     $url = $base."/projects/{$project->uid}/nodes/{$app->id}/settings";
@@ -799,7 +799,7 @@ test('settings refuse bad names and a name both set and removed, an unchanged sa
         ->and($deploy['files']['.env.production.local'] ?? '')->toContain('VITE_NAME="Shop"');
 });
 
-test('deleting an environment with its services removes only its containers, data and all', function () {
+test('deleting an environment with its services removes only its containers, data and all', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $staging = makeStaging($workspace, $project, $web, $db, $stage, $base);
     $stage->forceFill(['inventory' => ['services' => [
@@ -823,7 +823,7 @@ test('deleting an environment with its services removes only its containers, dat
     expect($staging->fresh())->toBeNull()->and($project->nodes()->count())->toBe(2);
 });
 
-test('people who can’t manage machines, or outside the workspace, can’t change environments', function () {
+test('people who can’t manage machines, or outside the workspace, can’t change environments', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $staging = makeStaging($workspace, $project, $web, $db, $stage, $base);
     $viewer = User::factory()->create();
@@ -838,7 +838,7 @@ test('people who can’t manage machines, or outside the workspace, can’t chan
     expect($staging->fresh())->not->toBeNull();
 });
 
-test('a project from before environments gets its Production when opened', function () {
+test('a project from before environments gets its Production when opened', function (): void {
     [$workspace, , , $base] = projectSetup();
     $project = $workspace->projects()->create(['name' => 'Old']);
     expect($project->environments()->count())->toBe(0);
@@ -876,7 +876,7 @@ function projectWithPreviews(array $settings = []): array
     return [$workspace, $project->fresh(), $web, $db, $stage, $base];
 }
 
-test('a pull request gets its own environment on the preview machine, at its code, with its own address', function () {
+test('a pull request gets its own environment on the preview machine, at its code, with its own address', function (): void {
     [, $project, , , $stage] = projectWithPreviews();
 
     pullRequest('opened', 12, str_repeat('c', 40))->assertStatus(202);
@@ -893,7 +893,7 @@ test('a pull request gets its own environment on the preview machine, at its cod
     expect(collect(projectCommands())->contains(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop-db-pr-12'))->toBeTrue();
 });
 
-test('new commits deploy the preview again, and closing removes it with its services', function () {
+test('new commits deploy the preview again, and closing removes it with its services', function (): void {
     [, $project, , , $stage] = projectWithPreviews();
     pullRequest('opened', 12, str_repeat('c', 40));
     $preview = $project->environments()->where('pull_request', 12)->sole();
@@ -914,7 +914,7 @@ test('new commits deploy the preview again, and closing removes it with its serv
         ->and(collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'service_remove')['job']['service'])->toBe('docker:pr1');
 });
 
-test('pull requests from forks get no preview, and there are never more open than the limit', function () {
+test('pull requests from forks get no preview, and there are never more open than the limit', function (): void {
     [$workspace, $project] = projectWithPreviews(['limit' => 1]);
 
     pullRequest('opened', 5, str_repeat('e', 40), headRepo: 'stranger/shop')->assertOk();
@@ -929,7 +929,7 @@ test('pull requests from forks get no preview, and there are never more open tha
     expect($project->environments()->whereNotNull('pull_request')->count())->toBe(1);
 });
 
-test('previews need GitHub connected and a machine with Docker, and stop when turned off or when whoever turned them on can’t manage machines', function () {
+test('previews need GitHub connected and a machine with Docker, and stop when turned off or when whoever turned them on can’t manage machines', function (): void {
     [$workspace, $project, , , $stage, $base] = projectWithProduction();
     $this->actingAs($workspace->owner)->patch($base."/projects/{$project->uid}/previews", ['enabled' => true, 'repo' => 'acme/shop', 'machine' => $stage->id])
         ->assertSessionHasErrors('repo');
@@ -959,7 +959,7 @@ function runsOwnCompose(Machine $machine, string $service): void
     );
 }
 
-test('a pull request never runs its own Compose file: a project whose app is built from its repository’s Compose file gets no preview', function () {
+test('a pull request never runs its own Compose file: a project whose app is built from its repository’s Compose file gets no preview', function (): void {
     [$workspace, $project, $web] = projectWithPreviews();
     runsOwnCompose($web, 'shop');
     $before = count(projectCommands());
@@ -972,7 +972,7 @@ test('a pull request never runs its own Compose file: a project whose app is bui
         ->toContain('shop runs its repository’s own Compose file');
 });
 
-test('a preview of an app built from its repository’s Compose file isn’t deployed again with new commits', function () {
+test('a preview of an app built from its repository’s Compose file isn’t deployed again with new commits', function (): void {
     [$workspace, $project, , , $stage] = projectWithPreviews();
     pullRequest('opened', 12, str_repeat('c', 40));
     $preview = $project->environments()->where('pull_request', 12)->sole();
@@ -987,7 +987,7 @@ test('a preview of an app built from its repository’s Compose file isn’t dep
         ->and(Activity::query()->where('workspace_id', $workspace->id)->where('action', 'project.preview_skipped')->exists())->toBeTrue();
 });
 
-test('containers are matched by their exact deploy, never by a name that merely starts the same', function () {
+test('containers are matched by their exact deploy, never by a name that merely starts the same', function (): void {
     $machine = Machine::factory()->create();
     $machine->forceFill(['inventory' => ['services' => [
         ['key' => 'docker:a', 'name' => 'serveros-shop-'.str_repeat('a', 12), 'details' => []],
@@ -1005,7 +1005,7 @@ test('containers are matched by their exact deploy, never by a name that merely 
         ->and($keys('shop-db-staging'))->toBe(['docker:e']);
 });
 
-test('a copy leaves out settings that reach the original’s services, and says so', function () {
+test('a copy leaves out settings that reach the original’s services, and says so', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $last = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     projectDeploy($web, 'shop', [...$last, 'env' => [...$last['env'], 'REPORTS_DB' => 'postgres://app:s3cret@10.0.0.9/app', 'REDIS_HOST' => '10.0.0.9', 'STRIPE_KEY' => 'sk_live_x'], 'domains' => ['shop.example.com']]);
@@ -1019,7 +1019,7 @@ test('a copy leaves out settings that reach the original’s services, and says 
     expect(session('project_notes')[0])->toContain('REPORTS_DB')->toContain('REDIS_HOST')->toContain('DATABASE_URL');
 });
 
-test('two connections applied one after the other both end up in the app', function () {
+test('two connections applied one after the other both end up in the app', function (): void {
     [$workspace, $web, , $base] = projectSetup(sameMachine: true);
     $owner = $workspace->owner;
     $project = $workspace->projects()->create(['name' => 'Shop']);
@@ -1037,7 +1037,7 @@ test('two connections applied one after the other both end up in the app', funct
     expect($last['env'])->toHaveKeys(['DATABASE_URL', 'REDIS_HOST', 'APP_ENV']);
 });
 
-test('a copy that never reports back, or whose job finished unseen, is settled by the tick', function () {
+test('a copy that never reports back, or whose job finished unseen, is settled by the tick', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     makeStaging($workspace, $project, $web, $db, $stage, $base, copyData: true);
     $copy = ProjectNode::query()->where('name', 'shop-db-staging')->sole();
@@ -1058,7 +1058,7 @@ test('a copy that never reports back, or whose job finished unseen, is settled b
     expect($copy->fresh()->data_state)->toBe('failed');
 });
 
-test('an environment whose machine is offline is removed once it’s back, and given up on after a day', function () {
+test('an environment whose machine is offline is removed once it’s back, and given up on after a day', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $staging = makeStaging($workspace, $project, $web, $db, $stage, $base);
     DaemonJob::query()->where('machine_id', $stage->id)->update(['state' => 'succeeded']);
@@ -1080,7 +1080,7 @@ test('an environment whose machine is offline is removed once it’s back, and g
         ->and(Activity::query()->where('action', 'project.environment_leftovers')->sole()->meta['names'])->toContain('shop-db-staging on stage-1');
 });
 
-test('turning previews off removes the open ones, and a pull request closed later still removes its preview', function () {
+test('turning previews off removes the open ones, and a pull request closed later still removes its preview', function (): void {
     [$workspace, $project, , , $stage, $base] = projectWithPreviews();
     pullRequest('opened', 1, str_repeat('a', 40));
     pullRequest('opened', 2, str_repeat('b', 40));
@@ -1091,7 +1091,7 @@ test('turning previews off removes the open ones, and a pull request closed late
         ->and(ProjectEnvironment::query()->whereNotNull('removing_at')->count())->toBe(2);
 });
 
-test('previews get none of Production’s secrets, a new APP_KEY, and an address that keeps the pull request’s number', function () {
+test('previews get none of Production’s secrets, a new APP_KEY, and an address that keeps the pull request’s number', function (): void {
     [$workspace, $project, $web] = projectWithPreviews();
     $last = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     projectDeploy($web, 'shop', [...$last, 'env' => ['APP_ENV' => 'production', 'APP_KEY' => 'base64:prod', 'STRIPE_SECRET' => 'sk_live', 'MAIL_PASSWORD' => 'pw', 'MAIL_HOST' => 'smtp'], 'domains' => ['shop.example.com']]);
@@ -1106,7 +1106,7 @@ test('previews get none of Production’s secrets, a new APP_KEY, and an address
         ->and(strlen(explode('.', Previews::address($long, 1234, 'p.example.com'))[0]))->toBe(63);
 });
 
-test('previews also drop credentials carried in URLs, webhook addresses and known token formats', function () {
+test('previews also drop credentials carried in URLs, webhook addresses and known token formats', function (): void {
     [$workspace, $project, $web] = projectWithPreviews();
     $last = collect(projectCommands())->last(fn ($c) => $c['job']['type'] === 'deploy' && $c['job']['service'] === 'shop')['job'];
     projectDeploy($web, 'shop', [...$last, 'env' => [
@@ -1125,7 +1125,7 @@ test('previews also drop credentials carried in URLs, webhook addresses and know
     expect($preview['env'])->toBe(['PUBLIC_URL' => 'https://example.com', 'MAIL_HOST' => 'smtp']);
 });
 
-test('a promote is all or nothing: one app that can’t deploy stops them all, and unrelated environments are refused', function () {
+test('a promote is all or nothing: one app that can’t deploy stops them all, and unrelated environments are refused', function (): void {
     [$workspace, $project, $web, $db, $stage, $base] = projectWithProduction();
     $staging = makeStaging($workspace, $project, $web, $db, $stage, $base);
     projectDeploy($stage, 'shop-staging', ['type' => 'deploy', 'service' => 'shop-staging', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('b', 40), 'env' => [], 'domains' => [], 'port' => 3000]);
@@ -1141,13 +1141,13 @@ test('a promote is all or nothing: one app that can’t deploy stops them all, a
         ->assertSessionHasErrors('to');
 });
 
-test('the add dialog’s list of deploys is only worked out when asked for', function () {
+test('the add dialog’s list of deploys is only worked out when asked for', function (): void {
     [$workspace, $project, , , , $base] = projectWithProduction();
     $this->actingAs($workspace->owner)->get($base."/projects/{$project->uid}")
         ->assertInertia(fn (Assert $page) => $page->missing('candidates')->reloadOnly('candidates', fn (Assert $reload) => $reload->has('candidates')));
 });
 
-test('a database added from the menu on another machine is offered on the network at once, before its deploy finishes', function () {
+test('a database added from the menu on another machine is offered on the network at once, before its deploy finishes', function (): void {
     [$workspace, $web, $db, $base] = projectSetup();
     $project = $workspace->projects()->create(['name' => 'Shop']);
     $this->actingAs($workspace->owner)->post($base."/projects/{$project->uid}/nodes", ['machine' => $web->id, 'name' => 'shop'])->assertRedirect();
@@ -1161,7 +1161,7 @@ test('a database added from the menu on another machine is offered on the networ
     expect($network['expose'])->toBe([['port' => $port, 'target' => "127.0.0.1:{$port}"]]);
 });
 
-test('an AI app can set up a project: create it, put deploys on it, connect the app and add a cache', function () {
+test('an AI app can set up a project: create it, put deploys on it, connect the app and add a cache', function (): void {
     [$workspace, $web] = projectSetup(sameMachine: true);
     $workspace->forceFill(['mcp_call_limit_override' => -1])->save();
     $key = mcpKey($workspace);
@@ -1196,7 +1196,7 @@ test('an AI app can set up a project: create it, put deploys on it, connect the 
         ->and(Activity::query()->where('action', 'project.link')->sole()->meta)->toMatchArray(['via' => 'mcp']);
 });
 
-test('an app’s environment variables change from its own page, but not the ones a connection writes', function () {
+test('an app’s environment variables change from its own page, but not the ones a connection writes', function (): void {
     [$workspace, $project, $web, , , $base] = projectWithProduction();
     $url = $base."/machines/{$web->id}/apps/shop/variables";
 
@@ -1217,7 +1217,7 @@ test('an app’s environment variables change from its own page, but not the one
     $this->actingAs($workspace->owner)->getJson($base."/machines/{$project->nodes()->where('name', 'shop-db')->sole()->machine_id}/apps/shop-db/variables")->assertNotFound();
 });
 
-test('an app whose deploys all failed shows as failed, keeps its settings to fix, and deletes without touching the machine', function () {
+test('an app whose deploys all failed shows as failed, keeps its settings to fix, and deletes without touching the machine', function (): void {
     [$workspace, $web, , $base] = projectSetup();
     $web->forceFill(['daemon_version' => '0.1.1-pre.40'])->save();
     $failed = projectDeploy($web, 'vote', ['type' => 'deploy', 'service' => 'vote', 'repo' => 'https://github.com/acme/vote', 'commit' => str_repeat('c', 40), 'env' => ['MAINTENANCE' => 'false'], 'port' => 3001]);
@@ -1245,7 +1245,7 @@ test('an app whose deploys all failed shows as failed, keeps its settings to fix
         ->and(collect(projectCommands())->slice($sent)->where('job.type', 'service_remove'))->toBeEmpty();
 });
 
-test('deleting an app from a project removes every version of it from the machine, without deploying it again', function () {
+test('deleting an app from a project removes every version of it from the machine, without deploying it again', function (): void {
     [$workspace, $project, $web, , , $base] = projectWithProduction();
     $inventory = $web->inventory;
     $inventory['services'][] = ['key' => 'docker:shop-old', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'kind' => 'app', 'status' => 'stopped', 'origin' => 'created', 'details' => ['managed' => 'true']];
@@ -1268,7 +1268,7 @@ test('deleting an app from a project removes every version of it from the machin
         ->and($after->firstWhere('job.service', 'docker:shop')['job']['type'])->toBe('adopt');
 });
 
-test('the projects list shows each environment’s app, stack, machine, domain, status and who deployed it', function () {
+test('the projects list shows each environment’s app, stack, machine, domain, status and who deployed it', function (): void {
     [$workspace, $web, $db, $base] = projectSetup();
     $owner = $workspace->owner;
     $job = (new TemplateDeployment(app(ServiceTemplateCatalog::class)->find('nextjs'), $web, [
@@ -1297,7 +1297,7 @@ test('the projects list shows each environment’s app, stack, machine, domain, 
         ->where('projects.0.environments.1.stack', []));
 });
 
-test('a shared database lists each app even if only one has a service page', function () {
+test('a shared database lists each app even if only one has a service page', function (): void {
     [$workspace, $web, $db, $base] = projectSetup();
     $project = $workspace->projects()->create(['name' => 'Shop']);
     $env = $project->production();
@@ -1318,7 +1318,7 @@ test('a shared database lists each app even if only one has a service page', fun
         ->and($apps['reports'])->toBeNull();
 });
 
-test('the project list and map use the same service icons as the service pages', function () {
+test('the project list and map use the same service icons as the service pages', function (): void {
     Storage::fake('public');
     [$workspace, $web, , $base] = projectSetup();
     $web->forceFill([
@@ -1355,7 +1355,7 @@ test('the project list and map use the same service icons as the service pages',
         ->and($nodes['data']['icon'])->toBeNull();
 });
 
-test('a project keeps the app icon after a failed first deploy until the user removes it', function () {
+test('a project keeps the app icon after a failed first deploy until the user removes it', function (): void {
     Storage::fake('public');
     [$workspace, $web, , $base] = projectSetup();
     projectDeploy($web, 'demo', ['type' => 'deploy', 'service' => 'demo', 'repo' => 'https://github.com/acme/demo', 'commit' => str_repeat('b', 40)])
@@ -1378,7 +1378,7 @@ test('a project keeps the app icon after a failed first deploy until the user re
         ->where('projects.0.environments.0.icon', null));
 });
 
-test('a project shows as deploying while a deploy runs, stopped when its app is stopped, and down when its only deploy failed', function () {
+test('a project shows as deploying while a deploy runs, stopped when its app is stopped, and down when its only deploy failed', function (): void {
     [$workspace, $web, , $base] = projectSetup();
     $project = $workspace->projects()->create(['name' => 'Shop']);
     $project->nodes()->create(['environment_id' => $project->production()->id, 'machine_id' => $web->id, 'name' => 'shop', 'kind' => 'app']);
@@ -1405,7 +1405,7 @@ test('a project shows as deploying while a deploy runs, stopped when its app is 
         ->where('projects.0.environments.0.state', 'down'));
 });
 
-test('an app’s framework is told from the template it was deployed from, and a repository’s own Dockerfile tells nothing', function () {
+test('an app’s framework is told from the template it was deployed from, and a repository’s own Dockerfile tells nothing', function (): void {
     [, $web] = projectSetup();
     $catalog = app(ServiceTemplateCatalog::class);
     $facts = app(ProjectFacts::class);
@@ -1421,7 +1421,7 @@ test('an app’s framework is told from the template it was deployed from, and a
         ->and($facts->kindOf(null))->toBeNull();
 });
 
-test('a project page gives each service its state, framework, domain, port and page, and each environment a summary', function () {
+test('a project page gives each service its state, framework, domain, port and page, and each environment a summary', function (): void {
     [$workspace, $project, $web, $db, , $base] = projectWithPreviews();
     $production = $project->production();
     $project->environments()->create(['name' => 'PR #7', 'position' => 1, 'source_id' => $production->id])->forceFill(['pull_request' => 7])->save();

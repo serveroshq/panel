@@ -21,7 +21,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><script>alert(1)</script><path d="M0 0h1v1z"/></svg>';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Storage::fake('local');
     Http::preventStrayRequests();
     app()->instance(HostResolver::class, new class extends HostResolver
@@ -75,7 +75,7 @@ function lookUpIcon(Project $project): Project
     return $project->refresh();
 }
 
-test('an icon the page links to is kept and shown on the projects pages', function () {
+test('an icon the page links to is kept and shown on the projects pages', function (): void {
     $project = iconProject();
     Http::fake([
         'https://orbit.example.com/' => Http::response('<link rel="icon" href="/small.png" sizes="16x16"><link rel="icon" href="/sharp.png" sizes="96x96">'),
@@ -94,7 +94,7 @@ test('an icon the page links to is kept and shown on the projects pages', functi
     $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
 });
 
-test('an svg is served so that it can’t run scripts, and only to its own workspace', function () {
+test('an svg is served so that it can’t run scripts, and only to its own workspace', function (): void {
     $project = iconProject();
     Http::fake([
         'https://orbit.example.com/' => Http::response('<link rel="icon" href="icon.svg">'),
@@ -111,7 +111,7 @@ test('an svg is served so that it can’t run scripts, and only to its own works
     $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
 });
 
-test('favicon.ico is used when the page names no icon', function () {
+test('favicon.ico is used when the page names no icon', function (): void {
     $ico = pack('vvvCCCCvvVV', 0, 1, 1, 16, 16, 0, 0, 1, 32, 4, 22).'data';
     Http::fake([
         'https://orbit.example.com/' => Http::response('<title>Orbit</title>'),
@@ -121,7 +121,7 @@ test('favicon.ico is used when the page names no icon', function () {
     expect(lookUpIcon(iconProject())->icon_path)->toEndWith('.ico');
 });
 
-test('a page that’s too big to read still has its favicon.ico tried', function () {
+test('a page that’s too big to read still has its favicon.ico tried', function (): void {
     Http::fake([
         'https://orbit.example.com/' => Http::response(str_repeat('x', 2 * 1024 * 1024 + 1)),
         'https://orbit.example.com/favicon.ico' => Http::response(iconPng()),
@@ -130,7 +130,7 @@ test('a page that’s too big to read still has its favicon.ico tried', function
     expect(lookUpIcon(iconProject())->icon_path)->toEndWith('.png');
 });
 
-test('what isn’t an image is never kept, whatever the site calls it', function (string $body) {
+test('what isn’t an image is never kept, whatever the site calls it', function (string $body): void {
     Http::fake(['*' => Http::response($body, 200, ['Content-Type' => 'image/png'])]);
 
     expect(lookUpIcon(iconProject())->icon_path)->toBeNull();
@@ -143,7 +143,7 @@ test('what isn’t an image is never kept, whatever the site calls it', function
     'a huge file' => fn () => iconPng().str_repeat('x', 512 * 1024),
 ]);
 
-test('links are ranked for a small sharp icon', function () {
+test('links are ranked for a small sharp icon', function (): void {
     $html = '<base href="/assets/"><link rel="mask-icon" href="mask.svg"><link rel="stylesheet" href="a.css">'
         .'<link rel="shortcut icon" href="plain.png"><link rel="icon" sizes="32x32" href="32.png"><link rel="icon" sizes="512x512" href="512.png">'
         .'<link rel="apple-touch-icon" href="touch.png"><link rel="icon" sizes="48x48" href="//cdn.example.net/48.png">'
@@ -160,13 +160,13 @@ test('links are ranked for a small sharp icon', function () {
     ]);
 });
 
-test('an icon written into the page is used', function () {
+test('an icon written into the page is used', function (): void {
     Http::fake(['https://orbit.example.com/' => Http::response('<link rel="icon" href="data:image/svg+xml,'.rawurlencode(ICON_SVG).'">')]);
 
     expect(lookUpIcon(iconProject())->icon_path)->toEndWith('.svg');
 });
 
-test('private and metadata addresses are never asked, also not through a redirect or a link', function (string $domain, array $answers) {
+test('private and metadata addresses are never asked, also not through a redirect or a link', function (string $domain, array $answers): void {
     Http::fake([...$answers, '*' => Http::response('', 404)]);
 
     expect(lookUpIcon(iconProject([$domain]))->icon_path)->toBeNull();
@@ -179,7 +179,7 @@ test('private and metadata addresses are never asked, also not through a redirec
     'links' => ['example.com', fn () => ['https://example.com/' => Http::response('<link rel="icon" href="http://127.0.0.1/a.png"><link rel="icon" href="https://metadata.example.com/a.png"><link rel="icon" href="https://example.com:8443/a.png">')]],
 ]);
 
-test('a self-hosted panel that allows private addresses gets their icons, but never link-local ones', function () {
+test('a self-hosted panel that allows private addresses gets their icons, but never link-local ones', function (): void {
     config()->set('serveros.edition', 'self-hosted');
     config()->set('monitors.allow_private', true);
     Http::fake(['*/favicon.ico' => Http::response(iconPng()), '*' => Http::response('')]);
@@ -188,7 +188,7 @@ test('a self-hosted panel that allows private addresses gets their icons, but ne
         ->and(lookUpIcon(iconProject(['metadata.example.com']))->icon_path)->toBeNull();
 });
 
-test('a redirect to www is followed, one to another site isn’t', function () {
+test('a redirect to www is followed, one to another site isn’t', function (): void {
     Http::fake([
         'https://example.com/' => Http::response('', 301, ['Location' => 'https://www.example.com/']),
         'https://www.example.com/' => Http::response('<link rel="icon" href="/a.png">'),
@@ -202,7 +202,7 @@ test('a redirect to www is followed, one to another site isn’t', function () {
     Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'login.example.net'));
 });
 
-test('a site that’s down is tried again, less and less often, and keeps its icon', function () {
+test('a site that’s down is tried again, less and less often, and keeps its icon', function (): void {
     $project = iconProject();
     Http::fake(fn () => throw new ConnectionException('Connection refused'));
 
@@ -222,7 +222,7 @@ test('a site that’s down is tried again, less and less often, and keeps its ic
     Storage::disk('local')->assertMissing('project-icons/1/a.png');
 });
 
-test('production’s domain is used first, never a preview’s or a wildcard', function () {
+test('production’s domain is used first, never a preview’s or a wildcard', function (): void {
     $project = iconProject([]);
     $machine = $project->nodes()->first()->machine;
     expect(ProjectIcons::host($project))->toBeNull()
@@ -242,7 +242,7 @@ test('production’s domain is used first, never a preview’s or a wildcard', f
     expect(ProjectIcons::host($project))->toBe('example.com');
 });
 
-test('a deploy that worked and a new app ask for a lookup, which is queued once', function () {
+test('a deploy that worked and a new app ask for a lookup, which is queued once', function (): void {
     Queue::fake();
     $project = iconProject();
     expect($project->icon_due_at)->not->toBeNull();
@@ -267,7 +267,7 @@ test('a deploy that worked and a new app ask for a lookup, which is queued once'
     expect($project->refresh()->icon_due_at)->not->toBeNull()->and($project->icon_misses)->toBe(0);
 });
 
-test('a rollback asks for a lookup too, as the site shows its older icon again', function () {
+test('a rollback asks for a lookup too, as the site shows its older icon again', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $project = iconProject();
     $machine = $project->nodes()->first()->machine;
@@ -283,7 +283,7 @@ test('a rollback asks for a lookup too, as the site shows its older icon again',
     expect($project->refresh()->icon_due_at)->not->toBeNull();
 });
 
-test('an icon that can’t be fetched right now keeps the one there was, one that’s gone doesn’t', function (string $page, Closure $icon, Closure $ico, bool $kept) {
+test('an icon that can’t be fetched right now keeps the one there was, one that’s gone doesn’t', function (string $page, Closure $icon, Closure $ico, bool $kept): void {
     $project = iconProject();
     Storage::disk('local')->put('project-icons/1/a.png', iconPng());
     $project->forceFill(['icon_path' => 'project-icons/1/a.png', 'icon_host' => 'orbit.example.com'])->save();
@@ -311,7 +311,7 @@ test('an icon that can’t be fetched right now keeps the one there was, one tha
     ];
 });
 
-test('a slow lookup never undoes a newer one', function (?string $slow) {
+test('a slow lookup never undoes a newer one', function (?string $slow): void {
     $project = iconProject();
     Storage::disk('local')->put('project-icons/1/a.png', iconPng());
     $project->forceFill(['icon_path' => 'project-icons/1/a.png', 'icon_host' => 'orbit.example.com', 'icon_due_at' => now()->addMinutes(30)])->save();
@@ -338,7 +338,7 @@ test('a slow lookup never undoes a newer one', function (?string $slow) {
     'the slow one finds an older icon' => fn () => '<link rel="icon" href="data:image/png;base64,'.base64_encode(iconPng()).'">',
 ]);
 
-test('an app that leaves with its machine or environment asks for a lookup', function (Closure $leave) {
+test('an app that leaves with its machine or environment asks for a lookup', function (Closure $leave): void {
     $project = iconProject();
     $staging = $project->environments()->create(['name' => 'Staging', 'position' => 1]);
     $machine = Machine::factory()->for($project->workspace)->create();
@@ -355,7 +355,7 @@ test('an app that leaves with its machine or environment asks for a lookup', fun
     'the environment is removed, its services stay' => [fn ($machine, $staging, User $user) => app(Environments::class)->remove($staging, false, $user)],
 ]);
 
-test('a deleted project’s icon goes too', function () {
+test('a deleted project’s icon goes too', function (): void {
     $project = iconProject();
     Storage::disk('local')->put('project-icons/1/a.png', iconPng());
     $project->forceFill(['icon_path' => 'project-icons/1/a.png'])->save();

@@ -8,11 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('integrations', function (Blueprint $table) {
+        Schema::table('integrations', function (Blueprint $table): void {
             $table->json('settings')->nullable()->after('meta');
         });
 
-        Schema::create('integration_apps', function (Blueprint $table) {
+        Schema::create('integration_apps', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('integration_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
@@ -24,7 +24,7 @@ return new class extends Migration
             $table->index(['machine_id', 'service']);
         });
 
-        Schema::create('integration_incidents', function (Blueprint $table) {
+        Schema::create('integration_incidents', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('integration_id')->constrained()->cascadeOnDelete();
             $table->string('key', 120);
@@ -44,7 +44,7 @@ return new class extends Migration
             $table->index(['integration_id', 'key']);
         });
 
-        Schema::create('integration_events', function (Blueprint $table) {
+        Schema::create('integration_events', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('integration_id')->constrained()->cascadeOnDelete();
             $table->foreignId('integration_incident_id')->nullable()->constrained()->cascadeOnDelete();
@@ -69,7 +69,7 @@ return new class extends Migration
         Schema::dropIfExists('integration_events');
         Schema::dropIfExists('integration_incidents');
         Schema::dropIfExists('integration_apps');
-        Schema::table('integrations', function (Blueprint $table) {
+        Schema::table('integrations', function (Blueprint $table): void {
             $table->dropColumn('settings');
         });
     }

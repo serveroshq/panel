@@ -28,7 +28,7 @@ const SLA_KEY = 'AKIASERVERLESSTEST01';
 
 const SLA_SECRET = 'serverless-test-secret-key-000000000000';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serverless.enabled', true);
     Sleep::fake();
 });
@@ -79,7 +79,7 @@ function slaSent(string $contains): array
     return collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn (HttpRequest $r) => str_contains($r->url(), $contains))->values()->all();
 }
 
-test('a static site’s first deploy makes the CloudFront distribution, reading only this app’s bucket', function () {
+test('a static site’s first deploy makes the CloudFront distribution, reading only this app’s bucket', function (): void {
     [, $app] = slaApp('static');
     $deployment = slaDeployment($app, 1, ['provider' => 'aws', 'kind' => 'static', 'prefix' => 'releases/1/site/', 'has_404' => true]);
     Http::fake([
@@ -111,7 +111,7 @@ test('a static site’s first deploy makes the CloudFront distribution, reading 
         ->and($statement['Condition']['StringEquals']['AWS:SourceArn'])->toBe('arn:aws:cloudfront::123456789012:distribution/EDIST1');
 });
 
-test('later static deploys and rollbacks only point CloudFront at another folder and clear its cache', function () {
+test('later static deploys and rollbacks only point CloudFront at another folder and clear its cache', function (): void {
     [$workspace, $app] = slaApp('static', ['distribution_id' => 'EDIST1', 'distribution_domain' => 'd111.cloudfront.net', 'oac_id' => 'EOAC1']);
     $config = CloudFrontConfig::staticSite('ref', 'ServerOS: Shop', 'serveros-shop-abc123', 'eu-west-2', '/releases/1/site', 'EOAC1', false, false);
     Http::fake([
@@ -141,7 +141,7 @@ test('later static deploys and rollbacks only point CloudFront at another folder
         ->and($app->refresh()->live_deployment_id)->toBe($back->id);
 });
 
-test('Next.js on Lambda: the first deploy makes the function, its live alias and URL, and CloudFront in front', function () {
+test('Next.js on Lambda: the first deploy makes the function, its live alias and URL, and CloudFront in front', function (): void {
     [, $app] = slaApp('nextjs');
     $deployment = slaDeployment($app, 1, ['provider' => 'aws', 'kind' => 'lambda', 'key' => 'releases/1/server.zip', 'arch' => 'aarch64']);
     $exists = false;
@@ -218,7 +218,7 @@ test('Next.js on Lambda: the first deploy makes the function, its live alias and
         ->toContain('<OriginRequestPolicyId>'.CloudFrontConfig::ALL_VIEWER_EXCEPT_HOST.'</OriginRequestPolicyId>');
 });
 
-test('rolling back Next.js on Lambda moves only the live alias', function () {
+test('rolling back Next.js on Lambda moves only the live alias', function (): void {
     [$workspace, $app] = slaApp('nextjs', ['function_name' => 'serveros-shop', 'distribution_id' => 'EDIST2']);
     $old = slaDeployment($app, 1, ['key' => 'releases/1/server.zip'], ServerlessDeployment::SUCCEEDED, '1');
     $new = slaDeployment($app, 2, ['key' => 'releases/2/server.zip'], ServerlessDeployment::SUCCEEDED, '2');
@@ -232,7 +232,7 @@ test('rolling back Next.js on Lambda moves only the live alias', function () {
     expect($app->refresh()->liveDeployment->rollback_of)->toBe($old->id);
 });
 
-test('a domain on AWS waits for its certificate, then goes on the distribution with it', function () {
+test('a domain on AWS waits for its certificate, then goes on the distribution with it', function (): void {
     [$workspace, $app] = slaApp('static', ['distribution_id' => 'EDIST1', 'distribution_domain' => 'd111.cloudfront.net']);
     $config = CloudFrontConfig::staticSite('ref', 'ServerOS: Shop', 'serveros-shop-abc123', 'eu-west-2', '/releases/1/site', 'EOAC1', false, false);
     $status = 'PENDING_VALIDATION';
@@ -274,7 +274,7 @@ test('a domain on AWS waits for its certificate, then goes on the distribution w
         ->and($app->refresh()->resource('certificate_arn'))->toBe('arn:aws:acm:us-east-1:123456789012:certificate/c1');
 });
 
-test('a domain on Cloudflare goes on the Worker in its zone straight away', function () {
+test('a domain on Cloudflare goes on the Worker in its zone straight away', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $integration = Integration::query()->create([
@@ -297,7 +297,7 @@ test('a domain on Cloudflare goes on the Worker in its zone straight away', func
     expect(ServerlessDomain::query()->sole()->only(['state', 'external_id']))->toBe(['state' => 'active', 'external_id' => 'wd-1']);
 });
 
-test('the upload form only lets a build put files in its own folder, signed with the account’s key', function () {
+test('the upload form only lets a build put files in its own folder, signed with the account’s key', function (): void {
     $at = new DateTimeImmutable('2027-01-02 10:00:00', new DateTimeZone('UTC'));
     $form = S3PostPolicy::make(SLA_KEY, SLA_SECRET, 'eu-west-2', 'serveros-shop-abc123', 'releases/7/', $at);
     $policy = json_decode(base64_decode($form['fields']['policy']), true);
@@ -312,7 +312,7 @@ test('the upload form only lets a build put files in its own folder, signed with
         ->and(json_encode($form))->not->toContain(SLA_SECRET);
 });
 
-test('CloudFront config changes touch only what they mean to', function () {
+test('CloudFront config changes touch only what they mean to', function (): void {
     $config = CloudFrontConfig::staticSite('ref-1', 'ServerOS: Shop', 'b', 'eu-west-2', '/releases/1/site', 'EOAC1', false, true);
 
     $moved = CloudFrontConfig::withOriginPath($config, '/releases/2/site');
@@ -333,7 +333,7 @@ test('CloudFront config changes touch only what they mean to', function () {
     expect(CloudFrontConfig::disabled($config))->toContain('<Enabled>false</Enabled>');
 });
 
-test('every kind of build script is valid shell and carries no secret', function (string $framework, string $provider, string $expect) {
+test('every kind of build script is valid shell and carries no secret', function (string $framework, string $provider, string $expect): void {
     $app = new ServerlessApp(['name' => 'Shop', 'slug' => 'shop', 'framework' => $framework, 'provider' => $provider, 'spa' => false,
         'env' => [['key' => 'STRIPE_KEY', 'value' => 'sk_live_supersecret']]]);
     $step = match (true) {
@@ -356,7 +356,7 @@ test('every kind of build script is valid shell and carries no secret', function
     'static on S3' => ['static', 'aws', 'upload.mjs site'],
 ]);
 
-test('a domain no zone in the Cloudflare account covers is turned down, not kept', function () {
+test('a domain no zone in the Cloudflare account covers is turned down, not kept', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $integration = Integration::query()->create([
@@ -374,7 +374,7 @@ test('a domain no zone in the Cloudflare account covers is turned down, not kept
     expect(ServerlessDomain::query()->count())->toBe(0);
 });
 
-test('AWS requests carry one content type, the one that was signed', function () {
+test('AWS requests carry one content type, the one that was signed', function (): void {
     Http::fake(['cloudfront.amazonaws.com/*' => slaXml('<OriginAccessControl><Id>E1</Id></OriginAccessControl>', 201)]);
 
     (new AwsApi(SLA_KEY, SLA_SECRET))->cloudfront('POST', '/2020-05-31/origin-access-control', CloudFrontConfig::originAccessControl('x'));

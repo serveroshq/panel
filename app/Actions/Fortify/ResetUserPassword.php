@@ -25,7 +25,7 @@ class ResetUserPassword implements ResetsUserPasswords
         // set up before: passkeys, two-factor, connected accounts, SSO links and keys.
         $unconfirmed = ! $user->hasVerifiedEmail();
 
-        DB::transaction(function () use ($user, $input, $unconfirmed) {
+        DB::transaction(function () use ($user, $input, $unconfirmed): void {
             if ($unconfirmed) {
                 WaysIn::clear($user, 'password_reset');
             }

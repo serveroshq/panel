@@ -97,7 +97,7 @@ final class PanelHealth
     public static function warnAdmins(string $action, ?string $subject = null, array $meta = []): void
     {
         $key = "panel-health:{$action}-warned";
-        Cache::lock($key.':writing', 60)->get(function () use ($key, $action, $subject, $meta) {
+        Cache::lock($key.':writing', 60)->get(function () use ($key, $action, $subject, $meta): void {
             $admins = User::query()->where('is_admin', true)->pluck('id')->push(User::query()->min('id'))->filter()->unique();
             foreach (Workspace::query()->whereIn('owner_id', $admins)->get() as $workspace) {
                 $delivery = $key.':'.$workspace->id;

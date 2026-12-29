@@ -11,7 +11,7 @@ function newDashboardWorkspace(bool $admin = false): Workspace
     return $workspace;
 }
 
-test('the phone layout is off unless SERVEROS_MOBILE turns it on, and the page keeps the plain viewport', function () {
+test('the phone layout is off unless SERVEROS_MOBILE turns it on, and the page keeps the plain viewport', function (): void {
     config(['serveros.mobile' => false]);
     $workspace = newDashboardWorkspace();
 
@@ -22,7 +22,7 @@ test('the phone layout is off unless SERVEROS_MOBILE turns it on, and the page k
         ->assertDontSee('apple-mobile-web-app-capable', false);
 });
 
-test('turned on, the new dashboard gets the phone layout, a viewport that reaches under the notch and the ground colour for the browser', function () {
+test('turned on, the new dashboard gets the phone layout, a viewport that reaches under the notch and the ground colour for the browser', function (): void {
     config(['serveros.mobile' => true]);
     $workspace = newDashboardWorkspace();
 
@@ -33,7 +33,7 @@ test('turned on, the new dashboard gets the phone layout, a viewport that reache
         ->assertSee('<meta name="apple-mobile-web-app-capable" content="yes">', false);
 });
 
-test('a chosen appearance gives one theme colour to match it', function () {
+test('a chosen appearance gives one theme colour to match it', function (): void {
     config(['serveros.mobile' => true]);
     $workspace = newDashboardWorkspace();
 
@@ -42,7 +42,7 @@ test('a chosen appearance gives one theme colour to match it', function () {
         ->assertDontSee('prefers-color-scheme: light', false);
 });
 
-test('people on the classic dashboard keep their layout when it is on', function () {
+test('people on the classic dashboard keep their layout when it is on', function (): void {
     config(['serveros.mobile' => true]);
     $workspace = Workspace::factory()->create();
 
@@ -51,7 +51,7 @@ test('people on the classic dashboard keep their layout when it is on', function
         ->assertDontSee('viewport-fit=cover', false);
 });
 
-test('set to staff, only the panel’s admins get it', function () {
+test('set to staff, only the panel’s admins get it', function (): void {
     config(['serveros.mobile' => 'staff']);
     $admin = newDashboardWorkspace(admin: true);
     $member = newDashboardWorkspace();
@@ -62,7 +62,7 @@ test('set to staff, only the panel’s admins get it', function () {
         ->assertInertia(fn (Assert $page) => $page->where('mobileLayout', false));
 });
 
-test('signed out, the sign-in page never gets it', function () {
+test('signed out, the sign-in page never gets it', function (): void {
     config(['serveros.mobile' => true]);
 
     $this->get(route('login'))

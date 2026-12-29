@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     app()->instance(HostResolver::class, new class extends HostResolver
     {
         public function resolve(string $host): array
@@ -110,12 +110,12 @@ function importsUrl(Workspace $workspace, string $path = ''): string
     return $workspace->url().'/imports'.$path;
 }
 
-test('scrypt matches RFC 7914', function () {
+test('scrypt matches RFC 7914', function (): void {
     expect(bin2hex(Scrypt::derive('', '', 16, 1, 1, 64)))
         ->toBe('77d6576238657b203b19ca42c18a0497f16b4844e3074ae8dfdffa3fede21442fcd0069ded0948f8326a753a0fc81f17e8d3e0fb2e0d3628cf35e20c38d18906');
 });
 
-test('a Dokploy export opens with its passphrase and is turned down without it', function () {
+test('a Dokploy export opens with its passphrase and is turned down without it', function (): void {
     expect(DokployBundle::looksLikeOne(dokployFixture()))->toBeTrue()
         ->and(DokployBundle::looksLikeOne('{"format":"something-else"}'))->toBeFalse();
 
@@ -131,7 +131,7 @@ test('a Dokploy export opens with its passphrase and is turned down without it',
         ->toThrow(ImportFailed::class, 'That export comes from a newer Dokploy than ServerOS can read yet.');
 });
 
-test('an export file is read in the background into a preview of every service, without showing its secrets', function () {
+test('an export file is read in the background into a preview of every service, without showing its secrets', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -200,7 +200,7 @@ test('an export file is read in the background into a preview of every service, 
         ->toBe(["{$owner->name} started an import from the Dokploy export shop-2026-12-01.dokploy"]);
 });
 
-test('an export with the wrong passphrase fails with a reason to fix', function () {
+test('an export with the wrong passphrase fails with a reason to fix', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post(importsUrl($workspace), [
@@ -216,7 +216,7 @@ test('an export with the wrong passphrase fails with a reason to fix', function 
         ->credentials->toBeNull();
 });
 
-test('a file that isn’t an export, or a short passphrase, is turned down before anything is kept', function () {
+test('a file that isn’t an export, or a short passphrase, is turned down before anything is kept', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post(importsUrl($workspace), [
@@ -235,7 +235,7 @@ test('a file that isn’t an export, or a short passphrase, is turned down befor
     expect(Import::query()->count())->toBe(0);
 });
 
-test('Dokploy is read through its API, service by service, and the key isn’t kept once it’s read', function () {
+test('Dokploy is read through its API, service by service, and the key isn’t kept once it’s read', function (): void {
     fakeDokployApi();
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -272,7 +272,7 @@ test('Dokploy is read through its API, service by service, and the key isn’t k
         ->and($rows['application:app_far'])->toMatchArray(['state' => 'ready', 'server' => 'eu-1']);
 });
 
-test('a key Dokploy turns down, or an address ServerOS won’t call, fails the import with the field to fix', function () {
+test('a key Dokploy turns down, or an address ServerOS won’t call, fails the import with the field to fix', function (): void {
     fakeDokployApi();
     $workspace = Workspace::factory()->create();
 
@@ -289,7 +289,7 @@ test('a key Dokploy turns down, or an address ServerOS won’t call, fails the i
         ->error->toContain('ServerOS can’t reach dokploy.internal');
 });
 
-test('reading happens in the background, and the page waits for it', function () {
+test('reading happens in the background, and the page waits for it', function (): void {
     Queue::fake();
     $workspace = Workspace::factory()->create();
 
@@ -301,7 +301,7 @@ test('reading happens in the background, and the page waits for it', function ()
         ->assertInertia(fn (Assert $p) => $p->where('summary.status', 'reading')->where('preview', null));
 });
 
-test('a domain another app on the machine serves needs freeing first, and names it would take get a number', function () {
+test('a domain another app on the machine serves needs freeing first, and names it would take get a number', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:5e6f', 'name' => 'serveros-www-web-1', 'details' => ['compose_project' => 'serveros-www', 'image' => 'nginx']]]]])->save();
@@ -318,7 +318,7 @@ test('a domain another app on the machine serves needs freeing first, and names 
         ->and(array_column($rows['application:app_www']['notes'], 'text'))->toContain('www.example.com is already served by www on this machine.', 'Named www-2, since that name is taken.');
 });
 
-test('a git address keeps its credentials out of the preview, and a cut-off import says so', function () {
+test('a git address keeps its credentials out of the preview, and a cut-off import says so', function (): void {
     $workspace = Workspace::factory()->create();
     $services = [['kind' => 'application', 'applicationId' => 'app_git', 'environmentId' => 'env', 'name' => 'Api', 'appName' => 'api-x1',
         'sourceType' => 'git', 'customGitUrl' => 'https://deploy:ghp_SeCrEtToKeN@git.example.com/acme/api.git', 'customGitBranch' => 'main']];
@@ -347,7 +347,7 @@ test('a git address keeps its credentials out of the preview, and a cut-off impo
         ->and((string) json_encode($row))->not->toContain('glpat-QueryToken');
 });
 
-test('two services in one import with the same domain, and a GitHub app limited to chosen repositories, are called out', function () {
+test('two services in one import with the same domain, and a GitHub app limited to chosen repositories, are called out', function (): void {
     $workspace = Workspace::factory()->create();
     GitHubInstallation::query()->forceCreate(['workspace_id' => $workspace->id, 'installation_id' => 7, 'account_login' => 'acme', 'account_type' => 'Organization', 'repository_ids' => [11]]);
     $snapshot = DokploySnapshot::make([['project' => ['projectId' => 'p', 'name' => 'Shop'], 'environments' => [['environmentId' => 'env', 'name' => 'production']], 'services' => [
@@ -377,7 +377,7 @@ function dokployDomainRows(array $apps, ?Machine $machine = null)
     return collect((new DokployPreview($snapshot, $machine?->workspace ?? Workspace::factory()->create(), $machine))->build()['rows'])->keyBy('target');
 }
 
-test('an app with only a path on another app’s domain says how to serve the path here', function () {
+test('an app with only a path on another app’s domain says how to serve the path here', function (): void {
     config()->set('daemon.site_paths_since', '0.1.1-pre.68');
     // The path comes first, so the domain still goes to the app that has all of it.
     $apps = [
@@ -408,7 +408,7 @@ test('an app with only a path on another app’s domain says how to serve the pa
     expect(dokployDomainRows($apps, $machine)['wiki']['notes'][0]['text'])->toContain('send /wiki to wiki');
 });
 
-test('a path nothing else shares the domain of, or on the app’s own domain, is said rather than dropped', function () {
+test('a path nothing else shares the domain of, or on the app’s own domain, is said rather than dropped', function (): void {
     $rows = dokployDomainRows([
         'docs' => [['host' => 'docs.example.com', 'path' => '/v2', 'port' => 80]],
         'shop' => [['host' => 'shop.example.com', 'path' => '/', 'port' => 3000], ['host' => 'shop.example.com', 'path' => '/admin', 'port' => 4000]],
@@ -420,7 +420,7 @@ test('a path nothing else shares the domain of, or on the app’s own domain, is
         ->and($rows['blog'])->toMatchArray(['state' => 'ready', 'notes' => []]);
 });
 
-test('a turned-down import keeps its key and passphrase out of the session, and a read still running isn’t marked failed', function () {
+test('a turned-down import keeps its key and passphrase out of the session, and a read still running isn’t marked failed', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post(importsUrl($workspace), ['source' => 'api', 'url' => 'https://dokploy.example.com', 'api_key' => 'dk_secret_key', 'machine' => 999999])
@@ -438,7 +438,7 @@ test('a turned-down import keeps its key and passphrase out of the session, and 
     expect($import->fresh())->status->toBe(Import::FAILED)->error->toBe('Reading it took too long. Try again.')->credentials->toBeNull();
 });
 
-test('only workspace admins can import, and only in their own workspace', function () {
+test('only workspace admins can import, and only in their own workspace', function (): void {
     $workspace = Workspace::factory()->create();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -457,7 +457,7 @@ test('only workspace admins can import, and only in their own workspace', functi
     $this->actingAs($admin)->get(importsUrl($workspace, '/'.$import->id))->assertOk();
 });
 
-test('an import can change where it moves to, and be discarded', function () {
+test('an import can change where it moves to, and be discarded', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -478,7 +478,7 @@ test('an import can change where it moves to, and be discarded', function () {
         ]);
 });
 
-test('a machine running Dokploy offers the import, and the dialog picks it', function () {
+test('a machine running Dokploy offers the import, and the dialog picks it', function (): void {
     $workspace = Workspace::factory()->create();
     $dokploy = Machine::factory()->for($workspace)->create(['name' => 'old-box']);
     $dokploy->forceFill(['inventory' => ['services' => [
@@ -517,7 +517,7 @@ function sealDokployBundle(string $json, string $passphrase): string
     return (string) json_encode(['format' => DokployBundle::FORMAT, 'formatVersion' => 1, 'kdf' => ['salt' => base64_encode($salt)], 'iv' => base64_encode($iv), 'tag' => base64_encode($tag), 'data' => base64_encode((string) $data)]);
 }
 
-test('a key, an export or a passphrase isn’t kept after a read that failed either', function () {
+test('a key, an export or a passphrase isn’t kept after a read that failed either', function (): void {
     fakeDokployApi();
     $workspace = Workspace::factory()->create();
 
@@ -525,7 +525,7 @@ test('a key, an export or a passphrase isn’t kept after a read that failed eit
     expect(Import::query()->sole())->status->toBe(Import::FAILED)->credentials->toBeNull();
 });
 
-test('reads that stopped without saying so fail and drop what they were read with, and imports go after a week', function () {
+test('reads that stopped without saying so fail and drop what they were read with, and imports go after a week', function (): void {
     $workspace = Workspace::factory()->create();
     $make = fn (string $status, array $credentials = []) => Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'file', 'label' => 'shop.dokploy', 'status' => $status, 'credentials' => $credentials ?: null]);
 
@@ -552,7 +552,7 @@ test('reads that stopped without saying so fail and drop what they were read wit
         ->and($moved->fresh())->not->toBeNull();
 });
 
-test('a read that’s too large is turned down: an export that opens up too far, an answer, or what it would keep', function () {
+test('a read that’s too large is turned down: an export that opens up too far, an answer, or what it would keep', function (): void {
     // An export that opens up to more than ServerOS reads: anyone can make one, since they pick the passphrase.
     $bundle = sealDokployBundle(json_encode(['project' => ['name' => str_repeat('a', DokployBundle::MAX_BYTES)], 'environments' => [], 'services' => []]), 'a passphrase that is long');
     expect(fn () => DokployBundle::open($bundle, 'a passphrase that is long'))
@@ -575,7 +575,7 @@ test('a read that’s too large is turned down: an export that opens up too far,
         ->error->toBe('That’s more than ServerOS keeps in one import. Export one project from Dokploy and import the file instead.');
 });
 
-test('a workspace reads one import at a time', function () {
+test('a workspace reads one import at a time', function (): void {
     $workspace = Workspace::factory()->create();
     Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com', 'status' => Import::READING]);
 
@@ -584,7 +584,7 @@ test('a workspace reads one import at a time', function () {
     expect(Import::query()->count())->toBe(1);
 });
 
-test('changing where an import moves to needs an admin of its own workspace', function () {
+test('changing where an import moves to needs an admin of its own workspace', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $member = User::factory()->create();
@@ -597,7 +597,7 @@ test('changing where an import moves to needs an admin of its own workspace', fu
     expect($import->fresh()->machine_id)->toBeNull();
 });
 
-test('an import is read again with a new key, showing what changed in Dokploy, and the key isn’t kept', function () {
+test('an import is read again with a new key, showing what changed in Dokploy, and the key isn’t kept', function (): void {
     fakeDokployApi();
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->post(importsUrl($workspace), ['source' => 'api', 'url' => 'https://dokploy.example.com', 'api_key' => 'dk_good']);
@@ -616,7 +616,7 @@ test('an import is read again with a new key, showing what changed in Dokploy, a
     Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://dokploy.example.com/api/') && $request->header('x-api-key') === ['dk_good']);
 });
 
-test('a read again that fails keeps what it read before, and says why', function () {
+test('a read again that fails keeps what it read before, and says why', function (): void {
     fakeDokployApi();
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->post(importsUrl($workspace), ['source' => 'api', 'url' => 'https://dokploy.example.com', 'api_key' => 'dk_good']);
@@ -634,7 +634,7 @@ test('a read again that fails keeps what it read before, and says why', function
     expect($import->fresh())->status->toBe(Import::READY)->error->toBeNull()->error_field->toBeNull();
 });
 
-test('an import read from an export is read again from a new export', function () {
+test('an import read from an export is read again from a new export', function (): void {
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->post(importsUrl($workspace), [
         'source' => 'file', 'file' => UploadedFile::fake()->createWithContent('shop.dokploy', dokployFixture()), 'passphrase' => 'correct horse battery',
@@ -655,7 +655,7 @@ test('an import read from an export is read again from a new export', function (
         ->and(DokploySnapshot::count($import->fresh()->snapshot))->toBeGreaterThan(0);
 });
 
-test('reading again needs an admin of its own workspace, and one read at a time', function () {
+test('reading again needs an admin of its own workspace, and one read at a time', function (): void {
     Queue::fake();
     $workspace = Workspace::factory()->create();
     $import = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com', 'status' => Import::READY, 'snapshot' => DokploySnapshot::make([])]);
@@ -674,7 +674,7 @@ test('reading again needs an admin of its own workspace, and one read at a time'
     expect($import->fresh())->status->toBe(Import::READY)->credentials->toBeNull();
 });
 
-test('a read again that stops without saying so goes back to what it read before', function () {
+test('a read again that stops without saying so goes back to what it read before', function (): void {
     $workspace = Workspace::factory()->create();
     $snapshot = DokploySnapshot::make([]);
     $make = fn () => Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com',
@@ -695,7 +695,7 @@ test('a read again that stops without saying so goes back to what it read before
     }
 });
 
-test('a read again of an import made long ago counts as reading from when it started', function () {
+test('a read again of an import made long ago counts as reading from when it started', function (): void {
     Queue::fake();
     $workspace = Workspace::factory()->create();
     $this->travel(-1)->days();
@@ -713,7 +713,7 @@ test('a read again of an import made long ago counts as reading from when it sta
         ->assertSessionHasErrors(['machine' => 'Wait until it’s read, then change it.']);
 });
 
-test('a read that finished isn’t marked stopped by a late word that it took too long', function () {
+test('a read that finished isn’t marked stopped by a late word that it took too long', function (): void {
     $workspace = Workspace::factory()->create();
     $import = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com', 'status' => Import::READING]);
     $seen = Import::query()->findOrFail($import->id);
@@ -725,7 +725,7 @@ test('a read that finished isn’t marked stopped by a late word that it took to
     expect($import->fresh())->status->toBe(Import::READY)->error->toBeNull();
 });
 
-test('an export of another project doesn’t take an import’s place, and a wrong passphrase keeps what it read', function () {
+test('an export of another project doesn’t take an import’s place, and a wrong passphrase keeps what it read', function (): void {
     $workspace = Workspace::factory()->create();
     $import = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'file', 'label' => 'blog.dokploy', 'status' => Import::READY,
         'snapshot' => DokploySnapshot::make([['project' => ['projectId' => 'prj_blog', 'name' => 'Blog'], 'environments' => [], 'services' => []]])]);
@@ -743,7 +743,7 @@ test('an export of another project doesn’t take an import’s place, and a wro
     expect($import->fresh())->status->toBe(Import::READY)->snapshot->toBe($before)->error_field->toBe('passphrase');
 });
 
-test('an import that couldn’t be read, read again without luck, stays failed', function () {
+test('an import that couldn’t be read, read again without luck, stays failed', function (): void {
     fakeDokployApi();
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->post(importsUrl($workspace), ['source' => 'api', 'url' => 'https://dokploy.example.com', 'api_key' => 'dk_wrong']);
@@ -757,7 +757,7 @@ test('an import that couldn’t be read, read again without luck, stays failed',
     expect($import->fresh())->status->toBe(Import::READY)->error->toBeNull();
 });
 
-test('an address too long to keep isn’t read, and a week counts from the last read', function () {
+test('an address too long to keep isn’t read, and a week counts from the last read', function (): void {
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->post(importsUrl($workspace), ['source' => 'api', 'url' => 'https://dokploy.example.com/'.str_repeat('a', 300), 'api_key' => 'dk_good'])
         ->assertSessionHasErrors(['url' => 'That address is too long. Use the one Dokploy opens at, like https://dokploy.example.com.']);

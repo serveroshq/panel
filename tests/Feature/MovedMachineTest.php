@@ -24,7 +24,7 @@ use Illuminate\Http\Client\Request as GatewayRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -72,7 +72,7 @@ function movedCommands(): array
         ->all();
 }
 
-test('moving a machine takes it out of its old workspace’s projects, fixes, rollouts and maintenance', function () {
+test('moving a machine takes it out of its old workspace’s projects, fixes, rollouts and maintenance', function (): void {
     [$workspace, $web, $db, $project, $app, $database] = movedProject();
     $fix = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $web->id, 'state' => 'needs_approval', 'actions' => []]);
     $done = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $web->id, 'state' => 'fixed']);
@@ -96,7 +96,7 @@ test('moving a machine takes it out of its old workspace’s projects, fixes, ro
         ->and($network->firstWhere('machine', $db->uid)['job']['peers'])->toBe([]);
 });
 
-test('the old workspace can’t act on a machine that moved through anything left pointing at it', function () {
+test('the old workspace can’t act on a machine that moved through anything left pointing at it', function (): void {
     [$workspace, $web, , $project, $app] = movedProject();
     $member = User::factory()->create();
     $member->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();

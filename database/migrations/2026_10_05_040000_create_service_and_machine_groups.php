@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('service_groups', function (Blueprint $table) {
+        Schema::create('service_groups', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->string('name', 60);
@@ -16,21 +16,21 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('machine_groups', function (Blueprint $table) {
+        Schema::create('machine_groups', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('name', 60);
             $table->timestamps();
         });
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->foreignId('machine_group_id')->nullable()->after('workspace_id')->constrained()->nullOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('machine_group_id');
         });
         Schema::dropIfExists('machine_groups');

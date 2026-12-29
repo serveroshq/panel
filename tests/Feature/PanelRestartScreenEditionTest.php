@@ -16,7 +16,7 @@ function installEdition(string $edition): void
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 }
 
-test('the page is told it runs on a self-hosted panel', function () {
+test('the page is told it runs on a self-hosted panel', function (): void {
     installEdition('self-hosted');
     $workspace = Workspace::factory()->create();
 
@@ -24,7 +24,7 @@ test('the page is told it runs on a self-hosted panel', function () {
         ->assertInertia(fn (Assert $page) => $page->where('selfHostedEdition', true));
 });
 
-test('the page is told it does not run on a self-hosted panel on serveros.com', function () {
+test('the page is told it does not run on a self-hosted panel on serveros.com', function (): void {
     installEdition('cloud');
     $workspace = Workspace::factory()->create();
 
@@ -32,7 +32,7 @@ test('the page is told it does not run on a self-hosted panel on serveros.com', 
         ->assertInertia(fn (Assert $page) => $page->where('selfHostedEdition', false));
 });
 
-test('a guest page gets the flag too', function () {
+test('a guest page gets the flag too', function (): void {
     installEdition('self-hosted');
     Workspace::factory()->create();
 

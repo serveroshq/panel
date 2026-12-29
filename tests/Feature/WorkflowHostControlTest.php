@@ -105,7 +105,7 @@ function whcProductionDeploys(Machine $machine): int
     return DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('service', 'shop')->where('state', 'queued')->count();
 }
 
-test('a workflow saved and run by a key that can’t run commands promotes nothing into an app that runs its own Compose file', function () {
+test('a workflow saved and run by a key that can’t run commands promotes nothing into an app that runs its own Compose file', function (): void {
     [$workspace, $machine, $project, $production, $staging] = whcProject();
     $writeOnly = mcpKey($workspace, scopes: [Scopes::READ, Scopes::WRITE]);
 
@@ -138,7 +138,7 @@ test('a workflow saved and run by a key that can’t run commands promotes nothi
     expect(whcProductionDeploys($machine))->toBe(0);
 });
 
-test('the owner’s workflow doesn’t carry another repository into the Compose app when nobody is looking', function () {
+test('the owner’s workflow doesn’t carry another repository into the Compose app when nobody is looking', function (): void {
     [$workspace, $machine, $project, $production, $staging] = whcProject();
     $workflow = whcOwnersWorkflow($workspace, 'promote', ['project' => $project->id, 'from' => $staging->id, 'to' => $production->id], 'schedule');
     expect($workflow->host_control)->toBeTrue();
@@ -158,7 +158,7 @@ test('the owner’s workflow doesn’t carry another repository into the Compose
     }
 });
 
-test('the owner’s workflow still promotes a Compose app from its own copy, but not for a key that can’t run commands', function () {
+test('the owner’s workflow still promotes a Compose app from its own copy, but not for a key that can’t run commands', function (): void {
     [$workspace, $machine, $project, $production, $staging] = whcProject();
     $workflow = whcOwnersWorkflow($workspace, 'promote', ['project' => $project->id, 'from' => $staging->id, 'to' => $production->id]);
 
@@ -178,7 +178,7 @@ test('the owner’s workflow still promotes a Compose app from its own copy, but
         ->and($deploy->command['job']['commit'])->toBe(str_repeat('b', 40));
 });
 
-test('saving the owner’s workflow through a key that can’t run commands takes its access away, and saving it in the dashboard gives it back', function () {
+test('saving the owner’s workflow through a key that can’t run commands takes its access away, and saving it in the dashboard gives it back', function (): void {
     [$workspace, , $project, $production, $staging] = whcProject();
     $workflow = whcOwnersWorkflow($workspace, 'promote', ['project' => $project->id, 'from' => $staging->id, 'to' => $production->id]);
     $member = User::factory()->create();
@@ -194,7 +194,7 @@ test('saving the owner’s workflow through a key that can’t run commands take
     expect($workflow->refresh()->host_control)->toBeTrue();
 });
 
-test('a redeploy step takes a new commit for a Compose app only from a push, and never for a key that can’t run commands', function () {
+test('a redeploy step takes a new commit for a Compose app only from a push, and never for a key that can’t run commands', function (): void {
     [$workspace, $machine] = whcProject();
     $rules = ['machine_id' => $machine->id, 'service' => 'shop'];
     $workflow = whcOwnersWorkflow($workspace, 'redeploy', $rules, 'webhook');

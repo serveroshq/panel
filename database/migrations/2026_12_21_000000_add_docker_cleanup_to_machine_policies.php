@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machine_policies', function (Blueprint $table) {
+        Schema::table('machine_policies', function (Blueprint $table): void {
             $table->boolean('docker_cleanup')->default(true)->after('status_page_new');
         });
     }
 
     public function down(): void
     {
-        Schema::table('machine_policies', function (Blueprint $table) {
+        Schema::table('machine_policies', function (Blueprint $table): void {
             $table->dropColumn('docker_cleanup');
         });
     }

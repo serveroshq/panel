@@ -18,12 +18,12 @@ use Illuminate\Support\Facades\Http;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeOidc();
 });
 
-test('starting sends the browser to the provider with PKCE, state and nonce', function () {
+test('starting sends the browser to the provider with PKCE, state and nonce', function (): void {
     $workspace = ssoWorkspace();
 
     $response = $this->get(ssoRoot('/sso/'.$workspace->slug));
@@ -46,7 +46,7 @@ test('starting sends the browser to the provider with PKCE, state and nonce', fu
         ->and(OidcClient::challenge($flow['verifier']))->toBe($params['code_challenge']);
 });
 
-test('signing in makes the account, links it and joins the workspace with the default role', function () {
+test('signing in makes the account, links it and joins the workspace with the default role', function (): void {
     $workspace = ssoWorkspace();
 
     $response = ssoOidcSignIn($this, $workspace);
@@ -67,7 +67,7 @@ test('signing in makes the account, links it and joins the workspace with the de
         ->and(ssoConnection($workspace)->last_used_at)->not->toBeNull();
 });
 
-test('the code is swapped with the PKCE verifier and the client secret', function () {
+test('the code is swapped with the PKCE verifier and the client secret', function (): void {
     $workspace = ssoWorkspace();
 
     ssoOidcSignIn($this, $workspace)->assertRedirect($workspace->url());
@@ -87,7 +87,7 @@ test('the code is swapped with the PKCE verifier and the client secret', functio
     });
 });
 
-test('a group mapped to a role gives that role', function () {
+test('a group mapped to a role gives that role', function (): void {
     $workspace = ssoWorkspace();
     WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'Platform Admins', 'role' => 'admin']);
 
@@ -96,7 +96,7 @@ test('a group mapped to a role gives that role', function () {
     expect($workspace->roleOf(User::query()->where('email', 'ada@acme.com')->sole())?->value)->toBe('admin');
 });
 
-test('a token the provider did not sign is turned down', function () {
+test('a token the provider did not sign is turned down', function (): void {
     $workspace = ssoWorkspace();
     $forged = JWT::encode([
         'iss' => SSO_ISSUER, 'aud' => 'serveros-client', 'sub' => 'idp-user-1', 'email' => 'ada@acme.com',
@@ -111,7 +111,7 @@ test('a token the provider did not sign is turned down', function () {
     expect(User::query()->where('email', 'ada@acme.com')->exists())->toBeFalse();
 });
 
-test('tokens with the wrong issuer, audience, times or nonce are turned down', function (array $claims) {
+test('tokens with the wrong issuer, audience, times or nonce are turned down', function (array $claims): void {
     $workspace = ssoWorkspace();
 
     ssoOidcSignIn($this, $workspace, $claims)->assertRedirect(ssoRoot('/login'))->assertSessionHas('oauth_error');
@@ -128,7 +128,7 @@ test('tokens with the wrong issuer, audience, times or nonce are turned down', f
     'no expiry' => [['exp' => null]],
 ]);
 
-test('a shared-secret or unsigned token is refused', function (string $alg) {
+test('a shared-secret or unsigned token is refused', function (string $alg): void {
     $workspace = ssoWorkspace();
     $header = rtrim(strtr(base64_encode(json_encode(['alg' => $alg, 'typ' => 'JWT', 'kid' => 'key-1'])), '+/', '-_'), '=');
     $body = rtrim(strtr(base64_encode(json_encode(['iss' => SSO_ISSUER, 'aud' => 'serveros-client', 'sub' => 'x', 'email' => 'ada@acme.com', 'iat' => time(), 'exp' => time() + 60])), '+/', '-_'), '=');
@@ -139,7 +139,7 @@ test('a shared-secret or unsigned token is refused', function (string $alg) {
     $this->assertGuest();
 })->with(['none', 'HS256']);
 
-test('a callback with an unknown state goes nowhere', function () {
+test('a callback with an unknown state goes nowhere', function (): void {
     $workspace = ssoWorkspace();
     $this->get(ssoRoot('/sso/'.$workspace->slug));
 
@@ -149,7 +149,7 @@ test('a callback with an unknown state goes nowhere', function () {
     Http::assertNotSent(fn (HttpRequest $request) => $request->url() === SSO_ISSUER.'/token');
 });
 
-test('a state works once', function () {
+test('a state works once', function (): void {
     $workspace = ssoWorkspace();
     $start = $this->get(ssoRoot('/sso/'.$workspace->slug));
     parse_str((string) parse_url((string) $start->headers->get('Location'), PHP_URL_QUERY), $params);
@@ -160,7 +160,7 @@ test('a state works once', function () {
     $this->get($params['redirect_uri'].'?state='.$params['state'].'&code=x')->assertRedirect(ssoRoot('/login'));
 });
 
-test('a new signing key is fetched when a token uses one we have not seen', function () {
+test('a new signing key is fetched when a token uses one we have not seen', function (): void {
     $workspace = ssoWorkspace();
     ssoOidcSignIn($this, $workspace)->assertRedirect($workspace->url());
     auth()->logout();
@@ -172,7 +172,7 @@ test('a new signing key is fetched when a token uses one we have not seen', func
     expect(ssoConnection($workspace)->jwks['keys'])->toHaveCount(2);
 });
 
-test('the email comes from userinfo when the token has none', function () {
+test('the email comes from userinfo when the token has none', function (): void {
     $workspace = ssoWorkspace();
 
     ssoOidcSignIn($this, $workspace, ['email' => null])->assertRedirect($workspace->url());
@@ -180,7 +180,7 @@ test('the email comes from userinfo when the token has none', function () {
     expect(User::query()->where('email', 'ada@acme.com')->exists())->toBeTrue();
 });
 
-test('an email off the workspace’s verified domains is turned down', function () {
+test('an email off the workspace’s verified domains is turned down', function (): void {
     $workspace = ssoWorkspace();
 
     ssoOidcSignIn($this, $workspace, ['email' => 'mallory@evil.com'])
@@ -191,7 +191,7 @@ test('an email off the workspace’s verified domains is turned down', function 
     expect(User::query()->where('email', 'mallory@evil.com')->exists())->toBeFalse();
 });
 
-test('a domain added but not verified does not count', function () {
+test('a domain added but not verified does not count', function (): void {
     $workspace = ssoWorkspace();
     $workspace->emailDomains()->create(['domain' => 'unverified.com']);
 
@@ -199,7 +199,7 @@ test('a domain added but not verified does not count', function () {
     $this->assertGuest();
 });
 
-test('an existing account with no other way in is linked the first time, then only the subject counts', function () {
+test('an existing account with no other way in is linked the first time, then only the subject counts', function (): void {
     $workspace = ssoWorkspace();
     $ada = User::factory()->withoutPassword()->create(['email' => 'Ada@Acme.com']);
 
@@ -219,7 +219,7 @@ test('an existing account with no other way in is linked the first time, then on
     $this->assertGuest();
 });
 
-test('once linked, two-factor accounts skip the code prompt: the identity provider handles that', function () {
+test('once linked, two-factor accounts skip the code prompt: the identity provider handles that', function (): void {
     $workspace = ssoWorkspace(connection: [], plan: Plan::Business);
     $workspace->forceFill(['require_two_factor' => true])->save();
     $ada = User::factory()->create(['email' => 'ada@acme.com']);
@@ -231,7 +231,7 @@ test('once linked, two-factor accounts skip the code prompt: the identity provid
     $this->assertAuthenticatedAs($ada);
 });
 
-test('a workspace that requires two-factor lets an SSO session in', function () {
+test('a workspace that requires two-factor lets an SSO session in', function (): void {
     $workspace = ssoWorkspace();
     $workspace->forceFill(['require_two_factor' => true])->save();
 
@@ -252,7 +252,7 @@ test('a workspace that requires two-factor lets an SSO session in', function () 
         ->and($workspace->satisfiesTwoFactor($ada, $session(ssoConnection($workspace)->id + 1)))->toBeFalse();
 });
 
-test('someone removed from the workspace needs an invite to come back', function () {
+test('someone removed from the workspace needs an invite to come back', function (): void {
     $workspace = ssoWorkspace();
     ssoOidcSignIn($this, $workspace);
     $ada = User::query()->where('email', 'ada@acme.com')->sole();
@@ -267,13 +267,13 @@ test('someone removed from the workspace needs an invite to come back', function
     expect($workspace->hasMember($ada))->toBeFalse();
 });
 
-test('SSO works on every plan', function () {
+test('SSO works on every plan', function (): void {
     $workspace = ssoWorkspace(plan: Plan::Essential);
 
     expect((string) $this->get(ssoRoot('/sso/'.$workspace->slug))->headers->get('Location'))->toStartWith(SSO_ISSUER.'/authorize?');
 });
 
-test('SSO only works while the workspace has a plan and the connection is on', function (string $case) {
+test('SSO only works while the workspace has a plan and the connection is on', function (string $case): void {
     $workspace = ssoWorkspace();
     if ($case === 'no plan') {
         $workspace->forceFill(['plan' => null, 'trial_ends_at' => now()->subDay()])->save();
@@ -287,11 +287,11 @@ test('SSO only works while the workspace has a plan and the connection is on', f
         ->assertSessionHas('oauth_error');
 })->with(['no plan', 'off']);
 
-test('an unknown workspace has no SSO', function () {
+test('an unknown workspace has no SSO', function (): void {
     $this->get(ssoRoot('/sso/nope'))->assertRedirect(ssoRoot('/login'))->assertSessionHas('oauth_error');
 });
 
-test('the provider saying no lands on the sign-in page', function () {
+test('the provider saying no lands on the sign-in page', function (): void {
     $workspace = ssoWorkspace();
     $start = $this->get(ssoRoot('/sso/'.$workspace->slug));
     parse_str((string) parse_url((string) $start->headers->get('Location'), PHP_URL_QUERY), $params);
@@ -301,7 +301,7 @@ test('the provider saying no lands on the sign-in page', function () {
         ->assertSessionHas('oauth_error', fn (string $m) => str_contains($m, 'didn’t let you in'));
 });
 
-test('signing in as someone else replaces the session', function () {
+test('signing in as someone else replaces the session', function (): void {
     $workspace = ssoWorkspace();
     $other = User::factory()->create();
     $this->actingAs($other);

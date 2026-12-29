@@ -36,7 +36,7 @@ function usageReload(Workspace $workspace, Machine $machine, string $range): arr
         ->json('props');
 }
 
-test('telemetry folds machine readings into minutes with their average and peak', function () {
+test('telemetry folds machine readings into minutes with their average and peak', function (): void {
     $this->travelTo(usageNow());
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $machine = Machine::factory()->create();
@@ -62,7 +62,7 @@ test('telemetry folds machine readings into minutes with their average and peak'
         ->and($sample->disk_percent)->toBe(40);
 });
 
-test('the machine page loads usage history only when asked, with gaps where nothing came in', function () {
+test('the machine page loads usage history only when asked, with gaps where nothing came in', function (): void {
     $this->travelTo(usageNow());
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
@@ -88,7 +88,7 @@ test('the machine page loads usage history only when asked, with gaps where noth
         ->and($props['history'][0]['cpu'])->toBeNull();
 });
 
-test('longer ranges combine minutes, keeping the highest peak', function () {
+test('longer ranges combine minutes, keeping the highest peak', function (): void {
     $this->travelTo(usageNow());
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
@@ -103,7 +103,7 @@ test('longer ranges combine minutes, keeping the highest peak', function () {
         ->and($history[118])->toMatchArray(['ts' => $midday - 21600, 'cpu' => 20, 'cpuMax' => 100]);
 });
 
-test('usage history older than 30 days is pruned', function () {
+test('usage history older than 30 days is pruned', function (): void {
     $machine = Machine::factory()->create();
     MachineSample::query()->create(['machine_id' => $machine->id, 'ts' => now()->subDays(31)->getTimestamp(), 'samples' => 1, 'cpu' => 1]);
     MachineSample::query()->create(['machine_id' => $machine->id, 'ts' => now()->subDays(29)->getTimestamp(), 'samples' => 1, 'cpu' => 1]);

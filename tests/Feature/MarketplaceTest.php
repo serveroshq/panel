@@ -9,7 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => $this->withoutVite());
 
-test('the marketplace lists every app and automation, ready to use here', function () {
+test('the marketplace lists every app and automation, ready to use here', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
     $this->actingAs($workspace->owner)->get($workspace->url('/marketplace'))
@@ -26,7 +26,7 @@ test('the marketplace lists every app and automation, ready to use here', functi
             ->where('submissions', []));
 });
 
-test('a viewer can browse but not deploy or share', function () {
+test('a viewer can browse but not deploy or share', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -39,7 +39,7 @@ test('a viewer can browse but not deploy or share', function () {
         ->assertForbidden();
 });
 
-test('sharing an app needs a real repository or image, and waits for a review', function () {
+test('sharing an app needs a real repository or image, and waits for a review', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $this->actingAs($workspace->owner);
 
@@ -64,7 +64,7 @@ test('sharing an app needs a real repository or image, and waits for a review', 
         ->where('submissions.0.state', 'in_review'));
 });
 
-test('sharing an automation keeps its steps as they were, and only from this workspace', function () {
+test('sharing an automation keeps its steps as they were, and only from this workspace', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $graph = ['nodes' => [['id' => 'a', 'kind' => 'trigger', 'title' => 'When a deploy fails']], 'edges' => []];
     $workflow = $workspace->workflows()->create(['name' => 'Fix deploys', 'graph' => $graph, 'trigger' => 'manual', 'enabled' => false]);
@@ -83,7 +83,7 @@ test('sharing an automation keeps its steps as they were, and only from this wor
         ->and($submission->graph['nodes'][0]['title'])->toBe('When a deploy fails');
 });
 
-test('what’s been approved shows to every workspace', function () {
+test('what’s been approved shows to every workspace', function (): void {
     $sharer = Workspace::factory()->onPlan(Plan::Pro)->create();
     MarketplaceSubmission::query()->create(['workspace_id' => $sharer->id, 'kind' => 'app', 'name' => 'Listed app', 'description' => 'Approved and listed for everyone.', 'category' => 'Apps', 'source' => 'ghost:5', 'state' => 'published', 'published_at' => now()]);
     MarketplaceSubmission::query()->create(['workspace_id' => $sharer->id, 'kind' => 'app', 'name' => 'Waiting app', 'description' => 'Still waiting on its review.', 'category' => 'Apps', 'source' => 'ghost:5']);
@@ -97,7 +97,7 @@ test('what’s been approved shows to every workspace', function () {
             ->where('submissions', []));
 });
 
-test('OrangePost keeps its Cloudflare option on its catalogue entry without local deployment support', function () {
+test('OrangePost keeps its Cloudflare option on its catalogue entry without local deployment support', function (): void {
     config()->set('daemon.commands_enabled', false);
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->get($workspace->url('/marketplace'))

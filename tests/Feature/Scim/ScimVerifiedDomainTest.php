@@ -8,13 +8,13 @@ use App\Support\Auth\TxtRecords;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     config()->set('services.google.client_id', null);
     config()->set('services.google.client_secret', null);
 });
 
-test('without Google sign-in, a domain verified here lets SCIM add people', function () {
+test('without Google sign-in, a domain verified here lets SCIM add people', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $secret = WorkspaceScimToken::issue($workspace, $workspace->owner, 'Okta')[1];
     $post = fn (string $email) => $this->call('POST', Scim::baseUrl($workspace).'/Users', [], [], [], [

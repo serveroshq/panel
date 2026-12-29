@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('gitlab_project_hooks', function (Blueprint $table) {
+        Schema::create('gitlab_project_hooks', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->foreignId('integration_id')->constrained()->cascadeOnDelete();

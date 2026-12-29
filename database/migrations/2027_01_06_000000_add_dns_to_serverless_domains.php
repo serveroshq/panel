@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('serverless_domains', function (Blueprint $table) {
+        Schema::table('serverless_domains', function (Blueprint $table): void {
             // The records ServerOS put in a connected Cloudflare zone for the domain, and how each went.
             $table->json('dns')->nullable()->after('records');
         });
@@ -16,7 +16,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('serverless_domains', function (Blueprint $table) {
+        Schema::table('serverless_domains', function (Blueprint $table): void {
             $table->dropColumn('dns');
         });
     }

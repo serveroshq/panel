@@ -242,7 +242,7 @@ final class DokployMove
         $items[$key] = ImportItem::query()->updateOrCreate(['import_id' => $import->id, 'key' => $key], ['project_id' => $project->id, 'state' => ImportItem::DONE]);
         if ($source['tags'] !== []) {
             try {
-                DB::transaction(function () use ($import, $project, $source) {
+                DB::transaction(function () use ($import, $project, $source): void {
                     $tags = Tags::resolve($import->workspace, array_column($source['tags'], 'name'), create: true);
                     Tags::change($import->workspace, 'project', [$project->id], add: $tags);
                 });

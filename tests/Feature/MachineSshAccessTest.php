@@ -88,7 +88,7 @@ function sshRow(Machine $machine, ?User $user, string $key, array $columns = [])
     return $row;
 }
 
-test('a public key’s fingerprint is the one ssh-keygen shows, and anything else is refused', function () {
+test('a public key’s fingerprint is the one ssh-keygen shows, and anything else is refused', function (): void {
     expect(SshAccess::parseKey(MAYA_KEY))->toMatchArray(['type' => 'ssh-ed25519', 'comment' => 'maya@laptop', 'fingerprint' => MAYA_PRINT])
         ->and(SshAccess::parseKey(LEO_KEY))->toMatchArray(['comment' => null, 'fingerprint' => LEO_PRINT])
         ->and(SshAccess::parseKey('ssh-ed25519 notbase64!!'))->toBeNull()
@@ -97,7 +97,7 @@ test('a public key’s fingerprint is the one ssh-keygen shows, and anything els
         ->and(SshAccess::parseKey("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA"))->toBeNull();
 });
 
-test('the Access tab lists the keys ServerOS added, the machine’s SSH settings and failed sign-ins', function () {
+test('the Access tab lists the keys ServerOS added, the machine’s SSH settings and failed sign-ins', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine();
     sshRow($machine, $member, MAYA_KEY, ['added_at' => now()->subHour()]);
     sshRow($machine, null, SAM_KEY, ['expires_at' => now()->addDays(30)]);
@@ -131,7 +131,7 @@ test('the Access tab lists the keys ServerOS added, the machine’s SSH settings
         ->etc());
 });
 
-test('an owner gives a member access with their key: the add job goes out and the member hears about it', function () {
+test('an owner gives a member access with their key: the add job goes out and the member hears about it', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine();
 
     $this->actingAs($workspace->owner)->post("{$url}/access", [
@@ -151,7 +151,7 @@ test('an owner gives a member access with their key: the add job goes out and th
     Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'given');
 });
 
-test('a member given access without a key adds their own, and only then does the machine change', function () {
+test('a member given access without a key adds their own, and only then does the machine change', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine();
 
     $this->actingAs($workspace->owner)->post("{$url}/access", ['people' => [['userId' => $member->id]], 'login' => 'serveros'])->assertRedirect();
@@ -168,7 +168,7 @@ test('a member given access without a key adds their own, and only then does the
         ->and(Activity::query()->where('action', 'machine.ssh_access.key')->exists())->toBeTrue();
 });
 
-test('someone outside the workspace needs a key pasted for them and an end date, and gets no account or email', function () {
+test('someone outside the workspace needs a key pasted for them and an end date, and gets no account or email', function (): void {
     [$workspace, $machine, $url] = sshMachine();
     $this->actingAs($workspace->owner);
 
@@ -191,7 +191,7 @@ test('someone outside the workspace needs a key pasted for them and an end date,
     Notification::assertNothingSent();
 });
 
-test('a key that isn’t a public key, or already has access, is refused, and so is any login but serveros', function () {
+test('a key that isn’t a public key, or already has access, is refused, and so is any login but serveros', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine();
     sshRow($machine, $member, MAYA_KEY);
     $this->actingAs($workspace->owner);
@@ -204,7 +204,7 @@ test('a key that isn’t a public key, or already has access, is refused, and so
     expect(MachineSshAccess::query()->count())->toBe(1)->and(sshJobsSent())->toBe([]);
 });
 
-test('only people who manage members give, approve or turn down access', function () {
+test('only people who manage members give, approve or turn down access', function (): void {
     [$workspace, $machine, $url, $member, $admin] = sshMachine();
     $request = sshRow($machine, $admin, SAM_KEY, ['state' => MachineSshAccess::REQUESTED, 'requested_at' => now()]);
 
@@ -218,7 +218,7 @@ test('only people who manage members give, approve or turn down access', functio
     expect($request->fresh()->state)->toBe(MachineSshAccess::ADDING);
 });
 
-test('a member asks, the owners and admins are told, and approving sends the key', function () {
+test('a member asks, the owners and admins are told, and approving sends the key', function (): void {
     [$workspace, $machine, $url, $member, $admin] = sshMachine();
 
     $this->actingAs($member)->post("{$url}/access/request", ['key' => MAYA_KEY, 'note' => 'Checking the queue'])->assertRedirect()->assertSessionHasNoErrors();
@@ -253,7 +253,7 @@ test('a member asks, the owners and admins are told, and approving sends the key
     $this->actingAs($workspace->owner)->post("{$url}/access/{$access->id}/approve")->assertSessionHasErrors('access');
 });
 
-test('turning a request down changes nothing on the machine and tells the person', function () {
+test('turning a request down changes nothing on the machine and tells the person', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine();
     $access = sshRow($machine, $member, MAYA_KEY, ['state' => MachineSshAccess::REQUESTED, 'requested_at' => now()]);
 
@@ -265,7 +265,7 @@ test('turning a request down changes nothing on the machine and tells the person
     Notification::assertSentTo($member, SshAccessNotice::class, fn (SshAccessNotice $n) => $n->kind === 'declined');
 });
 
-test('someone who can approve adds their own key straight away', function () {
+test('someone who can approve adds their own key straight away', function (): void {
     [$workspace, $machine, $url] = sshMachine();
 
     $this->actingAs($workspace->owner)->post("{$url}/access/request", ['key' => SAM_KEY])->assertRedirect()->assertSessionHasNoErrors();
@@ -275,7 +275,7 @@ test('someone who can approve adds their own key straight away', function () {
     Notification::assertNothingSent();
 });
 
-test('an offline machine can’t take a key, so nothing is added and the reason comes back', function () {
+test('an offline machine can’t take a key, so nothing is added and the reason comes back', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine(online: false);
     $request = sshRow($machine, $member, MAYA_KEY, ['state' => MachineSshAccess::REQUESTED, 'requested_at' => now()]);
     $this->actingAs($workspace->owner);
@@ -288,7 +288,7 @@ test('an offline machine can’t take a key, so nothing is added and the reason 
         ->and(sshJobsSent())->toBe([]);
 });
 
-test('the machine’s answer makes the key active, or says why it couldn’t be added', function () {
+test('the machine’s answer makes the key active, or says why it couldn’t be added', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine();
     $this->actingAs($workspace->owner)->post("{$url}/access", ['people' => [['userId' => $member->id, 'key' => MAYA_KEY], ['userId' => $workspace->owner->id, 'key' => SAM_KEY]], 'login' => 'serveros']);
     [$maya, $sam] = MachineSshAccess::query()->orderBy('id')->get()->all();
@@ -308,7 +308,7 @@ test('the machine’s answer makes the key active, or says why it couldn’t be 
     expect($sam->fresh()->state)->toBe(MachineSshAccess::ADDING)->and(sshJobsSent())->toHaveCount(3);
 });
 
-test('removing someone sends the remove job, and the key is gone once the machine says so', function () {
+test('removing someone sends the remove job, and the key is gone once the machine says so', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine();
     $access = sshRow($machine, $member, MAYA_KEY);
 
@@ -325,7 +325,7 @@ test('removing someone sends the remove job, and the key is gone once the machin
     $this->get("{$url}/access")->assertInertia(fn (Assert $page) => $page->has('access.people', 0)->etc());
 });
 
-test('a removal the machine refuses leaves the key listed with why', function () {
+test('a removal the machine refuses leaves the key listed with why', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine();
     $access = sshRow($machine, $member, MAYA_KEY);
     $this->actingAs($workspace->owner)->delete("{$url}/access/{$access->id}");
@@ -336,7 +336,7 @@ test('a removal the machine refuses leaves the key listed with why', function ()
         ->and($access->fresh()->error)->toContain('read-only mode');
 });
 
-test('people can withdraw their own request or remove their own key, but not someone else’s', function () {
+test('people can withdraw their own request or remove their own key, but not someone else’s', function (): void {
     [$workspace, $machine, $url, $member, $admin] = sshMachine();
     $mine = sshRow($machine, $member, MAYA_KEY, ['state' => MachineSshAccess::REQUESTED, 'requested_at' => now()]);
     $theirs = sshRow($machine, $admin, SAM_KEY);
@@ -349,7 +349,7 @@ test('people can withdraw their own request or remove their own key, but not som
         ->and(Activity::query()->where('action', 'machine.ssh_access.withdraw')->exists())->toBeTrue();
 });
 
-test('remove everyone takes off every key ServerOS added and drops waiting requests', function () {
+test('remove everyone takes off every key ServerOS added and drops waiting requests', function (): void {
     [$workspace, $machine, $url, $member, $admin] = sshMachine();
     $active = sshRow($machine, $member, MAYA_KEY);
     $waiting = sshRow($machine, $admin, SAM_KEY, ['state' => MachineSshAccess::REQUESTED]);
@@ -362,7 +362,7 @@ test('remove everyone takes off every key ServerOS added and drops waiting reque
         ->and(Activity::query()->where('action', 'machine.ssh_access.revoke_all')->sole()->meta['count'])->toBe(2);
 });
 
-test('access ends on its date and when someone leaves the workspace', function () {
+test('access ends on its date and when someone leaves the workspace', function (): void {
     [$workspace, $machine, , $member, $admin] = sshMachine();
     $expired = sshRow($machine, null, SAM_KEY, ['expires_at' => now()->subMinute()]);
     $later = sshRow($machine, null, LEO_KEY, ['expires_at' => now()->addDay()]);
@@ -384,7 +384,7 @@ test('access ends on its date and when someone leaves the workspace', function (
     expect(sshJobsSent())->toHaveCount(2);
 });
 
-test('expired keys on an offline machine wait for it to come back', function () {
+test('expired keys on an offline machine wait for it to come back', function (): void {
     [, $machine] = sshMachine(online: false);
     $expired = sshRow($machine, null, SAM_KEY, ['expires_at' => now()->subMinute()]);
 
@@ -395,7 +395,7 @@ test('expired keys on an offline machine wait for it to come back', function () 
         ->and(Activity::query()->where('action', 'machine.ssh_access.end')->exists())->toBeFalse();
 });
 
-test('a machine that never answers stops being waited on', function () {
+test('a machine that never answers stops being waited on', function (): void {
     [, $machine, , $member] = sshMachine();
     $job = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'ssh_key', 'command' => [], 'state' => 'queued', 'log' => []]);
     $access = sshRow($machine, $member, MAYA_KEY, ['state' => MachineSshAccess::ADDING, 'job_id' => $job->id]);
@@ -407,7 +407,7 @@ test('a machine that never answers stops being waited on', function () {
     expect($access->fresh()->state)->toBe(MachineSshAccess::FAILED)->and($access->fresh()->error)->toContain('didn’t answer');
 });
 
-test('another workspace’s access can’t be seen or changed', function () {
+test('another workspace’s access can’t be seen or changed', function (): void {
     [$workspace, $machine, $url, $member] = sshMachine();
     $other = Workspace::factory()->create();
     $otherMachine = Machine::factory()->for($other)->create();

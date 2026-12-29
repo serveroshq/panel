@@ -27,7 +27,7 @@ function themeMember(Workspace $workspace, string $role): User
     return $user;
 }
 
-test('a draft shows only to the person editing it, and publishing shows it to everyone', function () {
+test('a draft shows only to the person editing it, and publishing shows it to everyone', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
     $member = themeMember($workspace, 'member');
@@ -63,7 +63,7 @@ test('a draft shows only to the person editing it, and publishing shows it to ev
         ->and(Activity::query()->where('action', 'workspace.theme_off')->exists())->toBeTrue();
 });
 
-test('a themed dashboard renders the token bridge before the theme CSS', function () {
+test('a themed dashboard renders the token bridge before the theme CSS', function (): void {
     $workspace = Workspace::factory()->create();
     $css = "@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk&display=swap');\n"
         ."html:root { --ds-text: #2e3440; --ds-sidebar: #d8dee9; --ds-frame: #e5e9f0; --ds-card: #eceff4; --ds-border: #d8dee9; --ds-accent: #5e81ac; --ds-primary-bg: #5e81ac; --ds-primary-bg-hover: #4c6f99; --ds-primary-text: #eceff4; }\n"
@@ -92,7 +92,7 @@ test('a themed dashboard renders the token bridge before the theme CSS', functio
         ], false);
 });
 
-test('a theme that only sets a few colours leaves the other dashboard tokens alone', function () {
+test('a theme that only sets a few colours leaves the other dashboard tokens alone', function (): void {
     $workspace = Workspace::factory()->create();
     $css = "html:root { --ds-accent: #00cc88; }\n";
 
@@ -106,20 +106,20 @@ test('a theme that only sets a few colours leaves the other dashboard tokens alo
         ->assertDontSee('--dash-blue-text:', false);
 });
 
-test('buttons follow the card colour when a theme sets no button colour', function () {
+test('buttons follow the card colour when a theme sets no button colour', function (): void {
     expect(ThemeBridge::css('html:root { --ds-card: #111111; }'))
         ->toContain('--dash-button-from: var(--ds-button-bg, var(--ds-card));')
         ->toContain('--dash-bg-control: var(--ds-button-bg, var(--ds-card));')
         ->not->toContain('--dash-bg-main:');
 });
 
-test('secondary buttons take the button text colour a theme sets', function () {
+test('secondary buttons take the button text colour a theme sets', function (): void {
     expect(ThemeBridge::css('html:root { --ds-button-bg: #151515; --ds-button-text: #ffffff; }'))
         ->toContain('--dash-button-from: var(--ds-button-bg, var(--ds-card));')
         ->toContain('--dash-button-text: var(--ds-button-text, var(--ds-text));');
 });
 
-test('the token bridge is not rendered without a workspace theme', function () {
+test('the token bridge is not rendered without a workspace theme', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines')
@@ -127,7 +127,7 @@ test('the token bridge is not rendered without a workspace theme', function () {
         ->assertDontSee('workspace-theme-bridge', false);
 });
 
-test('the theme page starts from the draft, lists the templates, and is only for people who manage settings', function () {
+test('the theme page starts from the draft, lists the templates, and is only for people who manage settings', function (): void {
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->put(themeUrl($workspace, '/draft'), ['css' => 'html:root { --ds-text: #000; }']);
 
@@ -144,7 +144,7 @@ test('the theme page starts from the draft, lists the templates, and is only for
     $this->actingAs($member)->post(themeUrl($workspace, '/publish'))->assertForbidden();
 });
 
-test('CSS that could leak the page or break out of its tag is refused', function (string $css) {
+test('CSS that could leak the page or break out of its tag is refused', function (string $css): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->put(themeUrl($workspace, '/draft'), ['css' => $css])->assertSessionHasErrors('css');
@@ -168,7 +168,7 @@ test('CSS that could leak the page or break out of its tag is refused', function
     'image-set with a panel page' => ['body { background-image: image-set("/workspaces" 1x); }'],
 ]);
 
-test('templates, data URIs, panel images and font files from font hosts are allowed', function () {
+test('templates, data URIs, panel images and font files from font hosts are allowed', function (): void {
     foreach (app(ThemeTemplates::class)->all() as $template) {
         expect(ThemeCss::problem($template['css']))->toBeNull();
     }
@@ -182,7 +182,7 @@ test('templates, data URIs, panel images and font files from font hosts are allo
         CSS))->toBeNull();
 });
 
-test('Ask AI and MCP clients try a theme as a draft, start from a template, and publish it', function () {
+test('Ask AI and MCP clients try a theme as a draft, start from a template, and publish it', function (): void {
     config()->set('mcp.groups', [ThemeTools::class]);
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
@@ -218,7 +218,7 @@ test('Ask AI and MCP clients try a theme as a draft, start from a template, and 
     expect(mcpCall($workspace, $key, 'publish_dashboard_theme')['error'])->toBeTrue();
 });
 
-test('people who can’t manage settings can’t change the theme over MCP', function () {
+test('people who can’t manage settings can’t change the theme over MCP', function (): void {
     config()->set('mcp.groups', [ThemeTools::class]);
     $workspace = Workspace::factory()->create();
     $member = themeMember($workspace, 'member');
@@ -228,7 +228,7 @@ test('people who can’t manage settings can’t change the theme over MCP', fun
         ->and($workspace->fresh()->theme_draft_css)->toBeNull();
 });
 
-test('images uploaded for a theme can be used as backgrounds, and only by people who manage settings', function () {
+test('images uploaded for a theme can be used as backgrounds, and only by people who manage settings', function (): void {
     Storage::fake('public');
     $workspace = Workspace::factory()->create();
 
@@ -257,7 +257,7 @@ test('images uploaded for a theme can be used as backgrounds, and only by people
     expect(app(DashboardTheme::class)->images($workspace))->toBe([]);
 });
 
-test('a palette of a few colours becomes a whole theme, and a dark-only palette keeps the dashboard dark', function () {
+test('a palette of a few colours becomes a whole theme, and a dark-only palette keeps the dashboard dark', function (): void {
     config()->set('mcp.groups', [ThemeTools::class]);
     $workspace = Workspace::factory()->create();
 
@@ -284,7 +284,7 @@ test('a palette of a few colours becomes a whole theme, and a dark-only palette 
     expect($bad['error'])->toBeTrue()->and($bad['text'])->toContain('hex');
 });
 
-test('a theme shared as a link shows publicly and others add it, images and all, as their draft', function () {
+test('a theme shared as a link shows publicly and others add it, images and all, as their draft', function (): void {
     Storage::fake('public');
     $from = Workspace::factory()->create(['name' => 'Acme']);
     $this->actingAs($from->owner)->post(themeUrl($from, '/images'), ['image' => UploadedFile::fake()->image('sky.jpg', 600, 400)]);
@@ -327,7 +327,7 @@ test('a theme shared as a link shows publicly and others add it, images and all,
     $this->get('/themes/'.$share->token)->assertNotFound();
 });
 
-test('a theme comes in from a pasted link or a .css file, and bad ones are refused', function () {
+test('a theme comes in from a pasted link or a .css file, and bad ones are refused', function (): void {
     $from = Workspace::factory()->create();
     $share = app(ThemeSharing::class)->share($from, $from->owner, 'Shared', 'html:root { --ds-accent: #00cc88; }');
     $to = Workspace::factory()->create();

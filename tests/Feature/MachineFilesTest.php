@@ -76,7 +76,7 @@ function finishFileJob(Machine $machine, string $id, string $state, ?array $resu
         ->assertOk();
 }
 
-test('the machine and service pages know where each service’s files are', function () {
+test('the machine and service pages know where each service’s files are', function (): void {
     [$workspace, $machine] = filesMachine();
     $host = $workspace->url();
 
@@ -97,7 +97,7 @@ test('the machine and service pages know where each service’s files are', func
         ->assertInertia(fn (Assert $page) => $page->where('files.places', [])->etc());
 });
 
-test('listing a folder needs manage machines, but not the unlock', function () {
+test('listing a folder needs manage machines, but not the unlock', function (): void {
     [$workspace, $machine, $url] = filesMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -118,7 +118,7 @@ test('listing a folder needs manage machines, but not the unlock', function () {
         ->assertInertia(fn (Assert $page) => $page->where('jobs', fn ($jobs) => collect($jobs)->every(fn ($j) => ! str_starts_with($j['kind'], 'file_')))->etc());
 });
 
-test('paths must be full, without . or .. in them', function () {
+test('paths must be full, without . or .. in them', function (): void {
     [$workspace, , $url] = filesMachine();
 
     foreach (['srv/bot', '/srv/../etc', '/srv/./bot', '/srv/bot/..', "/srv/bot\nx"] as $path) {
@@ -127,7 +127,7 @@ test('paths must be full, without . or .. in them', function () {
     $this->actingAs($workspace->owner)->postJson($url, ['op' => 'list', 'path' => '/srv/bot/.env'])->assertAccepted();
 });
 
-test('opening a file needs two-factor and the unlock, and its content is handed over once and never kept', function () {
+test('opening a file needs two-factor and the unlock, and its content is handed over once and never kept', function (): void {
     [$workspace, $machine, $url] = filesMachine();
     $owner = $workspace->owner;
 
@@ -153,7 +153,7 @@ test('opening a file needs two-factor and the unlock, and its content is handed 
     expect(DaemonJob::query()->find($jobId)->result)->toBe(['size' => 13, 'delivered' => true]);
 });
 
-test('saving a file goes in the activity, and its content goes once the daemon has it', function () {
+test('saving a file goes in the activity, and its content goes once the daemon has it', function (): void {
     [$workspace, $machine, $url] = filesMachine();
     unlockFiles($workspace->owner, $workspace);
 
@@ -172,7 +172,7 @@ test('saving a file goes in the activity, and its content goes once the daemon h
     $this->actingAs($workspace->owner)->getJson("{$url}/{$jobId}")->assertJson(['result' => ['backup' => '/srv/bot/config.yml.serveros-backup-1']]);
 });
 
-test('uploads over the limit, or that aren’t base64, are turned away', function () {
+test('uploads over the limit, or that aren’t base64, are turned away', function (): void {
     [$workspace, , $url] = filesMachine();
     unlockFiles($workspace->owner, $workspace);
 
@@ -183,7 +183,7 @@ test('uploads over the limit, or that aren’t base64, are turned away', functio
     expect(DaemonJob::query()->where('kind', 'file_write')->count())->toBe(0);
 });
 
-test('deleting goes in the activity, and a path outside the daemon’s folders is explained', function () {
+test('deleting goes in the activity, and a path outside the daemon’s folders is explained', function (): void {
     [$workspace, $machine, $url] = filesMachine();
     unlockFiles($workspace->owner, $workspace);
 
@@ -196,14 +196,14 @@ test('deleting goes in the activity, and a path outside the daemon’s folders i
         ->assertJson(['state' => 'failed', 'result' => null, 'error' => ['message' => 'ServerOS can’t reach /etc/passwd. It can only open the folders of services it runs or has adopted.']]);
 });
 
-test('an offline machine can’t take file jobs', function () {
+test('an offline machine can’t take file jobs', function (): void {
     [$workspace, $machine, $url] = filesMachine();
     $machine->forceFill(['last_seen_at' => now()->subMinutes(5)])->save();
 
     $this->actingAs($workspace->owner)->postJson($url, ['op' => 'list', 'path' => '/srv/bot'])->assertStatus(409);
 });
 
-test('containers ServerOS manages offer the folders mounted into them, and templates their compose files, never system folders', function () {
+test('containers ServerOS manages offer the folders mounted into them, and templates their compose files, never system folders', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $service = fn (array $s) => ['kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, ...$s];
@@ -222,7 +222,7 @@ test('containers ServerOS manages offer the folders mounted into them, and templ
     ]);
 });
 
-test('unlocking the console is recorded, and files staff open while viewing as someone are noted by path', function () {
+test('unlocking the console is recorded, and files staff open while viewing as someone are noted by path', function (): void {
     [$workspace, $machine, $url] = filesMachine();
     $owner = $workspace->owner;
     $owner->forceFill(['name' => 'Sam', 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();

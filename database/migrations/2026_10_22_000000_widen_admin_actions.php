@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('admin_actions', function (Blueprint $table) {
+        Schema::table('admin_actions', function (Blueprint $table): void {
             $table->string('target_type', 30)->nullable()->change();
             $table->unsignedBigInteger('target_id')->nullable()->change();
             $table->string('target_label', 160)->nullable()->after('target_id');
@@ -19,7 +19,7 @@ return new class extends Migration
             $table->index('created_at');
         });
 
-        DB::table('admin_actions')->orderBy('id')->each(function (object $row) {
+        DB::table('admin_actions')->orderBy('id')->each(function (object $row): void {
             $admin = DB::table('users')->where('id', $row->admin_id)->first(['name', 'email']);
             $label = match ($row->target_type) {
                 'user' => DB::table('users')->where('id', $row->target_id)->value('name'),
@@ -37,7 +37,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('admin_actions', function (Blueprint $table) {
+        Schema::table('admin_actions', function (Blueprint $table): void {
             $table->dropIndex(['action']);
             $table->dropIndex(['created_at']);
             $table->dropColumn(['target_label', 'admin_name', 'admin_email']);

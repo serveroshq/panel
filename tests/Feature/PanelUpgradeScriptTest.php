@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Process;
 // server (FAKE_DOCKER_LOCAL) and which one the web container runs. Linux only:
 // the script uses GNU sed.
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->install = sys_get_temp_dir().'/serveros-upgrade-'.bin2hex(random_bytes(5));
     File::makeDirectory("{$this->install}/bin", recursive: true);
     File::put("{$this->install}/compose.yaml", "name: serveros\n");
@@ -72,7 +72,7 @@ function upgradeTo(string $version, string $registry = '', string $local = '', s
     ])->run(['bash', "{$install}/serveros-panel", 'upgrade', $version]);
 }
 
-test('an upgrade pulls the new image and names it in .env', function () {
+test('an upgrade pulls the new image and names it in .env', function (): void {
     $result = upgradeTo('3.12.0', registry: 'serveros/panel:3.12.0');
 
     expect($result->successful())->toBeTrue($result->errorOutput())
@@ -80,7 +80,7 @@ test('an upgrade pulls the new image and names it in .env', function () {
         ->and(File::get("{$this->install}/.env"))->toContain('SERVEROS_IMAGE=serveros/panel:3.12.0');
 })->onlyOnLinux();
 
-test('an upgrade keeps the registry port on an untagged image', function () {
+test('an upgrade keeps the registry port on an untagged image', function (): void {
     File::put("{$this->install}/.env", "SERVEROS_IMAGE=registry.example:5000/team/panel\n");
     $result = upgradeTo('2026.12.15.1', registry: 'registry.example:5000/team/panel:2026.12.15.1');
 
@@ -88,7 +88,7 @@ test('an upgrade keeps the registry port on an untagged image', function () {
         ->and(File::get("{$this->install}/.env"))->toBe("SERVEROS_IMAGE=registry.example:5000/team/panel:2026.12.15.1\n");
 })->onlyOnLinux();
 
-test('an upgrade to an image built on the server uses the one already here', function () {
+test('an upgrade to an image built on the server uses the one already here', function (): void {
     $result = upgradeTo('3.12.0', local: 'serveros/panel:3.12.0');
 
     expect($result->successful())->toBeTrue($result->errorOutput())
@@ -96,7 +96,7 @@ test('an upgrade to an image built on the server uses the one already here', fun
         ->and(File::get("{$this->install}/.env"))->toContain('SERVEROS_IMAGE=serveros/panel:3.12.0');
 })->onlyOnLinux();
 
-test('an upgrade to an image that is nowhere stops and leaves .env as it was', function () {
+test('an upgrade to an image that is nowhere stops and leaves .env as it was', function (): void {
     $env = File::get("{$this->install}/.env");
     $result = upgradeTo('3.12.0', local: 'serveros/panel:3.11.0');
 
@@ -105,7 +105,7 @@ test('an upgrade to an image that is nowhere stops and leaves .env as it was', f
         ->and(File::get("{$this->install}/.env"))->toBe($env);
 })->onlyOnLinux();
 
-test('an upgrade stops when it can’t pull and the copy here is the one running', function () {
+test('an upgrade stops when it can’t pull and the copy here is the one running', function (): void {
     File::put("{$this->install}/.env", "SERVEROS_IMAGE=ghcr.io/serveroshq/panel:latest\n");
     $latest = 'ghcr.io/serveroshq/panel:latest';
     $result = upgradeTo('', local: $latest, running: $latest);
@@ -115,7 +115,7 @@ test('an upgrade stops when it can’t pull and the copy here is the one running
         ->and($result->output())->not->toContain('Upgraded');
 })->onlyOnLinux();
 
-test('an image rebuilt under the running tag is used', function () {
+test('an image rebuilt under the running tag is used', function (): void {
     File::put("{$this->install}/.env", "SERVEROS_IMAGE=serveros/panel:latest\n");
     $result = upgradeTo('', local: 'serveros/panel:latest', running: 'the-build-before');
 
@@ -123,7 +123,7 @@ test('an image rebuilt under the running tag is used', function () {
         ->and($result->output())->toContain('using the one already here.');
 })->onlyOnLinux();
 
-test('an upgrade stops when an image other than the panel’s can’t be pulled', function () {
+test('an upgrade stops when an image other than the panel’s can’t be pulled', function (): void {
     $env = File::get("{$this->install}/.env");
     $result = upgradeTo('3.12.0', registry: 'serveros/panel:3.12.0', pullStatus: '1');
 
@@ -132,7 +132,7 @@ test('an upgrade stops when an image other than the panel’s can’t be pulled'
         ->and(File::get("{$this->install}/.env"))->toBe($env);
 })->onlyOnLinux();
 
-test('a pull stopped with Ctrl-C stops the upgrade', function (string $pullStatus, string $retryStatus) {
+test('a pull stopped with Ctrl-C stops the upgrade', function (string $pullStatus, string $retryStatus): void {
     $env = File::get("{$this->install}/.env");
     $result = upgradeTo('3.12.0', local: 'serveros/panel:3.12.0', pullStatus: $pullStatus, retryStatus: $retryStatus);
 
@@ -144,7 +144,7 @@ test('a pull stopped with Ctrl-C stops the upgrade', function (string $pullStatu
     'the second look at the panel’s image' => ['1', '130'],
 ])->onlyOnLinux();
 
-test('a quoted image in .env is read without the quotes', function () {
+test('a quoted image in .env is read without the quotes', function (): void {
     File::put("{$this->install}/.env", "SERVEROS_IMAGE=\"serveros/panel:3.11.0\"\n");
     $result = upgradeTo('3.12.0', registry: 'serveros/panel:3.12.0');
 
@@ -152,7 +152,7 @@ test('a quoted image in .env is read without the quotes', function () {
         ->and(File::get("{$this->install}/.env"))->toBe("SERVEROS_IMAGE=serveros/panel:3.12.0\n");
 })->onlyOnLinux();
 
-test('the updater pins the claimed version even when the install tracks latest', function () {
+test('the updater pins the claimed version even when the install tracks latest', function (): void {
     File::put("{$this->install}/.env", "SERVEROS_IMAGE=serveros/panel:latest\n");
     chmod("{$this->install}/serveros-panel", 0755);
     $result = Process::env([
@@ -167,7 +167,7 @@ test('the updater pins the claimed version even when the install tracks latest',
         ->and(File::get("{$this->install}/.env"))->toContain('SERVEROS_IMAGE=serveros/panel:2026.12.15.1');
 })->onlyOnLinux();
 
-test('an unreadable release file leaves the installed files and image pin alone', function (string $file) {
+test('an unreadable release file leaves the installed files and image pin alone', function (string $file): void {
     $env = File::get("{$this->install}/.env");
     $result = upgradeTo('3.12.0', registry: 'serveros/panel:3.12.0', unreadable: $file);
 
@@ -178,7 +178,7 @@ test('an unreadable release file leaves the installed files and image pin alone'
         ->and(File::exists("{$this->install}/installed"))->toBeFalse();
 })->with(['compose.yaml', 'serveros-panel'])->onlyOnLinux();
 
-test('the updater reports a failed rollback when the newer version is still running', function () {
+test('the updater reports a failed rollback when the newer version is still running', function (): void {
     File::put("{$this->install}/.env", "SERVEROS_IMAGE=serveros/panel:2026.12.16\n");
     chmod("{$this->install}/serveros-panel", 0755);
     $result = Process::env([
@@ -193,7 +193,7 @@ test('the updater reports a failed rollback when the newer version is still runn
         ->and($result->output())->toContain('panel:update-finished 17 --failed=The panel is running 2026.12.16. Expected 2026.12.15.1.');
 })->onlyOnLinux();
 
-test('a restore recreates the database before loading it', function () {
+test('a restore recreates the database before loading it', function (): void {
     File::put("{$this->install}/database.dump", 'dump');
     File::put("{$this->install}/storage.tar.gz", 'storage');
 

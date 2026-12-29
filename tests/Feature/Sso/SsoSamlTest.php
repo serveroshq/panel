@@ -11,12 +11,12 @@ use OneLogin\Saml2\Utils;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeDns();
 });
 
-test('starting sends a SAML request to the IdP and remembers its ID', function () {
+test('starting sends a SAML request to the IdP and remembers its ID', function (): void {
     $workspace = ssoWorkspace('saml');
 
     $response = $this->get(ssoRoot('/sso/'.$workspace->slug));
@@ -33,7 +33,7 @@ test('starting sends a SAML request to the IdP and remembers its ID', function (
         ->and(session(SsoSession::FLOWS)[$params['RelayState']]['request_id'])->toBe($m[1]);
 });
 
-test('a signed response signs in, links the NameID and joins with the mapped role', function () {
+test('a signed response signs in, links the NameID and joins with the mapped role', function (): void {
     $workspace = ssoWorkspace('saml');
     WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'ops', 'role' => 'admin']);
     $connection = ssoConnection($workspace);
@@ -52,7 +52,7 @@ test('a signed response signs in, links the NameID and joins with the mapped rol
         ->and(Activity::query()->where('action', 'member.join')->sole()->meta['via'])->toBe('sso');
 });
 
-test('the ACS keeps no session and needs no CSRF token', function () {
+test('the ACS keeps no session and needs no CSRF token', function (): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
 
@@ -62,7 +62,7 @@ test('the ACS keeps no session and needs no CSRF token', function () {
     expect($response->headers->getCookies())->toBe([]);
 });
 
-test('responses that don’t check out are turned down', function (array $override) {
+test('responses that don’t check out are turned down', function (array $override): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -87,7 +87,7 @@ test('responses that don’t check out are turned down', function (array $overri
     'email off the verified domains' => [['email' => 'mallory@evil.com', 'nameId' => 'mallory@evil.com']],
 ]);
 
-test('a tampered response is turned down', function () {
+test('a tampered response is turned down', function (): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -100,7 +100,7 @@ test('a tampered response is turned down', function () {
     $this->assertGuest();
 });
 
-test('the same assertion signs in once', function () {
+test('the same assertion signs in once', function (): void {
     $workspace = ssoWorkspace('saml', ['allow_idp_initiated' => true]);
     $connection = ssoConnection($workspace);
     $response = ssoSamlResponse($connection);
@@ -114,7 +114,7 @@ test('the same assertion signs in once', function () {
     $this->assertGuest();
 });
 
-test('an answer to a request works once', function () {
+test('an answer to a request works once', function (): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -126,7 +126,7 @@ test('an answer to a request works once', function () {
     $this->assertGuest();
 });
 
-test('sign-ins started at the IdP need the workspace to allow them', function (bool $allowed) {
+test('sign-ins started at the IdP need the workspace to allow them', function (bool $allowed): void {
     $workspace = ssoWorkspace('saml', ['allow_idp_initiated' => $allowed]);
     $connection = ssoConnection($workspace);
 
@@ -141,7 +141,7 @@ test('sign-ins started at the IdP need the workspace to allow them', function (b
     }
 })->with([true, false]);
 
-test('a signed response (not assertion) works only when the connection allows it', function (bool $wantAssertionsSigned) {
+test('a signed response (not assertion) works only when the connection allows it', function (bool $wantAssertionsSigned): void {
     $workspace = ssoWorkspace('saml', ['want_assertions_signed' => $wantAssertionsSigned]);
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -151,7 +151,7 @@ test('a signed response (not assertion) works only when the connection allows it
     $wantAssertionsSigned ? $result->assertRedirect(ssoRoot('/login')) : $result->assertRedirect($workspace->url());
 })->with([true, false]);
 
-test('either of two certificates works, for rotation', function () {
+test('either of two certificates works, for rotation', function (): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     $connection->forceFill(['idp_certificates' => [ssoCertBody(ssoSamlKeys('old')), ssoCertBody(ssoSamlKeys())]])->save();
@@ -160,7 +160,7 @@ test('either of two certificates works, for rotation', function () {
     ssoSamlPost($this, $connection, ssoSamlResponse($connection, ['inResponseTo' => $requestId]), $relay)->assertRedirect($workspace->url());
 });
 
-test('Entra’s claim names are understood', function () {
+test('Entra’s claim names are understood', function (): void {
     $workspace = ssoWorkspace('saml');
     WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'f2a1c0de-0000-4000-8000-000000000001', 'role' => 'viewer']);
     $connection = ssoConnection($workspace);
@@ -182,7 +182,7 @@ test('Entra’s claim names are understood', function () {
         ->and(SsoIdentity::query()->sole()->subject)->toBe('Kz0mKkOpaquePersistentId');
 });
 
-test('attributes repeated under one name are read, as Keycloak sends roles', function () {
+test('attributes repeated under one name are read, as Keycloak sends roles', function (): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -191,7 +191,7 @@ test('attributes repeated under one name are read, as Keycloak sends roles', fun
         ->assertRedirect($workspace->url());
 });
 
-test('our metadata lists the entity ID and the ACS URL', function () {
+test('our metadata lists the entity ID and the ACS URL', function (): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
 
@@ -204,7 +204,7 @@ test('our metadata lists the entity ID and the ACS URL', function () {
         ->toContain('WantAssertionsSigned="true"');
 });
 
-test('signing requests makes a key pair and signs the redirect', function () {
+test('signing requests makes a key pair and signs the redirect', function (): void {
     $workspace = ssoWorkspace('saml');
     $this->actingAs($workspace->owner)
         ->put(ssoHost($workspace, '/settings/sso/'.ssoConnection($workspace)->uid), ['sign_requests' => true])
@@ -218,7 +218,7 @@ test('signing requests makes a key pair and signs the redirect', function () {
     expect($location)->toContain('&SigAlg=')->toContain('&Signature=');
 });
 
-test('IdP metadata is read for its entity ID, sign-in URL and certificates', function () {
+test('IdP metadata is read for its entity ID, sign-in URL and certificates', function (): void {
     $cert = ssoCertBody(ssoSamlKeys());
     $cert2 = ssoCertBody(ssoSamlKeys('old'));
     $xml = <<<XML
@@ -252,7 +252,7 @@ test('IdP metadata is read for its entity ID, sign-in URL and certificates', fun
         ->and($connection->tested_at)->toBeNull();
 });
 
-test('metadata that isn’t an IdP’s is refused', function () {
+test('metadata that isn’t an IdP’s is refused', function (): void {
     $workspace = ssoWorkspace('saml');
 
     $this->actingAs($workspace->owner)
@@ -260,7 +260,7 @@ test('metadata that isn’t an IdP’s is refused', function () {
         ->assertSessionHasErrors('idp_metadata_xml');
 });
 
-test('pasted certificates are checked and kept without their armour', function () {
+test('pasted certificates are checked and kept without their armour', function (): void {
     $workspace = ssoWorkspace('saml');
 
     $this->actingAs($workspace->owner)
@@ -273,7 +273,7 @@ test('pasted certificates are checked and kept without their armour', function (
         ->assertSessionHasErrors('idp_certificates');
 });
 
-test('the current URL php-saml sees is put back afterwards', function () {
+test('the current URL php-saml sees is put back afterwards', function (): void {
     $workspace = ssoWorkspace('saml', ['allow_idp_initiated' => true]);
     $connection = ssoConnection($workspace);
     $_SERVER['REQUEST_URI'] = '/something';

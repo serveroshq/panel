@@ -25,7 +25,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeN8n;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     Notification::fake();
     config()->set('app.url', 'https://panel.example.com');
@@ -104,7 +104,7 @@ function n8nMachine(Workspace $workspace): Machine
     return $machine;
 }
 
-test('connecting n8n lists its workflows with the API key, keeps the key encrypted and the address tidy', function () {
+test('connecting n8n lists its workflows with the API key, keeps the key encrypted and the address tidy', function (): void {
     $n8n = FakeN8n::install();
     $n8n->workflow('Deploy alerts');
     $n8n->workflow('Nightly report', null, false);
@@ -128,11 +128,11 @@ test('connecting n8n lists its workflows with the API key, keeps the key encrypt
 
     $page = $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))->assertOk();
     $deferred = null;
-    $page->assertInertia(function (Assert $p) use (&$deferred) {
+    $page->assertInertia(function (Assert $p) use (&$deferred): void {
         $p->where('integration.summary', '2 workflows on acme.app.n8n.cloud')
             ->where('provider.capabilities.0.key', 'workflows')
             ->where('provider.fields.1.value', null)
-            ->loadDeferredProps(function (Assert $reload) use (&$deferred) {
+            ->loadDeferredProps(function (Assert $reload) use (&$deferred): void {
                 $deferred = $reload->toArray()['props'];
             });
     });
@@ -148,7 +148,7 @@ test('connecting n8n lists its workflows with the API key, keeps the key encrypt
         ->and(json_encode($page->viewData('page')['props']).json_encode($deferred))->not->toContain(FakeN8n::KEY);
 });
 
-test('an n8n address in a private network, or one that isn’t https, is refused before anything is sent', function (string $url) {
+test('an n8n address in a private network, or one that isn’t https, is refused before anything is sent', function (string $url): void {
     FakeN8n::install();
     $workspace = Workspace::factory()->create();
 
@@ -165,7 +165,7 @@ test('an n8n address in a private network, or one that isn’t https, is refused
     'a password in it' => ['https://user:secret@n8n.example.com'],
 ]);
 
-test('a self-hosted panel can reach its own n8n on a private address when it allows that', function () {
+test('a self-hosted panel can reach its own n8n on a private address when it allows that', function (): void {
     config()->set('serveros.edition', 'self-hosted');
     config()->set('monitors.allow_private', true);
     $n8n = FakeN8n::install();
@@ -177,7 +177,7 @@ test('a self-hosted panel can reach its own n8n on a private address when it all
         ->and($n8n->calls[0]['host'])->toBe('10.0.0.5');
 });
 
-test('a key n8n turns down is never saved, and only people who manage machines connect n8n', function () {
+test('a key n8n turns down is never saved, and only people who manage machines connect n8n', function (): void {
     FakeN8n::install();
     $workspace = Workspace::factory()->create();
 
@@ -187,7 +187,7 @@ test('a key n8n turns down is never saved, and only people who manage machines c
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('the webhook ServerOS calls is read from the workflow’s nodes, as n8n builds its production URL', function () {
+test('the webhook ServerOS calls is read from the workflow’s nodes, as n8n builds its production URL', function (): void {
     $instance = 'https://acme.app.n8n.cloud';
     $hook = fn (array $parameters, array $node = []) => N8nWorkflows::webhook([
         'name' => 'Webhook', 'type' => 'n8n-nodes-base.webhook', 'webhookId' => 'abc-123', 'parameters' => $parameters, ...$node,
@@ -220,7 +220,7 @@ test('the webhook ServerOS calls is read from the workflow’s nodes, as n8n bui
     $this->actingAs(n8nMember($workspace, 'viewer'))->getJson($workspace->url("/integrations/{$account->id}/n8n/workflows"))->assertForbidden();
 });
 
-test('a workflow step that doesn’t wait posts what happened to the webhook and goes on once n8n has it', function () {
+test('a workflow step that doesn’t wait posts what happened to the webhook and goes on once n8n has it', function (): void {
     $n8n = FakeN8n::install();
     $id = $n8n->workflow('Deploy alerts');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -255,7 +255,7 @@ test('a workflow step that doesn’t wait posts what happened to the webhook and
     Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/webhook/') && ! $r->hasHeader('X-N8N-API-KEY'));
 });
 
-test('a step that waits for the answer exposes it to later steps, and a check can branch on it', function () {
+test('a step that waits for the answer exposes it to later steps, and a check can branch on it', function (): void {
     $n8n = FakeN8n::install();
     $id = $n8n->workflow('Decide', ['httpMethod' => 'POST', 'path' => 'decide', 'responseMode' => 'lastNode']);
     $n8n->answer('decide', 200, ['restart' => 'yes', 'note' => 'disk is fine']);
@@ -279,7 +279,7 @@ test('a step that waits for the answer exposes it to later steps, and a check ca
         ->assertInertia(fn (Assert $p) => $p->missing('run.steps.n.response')->where('run.steps.n.state', 'succeeded'));
 });
 
-test('a step that waits for a callback hands n8n a one-off URL and finishes when n8n posts to it', function () {
+test('a step that waits for a callback hands n8n a one-off URL and finishes when n8n posts to it', function (): void {
     $n8n = FakeN8n::install();
     $id = $n8n->workflow('Long job');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -306,7 +306,7 @@ test('a step that waits for a callback hands n8n a one-off URL and finishes when
         ->and($run->steps['a']['message'])->toBe('Sent “Done: shipped” to the team');
 });
 
-test('a callback with an error fails the step, and one that never comes runs out of time', function () {
+test('a callback with an error fails the step, and one that never comes runs out of time', function (): void {
     $n8n = FakeN8n::install();
     $id = $n8n->workflow('Long job');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -325,7 +325,7 @@ test('a callback with an error fails the step, and one that never comes runs out
         ->and($second->steps['n']['message'])->toBe('Long job didn’t call back within 5 minutes.');
 });
 
-test('an n8n workflow that’s off fails the step with what to do, and can be turned on from ServerOS', function () {
+test('an n8n workflow that’s off fails the step with what to do, and can be turned on from ServerOS', function (): void {
     $n8n = FakeN8n::install();
     $n8n->legacyActivate = false;
     $id = $n8n->workflow('Deploy alerts', active: false);
@@ -349,7 +349,7 @@ test('an n8n workflow that’s off fails the step with what to do, and can be tu
     expect($again->state)->toBe('succeeded');
 });
 
-test('n8n answering with an error, or not at all, fails the step with words', function () {
+test('n8n answering with an error, or not at all, fails the step with words', function (): void {
     $n8n = FakeN8n::install();
     $id = $n8n->workflow('Deploy alerts');
     $n8n->answer('deploy-hook', 500, ['message' => 'Error in workflow']);
@@ -365,7 +365,7 @@ test('n8n answering with an error, or not at all, fails the step with words', fu
     expect($gone->steps['n']['message'])->toBe('That n8n workflow is gone. Choose another in the step.');
 });
 
-test('the step’s problems say what’s missing before it can be turned on', function () {
+test('the step’s problems say what’s missing before it can be turned on', function (): void {
     FakeN8n::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $problems = fn (array $rules) => WorkflowSteps::problems(WorkflowSteps::clean(n8nFlow($workspace, $rules)->graph), $workspace)['n'] ?? null;
@@ -378,7 +378,7 @@ test('the step’s problems say what’s missing before it can be turned on', fu
         ->and($problems(['integration' => $account->id, 'workflow' => 'x', 'body' => '{"count": {{data.count}}}']))->toBeNull();
 });
 
-test('the starter workflow gets its own read-only key, kept in n8n as a credential, and disconnecting revokes it', function () {
+test('the starter workflow gets its own read-only key, kept in n8n as a credential, and disconnecting revokes it', function (): void {
     $n8n = FakeN8n::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = n8nAccount($workspace);
@@ -415,9 +415,9 @@ test('the starter workflow gets its own read-only key, kept in n8n as a credenti
 
     $page = $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$account->id));
     $deferred = null;
-    $page->assertInertia(function (Assert $p) use (&$deferred) {
+    $page->assertInertia(function (Assert $p) use (&$deferred): void {
         $p->where('dependents.0', 'The API key ServerOS made for the starter workflow is revoked, so n8n can’t call ServerOS with it.')
-            ->loadDeferredProps(function (Assert $reload) use (&$deferred) {
+            ->loadDeferredProps(function (Assert $reload) use (&$deferred): void {
                 $deferred = $reload->toArray()['props'];
             });
     });
@@ -428,7 +428,7 @@ test('the starter workflow gets its own read-only key, kept in n8n as a credenti
     expect($key->refresh()->revoked_at)->not->toBeNull();
 });
 
-test('an n8n key that can’t make credentials still gets the starter workflow, without a ServerOS key', function () {
+test('an n8n key that can’t make credentials still gets the starter workflow, without a ServerOS key', function (): void {
     $n8n = FakeN8n::install();
     $n8n->canMakeCredentials = false;
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -448,7 +448,7 @@ test('an n8n key that can’t make credentials still gets the starter workflow, 
         ->and($n8n->credentials)->toBe([]);
 });
 
-test('the account page says what the account is used for', function () {
+test('the account page says what the account is used for', function (): void {
     $n8n = FakeN8n::install();
     $id = $n8n->workflow('Deploy alerts');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -457,10 +457,10 @@ test('the account page says what the account is used for', function () {
 
     $page = $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$account->id))->assertOk();
     $deferred = null;
-    $page->assertInertia(function (Assert $p) use (&$deferred) {
+    $page->assertInertia(function (Assert $p) use (&$deferred): void {
         $p->where('usage.0', 'Tell n8n starts an n8n workflow here.')
             ->where('dependents.0', 'Tell n8n can’t start its n8n step any more.')
-            ->loadDeferredProps(function (Assert $reload) use (&$deferred) {
+            ->loadDeferredProps(function (Assert $reload) use (&$deferred): void {
                 $deferred = $reload->toArray()['props'];
             });
     });
@@ -470,7 +470,7 @@ test('the account page says what the account is used for', function () {
         ->assertInertia(fn (Assert $p) => $p->where('options.n8n', [['id' => $account->id, 'label' => 'acme.app.n8n.cloud', 'failing' => false]]));
 });
 
-test('the run’s callback route only takes the step it was made for', function () {
+test('the run’s callback route only takes the step it was made for', function (): void {
     FakeN8n::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $run = WorkflowRun::query()->create([

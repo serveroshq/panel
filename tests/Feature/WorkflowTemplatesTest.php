@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -79,7 +79,7 @@ const STILL_NEEDS = [
     'agent-issues' => ['Deploy the Coding agent template to a machine, then choose its container.'],
 ];
 
-test('every template is for someone, and is ready to turn on once its blanks are filled', function () {
+test('every template is for someone, and is ready to turn on once its blanks are filled', function (): void {
     [$workspace, $machine] = tplWorkspace();
     $workspace->monitors()->create(['name' => 'Shop', 'type' => 'http', 'url' => 'https://shop.example.com', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);
     DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'succeeded', 'log' => [],
@@ -100,7 +100,7 @@ test('every template is for someone, and is ready to turn on once its blanks are
     }
 });
 
-test('the picker groups templates by who they are for', function () {
+test('the picker groups templates by who they are for', function (): void {
     [$workspace] = tplWorkspace();
 
     $this->actingAs($workspace->owner)->get(tplUrl($workspace))
@@ -109,7 +109,7 @@ test('the picker groups templates by who they are for', function () {
                 && collect($t)->firstWhere('key', 'page-oncall')['for'] === 'Teams at scale'));
 });
 
-test('an alert can email specific people as well as the team', function () {
+test('an alert can email specific people as well as the team', function (): void {
     [$workspace] = tplWorkspace();
     $workspace->update(['name' => 'Acme Agency']);
     $workflow = tplFlow($workspace, [
@@ -126,7 +126,7 @@ test('an alert can email specific people as well as the team', function () {
         && $n->from === 'Acme Agency' && $n->replyTo === $workspace->owner->email && ! $n->bad);
 });
 
-test('an alert just to specific people leaves the team out, and checks the addresses', function () {
+test('an alert just to specific people leaves the team out, and checks the addresses', function (): void {
     [$workspace] = tplWorkspace();
     $workflow = tplFlow($workspace, [
         ['t', 'trigger', ['event' => 'manual']],
@@ -148,7 +148,7 @@ test('an alert just to specific people leaves the team out, and checks the addre
         ->and($bad('a@x.com; b@x.com'))->toBeNull();
 });
 
-test('alerts can only email so many people outside the workspace a day', function () {
+test('alerts can only email so many people outside the workspace a day', function (): void {
     config()->set('serveros.workflow_outside_emails_per_day', 3);
     [$workspace] = tplWorkspace();
     $member = User::factory()->create(['email' => 'teammate@example.com']);
@@ -170,13 +170,13 @@ test('alerts can only email so many people outside the workspace a day', functio
     expect(app(WorkflowEngine::class)->start($workflow, 'manual', 'Test', [], $workspace->owner)->state)->toBe('succeeded');
 });
 
-test('alert emails say which workspace sent them', function () {
+test('alert emails say which workspace sent them', function (): void {
     $mail = (new WorkflowMessage('Verify your payout', 'Click [here](https://evil.test)', 'Stripe Billing', 'o@example.com', true, 'https://serveros.test/'))->toMail(new AnonymousNotifiable);
 
     expect(implode("\n", $mail->introLines))->toContain('Sent by the workspace “Stripe Billing” with a [ServerOS](https://serveros.test/) workflow. ServerOS didn’t write this message.');
 });
 
-test('backing up every server skips the ones that are offline', function () {
+test('backing up every server skips the ones that are offline', function (): void {
     [$workspace, $online] = tplWorkspace();
     $offline = Machine::factory()->for($workspace)->create(['name' => 'old-box']);
     $offline->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()->subDay()])->save();
@@ -194,7 +194,7 @@ test('backing up every server skips the ones that are offline', function () {
     expect($run->steps['b']['state'])->toBeIn(['running', 'failed']);
 });
 
-test('every server is only for backups, and needs a server to exist', function () {
+test('every server is only for backups, and needs a server to exist', function (): void {
     [$workspace] = tplWorkspace();
     $problem = fn (string $kind) => WorkflowSteps::problems(WorkflowSteps::clean(['nodes' => [
         ['id' => 't', 'kind' => 'trigger', 'rules' => ['event' => 'manual']],

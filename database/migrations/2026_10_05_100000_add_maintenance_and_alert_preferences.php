@@ -8,22 +8,22 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->timestamp('maintenance_until')->nullable();
             $table->string('maintenance_reason', 200)->nullable();
             $table->boolean('maintenance_public')->default(true);
         });
 
-        Schema::table('monitors', function (Blueprint $table) {
+        Schema::table('monitors', function (Blueprint $table): void {
             $table->timestamp('muted_until')->nullable();
         });
 
-        Schema::table('user_workspace', function (Blueprint $table) {
+        Schema::table('user_workspace', function (Blueprint $table): void {
             $table->string('alert_emails', 10)->default('all');
             $table->boolean('weekly_summary')->default(true);
         });
 
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->timestamp('summary_sent_at')->nullable();
         });
     }

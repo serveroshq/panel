@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', [
@@ -35,7 +35,7 @@ function workspaceUrl(Workspace $workspace, string $path): string
     return $workspace->url().$path;
 }
 
-test('a token is minted for just the one repository, signed as the app, and reused', function () {
+test('a token is minted for just the one repository, signed as the app, and reused', function (): void {
     [$workspace] = connectedWorkspace();
     Http::fake(['api.github.com/app/installations/777/access_tokens' => Http::response(['token' => 'ghs_one'], 201)]);
 
@@ -55,7 +55,7 @@ test('a token is minted for just the one repository, signed as the app, and reus
     });
 });
 
-test('an installation removed on GitHub is forgotten here', function () {
+test('an installation removed on GitHub is forgotten here', function (): void {
     [$workspace] = connectedWorkspace();
     Http::fake(['api.github.com/*' => Http::response([], 404)]);
 
@@ -63,7 +63,7 @@ test('an installation removed on GitHub is forgotten here', function () {
         ->and(GitHubInstallation::count())->toBe(0);
 });
 
-test('a private repository is detected with the workspace’s token', function () {
+test('a private repository is detected with the workspace’s token', function (): void {
     [$workspace] = connectedWorkspace();
     Http::fake([
         'api.github.com/app/installations/777/access_tokens' => Http::response(['token' => 'ghs_read'], 201),
@@ -79,7 +79,7 @@ test('a private repository is detected with the workspace’s token', function (
         ->assertJsonPath('commit', str_repeat('a', 40));
 });
 
-test('a private repository says how to connect GitHub, or to share it', function () {
+test('a private repository says how to connect GitHub, or to share it', function (): void {
     $workspace = Workspace::factory()->create();
     Http::fake(['api.github.com/app/*' => Http::response([], 422), 'api.github.com/*' => Http::response([], 404)]);
 
@@ -94,7 +94,7 @@ test('a private repository says how to connect GitHub, or to share it', function
         ->assertJsonPath('errors.repository.0', fn (string $m) => str_contains($m, 'shared with ServerOS'));
 });
 
-test('a private deploy goes with a fresh token that is never stored', function () {
+test('a private deploy goes with a fresh token that is never stored', function (): void {
     [$workspace] = connectedWorkspace();
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -114,7 +114,7 @@ test('a private deploy goes with a fresh token that is never stored', function (
     expect(DaemonJob::query()->findOrFail($job->id)->command['job'])->not->toHaveKey('repo_token');
 });
 
-test('an old daemon is told to update rather than failing to clone', function () {
+test('an old daemon is told to update rather than failing to clone', function (): void {
     [$workspace] = connectedWorkspace();
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -128,7 +128,7 @@ test('an old daemon is told to update rather than failing to clone', function ()
     ]))->toThrow(RuntimeException::class, 'too old to deploy private repositories');
 });
 
-test('connecting sends you to install the app, and back here once GitHub confirms it’s yours', function () {
+test('connecting sends you to install the app, and back here once GitHub confirms it’s yours', function (): void {
     $workspace = Workspace::factory()->create();
 
     $location = $this->actingAs($workspace->owner)->get(workspaceUrl($workspace, '/settings/github/connect'))->headers->get('Location');
@@ -149,7 +149,7 @@ test('connecting sends you to install the app, and back here once GitHub confirm
         ->toBe(['installation_id' => 4242, 'account_login' => 'acme', 'account_type' => 'Organization', 'repository_ids' => null]);
 });
 
-test('someone else’s installation id, or someone else’s state, connects nothing', function () {
+test('someone else’s installation id, or someone else’s state, connects nothing', function (): void {
     $workspace = Workspace::factory()->create();
     $state = Crypt::encryptString(json_encode(['workspace' => $workspace->id, 'user' => $workspace->owner->id, 'at' => now()->getTimestamp()]));
     Http::fake([
@@ -173,7 +173,7 @@ function setupWith(Workspace $workspace, int $installation): void
         ->assertRedirect($workspace->url().'/settings/general');
 }
 
-test('an org member who can only read one of its repositories can’t connect its installation', function () {
+test('an org member who can only read one of its repositories can’t connect its installation', function (): void {
     $workspace = Workspace::factory()->create();
     Http::fake([
         'github.com/login/oauth/access_token' => Http::response(['access_token' => 'ghu_member']),
@@ -192,7 +192,7 @@ test('an org member who can only read one of its repositories can’t connect it
     expect(GitHubInstallation::count())->toBe(0);
 });
 
-test('a GitHub user installation only connects for that user', function () {
+test('a GitHub user installation only connects for that user', function (): void {
     $workspace = Workspace::factory()->create();
     Http::fake([
         'github.com/login/oauth/access_token' => Http::response(['access_token' => 'ghu_other']),
@@ -206,7 +206,7 @@ test('a GitHub user installation only connects for that user', function () {
     expect(GitHubInstallation::count())->toBe(0);
 });
 
-test('an admin of every repository it shares connects it, and gets tokens for just those', function () {
+test('an admin of every repository it shares connects it, and gets tokens for just those', function (): void {
     $workspace = Workspace::factory()->create();
     Http::fake([
         'github.com/login/oauth/access_token' => Http::response(['access_token' => 'ghu_admin']),
@@ -232,7 +232,7 @@ test('an admin of every repository it shares connects it, and gets tokens for ju
         ->and(app(GitHubApp::class)->tokenFor($workspace, 'acme', 'added-later'))->toBeNull();
 });
 
-test('a cached token from one workspace’s link isn’t handed to another', function () {
+test('a cached token from one workspace’s link isn’t handed to another', function (): void {
     [$owner] = connectedWorkspace();
     $limited = Workspace::factory()->create();
     $limited->githubInstallations()->create(['installation_id' => 777, 'account_login' => 'acme', 'repository_ids' => [1]]);
@@ -242,7 +242,7 @@ test('a cached token from one workspace’s link isn’t handed to another', fun
         ->and(app(GitHubApp::class)->tokenFor($limited, 'acme', 'secret-app'))->toBeNull();
 });
 
-test('the settings page lists connections, and one can be disconnected', function () {
+test('the settings page lists connections, and one can be disconnected', function (): void {
     [$workspace, $installation] = connectedWorkspace();
 
     $this->actingAs($workspace->owner)
@@ -255,7 +255,7 @@ test('the settings page lists connections, and one can be disconnected', functio
     expect(GitHubInstallation::count())->toBe(0);
 });
 
-test('the settings page says how many repositories each connection reaches', function () {
+test('the settings page says how many repositories each connection reaches', function (): void {
     [$workspace] = connectedWorkspace();
     $workspace->githubInstallations()->create(['installation_id' => 778, 'account_login' => 'sam-carter', 'account_type' => 'User', 'repository_ids' => [11, 12, 13]]);
 
@@ -269,7 +269,7 @@ test('the settings page says how many repositories each connection reaches', fun
             ->where('github.1.repositories', 3));
 });
 
-test('without the app in the env there’s nothing to connect', function () {
+test('without the app in the env there’s nothing to connect', function (): void {
     config()->set('services.github_app.private_key', null);
     $workspace = Workspace::factory()->create();
 
@@ -278,7 +278,7 @@ test('without the app in the env there’s nothing to connect', function () {
     $this->actingAs($workspace->owner)->get(workspaceUrl($workspace, '/settings/github/connect'))->assertNotFound();
 });
 
-test('if GitHub comes back without the state, the session still knows the workspace', function () {
+test('if GitHub comes back without the state, the session still knows the workspace', function (): void {
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->get(workspaceUrl($workspace, '/settings/github/connect'));
     Http::fake([
@@ -294,7 +294,7 @@ test('if GitHub comes back without the state, the session still knows the worksp
     expect($workspace->githubInstallations()->value('account_login'))->toBe('liam');
 });
 
-test('the slug works even when the whole public link was pasted', function () {
+test('the slug works even when the whole public link was pasted', function (): void {
     config()->set('services.github_app.slug', 'https://github.com/apps/serveroshq/');
 
     expect(app(GitHubApp::class)->installUrl('s'))->toBe('https://github.com/apps/serveroshq/installations/new?state=s');
@@ -308,7 +308,7 @@ function githubRepositories(string $owner, int ...$ids): array
     ], $ids);
 }
 
-test('the deploy dialog lists only this workspace’s repositories, within a limited connection', function () {
+test('the deploy dialog lists only this workspace’s repositories, within a limited connection', function (): void {
     [$workspace, $installation] = connectedWorkspace();
     $installation->update(['repository_ids' => [1, 2]]);
     $other = Workspace::factory()->create();
@@ -338,7 +338,7 @@ test('the deploy dialog lists only this workspace’s repositories, within a lim
     $this->actingAs($viewer)->getJson(workspaceUrl($workspace, '/github/repositories/acme/repo-1/branches'))->assertForbidden();
 });
 
-test('the repository list says when GitHub isn’t set up or nothing is connected', function () {
+test('the repository list says when GitHub isn’t set up or nothing is connected', function (): void {
     $workspace = Workspace::factory()->create();
     Http::fake();
 
@@ -352,7 +352,7 @@ test('the repository list says when GitHub isn’t set up or nothing is connecte
     Http::assertNothingSent();
 });
 
-test('a connection removed on GitHub drops out of the repository list', function () {
+test('a connection removed on GitHub drops out of the repository list', function (): void {
     [$workspace] = connectedWorkspace();
     Http::fake(['api.github.com/app/installations/777/access_tokens' => Http::response([], 404)]);
 
@@ -361,7 +361,7 @@ test('a connection removed on GitHub drops out of the repository list', function
     expect(GitHubInstallation::count())->toBe(0);
 });
 
-test('a failed repository list isn’t kept, and changing a connection forgets the list', function () {
+test('a failed repository list isn’t kept, and changing a connection forgets the list', function (): void {
     [$workspace, $installation] = connectedWorkspace();
     $up = false;
     Http::fake([
@@ -385,7 +385,7 @@ test('a failed repository list isn’t kept, and changing a connection forgets t
     expect($list())->toBe([]);
 });
 
-test('branches come with the workspace’s token, or the operator’s for a public repository only', function () {
+test('branches come with the workspace’s token, or the operator’s for a public repository only', function (): void {
     [$workspace] = connectedWorkspace();
     config()->set('services.github.token', 'ghp_operator');
     Http::fake([

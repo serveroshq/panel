@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->string('appearance', 16)->nullable();
             // Goes up by one on every save, so the dashboard can tell the newest mode from an older cached page.
             $table->unsignedInteger('appearance_version')->default(0);

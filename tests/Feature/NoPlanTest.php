@@ -29,7 +29,7 @@ function noPlanMachine(): array
     return [$workspace, $machine, $workspace->url().'/machines/'.$machine->id];
 }
 
-test('without a plan, deploys and the console are refused but starting and stopping still work', function () {
+test('without a plan, deploys and the console are refused but starting and stopping still work', function (): void {
     config(['serveros.hard_paywall' => false]);
     [$workspace, $machine, $url] = noPlanMachine();
     $owner = $workspace->owner;
@@ -43,7 +43,7 @@ test('without a plan, deploys and the console are refused but starting and stopp
     expect(DaemonJob::query()->pluck('kind')->all())->toBe(['service_action']);
 });
 
-test('the queue itself refuses deploys, rollbacks and commands without a plan', function () {
+test('the queue itself refuses deploys, rollbacks and commands without a plan', function (): void {
     [$workspace, $machine] = noPlanMachine();
     $machine = $machine->fresh();
     $queue = app(DaemonJobQueue::class);

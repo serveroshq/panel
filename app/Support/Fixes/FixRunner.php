@@ -53,7 +53,7 @@ class FixRunner
 
     public function jobFinished(DaemonJob $job): void
     {
-        DB::transaction(function () use ($job) {
+        DB::transaction(function () use ($job): void {
             $fix = AgentFix::query()->lockForUpdate()->find($job->agent_fix_id);
             if ($fix === null || $fix->state !== 'running') {
                 return;
@@ -92,7 +92,7 @@ class FixRunner
             return;
         }
 
-        DB::transaction(function () use ($run, $fixId) {
+        DB::transaction(function () use ($run, $fixId): void {
             $fix = AgentFix::query()->lockForUpdate()->find($fixId);
             if ($fix === null || $fix->state !== 'running') {
                 return;

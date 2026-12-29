@@ -12,7 +12,7 @@ function onHost(Workspace $workspace, string $path): string
     return $workspace->url().$path;
 }
 
-test('a Scale workspace can make a role and give it to someone', function () {
+test('a Scale workspace can make a role and give it to someone', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $sam = User::factory()->create();
     $workspace->members()->attach($sam, ['role' => 'viewer']);
@@ -32,7 +32,7 @@ test('a Scale workspace can make a role and give it to someone', function () {
         ->and($workspace->fresh()->allows($sam, WorkspacePermission::ManageMachines))->toBeFalse();
 });
 
-test('custom roles need a plan, and fall back to the base role without one', function () {
+test('custom roles need a plan, and fall back to the base role without one', function (): void {
     config(['serveros.hard_paywall' => false]);
     $workspace = Workspace::factory()->trialExpired()->create();
 
@@ -47,7 +47,7 @@ test('custom roles need a plan, and fall back to the base role without one', fun
     expect($workspace->allows($sam, WorkspacePermission::ManageMachines))->toBeFalse();
 });
 
-test('a role from another workspace cannot be given out', function () {
+test('a role from another workspace cannot be given out', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $other = Workspace::factory()->onPlan(Plan::Business)->create();
     $role = $other->customRoles()->create(['name' => 'Ops', 'permissions' => ['manage-machines']]);
@@ -59,7 +59,7 @@ test('a role from another workspace cannot be given out', function () {
         ->assertSessionHasErrors('role');
 });
 
-test('requiring two-factor sends members without it to the security tab', function () {
+test('requiring two-factor sends members without it to the security tab', function (): void {
     $owner = User::factory()->withTwoFactor()->create();
     $workspace = Workspace::factory()->for($owner, 'owner')->create();
     $sam = User::factory()->create();
@@ -73,7 +73,7 @@ test('requiring two-factor sends members without it to the security tab', functi
     $this->actingAs($owner)->get(onHost($workspace, '/machines'))->assertOk();
 });
 
-test('you cannot require two-factor without having it yourself', function () {
+test('you cannot require two-factor without having it yourself', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
@@ -83,7 +83,7 @@ test('you cannot require two-factor without having it yourself', function () {
     expect($workspace->fresh()->require_two_factor)->toBeFalse();
 });
 
-test('admins can export the activity log as CSV, viewers cannot', function () {
+test('admins can export the activity log as CSV, viewers cannot', function (): void {
     $workspace = Workspace::factory()->create();
     Activity::record($workspace, 'member.invite', 'new@example.com', user: $workspace->owner, meta: ['role' => 'admin']);
     $workspace->owner->forceFill(['name' => '=SUM(1)'])->save();

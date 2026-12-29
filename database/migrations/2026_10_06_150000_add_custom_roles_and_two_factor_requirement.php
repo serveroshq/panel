@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('workspace_custom_roles', function (Blueprint $table) {
+        Schema::create('workspace_custom_roles', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('name', 40);
@@ -19,17 +19,17 @@ return new class extends Migration
             $table->unique(['workspace_id', 'name']);
         });
 
-        Schema::table('user_workspace', function (Blueprint $table) {
+        Schema::table('user_workspace', function (Blueprint $table): void {
             $table->foreignId('custom_role_id')->nullable()->after('role')
                 ->constrained('workspace_custom_roles')->nullOnDelete();
         });
 
-        Schema::table('workspace_invitations', function (Blueprint $table) {
+        Schema::table('workspace_invitations', function (Blueprint $table): void {
             $table->foreignId('custom_role_id')->nullable()->after('role')
                 ->constrained('workspace_custom_roles')->nullOnDelete();
         });
 
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->boolean('require_two_factor')->default(false);
         });
     }

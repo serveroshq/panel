@@ -162,7 +162,7 @@ class ImageScanner
     {
         $now = now();
         $new = 0;
-        DB::transaction(function () use ($machineId, $imageId, $image, $findings, $now, &$new) {
+        DB::transaction(function () use ($machineId, $imageId, $image, $findings, $now, &$new): void {
             $existing = ImageVulnerability::query()->where('machine_id', $machineId)->where('image_id', $imageId)->get()
                 ->keyBy(fn (ImageVulnerability $f) => $f->vulnerability_id.'|'.$f->source);
             $keep = [];

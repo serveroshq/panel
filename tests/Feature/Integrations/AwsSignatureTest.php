@@ -22,7 +22,7 @@ dataset('sigv4 suite', [
     'post-x-www-form-urlencoded-parameters' => ['POST', '/', '', ['Content-Type' => ['application/x-www-form-urlencoded; charset=utf8'], 'Host' => ['example.amazonaws.com'], 'X-Amz-Date' => ['20150830T123600Z']], 'Param1=value1', "POST\n/\n\ncontent-type:application/x-www-form-urlencoded; charset=utf8\nhost:example.amazonaws.com\nx-amz-date:20150830T123600Z\n\ncontent-type;host;x-amz-date\n9095672bbd1f56dfc5b65f3e153adc8731a4a654192329106275f4c7b24d0b6e", '2e1cf7ed91881a30569e46552437e4156c823447bf1781b921b5d486c568dd1c', 'content-type;host;x-amz-date', '1a72ec8f64bd914b0e42e42607c7fbce7fb2c7465f63e3092b3b0d39fa77a6fe'],
 ]);
 
-test('AWS’s published SigV4 test vectors give the same canonical request, string to sign and signature', function (string $method, string $path, string $query, array $headers, string $body, string $canonical, string $hash, string $signed, string $signature) {
+test('AWS’s published SigV4 test vectors give the same canonical request, string to sign and signature', function (string $method, string $path, string $query, array $headers, string $body, string $canonical, string $hash, string $signed, string $signature): void {
     $at = new DateTimeImmutable('2015-08-30T12:36:00Z');
 
     [$request, $signedHeaders] = AwsSigner::canonicalRequest($method, $path, $query, $headers, hash('sha256', $body));
@@ -33,7 +33,7 @@ test('AWS’s published SigV4 test vectors give the same canonical request, stri
         ->toBe('AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders='.$signed.', Signature='.$signature);
 })->with('sigv4 suite');
 
-test('signing a request adds the date and signs only its host, content type and x-amz headers', function () {
+test('signing a request adds the date and signs only its host, content type and x-amz headers', function (): void {
     $request = new Request('POST', 'https://example.amazonaws.com/', ['Content-Type' => 'application/x-www-form-urlencoded', 'User-Agent' => 'GuzzleHttp/7', 'Accept' => 'text/xml'], 'Param1=value1');
 
     $signed = (new AwsSigner(SIGV4_SUITE_KEY, SIGV4_SUITE_SECRET))->sign($request, 'us-east-1', 'service', new DateTimeImmutable('2015-08-30 13:36:00', new DateTimeZone('Europe/London')));
@@ -43,7 +43,7 @@ test('signing a request adds the date and signs only its host, content type and 
         ->and((string) $signed->getBody())->toBe('Param1=value1');
 });
 
-test('the signing key is derived from the date, region and service as AWS documents', function () {
+test('the signing key is derived from the date, region and service as AWS documents', function (): void {
     $at = new DateTimeImmutable('2015-08-30T12:36:00Z');
 
     expect(bin2hex(AwsSigner::signingKey(SIGV4_SUITE_SECRET, $at, 'us-east-1', 'iam')))->toBe('c4afb1cc5771d871763a393e44b703571b55cc28424d1a5e86da6ed3c154a4b9');

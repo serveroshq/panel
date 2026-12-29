@@ -7,7 +7,7 @@ use App\Models\Workspace;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('the services page lists every machine\'s services with where they run and their usage', function () {
+test('the services page lists every machine\'s services with where they run and their usage', function (): void {
     $workspace = Workspace::factory()->create();
     $online = Machine::factory()->for($workspace)->create(['name' => 'alpha']);
     $online->forceFill([
@@ -45,7 +45,7 @@ test('the services page lists every machine\'s services with where they run and 
             ->etc());
 });
 
-test('another workspace\'s services stay out of the list', function () {
+test('another workspace\'s services stay out of the list', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Machine::factory()->create();
     $other->forceFill(['inventory' => ['services' => [['key' => 'docker:x', 'name' => 'secret', 'ports' => []]]]])->save();
@@ -57,7 +57,7 @@ test('another workspace\'s services stay out of the list', function () {
         ->assertForbidden();
 });
 
-test('a service saved without ports still lists, with none', function () {
+test('a service saved without ports still lists, with none', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:old', 'name' => 'old-db', 'kind' => 'container', 'status' => 'running']]]])->save();
@@ -80,7 +80,7 @@ function servicesDeploy(Machine $machine, string $service, string $state, int $c
     return $job;
 }
 
-test('the services page sends this workspace’s deploys that are building or just finished, and when each machine was scanned', function () {
+test('the services page sends this workspace’s deploys that are building or just finished, and when each machine was scanned', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $machine->forceFill(['inventory' => ['scanned_at' => 1700000000, 'services' => []]])->save();
@@ -107,7 +107,7 @@ test('the services page sends this workspace’s deploys that are building or ju
             ->etc());
 });
 
-test('a busy workspace’s finished deploys are capped and never push out one still building', function () {
+test('a busy workspace’s finished deploys are capped and never push out one still building', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $running = servicesDeploy($machine, 'long-build', 'running', 9, 0);
@@ -122,7 +122,7 @@ test('a busy workspace’s finished deploys are capped and never push out one st
             ->etc());
 });
 
-test('the services page sends each machine’s memory so service meters have a scale', function () {
+test('the services page sends each machine’s memory so service meters have a scale', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'alpha']);
     $machine->forceFill(['facts' => ['memory_bytes' => 8589934592]])->save();
@@ -135,7 +135,7 @@ test('the services page sends each machine’s memory so service meters have a s
             ->etc());
 });
 
-test('the services page sends this workspace’s recent adopts, so a found service shows it is being adopted', function () {
+test('the services page sends this workspace’s recent adopts, so a found service shows it is being adopted', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $theirs = Machine::factory()->create();

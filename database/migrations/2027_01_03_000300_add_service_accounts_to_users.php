@@ -14,14 +14,14 @@ return new class extends Migration
     {
         // A plain column, not a foreign key: adding one would rebuild the users table on SQLite.
         // The workspace removes its service accounts when it's deleted (Workspace::booted).
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->unsignedBigInteger('service_for_workspace_id')->nullable()->index();
         });
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', function (Blueprint $table): void {
             $table->dropIndex(['service_for_workspace_id']);
             $table->dropColumn('service_for_workspace_id');
         });

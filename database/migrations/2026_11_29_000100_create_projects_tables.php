@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('projects', function (Blueprint $table) {
+        Schema::create('projects', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('uid', 12)->unique();
@@ -16,7 +16,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('project_machines', function (Blueprint $table) {
+        Schema::create('project_machines', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
@@ -30,7 +30,7 @@ return new class extends Migration
             $table->unique(['project_id', 'host']);
         });
 
-        Schema::create('project_nodes', function (Blueprint $table) {
+        Schema::create('project_nodes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
@@ -41,7 +41,7 @@ return new class extends Migration
             $table->unique(['project_id', 'machine_id', 'name']);
         });
 
-        Schema::create('project_links', function (Blueprint $table) {
+        Schema::create('project_links', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->foreignId('app_node_id')->constrained('project_nodes')->cascadeOnDelete();

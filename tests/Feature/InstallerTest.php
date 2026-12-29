@@ -53,7 +53,7 @@ function enterSetupCode(): void
     test()->post('/install/code', ['code' => strtolower(str_replace('-', ' ', $code))])->assertRedirect('/install');
 }
 
-test('serveros.com never has an installer', function () {
+test('serveros.com never has an installer', function (): void {
     $this->get('/install')->assertNotFound();
     $this->post('/install/code', ['code' => 'ABCD-EFGH-JKMN'])->assertNotFound();
     $this->followingRedirects()->get('/')->assertOk();
@@ -63,7 +63,7 @@ test('serveros.com never has an installer', function () {
     expect(app(SetupCode::class)->pending())->toBeFalse();
 });
 
-test('until it’s set up, every page goes to the installer', function () {
+test('until it’s set up, every page goes to the installer', function (): void {
     freshSelfHostedInstall();
 
     $this->get('/')->assertRedirect('/install');
@@ -85,7 +85,7 @@ test('until it’s set up, every page goes to the installer', function () {
         ->and(app(SetupCode::class)->pending())->toBeTrue();
 });
 
-test('the whole install, on SQLite: code, server, database, address, email skipped, owner, finish', function () {
+test('the whole install, on SQLite: code, server, database, address, email skipped, owner, finish', function (): void {
     $envPath = freshSelfHostedInstall();
     $database = config('serveros.install.path').'-db/serveros.sqlite';
     File::ensureDirectoryExists(dirname($database));
@@ -172,7 +172,7 @@ test('the whole install, on SQLite: code, server, database, address, email skipp
     }
 });
 
-test('wrong setup codes are limited, five every ten minutes from one address', function () {
+test('wrong setup codes are limited, five every ten minutes from one address', function (): void {
     freshSelfHostedInstall();
     $code = app(SetupCode::class)->current();
 
@@ -187,7 +187,7 @@ test('wrong setup codes are limited, five every ten minutes from one address', f
     $this->get('/install')->assertInertia(fn (Assert $page) => $page->where('step', 'check'));
 });
 
-test('no step can be reached out of order', function () {
+test('no step can be reached out of order', function (): void {
     freshSelfHostedInstall();
     $owner = ['name' => 'Mallory', 'email' => 'mallory@example.com', 'password' => 'password', 'password_confirmation' => 'password', 'workspace' => 'Evil'];
 
@@ -214,7 +214,7 @@ test('no step can be reached out of order', function () {
         ->and(DB::table('install_identity')->value('set_up_at'))->toBeNull();
 });
 
-test('in Docker the database is already set up, so that step is skipped, and the address is the install’s', function () {
+test('in Docker the database is already set up, so that step is skipped, and the address is the install’s', function (): void {
     $envPath = freshSelfHostedInstall(managed: ['DB_CONNECTION', 'DB_DATABASE', 'APP_URL', 'APP_DOMAIN']);
     config(['serveros.install.docker' => true]);
 
@@ -237,7 +237,7 @@ test('in Docker the database is already set up, so that step is skipped, and the
     expect(File::get($envPath))->not->toContain('DB_DATABASE=/tmp')->not->toContain('elsewhere.test');
 });
 
-test('email is tried, then saved to .env, and its password never comes back to the page', function () {
+test('email is tried, then saved to .env, and its password never comes back to the page', function (): void {
     $envPath = freshSelfHostedInstall();
     enterSetupCode();
     $this->post('/install/check');
@@ -276,7 +276,7 @@ test('email is tried, then saved to .env, and its password never comes back to t
     expect($page->getContent())->not->toContain('s3cret');
 });
 
-test('an unreachable mail server says which ports some hosts block', function () {
+test('an unreachable mail server says which ports some hosts block', function (): void {
     freshSelfHostedInstall();
     enterSetupCode();
     $this->post('/install/check');
@@ -291,7 +291,7 @@ test('an unreachable mail server says which ports some hosts block', function ()
         ]);
 });
 
-test('writing .env changes only the installer’s keys, keeps everything else, and is for its owner only', function () {
+test('writing .env changes only the installer’s keys, keeps everything else, and is for its owner only', function (): void {
     $path = sys_get_temp_dir().'/serveros-env-'.bin2hex(random_bytes(4));
     File::put($path, implode("\n", [
         '# ServerOS',
@@ -343,7 +343,7 @@ test('writing .env changes only the installer’s keys, keeps everything else, a
     File::delete($path);
 });
 
-test('the setup code is random, kept only as a hash and an encrypted copy, and the same until it’s used', function () {
+test('the setup code is random, kept only as a hash and an encrypted copy, and the same until it’s used', function (): void {
     freshSelfHostedInstall();
     $code = app(SetupCode::class)->current();
 
@@ -360,7 +360,7 @@ test('the setup code is random, kept only as a hash and an encrypted copy, and t
     expect(app(SetupCode::class)->matches($code))->toBeFalse();
 });
 
-test('an install that already has accounts is set up, so it has no installer', function () {
+test('an install that already has accounts is set up, so it has no installer', function (): void {
     freshSelfHostedInstall();
     app(SetupCode::class)->current();
     $user = User::factory()->create();
@@ -375,7 +375,7 @@ test('an install that already has accounts is set up, so it has no installer', f
         ->and(app(Installer::class)->isSetUp())->toBeTrue();
 });
 
-test('while a setup code is waiting, the first sign-up isn’t made the owner', function () {
+test('while a setup code is waiting, the first sign-up isn’t made the owner', function (): void {
     freshSelfHostedInstall();
     app(SetupCode::class)->current();
 
@@ -384,7 +384,7 @@ test('while a setup code is waiting, the first sign-up isn’t made the owner', 
     expect($user->hasVerifiedEmail())->toBeFalse();
 });
 
-test('the installer makes an APP_KEY when there’s none, before anything else', function () {
+test('the installer makes an APP_KEY when there’s none, before anything else', function (): void {
     $envPath = freshSelfHostedInstall();
     $before = config('app.key');
     config(['app.key' => '']);

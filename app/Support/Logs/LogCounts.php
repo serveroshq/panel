@@ -184,7 +184,7 @@ final class LogCounts
             ->groupByRaw('machine_id, minute - (minute % '.self::HOUR.'), service, level')
             ->selectRaw('machine_id, minute - (minute % '.self::HOUR.') as hour, service, level, sum(n) as n');
 
-        $db->transaction(function () use ($db, $hour, $machineId, $select) {
+        $db->transaction(function () use ($db, $hour, $machineId, $select): void {
             $db->table('log_count_hours')
                 ->where('hour', $hour)
                 ->when($machineId !== null, fn ($q) => $q->where('machine_id', $machineId))

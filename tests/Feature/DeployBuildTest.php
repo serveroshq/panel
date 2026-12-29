@@ -41,7 +41,7 @@ function lastSentDeploy(): array
     return json_decode($request->body(), true)['command']['job'];
 }
 
-test('a repository with nothing ServerOS knows builds with Railpack, with a working address and a forgiving health check', function () {
+test('a repository with nothing ServerOS knows builds with Railpack, with a working address and a forgiving health check', function (): void {
     [$workspace, $machine, $url] = buildMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -71,7 +71,7 @@ test('a repository with nothing ServerOS knows builds with Railpack, with a work
     expect(DeployOnPush::setting($machine->fresh(), 'shop')['branch'])->toBe('main');
 });
 
-test('a prebuilt image runs with nothing fetched, its port read from the image', function () {
+test('a prebuilt image runs with nothing fetched, its port read from the image', function (): void {
     [$workspace, , $url] = buildMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -91,7 +91,7 @@ test('a prebuilt image runs with nothing fetched, its port read from the image',
     expect(AppDeploys::isApp(DaemonJob::query()->sole()->command['job']))->toBeTrue();
 });
 
-test('your own Dockerfile leaves the port to its EXPOSE, can turn the health check off, and builds a stage', function () {
+test('your own Dockerfile leaves the port to its EXPOSE, can turn the health check off, and builds a stage', function (): void {
     [$workspace, , $url] = buildMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -104,7 +104,7 @@ test('your own Dockerfile leaves the port to its EXPOSE, can turn the health che
         ->and($job['build'])->toMatchArray(['method' => 'dockerfile', 'target' => 'production']);
 });
 
-test('a framework’s known health route still has to answer 200, with time to boot', function () {
+test('a framework’s known health route still has to answer 200, with time to boot', function (): void {
     [$workspace, , $url] = buildMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -115,7 +115,7 @@ test('a framework’s known health route still has to answer 200, with time to b
         ->and(lastSentDeploy()['dockerfile'])->toBe('.serveros/Dockerfile');
 });
 
-test('an older daemon gets the deploy it always did, and is told to update for what’s new', function () {
+test('an older daemon gets the deploy it always did, and is told to update for what’s new', function (): void {
     [$workspace, , $url] = buildMachine('0.1.1-pre.49');
 
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'custom-dockerfile', 'service' => 'web', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('d', 40)])
@@ -131,7 +131,7 @@ test('an older daemon gets the deploy it always did, and is told to update for w
         ->assertUnprocessable()->assertJsonValidationErrors(['build.volumes' => 'too old']);
 });
 
-test('two apps on one machine can’t share a domain, and a Compose file with no port can’t have one', function () {
+test('two apps on one machine can’t share a domain, and a Compose file with no port can’t have one', function (): void {
     [$workspace, $machine, $url] = buildMachine();
     DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'succeeded',
@@ -152,7 +152,7 @@ test('two apps on one machine can’t share a domain, and a Compose file with no
         ->assertUnprocessable()->assertJsonValidationErrors(['port' => 'doesn’t publish a port']);
 });
 
-test('a pasted .env that doesn’t parse says which line', function () {
+test('a pasted .env that doesn’t parse says which line', function (): void {
     [$workspace, , $url] = buildMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, ['template' => 'auto-build', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('d', 40), 'extra_env' => "OK=1\nnot a setting"])

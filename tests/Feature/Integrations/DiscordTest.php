@@ -26,7 +26,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeDiscord;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Notification::fake();
     config()->set('app.url', 'https://panel.serveros-test.com');
 });
@@ -72,7 +72,7 @@ function dcButton(string $customId, string $user = '9001'): array
         'data' => ['custom_id' => $customId, 'component_type' => 2], 'message' => ['id' => '1']];
 }
 
-test('without a Discord app on this panel the row keeps webhook alerts and says so', function () {
+test('without a Discord app on this panel the row keeps webhook alerts and says so', function (): void {
     config()->set('services.discord.application_id', null);
     $workspace = dcWorkspace();
     $workspace->forceFill(['alert_webhook_url' => 'https://discord.com/api/webhooks/1/x'])->save();
@@ -86,7 +86,7 @@ test('without a Discord app on this panel the row keeps webhook alerts and says 
     $this->postJson('/api/discord/interactions', ['type' => 1])->assertNotFound();
 });
 
-test('connecting adds the bot through Discord’s invite, proves the server with the code, and registers its commands', function () {
+test('connecting adds the bot through Discord’s invite, proves the server with the code, and registers its commands', function (): void {
     $discord = FakeDiscord::install();
     $workspace = dcWorkspace();
 
@@ -129,7 +129,7 @@ test('connecting adds the bot through Discord’s invite, proves the server with
     expect(Integration::query()->count())->toBe(1);
 });
 
-test('the account page lists the server’s channels, and the picked ones must be in the server', function () {
+test('the account page lists the server’s channels, and the picked ones must be in the server', function (): void {
     $discord = FakeDiscord::install();
     $workspace = dcWorkspace();
     $integration = dcAccount($workspace, []);
@@ -156,7 +156,7 @@ test('the account page lists the server’s channels, and the picked ones must b
     expect(collect($discord->messages)->last()['channel'])->toBe(FakeDiscord::ALERTS);
 });
 
-test('the account page lists linked members, without people who left the workspace', function () {
+test('the account page lists linked members, without people who left the workspace', function (): void {
     FakeDiscord::install();
     $workspace = dcWorkspace();
     $integration = dcAccount($workspace);
@@ -176,7 +176,7 @@ test('the account page lists linked members, without people who left the workspa
         ->and($provider->usage($integration))->toContain('1 member has linked their Discord account.');
 });
 
-test('interactions are checked against the app’s Ed25519 key before anything is read', function () {
+test('interactions are checked against the app’s Ed25519 key before anything is read', function (): void {
     $discord = FakeDiscord::install();
     $body = '{"type":1}';
 
@@ -195,7 +195,7 @@ test('interactions are checked against the app’s Ed25519 key before anything i
         ->and($discord->calls)->toBe([]);
 });
 
-test('slash commands read for the alerts channel and linked members, and /link ties the Discord account', function () {
+test('slash commands read for the alerts channel and linked members, and /link ties the Discord account', function (): void {
     $discord = FakeDiscord::install();
     $workspace = dcWorkspace();
     dcAccount($workspace);
@@ -219,7 +219,7 @@ test('slash commands read for the alerts channel and linked members, and /link t
     expect(dcInteract($discord, $stranger)->json('data.content'))->toContain('isn’t connected to ServerOS');
 });
 
-test('alerts post to the picked channel with buttons, the buttons check permissions, and the recovery edits the alert', function () {
+test('alerts post to the picked channel with buttons, the buttons check permissions, and the recovery edits the alert', function (): void {
     $discord = FakeDiscord::install();
     $workspace = dcWorkspace();
     $integration = dcAccount($workspace);
@@ -265,7 +265,7 @@ test('alerts post to the picked channel with buttons, the buttons check permissi
         ->and($post->fresh()->state)->toBe(ChatPost::RESOLVED);
 });
 
-test('deploys go to the deploys channel, and a server that removed the bot is kept as it was', function () {
+test('deploys go to the deploys channel, and a server that removed the bot is kept as it was', function (): void {
     $discord = FakeDiscord::install();
     $workspace = dcWorkspace();
     dcAccount($workspace, ['alerts' => FakeDiscord::ALERTS, 'alerts_name' => 'alerts', 'deploys' => FakeDiscord::DEPLOYS, 'deploys_name' => 'deploys']);
@@ -288,7 +288,7 @@ test('deploys go to the deploys channel, and a server that removed the bot is ke
         ->error->toBe('The bot isn’t allowed to post there. In Discord, give it View Channel, Send Messages and Embed Links in that channel.');
 });
 
-test('disconnecting takes the commands off, leaves the server and unlinks members', function () {
+test('disconnecting takes the commands off, leaves the server and unlinks members', function (): void {
     $discord = FakeDiscord::install();
     $workspace = dcWorkspace();
     $integration = dcAccount($workspace);
@@ -303,7 +303,7 @@ test('disconnecting takes the commands off, leaves the server and unlinks member
         ->and(DB::table('integrations')->count())->toBe(0);
 });
 
-test('Check again registers the commands again and marks a server that removed the bot as failing', function () {
+test('Check again registers the commands again and marks a server that removed the bot as failing', function (): void {
     $discord = FakeDiscord::install();
     $workspace = dcWorkspace();
     $integration = dcAccount($workspace);

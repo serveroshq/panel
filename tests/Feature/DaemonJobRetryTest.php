@@ -26,7 +26,7 @@ function retryMachine(): array
     return [$workspace, $machine, $workspace->url().'/machines/'.$machine->id];
 }
 
-test('a deploy keeps its command encrypted and a retry sends it again unchanged', function () {
+test('a deploy keeps its command encrypted and a retry sends it again unchanged', function (): void {
     [$workspace, $machine, $url] = retryMachine();
 
     $this->actingAs($workspace->owner)
@@ -59,7 +59,7 @@ test('a deploy keeps its command encrypted and a retry sends it again unchanged'
         ->and($sent[1]['command']['job']['env']['POSTGRES_PASSWORD'])->toBe($password);
 });
 
-test('running deploys can only be retried once they have been quiet for longer than their timeout', function () {
+test('running deploys can only be retried once they have been quiet for longer than their timeout', function (): void {
     [$workspace, $machine, $url] = retryMachine();
 
     $job = DaemonJob::query()->create([
@@ -82,7 +82,7 @@ test('running deploys can only be retried once they have been quiet for longer t
     expect($job->fresh()->state)->toBe('cancelled');
 });
 
-test('stopping waiting marks a stuck job cancelled and asks the machine to cancel it', function () {
+test('stopping waiting marks a stuck job cancelled and asks the machine to cancel it', function (): void {
     [$workspace, $machine, $url] = retryMachine();
 
     $job = DaemonJob::query()->create([
@@ -105,7 +105,7 @@ test('stopping waiting marks a stuck job cancelled and asks the machine to cance
     $this->actingAs($workspace->owner)->postJson($url.'/jobs/'.$job->id.'/abandon')->assertStatus(409);
 });
 
-test('only machine managers can retry, and only jobs on that machine', function () {
+test('only machine managers can retry, and only jobs on that machine', function (): void {
     [$workspace, $machine, $url] = retryMachine();
     $other = Machine::factory()->create();
     $foreign = DaemonJob::query()->create([
@@ -125,7 +125,7 @@ test('only machine managers can retry, and only jobs on that machine', function 
     $this->actingAs($viewer)->postJson($url.'/jobs/'.$mine->id.'/abandon')->assertForbidden();
 });
 
-test('job updates add to the log, and every daemon state is understood', function () {
+test('job updates add to the log, and every daemon state is understood', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $machine = Machine::factory()->create();
     $machine->forceFill(['uid' => (string) Str::uuid()])->save();
@@ -155,7 +155,7 @@ test('job updates add to the log, and every daemon state is understood', functio
     expect($job->fresh()->log)->toHaveCount(3);
 });
 
-test('per-service telemetry is kept as the latest snapshot for each service', function () {
+test('per-service telemetry is kept as the latest snapshot for each service', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $machine = Machine::factory()->create();
     $machine->forceFill(['uid' => (string) Str::uuid()])->save();

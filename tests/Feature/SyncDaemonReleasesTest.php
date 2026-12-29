@@ -22,7 +22,7 @@ function feedRelease(string $version, string $channel = 'stable'): array
     ];
 }
 
-test('a self-hosted panel copies serveros.com’s daemon releases, so its machines update', function () {
+test('a self-hosted panel copies serveros.com’s daemon releases, so its machines update', function (): void {
     Http::fake(function ($request) {
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
@@ -54,7 +54,7 @@ test('a self-hosted panel copies serveros.com’s daemon releases, so its machin
     expect(DaemonRelease::query()->count())->toBe(2);
 });
 
-test('an answer that isn’t a release is skipped, and an unreachable feed fails', function () {
+test('an answer that isn’t a release is skipped, and an unreachable feed fails', function (): void {
     Http::fake([RELEASE_FEED.'*' => Http::response(['version' => 'latest', 'sha256' => 'nope'])]);
     $this->mock(DaemonUpdates::class, fn ($mock) => $mock->shouldNotReceive('push'));
 
@@ -65,14 +65,14 @@ test('an answer that isn’t a release is skipped, and an unreachable feed fails
     $this->artisan('daemon:sync-releases')->assertFailed();
 });
 
-test('the release feed is only copied on self-hosted installs', function () {
+test('the release feed is only copied on self-hosted installs', function (): void {
     $scheduled = fn () => collect(app(Schedule::class)->events())
         ->contains(fn ($event) => str_contains((string) $event->command, 'daemon:sync-releases'));
 
     expect($scheduled())->toBeFalse();
 });
 
-test('each install checks for releases at its own minute of the hour, so they don’t all reach serveros.com at once', function () {
+test('each install checks for releases at its own minute of the hour, so they don’t all reach serveros.com at once', function (): void {
     $minutes = collect(range(1, 40))->map(function (int $i) {
         config()->set('app.key', 'base64:'.base64_encode("install-{$i}"));
 

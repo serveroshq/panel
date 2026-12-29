@@ -2,7 +2,7 @@
 
 use Illuminate\Support\Str;
 
-test('one busy machine does not use up the gateway limit for every other machine', function () {
+test('one busy machine does not use up the gateway limit for every other machine', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $busy = (string) Str::uuid();
     $quiet = (string) Str::uuid();

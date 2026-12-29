@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeTailscale;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     Queue::fake([AdvanceTailnetChange::class]);
     config()->set('daemon.commands_enabled', true);
@@ -99,8 +99,8 @@ function tsAccountProps(Workspace $workspace, Integration $integration): array
     $props = null;
     test()->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
         ->assertOk()
-        ->assertInertia(function (Assert $page) use (&$props) {
-            $page->loadDeferredProps(function (Assert $reload) use (&$props) {
+        ->assertInertia(function (Assert $page) use (&$props): void {
+            $page->loadDeferredProps(function (Assert $reload) use (&$props): void {
                 $props = $reload->toArray()['props']['tailscale'];
             });
         });
@@ -108,7 +108,7 @@ function tsAccountProps(Workspace $workspace, Integration $integration): array
     return $props;
 }
 
-test('connecting with an access token lists the tailnet’s devices, and the token never leaves the server', function () {
+test('connecting with an access token lists the tailnet’s devices, and the token never leaves the server', function (): void {
     $workspace = Workspace::factory()->create();
     $this->tailscale->device('laptop', '100.64.0.9');
 
@@ -130,7 +130,7 @@ test('connecting with an access token lists the tailnet’s devices, and the tok
     expect(json_encode($this->get($workspace->url('/integrations/'.$integration->id))->viewData('page')))->not->toContain(FakeTailscale::TOKEN);
 });
 
-test('a refused token, an unknown tailnet and an OAuth secret without its client are turned down', function () {
+test('a refused token, an unknown tailnet and an OAuth secret without its client are turned down', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post($workspace->url('/integrations/connect/tailscale'), ['credentials' => ['token' => 'not-the-right-token-at-all', 'tailnet' => '-']])
@@ -143,7 +143,7 @@ test('a refused token, an unknown tailnet and an OAuth secret without its client
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('an OAuth client is swapped for an access token once, then used for every call', function () {
+test('an OAuth client is swapped for an access token once, then used for every call', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
@@ -161,7 +161,7 @@ test('an OAuth client is swapped for an access token once, then used for every c
         ->assertSessionHasErrors(['credentials.token' => 'Tailscale turned the OAuth client down. Check the client ID and secret are copied in full and the client hasn’t been deleted.']);
 });
 
-test('the account page lists devices and matches machines by tailnet address, public endpoint and hostname, only when it’s the only match', function () {
+test('the account page lists devices and matches machines by tailnet address, public endpoint and hostname, only when it’s the only match', function (): void {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
     $db = tsMachine($workspace, 'db-1', ['ip_address' => '198.51.100.4', 'facts' => ['hostname' => 'db-1', 'interfaces' => [['name' => 'tailscale0', 'addresses' => ['100.64.0.5/32']]]]]);
@@ -195,7 +195,7 @@ test('the account page lists devices and matches machines by tailnet address, pu
     expect(TailscaleDevice::query()->where('machine_id', $db->id)->exists())->toBeFalse();
 });
 
-test('duplicate Tailscale hostnames do not link an arbitrary device to one machine', function () {
+test('duplicate Tailscale hostnames do not link an arbitrary device to one machine', function (): void {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
     $machine = tsMachine($workspace, 'web-1');
@@ -208,7 +208,7 @@ test('duplicate Tailscale hostnames do not link an arbitrary device to one machi
         ->and(collect($props['machines'])->pluck('id')->all())->toContain($machine->id);
 });
 
-test('add to tailnet makes a one-off key, deploys Tailscale with it, and links the device that turns up', function () {
+test('add to tailnet makes a one-off key, deploys Tailscale with it, and links the device that turns up', function (): void {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
     $machine = tsMachine($workspace, 'Web 1');
@@ -258,7 +258,7 @@ test('add to tailnet makes a one-off key, deploys Tailscale with it, and links t
     $this->postJson($workspace->url("/machines/{$machine->id}/tailnet"))->assertStatus(409)->assertJson(['error' => 'Web 1 is already on this tailnet, as web-1.tail1234.ts.net.']);
 });
 
-test('a device that never turns up fails the change and revokes its key', function () {
+test('a device that never turns up fails the change and revokes its key', function (): void {
     $workspace = Workspace::factory()->create();
     tsAccount($workspace);
     $machine = tsMachine($workspace);
@@ -275,7 +275,7 @@ test('a device that never turns up fails the change and revokes its key', functi
         ->and($this->tailscale->lastKey()['deleted'])->toBeTrue();
 });
 
-test('when the daemon refuses in read-only mode the change says so, offers the commands and revokes the key', function () {
+test('when the daemon refuses in read-only mode the change says so, offers the commands and revokes the key', function (): void {
     $workspace = Workspace::factory()->create();
     tsAccount($workspace);
     $machine = tsMachine($workspace);
@@ -291,7 +291,7 @@ test('when the daemon refuses in read-only mode the change says so, offers the c
         ->and($this->tailscale->lastKey()['deleted'])->toBeTrue();
 });
 
-test('when the panel can’t send work, nothing is made and the commands are offered instead, with a key shown once', function () {
+test('when the panel can’t send work, nothing is made and the commands are offered instead, with a key shown once', function (): void {
     config()->set('daemon.commands_enabled', false);
     $workspace = Workspace::factory()->create();
     tsAccount($workspace, settings: ['tags' => ['tag:serveros', 'tag:web']]);
@@ -325,7 +325,7 @@ test('when the panel can’t send work, nothing is made and the commands are off
         ->and(TailscaleDevice::query()->where('machine_id', $machine->id)->value('linked_by'))->toBe('joined');
 });
 
-test('Tailscale already on the machine isn’t installed twice, and its commands skip the install', function () {
+test('Tailscale already on the machine isn’t installed twice, and its commands skip the install', function (): void {
     $workspace = Workspace::factory()->create();
     tsAccount($workspace);
     $machine = tsMachine($workspace, attributes: ['inventory' => ['services' => [['key' => 'systemd:tailscaled.service', 'name' => 'tailscaled', 'kind' => 'other']]]]);
@@ -338,7 +338,7 @@ test('Tailscale already on the machine isn’t installed twice, and its commands
     expect($commands)->toHaveCount(1)->and($commands[0])->toStartWith('sudo tailscale up --auth-key=');
 });
 
-test('a tag the tailnet doesn’t allow comes back in words, and nothing is sent to the machine', function () {
+test('a tag the tailnet doesn’t allow comes back in words, and nothing is sent to the machine', function (): void {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
     $machine = tsMachine($workspace);
@@ -352,7 +352,7 @@ test('a tag the tailnet doesn’t allow comes back in words, and nothing is sent
     expect(tsJobsSent())->toBe([]);
 });
 
-test('remove from tailnet logs out, removes the container and deletes the device', function () {
+test('remove from tailnet logs out, removes the container and deletes the device', function (): void {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
     $machine = tsMachine($workspace, attributes: ['inventory' => ['services' => [['key' => 'docker:aaaabbbbcccc', 'name' => 'serveros-tailscale', 'kind' => 'container', 'details' => ['compose_project' => 'serveros-tailscale']]]]]);
@@ -376,7 +376,7 @@ test('remove from tailnet logs out, removes the container and deletes the device
         ->and(ActivityLine::describe(Activity::query()->where('action', 'machine.tailnet_leave')->sole(), false))->toMatchArray(['verb' => 'took', 'after' => 'off the tail1234.ts.net tailnet']);
 });
 
-test('remove from tailnet on an offline machine deletes the device now and gives the commands to clean up', function () {
+test('remove from tailnet on an offline machine deletes the device now and gives the commands to clean up', function (): void {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
     $machine = tsMachine($workspace, attributes: ['last_seen_at' => now()->subHour()]);
@@ -392,7 +392,7 @@ test('remove from tailnet on an offline machine deletes the device now and gives
         ->and(Activity::query()->where('action', 'machine.tailnet_leave')->sole()->meta)->toBe(['tailnet' => 'tail1234.ts.net', 'manual' => true]);
 });
 
-test('the account page adds several machines at once and says which couldn’t', function () {
+test('the account page adds several machines at once and says which couldn’t', function (): void {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
     $web = tsMachine($workspace, 'web-1');
@@ -415,7 +415,7 @@ test('the account page adds several machines at once and says which couldn’t',
         ->and($props['changes'][0])->toMatchArray(['kind' => 'join', 'state' => 'running', 'machine' => ['id' => $web->id, 'name' => 'web-1']]);
 });
 
-test('only people who manage machines can do any of it, and only in their own workspace', function () {
+test('only people who manage machines can do any of it, and only in their own workspace', function (): void {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
     $machine = tsMachine($workspace);
@@ -433,7 +433,7 @@ test('only people who manage machines can do any of it, and only in their own wo
     expect($this->tailscale->calls)->toBe([]);
 });
 
-test('disconnecting says which machines stay on the tailnet and changes nothing at Tailscale', function () {
+test('disconnecting says which machines stay on the tailnet and changes nothing at Tailscale', function (): void {
     $workspace = Workspace::factory()->create();
     $integration = tsAccount($workspace);
     tsMachine($workspace);
@@ -450,7 +450,7 @@ test('disconnecting says which machines stay on the tailnet and changes nothing 
         ->and($this->tailscale->writes())->toBe([]);
 });
 
-test('the install has the hostname as a DNS label and the commands to clean up match how it was installed', function () {
+test('the install has the hostname as a DNS label and the commands to clean up match how it was installed', function (): void {
     $workspace = Workspace::factory()->create();
     expect(TailscaleInstall::hostname(tsMachine($workspace, 'Ünïcode Box_02!')))->toBe('unicode-box-02')
         ->and(TailscaleInstall::hostname(tsMachine($workspace, '!!!')))->toStartWith('machine-')

@@ -60,11 +60,11 @@ function vultrUrl(Machine $machine, string $path): string
     return $machine->workspace->url("/machines/{$machine->id}/server{$path}");
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
 });
 
-test('connecting Vultr checks the key, names the account after Vultr’s and links instances by address', function () {
+test('connecting Vultr checks the key, names the account after Vultr’s and links instances by address', function (): void {
     FakeVultr::install()
         ->instance(FakeVultr::id(1), 'web-1', '198.51.100.7')
         ->instance(FakeVultr::id(2), 'v6-only', null, '2001:db8:77::')
@@ -106,7 +106,7 @@ test('connecting Vultr checks the key, names the account after Vultr’s and lin
             ->where('cloudServer.rules', ['powerOff' => false, 'disk' => 'always', 'down' => false, 'gracefulRestart' => false, 'snapshotsPerServer' => false, 'sizing' => 'types', 'powerCycleSteps' => false, 'stopChangesIp' => false, 'rootPassword' => true]));
 });
 
-test('a key Vultr turns down is never saved, and one limited to other addresses says so', function () {
+test('a key Vultr turns down is never saved, and one limited to other addresses says so', function (): void {
     $vultr = FakeVultr::install();
     $workspace = Workspace::factory()->create();
 
@@ -119,7 +119,7 @@ test('a key Vultr turns down is never saved, and one limited to other addresses 
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('making an instance sends base64 cloud-init that installs ServerOS, waits for it to boot, and links it when it joins', function () {
+test('making an instance sends base64 cloud-init that installs ServerOS, waits for it to boot, and links it when it joins', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $vultr = FakeVultr::install();
@@ -171,7 +171,7 @@ test('making an instance sends base64 cloud-init that installs ServerOS, waits f
         ->and($operation->fresh()->state)->toBe('done');
 });
 
-test('an instance is upgraded in place to a bigger plan, without being turned off, and only upgrades are offered', function () {
+test('an instance is upgraded in place to a bigger plan, without being turned off, and only upgrades are offered', function (): void {
     [$workspace, $machine, $integration, $vultr, $id] = vultrLinkedMachine();
 
     $types = $this->actingAs($workspace->owner)->getJson(vultrUrl($machine, '/types'))->assertOk();
@@ -199,7 +199,7 @@ test('an instance is upgraded in place to a bigger plan, without being turned of
         ->and($machine->cloudServer->details)->toMatchArray(['type' => 'vc2-2c-4gb', 'diskGb' => 80, 'status' => 'running']);
 });
 
-test('when Vultr turns an upgrade down, it fails with the reason and nothing is switched on or off', function () {
+test('when Vultr turns an upgrade down, it fails with the reason and nothing is switched on or off', function (): void {
     [$workspace, $machine, $integration, $vultr, $id] = vultrLinkedMachine();
     $vultr->failNext('PATCH', "instances/{$id}", 400, ['error' => 'Server is currently locked', 'status' => 400]);
 
@@ -212,7 +212,7 @@ test('when Vultr turns an upgrade down, it fails with the reason and nothing is 
         ->and($vultr->instances[$id]['plan'])->toBe('vc2-1c-2gb');
 });
 
-test('restart reboots the instance, power cycle halts and starts it, and both need permission', function () {
+test('restart reboots the instance, power cycle halts and starts it, and both need permission', function (): void {
     [$workspace, $machine, $integration, $vultr, $id] = vultrLinkedMachine();
 
     $this->actingAs($workspace->owner)->postJson(vultrUrl($machine, '/reboot'))->assertOk()
@@ -231,7 +231,7 @@ test('restart reboots the instance, power cycle halts and starts it, and both ne
     $this->actingAs($workspace->owner)->postJson(vultrUrl($other, '/reboot'))->assertNotFound();
 });
 
-test('snapshots are the account’s, newest first, and can be taken from the machine and deleted once ready', function () {
+test('snapshots are the account’s, newest first, and can be taken from the machine and deleted once ready', function (): void {
     [$workspace, $machine, $integration, $vultr, $id] = vultrLinkedMachine();
     $older = '5359435d-28b6-4ec5-ad8f-000000000001';
     $newer = '5359435d-28b6-4ec5-ad8f-000000000002';
@@ -255,7 +255,7 @@ test('snapshots are the account’s, newest first, and can be taken from the mac
         ->and(Activity::query()->orderBy('id')->pluck('action')->all())->toBe(['machine.snapshot_create', 'machine.snapshot_delete']);
 });
 
-test('deleting the server destroys the instance and can keep the machine', function () {
+test('deleting the server destroys the instance and can keep the machine', function (): void {
     [$workspace, $machine, $integration, $vultr, $id] = vultrLinkedMachine();
 
     $this->actingAs($workspace->owner)->delete(vultrUrl($machine, ''), ['confirm' => 'web-2'])->assertSessionHasErrors('confirm');
@@ -268,7 +268,7 @@ test('deleting the server destroys the instance and can keep the machine', funct
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_delete')->sole()))->toBe($workspace->owner->name.' deleted the server of web-1 at Vultr, and kept the machine');
 });
 
-test('busy Vultr reads are tried again, but a POST is never sent twice after a server error', function () {
+test('busy Vultr reads are tried again, but a POST is never sent twice after a server error', function (): void {
     [$workspace, $machine, $integration, $vultr, $id] = vultrLinkedMachine();
 
     $vultr->failNext('GET', 'instances', 429, ['error' => 'Rate limit reached', 'status' => 429], ['Retry-After' => '1']);

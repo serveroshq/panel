@@ -101,8 +101,8 @@ function workspaceUrlForExtensions(Workspace $workspace, string $path): string
     return $workspace->url().$path;
 }
 
-test('a package’s workspace routes get the workspace group’s binding and sign-in checks', function () {
-    app(Extensions::class)->routes(Extensions::WORKSPACE, function () {
+test('a package’s workspace routes get the workspace group’s binding and sign-in checks', function (): void {
+    app(Extensions::class)->routes(Extensions::WORKSPACE, function (): void {
         Route::get('extension-check', fn (Workspace $workspace) => "hello {$workspace->slug}")->name('workspace.extension-check');
     });
     reloadRoutesWithExtensions();
@@ -119,7 +119,7 @@ test('a package’s workspace routes get the workspace group’s binding and sig
         ->assertForbidden();
 });
 
-test('a package’s web and API routes load on the main domain and under /api', function () {
+test('a package’s web and API routes load on the main domain and under /api', function (): void {
     $extensions = app(Extensions::class);
     $extensions->routes(Extensions::WEB, fn () => Route::get('extension-web-check', fn () => 'web ok'));
     $extensions->routes(Extensions::API, fn () => Route::get('extension-api-check', fn () => 'api ok'));
@@ -129,8 +129,8 @@ test('a package’s web and API routes load on the main domain and under /api', 
     $this->get('/api/extension-api-check')->assertOk()->assertSee('api ok');
 });
 
-test('a package’s subdomain sites load ahead of the workspace subdomains, so their names never reach a workspace', function () {
-    app(Extensions::class)->routes(Extensions::SUBDOMAINS, function () {
+test('a package’s subdomain sites load ahead of the workspace subdomains, so their names never reach a workspace', function (): void {
+    app(Extensions::class)->routes(Extensions::SUBDOMAINS, function (): void {
         Route::domain('extension-site.'.config('app.domain'))->get('/', fn () => 'site ok');
     });
     reloadRoutesWithExtensions();
@@ -138,11 +138,11 @@ test('a package’s subdomain sites load ahead of the workspace subdomains, so t
     $this->get('https://extension-site.'.config('app.domain').'/')->assertOk()->assertSee('site ok');
 });
 
-test('there are only the panel’s route slots', function () {
+test('there are only the panel’s route slots', function (): void {
     app(Extensions::class)->routes('docs', fn () => null);
 })->throws(InvalidArgumentException::class);
 
-test('a page preloads from the panel’s own file, or else from the package that has it', function () {
+test('a page preloads from the panel’s own file, or else from the package that has it', function (): void {
     expect(Extensions::pageEntry('workspace/Home', 'pages', 'vue'))->toBe('resources/js/pages/workspace/Home.vue')
         ->and(Extensions::pageEntry('NoSuchSitePage', 'marketing/pages', 'tsx'))->toBe('resources/js/marketing/pages/NoSuchSitePage.tsx')
         ->and(Extensions::pageEntry('admin/NoSuchPage', 'pages', 'vue'))->toBe('resources/js/pages/admin/NoSuchPage.vue');
@@ -159,7 +159,7 @@ test('a page preloads from the panel’s own file, or else from the package that
     }
 });
 
-test('workspace pages carry the sections and settings pages packages add, for who may see them', function () {
+test('workspace pages carry the sections and settings pages packages add, for who may see them', function (): void {
     app()->instance(Extensions::class, $extensions = new Extensions);
     $extensions->addNavItem(new NavItem(
         key: 'ledger',
@@ -210,7 +210,7 @@ test('workspace pages carry the sections and settings pages packages add, for wh
             ->where('extensions.settings.0.sections.0.keywords', ''));
 });
 
-test('with nothing registered, workspace pages share empty lists and no upgrade link', function () {
+test('with nothing registered, workspace pages share empty lists and no upgrade link', function (): void {
     app()->instance(Extensions::class, new Extensions);
     $workspace = Workspace::factory()->create();
 
@@ -226,7 +226,7 @@ test('with nothing registered, workspace pages share empty lists and no upgrade 
         ->assertInertia(fn (Assert $page) => $page->where('billingUrl', null));
 });
 
-test('a package’s routes can be off limits while viewing as someone, with its own message', function () {
+test('a package’s routes can be off limits while viewing as someone, with its own message', function (): void {
     $extensions = new Extensions;
     $extensions->offLimitsWhileViewingAs(['workspace.ledger.pay'], 'No paying as them.');
 
@@ -235,7 +235,7 @@ test('a package’s routes can be off limits while viewing as someone, with its 
         ->and($extensions->offLimitsMessage(null))->toBeNull();
 });
 
-test('a package’s middleware runs on every workspace route, after the sign-in checks', function () {
+test('a package’s middleware runs on every workspace route, after the sign-in checks', function (): void {
     app(Extensions::class)->addMiddleware(Extensions::WORKSPACE, ExtensionsTestMiddleware::class);
     reloadRoutesWithExtensions();
 
@@ -252,7 +252,7 @@ test('a package’s middleware runs on every workspace route, after the sign-in 
         ->assertHeader('X-Extension-Middleware', 'ran');
 });
 
-test('a package’s sign-in middleware runs on every workspace route, between the Google sign-in check and two-factor', function () {
+test('a package’s sign-in middleware runs on every workspace route, between the Google sign-in check and two-factor', function (): void {
     app(Extensions::class)->addMiddleware(Extensions::WORKSPACE_SIGN_IN, ExtensionsTestMiddleware::class);
     reloadRoutesWithExtensions();
 
@@ -269,11 +269,11 @@ test('a package’s sign-in middleware runs on every workspace route, between th
         ->assertHeader('X-Extension-Middleware', 'ran');
 });
 
-test('there are only five middleware slots', function () {
+test('there are only five middleware slots', function (): void {
     app(Extensions::class)->addMiddleware('docs', ExtensionsTestMiddleware::class);
 })->throws(InvalidArgumentException::class);
 
-test('a package’s trial cards see a new trial workspace before it’s saved, and only that one', function () {
+test('a package’s trial cards see a new trial workspace before it’s saved, and only that one', function (): void {
     $cards = new ExtensionsTestTrialCards;
     app()->instance(TrialCards::class, $cards);
     $owner = User::factory()->create();
@@ -286,7 +286,7 @@ test('a package’s trial cards see a new trial workspace before it’s saved, a
         ->and($second->name)->toBe('Second');
 });
 
-test('a trial past its end keeps its plan only while a package says its first charge is on the way', function () {
+test('a trial past its end keeps its plan only while a package says its first charge is on the way', function (): void {
     $cards = new ExtensionsTestTrialCards;
     app()->instance(TrialCards::class, $cards);
     $workspace = Workspace::factory()->trialExpired()->create();
@@ -298,7 +298,7 @@ test('a trial past its end keeps its plan only while a package says its first ch
         ->and(Workspace::factory()->onPlan(Plan::Essential)->create()->effectivePlan())->toBe(Plan::Essential);
 });
 
-test('with no package asking for a card, the welcome flow never does', function () {
+test('with no package asking for a card, the welcome flow never does', function (): void {
     app()->instance(TrialCards::class, new NoTrialCards);
     $workspace = Workspace::factory()->welcoming()->create();
 
@@ -316,7 +316,7 @@ test('with no package asking for a card, the welcome flow never does', function 
         ->assertForbidden();
 });
 
-test('what packages add shows on workspace pages whose routes have no name, like the tab pages', function () {
+test('what packages add shows on workspace pages whose routes have no name, like the tab pages', function (): void {
     $extensions = app(Extensions::class);
     $extensions->addNavItem(new NavItem(key: 'probe', label: 'Probe', icon: 'settings', path: '/probe', group: 'workspace'));
     $extensions->setUpgradeLink(new UpgradeLink(label: 'Plans', route: 'workspace.home'));
@@ -332,7 +332,7 @@ test('what packages add shows on workspace pages whose routes have no name, like
             ->where('extensions.nav', fn ($nav) => collect($nav)->contains('key', 'probe')));
 });
 
-test('pages outside the workspace group get no upgrade link or package sections, even with a workspace in the address', function () {
+test('pages outside the workspace group get no upgrade link or package sections, even with a workspace in the address', function (): void {
     $admin = User::factory()->create(['is_admin' => true]);
     $workspace = Workspace::factory()->create();
     app(Extensions::class)->setUpgradeLink(new UpgradeLink(label: 'Plans', route: 'workspace.home'));
@@ -343,7 +343,7 @@ test('pages outside the workspace group get no upgrade link or package sections,
         ->assertInertia(fn (Assert $page) => $page->where('upgrade', null)->where('extensions', null));
 });
 
-test('a package can add props to a panel page and fields to each member', function () {
+test('a package can add props to a panel page and fields to each member', function (): void {
     $extensions = app(Extensions::class);
     $extensions->addPageProps('workspace/settings/Members', fn (Request $request, ?Workspace $workspace) => [
         'ledgerNote' => "{$workspace?->slug} for {$request->user()?->name}",
@@ -363,7 +363,7 @@ test('a package can add props to a panel page and fields to each member', functi
     expect($extensions->pagePropsFor('workspace/settings/General', request(), $workspace))->toBe([]);
 });
 
-test('a package answers errors on its own endpoints first, and leaves the rest alone', function () {
+test('a package answers errors on its own endpoints first, and leaves the rest alone', function (): void {
     app(Extensions::class)->addExceptionRenderer(fn (Throwable $e, Request $request) => $request->is('ledger-api/*')
         ? response()->json(['ledger' => 'gone'], 418)
         : null);
@@ -372,7 +372,7 @@ test('a package answers errors on its own endpoints first, and leaves the rest a
     $this->getJson('/api/v1/nothing-here')->assertNotFound()->assertJsonPath('error.type', 'not_found');
 });
 
-test('a package’s web middleware at the end runs last in the web group, on every web request', function () {
+test('a package’s web middleware at the end runs last in the web group, on every web request', function (): void {
     $web = app('router')->getMiddlewareGroups()['web'];
     expect(end($web))->toBe(RunPackageWebMiddleware::class.':'.Extensions::WEB_END)
         ->and(array_search(AllowWorkspacePasskeys::class, $web, true))->toBe(count($web) - 2);
@@ -382,7 +382,7 @@ test('a package’s web middleware at the end runs last in the web group, on eve
     $this->get('/login')->assertOk()->assertHeader('X-Extension-Middleware', 'ran');
 });
 
-test('signing up tells the packages about the new account before its workspace, and asks where it came from', function () {
+test('signing up tells the packages about the new account before its workspace, and asks where it came from', function (): void {
     config()->set('services.ntfy.topic', 'team');
     Queue::fake([SendNtfy::class]);
     Event::fake([WorkspaceCreated::class]);
@@ -416,7 +416,7 @@ test('signing up tells the packages about the new account before its workspace, 
     Queue::assertPushed(SendNtfy::class, fn (SendNtfy $push) => $push->title === 'New signup' && str_ends_with($push->message, ' from a test'));
 });
 
-test('a package’s website pages get its root view and their own asset version; with none, every page is the panel’s', function () {
+test('a package’s website pages get its root view and their own asset version; with none, every page is the panel’s', function (): void {
     app()->instance(Extensions::class, $extensions = new Extensions);
     $middleware = app(HandleInertiaRequests::class);
     $request = Request::create('https://'.config('app.domain').'/somewhere');
@@ -438,7 +438,7 @@ test('a package’s website pages get its root view and their own asset version;
     expect($middleware->rootView($request))->toBe('app');
 });
 
-test('two packages sharing a prop: the later one’s value, unless it lazily comes to nothing', function () {
+test('two packages sharing a prop: the later one’s value, unless it lazily comes to nothing', function (): void {
     $extensions = new Extensions;
     $extensions->addSharedProps(fn (Request $request) => ['notice' => fn () => 'first', 'name' => 'first', 'only' => 'first']);
     $extensions->addSharedProps(fn (Request $request) => ['notice' => fn () => null, 'name' => 'second']);

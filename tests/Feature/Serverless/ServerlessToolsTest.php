@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serverless.enabled', true);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -41,7 +41,7 @@ function sltApp(): array
     return [$workspace, $app];
 }
 
-test('AI apps list serverless apps and read one, with settings by name only', function () {
+test('AI apps list serverless apps and read one, with settings by name only', function (): void {
     [$workspace, $app] = sltApp();
     $app->deployments()->create(['number' => 1, 'state' => 'succeeded', 'trigger' => 'manual', 'version' => 'v1']);
     $key = mcpKey($workspace);
@@ -59,7 +59,7 @@ test('AI apps list serverless apps and read one, with settings by name only', fu
         ->and($one['data']['app']['madeAtProvider'])->toBe(['Worker' => 'marketing-site']);
 });
 
-test('AI apps deploy a serverless app, and roll it back only once the person has confirmed', function () {
+test('AI apps deploy a serverless app, and roll it back only once the person has confirmed', function (): void {
     [$workspace, $app] = sltApp();
     Http::fake([
         '127.0.0.1:8090/*' => Http::response(['queued' => true], 202),
@@ -85,7 +85,7 @@ test('AI apps deploy a serverless app, and roll it back only once the person has
         ->and($app->refresh()->liveDeployment->version)->toBe('ver-old');
 });
 
-test('the REST API reaches the same tools', function () {
+test('the REST API reaches the same tools', function (): void {
     [$workspace, $app] = sltApp();
     [, $key] = McpToken::issueKey($workspace, $workspace->owner, 'CI', Scopes::ALL, McpToken::API);
 

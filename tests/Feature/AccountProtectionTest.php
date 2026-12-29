@@ -4,7 +4,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
     $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
     $provider->shouldReceive('generateSecretKey')->andReturn('secret');
@@ -19,7 +19,7 @@ function signedInElsewhere(User $user, string $id = 'phone'): void
     ]);
 }
 
-test('turning two-factor on signs you out everywhere else, as changing the password does', function () {
+test('turning two-factor on signs you out everywhere else, as changing the password does', function (): void {
     $user = User::factory()->create();
     signedInElsewhere($user);
     $remembered = $user->remember_token;
@@ -36,7 +36,7 @@ test('turning two-factor on signs you out everywhere else, as changing the passw
     $this->actingAs($user)->get(route('security.edit'))->assertOk();
 });
 
-test('turning two-factor off needs a current code from the app or a recovery code, not just the password', function () {
+test('turning two-factor off needs a current code from the app or a recovery code, not just the password', function (): void {
     $user = User::factory()->withTwoFactor()->create();
     $confirmed = ['auth.password_confirmed_at' => time()];
 
@@ -53,7 +53,7 @@ test('turning two-factor off needs a current code from the app or a recovery cod
     expect($other->fresh()->two_factor_confirmed_at)->toBeNull();
 });
 
-test('an account that signs in with Google or GitHub still needs a code to turn two-factor off', function () {
+test('an account that signs in with Google or GitHub still needs a code to turn two-factor off', function (): void {
     $user = User::factory()->withoutPassword()->withTwoFactor()->create();
     $confirmed = ['auth.password_confirmed_at' => time()];
 
@@ -64,7 +64,7 @@ test('an account that signs in with Google or GitHub still needs a code to turn 
     expect($user->fresh()->two_factor_confirmed_at)->toBeNull();
 });
 
-test('guessing codes to turn two-factor off stops after a few tries', function () {
+test('guessing codes to turn two-factor off stops after a few tries', function (): void {
     $user = User::factory()->withTwoFactor()->create();
     $confirmed = ['auth.password_confirmed_at' => time()];
 
@@ -76,7 +76,7 @@ test('guessing codes to turn two-factor off stops after a few tries', function (
     expect($user->fresh()->two_factor_confirmed_at)->not->toBeNull();
 });
 
-test('a two-factor setup that was never confirmed is cleared without a code', function () {
+test('a two-factor setup that was never confirmed is cleared without a code', function (): void {
     $user = User::factory()->create(['two_factor_secret' => encrypt('secret'), 'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1']))]);
 
     $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->delete(route('two-factor.disable'))->assertSessionHasNoErrors();
@@ -84,7 +84,7 @@ test('a two-factor setup that was never confirmed is cleared without a code', fu
     expect($user->fresh()->two_factor_secret)->toBeNull();
 });
 
-test('a name can’t carry a web address into the emails sent for you', function () {
+test('a name can’t carry a web address into the emails sent for you', function (): void {
     $this->post(route('register.store'), ['name' => 'Claim it at prize.example', 'email' => 'alex@northwind.dev', 'password' => 'password', 'password_confirmation' => 'password'])
         ->assertSessionHasErrors('name');
     expect(User::query()->where('email', 'alex@northwind.dev')->exists())->toBeFalse();
@@ -100,7 +100,7 @@ test('a name can’t carry a web address into the emails sent for you', function
     }
 });
 
-test('a new password is at most 128 characters', function () {
+test('a new password is at most 128 characters', function (): void {
     $user = User::factory()->create();
     $long = str_repeat('Aa1!', 33);
 

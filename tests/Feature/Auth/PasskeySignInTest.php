@@ -25,7 +25,7 @@ function recallerFor(User $user): string
     return $user->id.'|'.$user->remember_token.'|'.$user->getAuthPassword();
 }
 
-test('confirming with a passkey counts as two-factor for the rest of the session', function () {
+test('confirming with a passkey counts as two-factor for the rest of the session', function (): void {
     [$workspace, $sam, $passkey, $machines] = passkeyOnlyMember();
 
     $this->actingAs($sam)->withSession([GoogleTeamAccess::VIA => 'password'])->get($machines)
@@ -38,7 +38,7 @@ test('confirming with a passkey counts as two-factor for the rest of the session
     expect(session(GoogleTeamAccess::VIA))->toBe('password');
 });
 
-test('someone else’s passkey check doesn’t count for the signed-in person', function () {
+test('someone else’s passkey check doesn’t count for the signed-in person', function (): void {
     [, $sam, , $machines] = passkeyOnlyMember();
     $other = User::factory()->create();
     $theirs = Passkey::query()->forceCreate(['user_id' => $other->id, 'name' => 'Phone', 'credential_id' => 'def', 'credential' => []]);
@@ -50,7 +50,7 @@ test('someone else’s passkey check doesn’t count for the signed-in person', 
     $this->get($machines)->assertRedirect();
 });
 
-test('a passkey sign-in with remember me is remembered for that remember cookie only', function () {
+test('a passkey sign-in with remember me is remembered for that remember cookie only', function (): void {
     [, $sam] = passkeyOnlyMember();
     $guard = Auth::guard('web');
 
@@ -64,7 +64,7 @@ test('a passkey sign-in with remember me is remembered for that remember cookie 
     expect(Cookie::queued(PasskeySignIn::COOKIE)->getExpiresTime())->toBeLessThan(time());
 });
 
-test('when remember me signs someone back in, a passkey sign-in from that device still counts', function () {
+test('when remember me signs someone back in, a passkey sign-in from that device still counts', function (): void {
     [$workspace, $sam, , $machines] = passkeyOnlyMember();
     $recaller = Auth::guard('web')->getRecallerName();
     $kept = (string) json_encode(['user' => $sam->id, 'recaller' => hash('sha256', recallerFor($sam))]);
@@ -74,7 +74,7 @@ test('when remember me signs someone back in, a passkey sign-in from that device
     $this->assertAuthenticatedAs($sam);
 });
 
-test('remember me alone, or a passkey cookie for another remember cookie, doesn’t count', function () {
+test('remember me alone, or a passkey cookie for another remember cookie, doesn’t count', function (): void {
     [$workspace, $sam, , $machines] = passkeyOnlyMember();
     $recaller = Auth::guard('web')->getRecallerName();
 
@@ -88,7 +88,7 @@ test('remember me alone, or a passkey cookie for another remember cookie, doesn�
         ->assertRedirect('https://'.$workspace->host().'/user/confirm-password');
 });
 
-test('the toast saying why names itself, so the confirm page can close it once you’ve confirmed', function () {
+test('the toast saying why names itself, so the confirm page can close it once you’ve confirmed', function (): void {
     [$workspace, $sam, , $machines] = passkeyOnlyMember();
 
     $this->actingAs($sam)->withSession([GoogleTeamAccess::VIA => 'password'])->get($machines)

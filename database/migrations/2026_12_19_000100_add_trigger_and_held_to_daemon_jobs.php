@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('daemon_jobs', function (Blueprint $table) {
+        Schema::table('daemon_jobs', function (Blueprint $table): void {
             // What started it, when it wasn't a person: "push" for a push to
             // the app's branch. Only those are ever dropped for a newer one.
             $table->string('trigger', 16)->nullable();
@@ -21,7 +21,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('daemon_jobs', function (Blueprint $table) {
+        Schema::table('daemon_jobs', function (Blueprint $table): void {
             $table->dropIndex(['machine_id', 'service', 'held']);
             $table->dropColumn(['trigger', 'held']);
         });

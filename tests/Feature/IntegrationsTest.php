@@ -63,7 +63,7 @@ function integrationsWorkflow(Workspace $workspace, string $name, array $rules, 
     ]);
 }
 
-test('the page lists the whole catalogue by category, with nothing connected in a new workspace', function () {
+test('the page lists the whole catalogue by category, with nothing connected in a new workspace', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get(integrationsUrl($workspace))
@@ -95,7 +95,7 @@ test('the page lists the whole catalogue by category, with nothing connected in 
         ->and($items['pagerduty']['action'])->toBe(['label' => 'Connect', 'connect' => 'pagerduty']);
 });
 
-test('integrations nobody has connected are never shown as connected and offer Connect', function () {
+test('integrations nobody has connected are never shown as connected and offer Connect', function (): void {
     $workspace = Workspace::factory()->create();
     Machine::factory()->for($workspace)->create(['provider' => 'Hetzner']);
     $workspace->forceFill(['alert_webhook_url' => 'https://acme.webhook.office.com/hook'])->save();
@@ -108,7 +108,7 @@ test('integrations nobody has connected are never shown as connected and offer C
     }
 });
 
-test('GitHub is connected from the workspace’s real installations, and connects through the GitHub App when it is set up', function () {
+test('GitHub is connected from the workspace’s real installations, and connects through the GitHub App when it is set up', function (): void {
     $workspace = Workspace::factory()->create();
 
     expect(integrationsByKey($workspace)['github']['action'])->toBe(['label' => 'Connect', 'unavailable' => true]);
@@ -128,7 +128,7 @@ test('GitHub is connected from the workspace’s real installations, and connect
     expect(collect(integrationsProps($workspace)['connections'])->firstWhere('key', 'github')['detail'])->toBe('acme and 1 more account');
 });
 
-test('the alert webhook is Slack, Discord or a plain webhook from its address, and Telegram from its chat', function () {
+test('the alert webhook is Slack, Discord or a plain webhook from its address, and Telegram from its chat', function (): void {
     $workspace = Workspace::factory()->create();
     $workspace->forceFill(['alert_webhook_url' => 'https://hooks.slack.com/services/T0/B0/x'])->save();
 
@@ -157,7 +157,7 @@ test('the alert webhook is Slack, Discord or a plain webhook from its address, a
         ->and(collect($props['connections'])->firstWhere('key', 'webhook'))->toMatchArray(['name' => 'Webhook', 'detail' => 'Alerts to alerts.acme.dev', 'target' => ['alerts' => true]]);
 });
 
-test('workflow HTTP steps to Slack, Discord and PagerDuty count once they’re set up and switched on', function () {
+test('workflow HTTP steps to Slack, Discord and PagerDuty count once they’re set up and switched on', function (): void {
     $workspace = Workspace::factory()->create();
     integrationsWorkflow($workspace, 'Page on-call', ['url' => 'https://events.pagerduty.com/v2/enqueue', 'body' => '{"routing_key": "YOUR_ROUTING_KEY"}']);
     integrationsWorkflow($workspace, 'Tell Slack', ['url' => 'https://hooks.slack.com/services/T0/B0/x', 'body' => '{}'], enabled: false);
@@ -177,7 +177,7 @@ test('workflow HTTP steps to Slack, Discord and PagerDuty count once they’re s
         ->and(collect($props['connections'])->firstWhere('key', 'pagerduty')['detail'])->toBe('Used by Page the team');
 });
 
-test('container registries, backup destinations and machine tunnels come from what the workspace has', function () {
+test('container registries, backup destinations and machine tunnels come from what the workspace has', function (): void {
     $workspace = Workspace::factory()->create();
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'provider' => 'Hetzner']);
     $db = Machine::factory()->for($workspace)->create(['name' => 'db-1']);
@@ -211,7 +211,7 @@ test('container registries, backup destinations and machine tunnels come from wh
         ->and($items['hetzner']['connected'])->toBeFalse();
 });
 
-test('AI keys are accounts of their own providers, and an OpenAI-compatible address can still be OpenRouter or Ollama', function () {
+test('AI keys are accounts of their own providers, and an OpenAI-compatible address can still be OpenRouter or Ollama', function (): void {
     $workspace = Workspace::factory()->create();
     $key = fn (string $provider, ?string $url = null) => WorkspaceAiKey::query()->updateOrCreate(
         ['workspace_id' => $workspace->id, 'provider' => $provider],
@@ -255,7 +255,7 @@ test('AI keys are accounts of their own providers, and an OpenAI-compatible addr
     expect($workspace->integrations()->where('provider', 'openai')->exists())->toBeFalse();
 });
 
-test('people without the permission a setting needs see the page read-only', function () {
+test('people without the permission a setting needs see the page read-only', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $workspace->forceFill(['alert_telegram_chat' => '-100999', 'alert_telegram_token' => '123456:'.str_repeat('a', 35)])->save();
     $workspace->containerRegistries()->create(['host' => 'docker.io', 'username' => 'acme', 'password' => 'secret']);
@@ -290,14 +290,14 @@ test('people without the permission a setting needs see the page read-only', fun
         ->and($items['docker-hub']['action'])->toBeNull();
 });
 
-test('Integrations sits in the main sidebar under Activity, and stays lit on an account page', function () {
+test('Integrations sits in the main sidebar under Activity, and stays lit on an account page', function (): void {
     $nav = (string) file_get_contents(resource_path('js/components/workspace/workspaceNav.ts'));
 
     expect($nav)->toMatch("/key: 'activity',.*?key: 'integrations',\s+label: trans\('Integrations'\),\s+icon: 'package-fill',\s+href: url\(onWorkspace\(integrations\(slug\)\)\),\s+section: 'menu',\s+current: is\(\s*component,\s*'workspace\/Integrations',\s*'workspace\/IntegrationShow',\s*\)/s")
         ->and(route('workspace.integrations', ['workspace' => 'acme'], false))->toEndWith('/acme/integrations');
 });
 
-test('a self-hosted panel says what works today in the not available dialog', function () {
+test('a self-hosted panel says what works today in the not available dialog', function (): void {
     config()->set('serveros.edition', 'self-hosted');
     $workspace = Workspace::factory()->create();
     $member = integrationsMember($workspace, 'member');

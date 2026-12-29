@@ -6,7 +6,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
-test('a push goes to the ntfy topic as JSON, with the token when there is one', function () {
+test('a push goes to the ntfy topic as JSON, with the token when there is one', function (): void {
     config()->set('services.ntfy.server', 'https://ntfy.example.com/');
     config()->set('services.ntfy.topic', 'serveros-team');
     config()->set('services.ntfy.token', 'tk_secret');
@@ -25,7 +25,7 @@ test('a push goes to the ntfy topic as JSON, with the token when there is one', 
         ]);
 });
 
-test('nothing is pushed until a topic is set', function () {
+test('nothing is pushed until a topic is set', function (): void {
     Queue::fake([SendNtfy::class]);
 
     config()->set('services.ntfy.topic', null);
@@ -37,7 +37,7 @@ test('nothing is pushed until a topic is set', function () {
     Queue::assertPushed(SendNtfy::class, 1);
 });
 
-test('a new signup is pushed to the team', function () {
+test('a new signup is pushed to the team', function (): void {
     config()->set('services.ntfy.topic', 'serveros-team');
     Queue::fake([SendNtfy::class]);
 

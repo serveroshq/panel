@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -77,7 +77,7 @@ function finishJob(Machine $machine, DaemonJob $job, string $state = 'succeeded'
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('templates make a workflow that is off until its steps are filled in', function () {
+test('templates make a workflow that is off until its steps are filled in', function (): void {
     [$workspace] = flowWorkspace();
 
     $this->actingAs($workspace->owner)->post(flowUrl($workspace), ['template' => 'ci-deploy'])->assertRedirect();
@@ -100,7 +100,7 @@ test('templates make a workflow that is off until its steps are filled in', func
     ])->assertSessionHasErrors('enabled');
 });
 
-test('a run restarts a service, waits for the server, and follows the outcome', function () {
+test('a run restarts a service, waits for the server, and follows the outcome', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $workflow = flow($workspace, [
         ['t', 'trigger', ['event' => 'manual']],
@@ -129,7 +129,7 @@ test('a run restarts a service, waits for the server, and follows the outcome', 
     expect(Activity::query()->pluck('action')->all())->toContain('workflow.run', 'service.restart');
 });
 
-test('a failure goes down the failed path, or fails the run when there is none', function () {
+test('a failure goes down the failed path, or fails the run when there is none', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $handled = flow($workspace, [
         ['t', 'trigger', ['event' => 'manual']],
@@ -158,7 +158,7 @@ test('a failure goes down the failed path, or fails the run when there is none',
     Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Test flow failed');
 });
 
-test('waits are picked up by the tick, and branches choose a side', function () {
+test('waits are picked up by the tick, and branches choose a side', function (): void {
     [$workspace] = flowWorkspace();
     $workflow = flow($workspace, [
         ['t', 'trigger', ['event' => 'webhook']],
@@ -183,7 +183,7 @@ test('waits are picked up by the tick, and branches choose a side', function () 
         ->and($run->steps)->not->toHaveKey('no');
 });
 
-test('the webhook starts an enabled workflow with its JSON as data', function () {
+test('the webhook starts an enabled workflow with its JSON as data', function (): void {
     [$workspace] = flowWorkspace();
     $workflow = flow($workspace, [
         ['t', 'trigger', ['event' => 'webhook']],
@@ -200,7 +200,7 @@ test('the webhook starts an enabled workflow with its JSON as data', function ()
     $this->postJson('/api/hooks/workflows/'.$token)->assertStatus(409);
 });
 
-test('trigger data reaches a command as variables, never as shell text', function () {
+test('trigger data reaches a command as variables, never as shell text', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $workspace->owner->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $machine->forceFill(['daemon_version' => 'v0.1.1-pre.36'])->save();
@@ -226,7 +226,7 @@ test('trigger data reaches a command as variables, never as shell text', functio
         ->and(WorkflowRun::query()->latest('id')->first()->steps['c']['message'])->toContain('Update the ServerOS daemon on web-1');
 });
 
-test('events start the workflows waiting on them, once per cooldown', function () {
+test('events start the workflows waiting on them, once per cooldown', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $workflow = flow($workspace, [
         ['t', 'trigger', ['event' => 'service.down']],
@@ -245,7 +245,7 @@ test('events start the workflows waiting on them, once per cooldown', function (
     expect(WorkflowRun::query()->count())->toBe(1);
 });
 
-test('scheduled workflows run when due and move to the next time', function () {
+test('scheduled workflows run when due and move to the next time', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $this->travelTo(now()->setTime(2, 59));
     $this->actingAs($workspace->owner)->post(flowUrl($workspace), ['template' => 'nightly-backup']);
@@ -264,7 +264,7 @@ test('scheduled workflows run when due and move to the next time', function () {
         ->and($workflow->fresh()->next_run_at->isTomorrow())->toBeTrue();
 });
 
-test('only people who manage machines change or run workflows; commands need two-factor', function () {
+test('only people who manage machines change or run workflows; commands need two-factor', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $workflow = flow($workspace, [['t', 'trigger', ['event' => 'manual']], ['a', 'alert', ['subject' => 'x'], 't']]);
     $viewer = User::factory()->create();
@@ -282,7 +282,7 @@ test('only people who manage machines change or run workflows; commands need two
     $this->actingAs($other->owner)->get(flowUrl($other, "/{$workflow->id}"))->assertNotFound();
 });
 
-test('an HTTP step’s URL and body are stored encrypted and hidden from people who can’t manage machines', function () {
+test('an HTTP step’s URL and body are stored encrypted and hidden from people who can’t manage machines', function (): void {
     [$workspace] = flowWorkspace();
     $workflow = flow($workspace, [
         ['t', 'trigger', ['event' => 'manual']],
@@ -314,7 +314,7 @@ test('an HTTP step’s URL and body are stored encrypted and hidden from people 
 
 });
 
-test('existing HTTP step secrets are encrypted by the migration, and put back by its rollback', function () {
+test('existing HTTP step secrets are encrypted by the migration, and put back by its rollback', function (): void {
     [$workspace] = flowWorkspace();
     $workflow = flow($workspace, [['t', 'trigger', ['event' => 'manual']], ['h', 'http', ['method' => 'POST', 'url' => 'https://example.com/hook', 'body' => ''], 't']]);
     $plain = json_encode(['nodes' => [['id' => 't', 'kind' => 'trigger', 'rules' => ['event' => 'manual']], ['id' => 'h', 'kind' => 'http', 'rules' => ['method' => 'POST', 'url' => 'https://example.com/hook?key=abc', 'body' => '{"k":"v"}']]], 'edges' => []]);
@@ -331,13 +331,13 @@ test('existing HTTP step secrets are encrypted by the migration, and put back by
     expect(json_decode((string) DB::table('workflows')->where('id', $workflow->id)->value('graph'), true))->toBe(json_decode($plain, true));
 });
 
-test('workflows need Pro', function () {
+test('workflows need Pro', function (): void {
     [$workspace] = flowWorkspace(Plan::Essential);
 
     $this->actingAs($workspace->owner)->post(flowUrl($workspace), ['template' => 'blank'])->assertSessionHasErrors('template');
 });
 
-test('a step is the workflow’s doing: marked as such, without the IP of whoever pressed Run, even staff viewing as them', function () {
+test('a step is the workflow’s doing: marked as such, without the IP of whoever pressed Run, even staff viewing as them', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $workflow = flow($workspace, [
         ['t', 'trigger', ['event' => 'manual']],
@@ -360,7 +360,7 @@ test('a step is the workflow’s doing: marked as such, without the IP of whoeve
         ->and($step->user_agent)->toBeNull();
 });
 
-test('stopping a run is recorded, and names ServerOS Support when staff did it', function () {
+test('stopping a run is recorded, and names ServerOS Support when staff did it', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $workflow = flow($workspace, [
         ['t', 'trigger', ['event' => 'manual']],
@@ -382,7 +382,7 @@ test('stopping a run is recorded, and names ServerOS Support when staff did it',
     expect(Activity::query()->where('action', 'workflow.cancel')->count())->toBe(1);
 });
 
-test('staff viewing as someone can run a workflow but not save one, which would go on running as them', function () {
+test('staff viewing as someone can run a workflow but not save one, which would go on running as them', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $workflow = flow($workspace, [
         ['t', 'trigger', ['event' => 'manual']],
@@ -400,7 +400,7 @@ test('staff viewing as someone can run a workflow but not save one, which would 
         ->and($workflow->fresh()->name)->toBe('Test flow');
 });
 
-test('a command step’s output reaches only people who manage machines', function () {
+test('a command step’s output reaches only people who manage machines', function (): void {
     [$workspace, $machine] = flowWorkspace();
     $workspace->owner->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $viewer = User::factory()->create();
@@ -425,7 +425,7 @@ test('a command step’s output reaches only people who manage machines', functi
         ->assertInertia(fn (Assert $page) => $page->where('run.steps.c.message', 'Command finished: DB_PASSWORD=hunter2'));
 });
 
-test('workflows is its own sidebar item, not a tab on monitors', function () {
+test('workflows is its own sidebar item, not a tab on monitors', function (): void {
     $nav = (string) file_get_contents(resource_path('js/components/workspace/workspaceNav.ts'));
     $tabs = (string) file_get_contents(resource_path('js/components/monitors/MonitorTabs.vue'));
     $page = (string) file_get_contents(resource_path('js/pages/workspace/Workflows.vue'));

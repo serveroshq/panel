@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('monitors.check_certificates', false);
 
     app()->instance(HostResolver::class, new class extends HostResolver
@@ -75,7 +75,7 @@ function runMonitor(Monitor $monitor): Monitor
     return $monitor->fresh();
 }
 
-test('a monitor is created, and its address is checked first', function () {
+test('a monitor is created, and its address is checked first', function (): void {
     $workspace = monitorWorkspace();
     Http::fake(['*' => Http::response('ok')]);
 
@@ -97,7 +97,7 @@ test('a monitor is created, and its address is checked first', function () {
         ->assertSessionHasErrors('url');
 });
 
-test('the plan sets how many monitors and how often they check', function () {
+test('the plan sets how many monitors and how often they check', function (): void {
     config(['serveros.hard_paywall' => false]);
     $workspace = monitorWorkspace(Plan::Essential);
 
@@ -115,7 +115,7 @@ test('the plan sets how many monitors and how often they check', function () {
         ->assertSessionHasErrors(['name' => 'Choose a plan to add monitors.']);
 });
 
-test('two failures in a row take it down and alert; the next pass brings it back', function () {
+test('two failures in a row take it down and alert; the next pass brings it back', function (): void {
     Notification::fake();
     $workspace = monitorWorkspace();
     $workspace->forceFill(['alert_webhook_url' => 'https://hooks.slack.com/services/T/B/x'])->save();
@@ -155,7 +155,7 @@ test('two failures in a row take it down and alert; the next pass brings it back
     expect(MonitorCheck::query()->count())->toBe(4);
 });
 
-test('the pool staggers HTTPS checks and skips invalid targets', function () {
+test('the pool staggers HTTPS checks and skips invalid targets', function (): void {
     $workspace = monitorWorkspace();
     $first = makeMonitor($workspace);
     $blocked = makeMonitor($workspace, ['url' => 'https://127.0.0.1/']);
@@ -183,7 +183,7 @@ test('the pool staggers HTTPS checks and skips invalid targets', function () {
     Http::assertSentCount(4);
 });
 
-test('a keyword or an exact status can be required', function () {
+test('a keyword or an exact status can be required', function (): void {
     $workspace = monitorWorkspace();
     Http::fake(['*' => Http::response('<h1>Maintenance</h1>', 200)]);
 
@@ -197,7 +197,7 @@ test('a keyword or an exact status can be required', function () {
     expect($plain->status)->toBe('up');
 });
 
-test('a port is checked by connecting to it', function () {
+test('a port is checked by connecting to it', function (): void {
     config()->set(['monitors.allow_private' => true, 'serveros.edition' => 'self-hosted']);
     $workspace = monitorWorkspace();
     $server = stream_socket_server('tcp://127.0.0.1:0');
@@ -211,7 +211,7 @@ test('a port is checked by connecting to it', function () {
     expect($closed->last_error)->toBe('Connection refused.');
 });
 
-test('paused monitors are not checked, and pausing closes an open incident', function () {
+test('paused monitors are not checked, and pausing closes an open incident', function (): void {
     $workspace = monitorWorkspace();
     $monitor = makeMonitor($workspace, ['status' => 'down', 'next_check_at' => now()->subMinute()]);
     $monitor->incidents()->create(['started_at' => now()->subMinutes(5), 'cause' => 'Timed out']);
@@ -223,7 +223,7 @@ test('paused monitors are not checked, and pausing closes an open incident', fun
         ->and(app(MonitorRunner::class)->runDue())->toBe(0);
 });
 
-test('only due monitors in workspaces with a plan are checked', function () {
+test('only due monitors in workspaces with a plan are checked', function (): void {
     Http::fake(['*' => Http::response('ok')]);
     $due = makeMonitor(monitorWorkspace(), ['next_check_at' => now()->subSecond()]);
     makeMonitor(monitorWorkspace(), ['next_check_at' => now()->addMinute()]);
@@ -235,7 +235,7 @@ test('only due monitors in workspaces with a plan are checked', function () {
         ->and($due->fresh()->next_check_at->isFuture())->toBeTrue();
 });
 
-test('the monitors pages show status, uptime and history', function () {
+test('the monitors pages show status, uptime and history', function (): void {
     $workspace = monitorWorkspace();
     Http::fake(['*' => Http::response('ok')]);
     $monitor = runMonitor(makeMonitor($workspace));
@@ -260,7 +260,7 @@ test('the monitors pages show status, uptime and history', function () {
     $this->actingAs($other->owner)->get(monitorsUrl($other, "/monitors/{$monitor->id}"))->assertNotFound();
 });
 
-test('alerts go to a webhook that can be tested first', function () {
+test('alerts go to a webhook that can be tested first', function (): void {
     $workspace = monitorWorkspace();
     Http::fake(['*' => Http::response('ok')]);
 
@@ -279,7 +279,7 @@ test('alerts go to a webhook that can be tested first', function () {
     Http::assertSent(fn (HttpRequest $r) => $r['event'] === 'test');
 });
 
-test('a server that stops reporting or fills its disk alerts once, then again when it is over', function () {
+test('a server that stops reporting or fills its disk alerts once, then again when it is over', function (): void {
     Notification::fake();
     $workspace = monitorWorkspace();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'environment' => 'production']);
@@ -321,7 +321,7 @@ test('a server that stops reporting or fills its disk alerts once, then again wh
     expect($watch())->toBe(0);
 });
 
-test('a service that stops or keeps restarting alerts, but not one stopped on purpose or replaced', function () {
+test('a service that stops or keeps restarting alerts, but not one stopped on purpose or replaced', function (): void {
     Notification::fake();
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -331,7 +331,7 @@ test('a service that stops or keeps restarting alerts, but not one stopped on pu
     $workspace = monitorWorkspace();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'environment' => 'production']);
     $svc = fn ($key, $name, $status) => ['key' => $key, 'name' => $name, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => []];
-    $set = function (array $services, array $stats) use ($machine) {
+    $set = function (array $services, array $stats) use ($machine): void {
         $machine->forceFill(['uid' => $machine->uid ?? (string) Str::uuid(), 'last_seen_at' => now(),
             'inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => $services],
             'service_stats' => $stats])->save();
@@ -369,7 +369,7 @@ test('a service that stops or keeps restarting alerts, but not one stopped on pu
     expect(Activity::query()->pluck('action')->all())->toBe(['service.down', 'service.up', 'service.crash_loop']);
 });
 
-test('the open incident is found even when a newer one was already resolved', function () {
+test('the open incident is found even when a newer one was already resolved', function (): void {
     $monitor = makeMonitor(monitorWorkspace(), ['status' => 'down']);
     $open = $monitor->incidents()->create(['started_at' => now()->subHour(), 'cause' => 'Still down']);
     $monitor->incidents()->create(['started_at' => now(), 'resolved_at' => now(), 'cause' => 'Already fixed']);
@@ -378,7 +378,7 @@ test('the open incident is found even when a newer one was already resolved', fu
         ->and($monitor->fresh()->load('openIncident')->openIncident?->id)->toBe($open->id);
 });
 
-test('the newest open incident is returned when several are open', function () {
+test('the newest open incident is returned when several are open', function (): void {
     $monitor = makeMonitor(monitorWorkspace(), ['status' => 'down']);
     $monitor->incidents()->create(['started_at' => now()->subHours(2), 'cause' => 'Oldest']);
     $newest = $monitor->incidents()->create(['started_at' => now()->subHour(), 'cause' => 'Newest open']);
@@ -386,7 +386,7 @@ test('the newest open incident is returned when several are open', function () {
     expect($monitor->fresh()->openIncident?->id)->toBe($newest->id);
 });
 
-test('recovery closes the open incident even when a newer one is resolved', function () {
+test('recovery closes the open incident even when a newer one is resolved', function (): void {
     Http::fake(['*' => Http::response('ok')]);
     $monitor = makeMonitor(monitorWorkspace(), ['status' => 'down', 'next_check_at' => now()->subSecond()]);
     $open = $monitor->incidents()->create(['started_at' => now()->subHour(), 'cause' => 'Still down']);

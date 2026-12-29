@@ -53,7 +53,7 @@ class MoveMachines
         /** @var array<int, true> $rotate destinations whose key a machine that's leaving them had */
         $rotate = [];
 
-        DB::transaction(function () use ($machines, $to, $by, &$notes, &$networks, &$projects, &$rotate) {
+        DB::transaction(function () use ($machines, $to, $by, &$notes, &$networks, &$projects, &$rotate): void {
             $movingIds = array_values($machines->map(fn (Machine $machine) => $machine->id)->all());
             // A move of apps between machines stays with the workspace it was
             // started in. The rows are locked first, as starting a move locks

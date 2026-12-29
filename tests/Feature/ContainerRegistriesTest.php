@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -49,7 +49,7 @@ function registryCommandsSent(): array
         ->all();
 }
 
-test('a registry login is added in settings with its password encrypted and never shown', function () {
+test('a registry login is added in settings with its password encrypted and never shown', function (): void {
     $this->withoutVite();
     [$workspace, $base] = registryWorkspace();
     $owner = $workspace->owner;
@@ -81,7 +81,7 @@ test('a registry login is added in settings with its password encrypted and neve
         ->and(json_encode(Activity::query()->pluck('meta')))->not->toContain('ghp_');
 });
 
-test('registry logins are checked, and only people who manage machines can change them', function () {
+test('registry logins are checked, and only people who manage machines can change them', function (): void {
     [$workspace, $base] = registryWorkspace();
     $owner = $workspace->owner;
 
@@ -99,7 +99,7 @@ test('registry logins are checked, and only people who manage machines can chang
     expect(ContainerRegistry::query()->count())->toBe(1);
 });
 
-test('deploys carry the logins to the machine as they’re sent, and they’re never kept in the job', function () {
+test('deploys carry the logins to the machine as they’re sent, and they’re never kept in the job', function (): void {
     [$workspace] = registryWorkspace();
     $workspace->containerRegistries()->create(['host' => 'ghcr.io', 'username' => 'acme', 'password' => 'ghp_secret']);
     $machine = registryMachine($workspace);
@@ -115,7 +115,7 @@ test('deploys carry the logins to the machine as they’re sent, and they’re n
         ->and(json_encode(DaemonJob::query()->get()->map->toArray()))->not->toContain('ghp_secret');
 });
 
-test('an older daemon isn’t sent registry logins', function () {
+test('an older daemon isn’t sent registry logins', function (): void {
     [$workspace] = registryWorkspace();
     $workspace->containerRegistries()->create(['host' => 'ghcr.io', 'username' => 'acme', 'password' => 'ghp_secret']);
     $machine = registryMachine($workspace, '0.1.1-pre.45');
@@ -125,7 +125,7 @@ test('an older daemon isn’t sent registry logins', function () {
     expect(registryCommandsSent()[0])->not->toHaveKey('registries');
 });
 
-test('a private image that can’t be pulled points to the registry logins', function () {
+test('a private image that can’t be pulled points to the registry logins', function (): void {
     $private = DeployFailure::fromError('build', 'docker compose up exited 1', ['Error response from daemon: pull access denied for acme/private, repository does not exist or may require \'docker login\'']);
     expect($private['fix'])->toContain('Settings → General → Container registries');
 

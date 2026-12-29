@@ -9,14 +9,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             // A failed run that may have left a snapshot on the machine: one
             // refused, or failing before its snapshot, left nothing to count.
             $table->boolean('failed_after_snapshot')->default(false)->after('state');
         });
 
         DB::table('backups')->where('state', 'failed')->whereNotNull('daemon_job_id')->orderBy('id')
-            ->chunkById(500, function ($backups) {
+            ->chunkById(500, function ($backups): void {
                 $jobs = DB::table('daemon_jobs')->whereIn('id', $backups->pluck('daemon_job_id'))->get(['id', 'state', 'error'])->keyBy('id');
                 $after = $backups->filter(function ($backup) use ($jobs) {
                     $job = $jobs->get($backup->daemon_job_id);
@@ -31,7 +31,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('backups', function (Blueprint $table) {
+        Schema::table('backups', function (Blueprint $table): void {
             $table->dropColumn('failed_after_snapshot');
         });
     }

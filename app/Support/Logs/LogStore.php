@@ -152,7 +152,7 @@ final class LogStore
         $schema = DB::connection(self::register($store))->getSchemaBuilder();
 
         if (! $schema->hasTable('log_entries')) {
-            $schema->create('log_entries', function (Blueprint $table) {
+            $schema->create('log_entries', function (Blueprint $table): void {
                 $table->id();
                 $table->unsignedBigInteger('machine_id');
                 $table->string('service_key', 300);
@@ -170,7 +170,7 @@ final class LogStore
             });
         }
         if (! $schema->hasTable('log_counts')) {
-            $schema->create('log_counts', function (Blueprint $table) {
+            $schema->create('log_counts', function (Blueprint $table): void {
                 $table->unsignedBigInteger('machine_id');
                 $table->bigInteger('minute');
                 $table->string('service', 200);

@@ -15,7 +15,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('mcp.groups', [MonitorTools::class]);
     config()->set('monitors.check_certificates', false);
 
@@ -75,7 +75,7 @@ function monitorToolsActions(Workspace $workspace): array
     return Activity::query()->where('workspace_id', $workspace->id)->orderBy('id')->pluck('action')->all();
 }
 
-test('tools are listed by what the connection and role allow', function () {
+test('tools are listed by what the connection and role allow', function (): void {
     [$workspace, $key] = monitorToolsSetup();
 
     $all = collect(mcpRequest($workspace, $key, 'tools/list')->json('result.tools'))->keyBy('name');
@@ -99,7 +99,7 @@ test('tools are listed by what the connection and role allow', function () {
     expect($viewer->all())->toEqualCanonicalizing(['list_monitors', 'get_monitor', 'get_alert_settings']);
 });
 
-test('list_monitors shows status, uptime, alerts and the machine, and filters and pages', function () {
+test('list_monitors shows status, uptime, alerts and the machine, and filters and pages', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     $machine = monitorToolsMachine($workspace);
     $shop = monitorToolsMonitor($workspace, ['status' => 'up', 'machine_id' => $machine->id, 'last_response_ms' => 120, 'last_checked_at' => now(), 'status_changed_at' => now()->subHour()]);
@@ -156,7 +156,7 @@ test('list_monitors shows status, uptime, alerts and the machine, and filters an
         ->and(mcpCall($workspace, $key, 'list_monitors', ['machine' => 'nope'])['text'])->toContain('No machine “nope”');
 });
 
-test('get_monitor shows history, incidents and alert state like the monitor page', function () {
+test('get_monitor shows history, incidents and alert state like the monitor page', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     $workspace->forceFill(['alert_email' => false, 'alert_webhook_url' => 'https://hooks.slack.com/services/T/B/secret'])->save();
     $monitor = monitorToolsMonitor($workspace, ['status' => 'down', 'last_error' => 'Timed out after 10 s.', 'expected_status' => 204, 'keyword' => 'cart', 'ssl_expires_at' => now()->addDays(20)]);
@@ -207,7 +207,7 @@ test('get_monitor shows history, incidents and alert state like the monitor page
         ->and(mcpCall($workspace, $key, 'get_monitor', ['monitor' => 'sho'])['text'])->toContain('Did you mean: Shop');
 });
 
-test('create_monitor adds a monitor as the dialog does, and checks it straight away', function () {
+test('create_monitor adds a monitor as the dialog does, and checks it straight away', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     $machine = monitorToolsMachine($workspace);
     Http::fake(['*' => Http::response('ok')]);
@@ -255,7 +255,7 @@ test('create_monitor adds a monitor as the dialog does, and checks it straight a
     expect(Monitor::query()->count())->toBe(2);
 });
 
-test('the plan sets how many monitors and how often they check', function () {
+test('the plan sets how many monitors and how often they check', function (): void {
     [$workspace, $key] = monitorToolsSetup(Plan::Essential);
 
     expect(mcpCall($workspace, $key, 'create_monitor', ['url' => 'https://shop.example.com', 'interval' => 60])['text'])->toContain('Your plan checks at most every 3 minutes.');
@@ -272,7 +272,7 @@ test('the plan sets how many monitors and how often they check', function () {
     expect(mcpCall($none, $noneKey, 'create_monitor', ['url' => 'https://shop.example.com'])['text'])->toContain('has no plan, so AI apps can');
 });
 
-test('changes need the right role and a connection that may make them', function () {
+test('changes need the right role and a connection that may make them', function (): void {
     [$workspace] = monitorToolsSetup();
     $monitor = monitorToolsMonitor($workspace);
     $viewer = mcpKey($workspace, monitorToolsMember($workspace));
@@ -300,7 +300,7 @@ test('changes need the right role and a connection that may make them', function
         ->and(Monitor::query()->count())->toBe(1);
 });
 
-test('update_monitor changes only what is given, under the same rules', function () {
+test('update_monitor changes only what is given, under the same rules', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     $machine = monitorToolsMachine($workspace);
     $monitor = monitorToolsMonitor($workspace, ['keyword' => 'cart', 'expected_status' => 200, 'machine_id' => $machine->id, 'failures' => 1, 'ssl_expires_at' => now()->addDays(40)]);
@@ -337,7 +337,7 @@ test('update_monitor changes only what is given, under the same rules', function
         ->and($theirs->fresh()->name)->toBe('Shop');
 });
 
-test('delete_monitor needs the name typed to confirm', function () {
+test('delete_monitor needs the name typed to confirm', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     $monitor = monitorToolsMonitor($workspace);
     MonitorCheck::query()->create(['monitor_id' => $monitor->id, 'checked_at' => now(), 'ok' => true]);
@@ -358,7 +358,7 @@ test('delete_monitor needs the name typed to confirm', function () {
         ->and($theirs->fresh())->not->toBeNull();
 });
 
-test('check_monitor_now checks it and says what it found', function () {
+test('check_monitor_now checks it and says what it found', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     $monitor = monitorToolsMonitor($workspace);
     $up = false;
@@ -391,7 +391,7 @@ test('check_monitor_now checks it and says what it found', function () {
         ->and($theirs->checks()->count())->toBe(0);
 });
 
-test('pausing closes an open incident and resuming checks it again', function () {
+test('pausing closes an open incident and resuming checks it again', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     $monitor = monitorToolsMonitor($workspace, ['status' => 'down', 'failures' => 3]);
     $monitor->incidents()->create(['started_at' => now()->subMinutes(5), 'cause' => 'Timed out']);
@@ -412,7 +412,7 @@ test('pausing closes an open incident and resuming checks it again', function ()
     expect(monitorToolsActions($workspace))->toBe(['monitor.pause', 'monitor.resume']);
 });
 
-test('mute_monitor holds alerts for a while and unmute_monitor ends it', function () {
+test('mute_monitor holds alerts for a while and unmute_monitor ends it', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     $machine = monitorToolsMachine($workspace);
     $monitor = monitorToolsMonitor($workspace, ['machine_id' => $machine->id]);
@@ -441,7 +441,7 @@ test('mute_monitor holds alerts for a while and unmute_monitor ends it', functio
     expect(monitorToolsActions($workspace))->toBe(['monitor.mute', 'monitor.mute', 'monitor.unmute']);
 });
 
-test('alert settings never give the webhook back, and change as the dialog does', function () {
+test('alert settings never give the webhook back, and change as the dialog does', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     $workspace->forceFill(['alert_webhook_url' => 'https://hooks.slack.com/services/T/B/secret'])->save();
     $admin = monitorToolsMember($workspace, 'admin');
@@ -485,7 +485,7 @@ test('alert settings never give the webhook back, and change as the dialog does'
     expect($metas)->toBe([[false, true, 'mcp'], [false, true, 'mcp'], [true, false, 'mcp']]);
 });
 
-test('send_test_alert posts to the webhook given or the saved one', function () {
+test('send_test_alert posts to the webhook given or the saved one', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     Http::fake(fn (HttpRequest $request) => str_contains($request->url(), 'broken') ? Http::response('no', 404) : Http::response('ok'));
 
@@ -509,7 +509,7 @@ test('send_test_alert posts to the webhook given or the saved one', function () 
     expect(mcpCall($workspace, $key, 'send_test_alert', ['webhook' => 'https://hooks.slack.com/services/T/B/x'])['text'])->toContain('That’s a lot of test alerts in a minute.');
 });
 
-test('the call log never keeps an alert webhook address', function () {
+test('the call log never keeps an alert webhook address', function (): void {
     [$workspace, $key] = monitorToolsSetup();
     Http::fake();
 

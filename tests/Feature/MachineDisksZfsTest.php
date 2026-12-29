@@ -28,7 +28,7 @@ function zfsMachineDf(): array
     return ['facts' => $facts, 'samples' => $samples];
 }
 
-test('the datasets of a ZFS pool count once as the pool, and a FUSE mount reporting 16E is left out', function () {
+test('the datasets of a ZFS pool count once as the pool, and a FUSE mount reporting 16E is left out', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
@@ -73,7 +73,7 @@ test('the datasets of a ZFS pool count once as the pool, and a FUSE mount report
             ->etc());
 });
 
-test('readings stored before pools were grouped are grouped when shown', function () {
+test('readings stored before pools were grouped are grouped when shown', function (): void {
     $df = zfsMachineDf();
     $stored = array_map(fn (array $s) => ['mount' => $s['mount'], 'used' => (int) $s['used_bytes'], 'total' => (int) min($s['used_bytes'] + $s['free_bytes'], PHP_INT_MAX)], $df['samples']);
 
@@ -83,7 +83,7 @@ test('readings stored before pools were grouped are grouped when shown', functio
         ->and(MachineDisks::clean($once, ['disks' => $df['facts']]))->toBe($once);
 });
 
-test('a dataset mounted twice counts once, and datasets of different pools stay apart', function () {
+test('a dataset mounted twice counts once, and datasets of different pools stay apart', function (): void {
     $G = 1 << 30;
 
     expect(MachineDisks::clean([

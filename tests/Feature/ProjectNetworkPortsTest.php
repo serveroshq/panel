@@ -58,12 +58,12 @@ function networkPortsOffered(Machine $machine): array
     return DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'network')->latest()->firstOrFail()->command['job']['expose'];
 }
 
-test('a machine keeps its own ports out of a project’s network', function (int $port, bool $offered) {
+test('a machine keeps its own ports out of a project’s network', function (int $port, bool $offered): void {
     expect(ProjectNetwork::offers($port))->toBe($offered);
 })->with([[22, false], [80, false], [443, false], [1023, false], [2019, false], [2375, false], [2376, false], [8090, false], [47019, false], [0, false], [70000, false],
     [5432, true], [6379, true], [3306, true], [27017, true], [1024, true]]);
 
-test('an app can’t be deployed under the name of a project’s cache, so the cache’s port is the only one offered', function () {
+test('an app can’t be deployed under the name of a project’s cache, so the cache’s port is the only one offered', function (): void {
     [$workspace, , $db, , $key] = networkPortsSetup();
 
     $added = mcpCall($workspace, $key, 'add_project_resource', ['project' => 'Shop', 'kind' => 'cache', 'machine' => 'db-1']);
@@ -87,7 +87,7 @@ test('an app can’t be deployed under the name of a project’s cache, so the c
         ->and(networkPortsOffered($db))->toBe([['port' => $port, 'target' => "127.0.0.1:{$port}"]]);
 });
 
-test('an app deploy already stored under a cache’s name doesn’t choose the port, and can’t be retried', function () {
+test('an app deploy already stored under a cache’s name doesn’t choose the port, and can’t be retried', function (): void {
     [$workspace, , $db, , $key] = networkPortsSetup();
 
     $added = mcpCall($workspace, $key, 'add_project_resource', ['project' => 'Shop', 'kind' => 'cache', 'machine' => 'db-1']);
@@ -111,7 +111,7 @@ test('an app deploy already stored under a cache’s name doesn’t choose the p
         ->and(networkPortsOffered($db))->toBe([['port' => $port, 'target' => "127.0.0.1:{$port}"]]);
 });
 
-test('a cache deployed on a port the machine keeps is not offered', function () {
+test('a cache deployed on a port the machine keeps is not offered', function (): void {
     [$workspace, , $db, , $key] = networkPortsSetup();
 
     $added = mcpCall($workspace, $key, 'add_project_resource', ['project' => 'Shop', 'kind' => 'cache', 'machine' => 'db-1']);

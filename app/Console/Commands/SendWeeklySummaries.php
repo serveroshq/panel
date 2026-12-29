@@ -21,7 +21,7 @@ class SendWeeklySummaries extends Command
 
         Workspace::query()
             ->where(fn ($q) => $q->whereNull('summary_sent_at')->orWhere('summary_sent_at', '<', now()->subDays(6)))
-            ->chunkById(50, function ($workspaces) use ($summaries, &$sent) {
+            ->chunkById(50, function ($workspaces) use ($summaries, &$sent): void {
                 foreach ($workspaces as $workspace) {
                     $workspace->forceFill(['summary_sent_at' => now()])->saveQuietly();
                     try {

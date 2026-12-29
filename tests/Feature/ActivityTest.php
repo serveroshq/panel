@@ -31,7 +31,7 @@ function activityMachine(): array
     return [$workspace, $machine, $workspace->url().'/machines/'.$machine->id.'/services/'];
 }
 
-test('what people do to services is recorded and read back as sentences', function () {
+test('what people do to services is recorded and read back as sentences', function (): void {
     [$workspace, $machine, $url] = activityMachine();
     $workspace->owner->forceFill(['name' => 'Ada Lovelace'])->save();
 
@@ -56,9 +56,9 @@ test('what people do to services is recorded and read back as sentences', functi
         ->assertInertia(fn (Assert $page) => $page->has('entries', 1));
 });
 
-test('console commands are recorded word for word, shown only to people who can run them', function () {
+test('console commands are recorded word for word, shown only to people who can run them', function (): void {
     [$workspace, $machine, $url] = activityMachine();
-    $this->mock(ConsoleLock::class, function ($mock) {
+    $this->mock(ConsoleLock::class, function ($mock): void {
         $mock->shouldReceive('requiresSetup')->andReturn(false);
         $mock->shouldReceive('isUnlocked')->andReturn(true);
     });
@@ -78,7 +78,7 @@ test('console commands are recorded word for word, shown only to people who can 
     $this->actingAs(User::factory()->create())->get($workspace->url().'/activity')->assertForbidden();
 });
 
-test('settings changes and removals are recorded', function () {
+test('settings changes and removals are recorded', function (): void {
     [$workspace, $machine] = activityMachine();
     $base = $workspace->url().'/machines/'.$machine->id;
 

@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->releases = sys_get_temp_dir().'/serveros-releases-'.uniqid();
     config()->set('daemon.releases_path', $this->releases);
 });
@@ -36,7 +36,7 @@ function serveRelease(string $version, string $arch): void
     file_put_contents(DaemonRelease::path($version, DaemonRelease::fileName($version, $arch)), releaseBinary($version, $arch));
 }
 
-test('CI registers releases with the deploy token, and daemons read the latest for their channel', function () {
+test('CI registers releases with the deploy token, and daemons read the latest for their channel', function (): void {
     config()->set('daemon.deploy_token', 'ci-secret');
     config()->set('daemon.releases_url', 'https://serveros.com/releases/daemon');
 
@@ -54,7 +54,7 @@ test('CI registers releases with the deploy token, and daemons read the latest f
     $this->getJson('/api/daemon/releases/latest?channel=stable&arch=aarch64')->assertNotFound();
 });
 
-test('the installer can read the signature of the exact version it downloads', function () {
+test('the installer can read the signature of the exact version it downloads', function (): void {
     config()->set('daemon.deploy_token', 'ci-secret');
     serveRelease('v0.1.1-pre.1', 'amd64');
     serveRelease('v0.1.0', 'amd64');
@@ -67,7 +67,7 @@ test('the installer can read the signature of the exact version it downloads', f
     $this->getJson('/api/daemon/releases/latest?arch=arm64&version=v0.1.0')->assertNotFound();
 });
 
-test('versions order like semver, prereleases included', function () {
+test('versions order like semver, prereleases included', function (): void {
     expect(DaemonRelease::compare('v0.1.0-pre.2', 'v0.1.0-pre.1'))->toBe(1)
         ->and(DaemonRelease::compare('0.1.0-pre.10', '0.1.0-pre.9'))->toBe(1)
         ->and(DaemonRelease::compare('v0.1.0', 'v0.1.0-pre.9'))->toBe(1)
@@ -77,7 +77,7 @@ test('versions order like semver, prereleases included', function () {
         ->and(DaemonRelease::compare('v1.0.0', '1.0.0+build'))->toBe(0);
 });
 
-test('CI uploads the files first, and a release whose binary isn’t served is refused', function () {
+test('CI uploads the files first, and a release whose binary isn’t served is refused', function (): void {
     config()->set('daemon.deploy_token', 'ci-secret');
     $upload = fn (string $file, string $body, ?string $token = 'ci-secret') => $this->call('PUT', "/api/daemon/releases/v0.2.0-pre.1/{$file}", [], [], [], array_filter([
         'HTTP_AUTHORIZATION' => $token ? "Bearer {$token}" : null, 'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/octet-stream',
@@ -107,7 +107,7 @@ test('CI uploads the files first, and a release whose binary isn’t served is r
     expect(trim(file_get_contents("{$this->releases}/stable/VERSION")))->toBe('v0.2.0-pre.1');
 });
 
-test('a canary release leaves what new machines install alone', function () {
+test('a canary release leaves what new machines install alone', function (): void {
     config()->set('daemon.deploy_token', 'ci-secret');
     serveRelease('v0.1.0', 'amd64');
     serveRelease('v0.1.1-canary.1', 'amd64');
@@ -118,7 +118,7 @@ test('a canary release leaves what new machines install alone', function () {
     expect(trim(file_get_contents("{$this->releases}/stable/VERSION")))->toBe('v0.1.0');
 });
 
-test('releases can be registered and promoted from the command line', function () {
+test('releases can be registered and promoted from the command line', function (): void {
     $file = tempnam(sys_get_temp_dir(), 'm').'-arm64.json';
     file_put_contents($file, json_encode(releasePayload(['arch' => null])));
 
@@ -154,7 +154,7 @@ function controlsSent(): array
         ->all();
 }
 
-test('a stable release is offered to machines as soon as it’s registered', function () {
+test('a stable release is offered to machines as soon as it’s registered', function (): void {
     config()->set('daemon.deploy_token', 'ci-secret');
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'gateway-secret');
@@ -178,7 +178,7 @@ test('a stable release is offered to machines as soon as it’s registered', fun
     expect(controlsSent())->toHaveCount(1);
 });
 
-test('daemon:push-update offers the newest release now, and says which machines it couldn’t reach', function () {
+test('daemon:push-update offers the newest release now, and says which machines it couldn’t reach', function (): void {
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'gateway-secret');
     $gone = updatingMachine('gone', 'aarch64', 'v0.1.1-pre.2');
@@ -197,7 +197,7 @@ test('daemon:push-update offers the newest release now, and says which machines 
         ->assertSuccessful();
 });
 
-test('a release beats its prereleases when working out who’s behind', function () {
+test('a release beats its prereleases when working out who’s behind', function (): void {
     expect(DaemonUpdates::newer('v0.1.1', 'v0.1.1-pre.4'))->toBeTrue()
         ->and(DaemonUpdates::newer('v0.1.1-pre.10', 'v0.1.1-pre.9'))->toBeTrue()
         ->and(DaemonUpdates::newer('v0.1.1-pre.4', 'v0.1.1-pre.4'))->toBeFalse()

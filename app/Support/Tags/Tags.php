@@ -255,7 +255,7 @@ final class Tags
         $machines = DB::table('taggables')->whereIn('tag_id', [$from->id, $into->id])->where('taggable_type', 'machine')
             ->pluck('taggable_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
 
-        MachinePolicies::whileChanging($workspace, $machines, fn () => DB::transaction(function () use ($from, $into) {
+        MachinePolicies::whileChanging($workspace, $machines, fn () => DB::transaction(function () use ($from, $into): void {
             // Like adding a scoped tag: $into takes the place of the one in its scope.
             $sameScope = $into->scope() === null ? [] : Tag::query()->where('workspace_id', $into->workspace_id)
                 ->whereKeyNot([$from->id, $into->id])->get()
@@ -278,7 +278,7 @@ final class Tags
         $workspace = $tag->workspace;
         $machines = $tag->machines()->pluck('machines.id')->map(fn ($id) => (int) $id)->all();
 
-        MachinePolicies::whileChanging($workspace, $machines, fn () => DB::transaction(function () use ($tag) {
+        MachinePolicies::whileChanging($workspace, $machines, fn () => DB::transaction(function () use ($tag): void {
             self::repoint($tag, null);
             $tag->delete();
         }));

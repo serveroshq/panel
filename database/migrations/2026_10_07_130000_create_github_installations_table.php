@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('github_installations', function (Blueprint $table) {
+        Schema::create('github_installations', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->unsignedBigInteger('installation_id');

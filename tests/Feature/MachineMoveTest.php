@@ -127,7 +127,7 @@ function moveCheck(Workspace $workspace, string $url, Machine $to): array
     return test()->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->assertOk()->json();
 }
 
-test('the machine file describes what ServerOS deployed without any secret values', function () {
+test('the machine file describes what ServerOS deployed without any secret values', function (): void {
     [$workspace, $from, , $url] = moveSetup();
 
     $response = $this->actingAs($workspace->owner)->get($url.'/machine-file')
@@ -159,7 +159,7 @@ test('the machine file describes what ServerOS deployed without any secret value
         ->and(ActivityLine::describe($activity, false)['verb'])->toBe('downloaded the machine file of');
 });
 
-test('an uploaded app is described without the upload’s secret address', function () {
+test('an uploaded app is described without the upload’s secret address', function (): void {
     [$workspace, $from, , $url] = moveSetup();
     moveDeploy($from, 'shop', ['repo' => 'https://panel.test/api/deploy-sources/'.str_repeat('t', 48).'.git', 'commit' => str_repeat('b', 40)])
         ->forceFill(['created_at' => now()->addMinute()])->save();
@@ -170,7 +170,7 @@ test('an uploaded app is described without the upload’s secret address', funct
         ->and($raw)->not->toContain(str_repeat('t', 48));
 });
 
-test('only people who manage machines can download the file or check a move', function () {
+test('only people who manage machines can download the file or check a move', function (): void {
     [$workspace, , $to, $url] = moveSetup();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -180,7 +180,7 @@ test('only people who manage machines can download the file or check a move', fu
     expect(Activity::query()->where('action', 'machine.file')->exists())->toBeFalse();
 });
 
-test('a move is checked against a machine in the same workspace only', function () {
+test('a move is checked against a machine in the same workspace only', function (): void {
     [$workspace, $from, , $url] = moveSetup();
     $elsewhere = Machine::factory()->create();
 
@@ -188,7 +188,7 @@ test('a move is checked against a machine in the same workspace only', function 
     $this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $elsewhere->id])->assertJsonValidationErrors('to');
 });
 
-test('a move onto a ready machine has no blockers, and says what won’t move', function () {
+test('a move onto a ready machine has no blockers, and says what won’t move', function (): void {
     [$workspace, , $to, $url] = moveSetup();
 
     $check = $this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->assertOk()->json();
@@ -206,7 +206,7 @@ test('a move onto a ready machine has no blockers, and says what won’t move', 
     Http::assertNothingSent();
 });
 
-test('scheduled tasks a stock Ubuntu install and its packages set up don’t count as ones that won’t move', function () {
+test('scheduled tasks a stock Ubuntu install and its packages set up don’t count as ones that won’t move', function (): void {
     [$workspace, $from, $to, $url] = moveSetup();
     $cron = fn (string $source, string $schedule, string $command, string $user = 'root') => compact('source', 'schedule', 'command', 'user');
     $periodic = fn (string $period, string $script) => $cron("/etc/cron.{$period}", "@{$period}", "/etc/cron.{$period}/{$script}");
@@ -256,7 +256,7 @@ test('scheduled tasks a stock Ubuntu install and its packages set up don’t cou
     expect(implode("\n", moveCheck($workspace, $url, $to)['warnings']))->toContain('4 scheduled tasks on old-box won’t move.');
 });
 
-test('name and port clashes, a missing Docker and an offline machine block a move', function () {
+test('name and port clashes, a missing Docker and an offline machine block a move', function (): void {
     [$workspace, , $to, $url] = moveSetup();
     $to->forceFill([
         'last_seen_at' => now()->subMinutes(10),
@@ -277,7 +277,7 @@ test('name and port clashes, a missing Docker and an offline machine block a mov
         ->and(implode("\n", $check['warnings']))->toContain('old-box is x86_64 and new-box is aarch64');
 });
 
-test('a move warns about a smaller or older destination and blocks cleared uploads', function () {
+test('a move warns about a smaller or older destination and blocks cleared uploads', function (): void {
     [$workspace, $from, $to, $url] = moveSetup();
     moveDeploy($from, 'shop', ['repo' => 'https://panel.test/api/deploy-sources/'.str_repeat('c', 48).'.git', 'commit' => str_repeat('b', 40)])
         ->forceFill(['created_at' => now()->addMinute()])->save();
@@ -308,7 +308,7 @@ function moveUpload(Workspace $workspace, Machine $from, CarbonImmutable $expire
     return $source;
 }
 
-test('an upload past its expiry that hasn’t been pruned is still there to move', function () {
+test('an upload past its expiry that hasn’t been pruned is still there to move', function (): void {
     [$workspace, $from, $to, $url] = moveSetup();
     $source = moveUpload($workspace, $from, CarbonImmutable::now()->subMinutes(20));
     $cleared = 'The code uploaded for shop has been cleared. Deploy it again on old-box first.';
@@ -328,7 +328,7 @@ test('an upload past its expiry that hasn’t been pruned is still there to move
     expect(moveCheck($workspace, $url, $to)['blocking'])->toContain($cleared);
 });
 
-test('a move keeps the upload it deploys from, so the destination can fetch it', function () {
+test('a move keeps the upload it deploys from, so the destination can fetch it', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
     $source = moveUpload($workspace, $from, CarbonImmutable::now()->subMinutes(20));
@@ -340,7 +340,7 @@ test('a move keeps the upload it deploys from, so the destination can fetch it',
         ->and($source->fresh()?->usable())->toBeTrue();
 });
 
-test('the settings page offers the workspace’s other machines to move to', function () {
+test('the settings page offers the workspace’s other machines to move to', function (): void {
     [$workspace, , $to, $url] = moveSetup();
     Machine::factory()->create(['name' => 'not-ours']);
 
@@ -348,7 +348,7 @@ test('the settings page offers the workspace’s other machines to move to', fun
         ->assertInertia(fn (Assert $page) => $page->where('moveTargets', [['id' => $to->id, 'name' => 'new-box']]));
 });
 
-test('people who can’t manage machines aren’t sent the machines to move to', function () {
+test('people who can’t manage machines aren’t sent the machines to move to', function (): void {
     [$workspace, , , $url] = moveSetup();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -357,7 +357,7 @@ test('people who can’t manage machines aren’t sent the machines to move to',
         ->assertInertia(fn (Assert $page) => $page->where('canManage', false)->where('moveTargets', []));
 });
 
-test('an image app is described by its image, and takes no port of the machine', function () {
+test('an image app is described by its image, and takes no port of the machine', function (): void {
     [$workspace, $from, $to, $url] = moveSetup();
     $digest = 'sha256:'.str_repeat('b', 64);
     moveFound($from, 'hub');
@@ -388,7 +388,7 @@ test('an image app is described by its image, and takes no port of the machine',
         ->and(array_column($check['apps'], 'source', 'name'))->toMatchArray(['hub' => 'image', 'ghcr' => 'image']);
 });
 
-test('a code app is described with how it’s built, without what its build reads', function () {
+test('a code app is described with how it’s built, without what its build reads', function (): void {
     [$workspace, $from, , $url] = moveSetup();
     moveFound($from, 'api');
     moveDeploy($from, 'api', [
@@ -410,7 +410,7 @@ test('a code app is described with how it’s built, without what its build read
         ->and($raw)->not->toContain('arg-secret');
 });
 
-test('after a rollback the file has the version that’s live', function () {
+test('after a rollback the file has the version that’s live', function (): void {
     [$workspace, $from, , $url] = moveSetup();
     [$old, $new] = ['sha256:'.str_repeat('c', 64), 'sha256:'.str_repeat('d', 64)];
     moveFound($from, 'hub');
@@ -430,7 +430,7 @@ test('after a rollback the file has the version that’s live', function () {
         ->and($apps['hub']['digest'])->toBe($old);
 });
 
-test('copies of another machine’s app aren’t this machine’s to move', function () {
+test('copies of another machine’s app aren’t this machine’s to move', function (): void {
     config()->set('daemon.multi_server_since', '0.1.0');
     [$workspace, $from, $to, $url] = moveSetup();
     $main = Machine::factory()->for($workspace)->create(['name' => 'main-box']);
@@ -447,7 +447,7 @@ test('copies of another machine’s app aren’t this machine’s to move', func
         ->and(implode("\n", $check['warnings']))->toContain('2 services on old-box')->not->toContain('shop.example.com');
 });
 
-test('a domain another app on the target serves blocks a move, and names it', function () {
+test('a domain another app on the target serves blocks a move, and names it', function (): void {
     [$workspace, , $to, $url] = moveSetup();
     moveDeploy($to, 'blog', ['repo' => 'https://github.com/acme/blog', 'commit' => str_repeat('b', 40), 'domains' => ['Shop.example.com']]);
 
@@ -460,7 +460,7 @@ test('a domain another app on the target serves blocks a move, and names it', fu
         ->and($check['blocking'])->toBe(['shop.example.com, which shop uses, is already the domain of blog on new-box. Move or remove it there first.']);
 });
 
-test('a repository’s Compose file needs its port on the target, and code doesn’t', function () {
+test('a repository’s Compose file needs its port on the target, and code doesn’t', function (): void {
     [$workspace, $from, $to, $url] = moveSetup();
     moveListeners($to, [['port' => 8080, 'address' => '0.0.0.0', 'proto' => 'tcp']]);
     $spec = ['repo' => 'https://github.com/acme/tools', 'commit' => str_repeat('b', 40), 'port' => 8080];
@@ -475,7 +475,7 @@ test('a repository’s Compose file needs its port on the target, and code doesn
         ->and($check['blocking'])->toBe(['Port 8080, which tools uses, is already taken on new-box.']);
 });
 
-test('apps with domains need ports 80 and 443 for the target’s proxy', function () {
+test('apps with domains need ports 80 and 443 for the target’s proxy', function (): void {
     config()->set('daemon.external_proxy_since', '0.1.0');
     [$workspace, $from, $to, $url] = moveSetup();
     $listen = fn (string $exe) => moveListeners($to, array_map(fn (int $port) => ['port' => $port, 'address' => '0.0.0.0', 'proto' => 'tcp', 'exe' => $exe], [80, 443]));
@@ -503,7 +503,7 @@ test('apps with domains need ports 80 and 443 for the target’s proxy', functio
     expect(moveCheck($workspace, $url, $to)['blocking'])->toBe([]);
 });
 
-test('a move takes off the memory the target already uses', function () {
+test('a move takes off the memory the target already uses', function (): void {
     [$workspace, , $to, $url] = moveSetup();
     $line = 'new-box has less free memory than old-box uses now.';
 
@@ -514,7 +514,7 @@ test('a move takes off the memory the target already uses', function () {
     expect(moveCheck($workspace, $url, $to)['warnings'])->toContain($line);
 });
 
-test('a move warns when the target has backups off', function () {
+test('a move warns when the target has backups off', function (): void {
     [$workspace, , $to, $url] = moveSetup();
     $line = 'Backups are off on new-box. Turn them on there so what you move is backed up.';
 
@@ -526,7 +526,7 @@ test('a move warns when the target has backups off', function () {
     expect(moveCheck($workspace, $url, $to)['warnings'])->not->toContain($line);
 });
 
-test('what a move check says comes in the person’s language', function () {
+test('what a move check says comes in the person’s language', function (): void {
     $source = implode('', array_map(fn (string $file) => file_get_contents(app_path($file)), [
         'Support/Machines/MachineMoveCheck.php', 'Support/Machines/MachineMoves.php', 'Http/Controllers/MachineMoveController.php',
     ]));
@@ -547,7 +547,7 @@ test('what a move check says comes in the person’s language', function () {
     }
 });
 
-test('a missing Docker is installed from the dashboard, or by hand on an older daemon', function () {
+test('a missing Docker is installed from the dashboard, or by hand on an older daemon', function (): void {
     [$workspace, , $to, $url] = moveSetup();
     $to->forceFill(['facts' => ['arch' => 'x86_64', 'memory_bytes' => 16 << 30]])->save();
 
@@ -559,7 +559,7 @@ test('a missing Docker is installed from the dashboard, or by hand on an older d
         ->toBe(['Docker isn’t installed on new-box. Run `curl -fsSL https://get.docker.com | sh` on it as root, then check the move again.']);
 });
 
-test('why a machine can’t take work comes in the person’s language too', function () {
+test('why a machine can’t take work comes in the person’s language too', function (): void {
     config(['serveros.hard_paywall' => false]);
     [$workspace, , $to, $url] = moveSetup();
     $workspace->owner->forceFill(['locale' => 'de'])->save();
@@ -585,7 +585,7 @@ test('why a machine can’t take work comes in the person’s language too', fun
         ->toBe('new-box is offline, so it can’t take work right now. Check the machine is on and the ServerOS daemon is running.');
 });
 
-test('nothing to move is a blocker', function () {
+test('nothing to move is a blocker', function (): void {
     [$workspace, $from, $to] = moveSetup();
     $to->forceFill(['inventory' => ['services' => []]])->save();
 
@@ -727,7 +727,7 @@ function moveToReady(?Closure $before = null): array
     return [$workspace, $from, $to, $url, $move->refresh()];
 }
 
-test('a move deploys every app on the destination without its domains, then copies its data over', function () {
+test('a move deploys every app on the destination without its domains, then copies its data over', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
 
@@ -778,7 +778,7 @@ test('a move deploys every app on the destination without its domains, then copi
         ->and($shown['apps'][0]['copies'][0])->toMatchArray(['state' => 'copied', 'bytes' => 2048]);
 });
 
-test('switching over stops the source’s writers, copies the data again and gives the apps their domains', function () {
+test('switching over stops the source’s writers, copies the data again and gives the apps their domains', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady();
 
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk()->assertJsonPath('state', 'switching');
@@ -823,7 +823,7 @@ test('switching over stops the source’s writers, copies the data again and giv
         ->and(DaemonJob::query()->where('kind', 'service_remove')->exists())->toBeFalse();
 });
 
-test('rolling back starts the source’s apps again and takes the domains off the destination', function () {
+test('rolling back starts the source’s apps again and takes the domains off the destination', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady();
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
     finishStops($from, $to);
@@ -853,7 +853,7 @@ test('rolling back starts the source’s apps again and takes the domains off th
         ->and(Activity::query()->where('action', 'machine.move_rollback')->exists())->toBeTrue();
 });
 
-test('a failed copy stops the move until it’s tried again', function () {
+test('a failed copy stops the move until it’s tried again', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
@@ -880,7 +880,7 @@ test('a failed copy stops the move until it’s tried again', function () {
         ->and(moveJobs($from, 'backup_to'))->toHaveCount(2);
 });
 
-test('the tick picks up a finish it missed and fails a job that’s gone', function () {
+test('the tick picks up a finish it missed and fails a job that’s gone', function (): void {
     fakeMoveKeys();
     [$workspace, , $to, $url] = moveSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
@@ -896,7 +896,7 @@ test('the tick picks up a finish it missed and fails a job that’s gone', funct
         ->and($move->error)->toContain('The job is gone');
 });
 
-test('cancelling takes the key back and removes what the move deployed on the destination, once it has', function () {
+test('cancelling takes the key back and removes what the move deployed on the destination, once it has', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
@@ -936,7 +936,7 @@ test('cancelling takes the key back and removes what the move deployed on the de
     expect($move->refresh()->apps->pluck('state')->all())->toBe(['removed', 'removed']);
 });
 
-test('a removal the destination fails is tried again after its next scan, then left to the user', function () {
+test('a removal the destination fails is tried again after its next scan, then left to the user', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
@@ -947,7 +947,7 @@ test('a removal the destination fails is tried again after its next scan, then l
     }
     destinationRuns($to);
     // A minute later the destination reports what it runs.
-    $scan = function () use ($to) {
+    $scan = function () use ($to): void {
         $this->travel(1)->minutes();
         $to->forceFill(['inventory_scanned_at' => now(), 'last_seen_at' => now()])->save();
         app(MachineMoves::class)->tick(CarbonImmutable::now());
@@ -969,7 +969,7 @@ test('a removal the destination fails is tried again after its next scan, then l
         ->and($shop()->error)->toBe('shop couldn’t be removed from new-box: device or resource busy Remove it from new-box’s page.');
 });
 
-test('a move keeps the destination’s other receiver keys, and is only seen from its own workspace', function () {
+test('a move keeps the destination’s other receiver keys, and is only seen from its own workspace', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
     (new BackupDestination)->forceFill([
@@ -993,8 +993,8 @@ test('a move keeps the destination’s other receiver keys, and is only seen fro
         ->assertInertia(fn (Assert $page) => $page->where('move.id', $move->id)->where('move.state', 'copying'));
 });
 
-test('ports ServerOS opened on the source are opened on the destination before the move is ready', function () {
-    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from) {
+test('ports ServerOS opened on the source are opened on the destination before the move is ready', function (): void {
+    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from): void {
         pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '8080/tcp'], 30);
         pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '9000/udp'], 20);
         pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'close', 'rule' => '9000/udp'], 10);
@@ -1020,7 +1020,7 @@ function withMoveTunnel(Machine $from): void
     pastJob($from, 'tunnel', ['type' => 'tunnel', 'action' => 'up'], 60);
 }
 
-test('a Cloudflare Tunnel moves at the switch-over with the token pasted then, and goes back on a rollback', function () {
+test('a Cloudflare Tunnel moves at the switch-over with the token pasted then, and goes back on a rollback', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
     withMoveTunnel($from);
@@ -1085,7 +1085,7 @@ test('a Cloudflare Tunnel moves at the switch-over with the token pasted then, a
         ->and($move->tunnel_token)->toBeNull();
 });
 
-test('a tunnel stop the destination fails is tried again, then reported, so the rollback ends', function () {
+test('a tunnel stop the destination fails is tried again, then reported, so the rollback ends', function (): void {
     [$workspace, $from, $to, $url, $move] = moveSwitched(fn (Machine $from) => withMoveTunnel($from), ['tunnel_token' => moveTunnelToken()]);
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk();
     finishMoveJob(DaemonJob::query()->where('machine_id', $from->id)->where('kind', 'tunnel')->where('state', 'queued')->sole());
@@ -1109,7 +1109,7 @@ test('a tunnel stop the destination fails is tried again, then reported, so the 
         ->and($move->error)->toBe('The Cloudflare Tunnel couldn’t be stopped on new-box, so it may still answer for the domains there. Stop it from new-box’s page.');
 });
 
-test('a tunnel step that failed is sent again when the move is tried again', function () {
+test('a tunnel step that failed is sent again when the move is tried again', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => withMoveTunnel($from));
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => moveTunnelToken()])->assertOk();
     finishStops($from, $to);
@@ -1174,7 +1174,7 @@ function refuseJobs(Closure $refuse): void
     });
 }
 
-test('people who can’t manage machines can’t start, follow or change a move', function () {
+test('people who can’t manage machines can’t start, follow or change a move', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -1191,8 +1191,8 @@ test('people who can’t manage machines can’t start, follow or change a move'
         ->and(DaemonJob::query()->count())->toBe($sent);
 });
 
-test('a switch-over the source drops halfway through records every stop, fails, and rolls back starting them all', function () {
-    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from) {
+test('a switch-over the source drops halfway through records every stop, fails, and rolls back starting them all', function (): void {
+    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from): void {
         $inventory = $from->inventory;
         $inventory['services'][] = ['key' => 'docker:worker', 'name' => 'serveros-shopdb-worker-1', 'kind' => 'app', 'status' => 'running', 'managed' => true, 'origin' => 'created', 'details' => ['managed' => 'true', 'compose_project' => 'serveros-shopdb']];
         $from->forceFill(['inventory' => $inventory])->save();
@@ -1225,10 +1225,10 @@ test('a switch-over the source drops halfway through records every stop, fails, 
     expect($move->refresh()->state)->toBe('rolled_back');
 });
 
-test('a switch-over that can’t record its stops sends none of them', function () {
+test('a switch-over that can’t record its stops sends none of them', function (): void {
     [$workspace, $from, , $url, $move] = moveToReady();
     // Something in the switch-over's transaction fails after the stop was queued.
-    MachineMove::saving(function (MachineMove $m) {
+    MachineMove::saving(function (MachineMove $m): void {
         if ($m->state === 'switching') {
             throw new RuntimeException('The database went away.');
         }
@@ -1242,7 +1242,7 @@ test('a switch-over that can’t record its stops sends none of them', function 
     Http::assertNotSent(fn ($request) => str_contains((string) $request->body(), '"action":"stop"'));
 });
 
-test('a stop the source never answers fails the switch-over instead of waiting for ever', function () {
+test('a stop the source never answers fails the switch-over instead of waiting for ever', function (): void {
     [$workspace, $from, , $url, $move] = moveToReady();
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
     $stop = moveJobs($from, 'service_action')[0];
@@ -1255,7 +1255,7 @@ test('a stop the source never answers fails the switch-over instead of waiting f
     expect($move->refresh())->state->toBe('failed')->error->toContain('couldn’t be stopped');
 });
 
-test('rolling back while the source is offline starts its apps once it’s back', function () {
+test('rolling back while the source is offline starts its apps once it’s back', function (): void {
     [$workspace, $from, $to, $url, $move] = moveSwitched();
     $from->forceFill(['last_seen_at' => now()->subMinutes(10)])->save();
 
@@ -1281,7 +1281,7 @@ test('rolling back while the source is offline starts its apps once it’s back'
     expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull();
 });
 
-test('a start the source tries and fails is reported, and doesn’t hold the rollback', function () {
+test('a start the source tries and fails is reported, and doesn’t hold the rollback', function (): void {
     [$workspace, $from, $to, $url, $move] = moveSwitched();
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/rollback')->assertOk();
     foreach (MachineMoveApp::query()->where('state', 'removing_domains')->get() as $app) {
@@ -1296,7 +1296,7 @@ test('a start the source tries and fails is reported, and doesn’t hold the rol
         ->error->toContain('docker:web: No such container');
 });
 
-test('a daemon older than v0.1.1-pre.60 blocks a move with data, and so does a panel that turns the data steps off', function () {
+test('a daemon older than v0.1.1-pre.60 blocks a move with data, and so does a panel that turns the data steps off', function (): void {
     [$workspace, , $to, $url] = moveSetup();
     // The first release that restores what another machine sent (serveroshq/daemon#33).
     expect(config('daemon.move_since'))->toBe('0.1.1-pre.60');
@@ -1317,7 +1317,7 @@ test('a daemon older than v0.1.1-pre.60 blocks a move with data, and so does a p
     expect(MachineMove::query()->exists())->toBeFalse();
 });
 
-test('a machine moves one way at a time, and the database refuses a second move from it', function () {
+test('a machine moves one way at a time, and the database refuses a second move from it', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to] = moveSetup();
     $third = Machine::factory()->for($workspace)->create(['name' => 'spare-box']);
@@ -1340,7 +1340,7 @@ test('a machine moves one way at a time, and the database refuses a second move 
         ->and(MachineMoves::busy($to, $from))->toBeNull();
 });
 
-test('neither machine can be removed while a move between them is under way', function () {
+test('neither machine can be removed while a move between them is under way', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady();
 
     $this->actingAs($workspace->owner)->delete($workspace->url('machines/'.$to->id))->assertRedirect();
@@ -1355,9 +1355,9 @@ test('neither machine can be removed while a move between them is under way', fu
     expect(Machine::query()->whereKey($to->id)->exists())->toBeFalse();
 });
 
-test('pushes and deploy hooks follow the apps to the destination, and come back on a rollback', function () {
+test('pushes and deploy hooks follow the apps to the destination, and come back on a rollback', function (): void {
     $hooked = null;
-    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from) use (&$hooked) {
+    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from) use (&$hooked): void {
         $from->forceFill(['app_settings' => ['shop' => ['deploy_on_push' => true, 'branch' => 'main', 'push_only_newest' => false]]])->save();
         $hooked = AppDeployHook::query()->forceCreate(['machine_id' => $from->id, 'service' => 'shop', 'token_hash' => hash('sha256', 'hook'), 'hint' => 'abcd']);
     });
@@ -1384,7 +1384,7 @@ test('pushes and deploy hooks follow the apps to the destination, and come back 
         ->and($hooked->refresh()->machine_id)->toBe($from->id);
 });
 
-test('a move with a tunnel goes over and back as the machines report to the gateway', function () {
+test('a move with a tunnel goes over and back as the machines report to the gateway', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => withMoveTunnel($from));
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch', ['tunnel_token' => moveTunnelToken()])->assertOk();
     finishThroughGateway(moveJobs($from, 'service_action')[0]);
@@ -1427,7 +1427,7 @@ test('a move with a tunnel goes over and back as the machines report to the gate
         ->and(DaemonJob::query()->where('kind', 'tunnel')->get()->contains(fn (DaemonJob $j) => isset($j->command['job']['token'])))->toBeFalse();
 });
 
-test('moves are off unless the panel turns them on, but the check, the file and a move under way still work', function () {
+test('moves are off unless the panel turns them on, but the check, the file and a move under way still work', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady();
     config()->set('serveros.moves', false);
 
@@ -1442,7 +1442,7 @@ test('moves are off unless the panel turns them on, but the check, the file and 
     expect(MachineMove::query()->count())->toBe(1);
 });
 
-test('with moves set to staff, only the panel’s admins see and start them', function () {
+test('with moves set to staff, only the panel’s admins see and start them', function (): void {
     [$workspace, $from, $to, $url] = moveSetup();
     config()->set('serveros.moves', 'staff');
 
@@ -1456,7 +1456,7 @@ test('with moves set to staff, only the panel’s admins see and start them', fu
     $this->actingAs($workspace->owner)->get($url.'/settings')->assertInertia(fn (Assert $page) => $page->where('movesEnabled', true));
 });
 
-test('moves read the setting as people write it in .env', function (mixed $setting, bool $on) {
+test('moves read the setting as people write it in .env', function (mixed $setting, bool $on): void {
     config()->set('serveros.moves', $setting);
 
     expect(MachineMoves::enabled())->toBe($on);
@@ -1468,7 +1468,7 @@ test('moves read the setting as people write it in .env', function (mixed $setti
     'the word false' => ['false', false],
 ]);
 
-test('an app with data the move can’t copy can’t move', function () {
+test('an app with data the move can’t copy can’t move', function (): void {
     [$workspace, $from, $to, $url] = moveSetup();
     $inventory = $from->inventory;
     $inventory['services'][] = ['key' => 'docker:mongo', 'name' => 'serveros-shopdb-mongo-1', 'kind' => 'database', 'status' => 'running', 'managed' => true, 'origin' => 'created', 'details' => ['managed' => 'true', 'compose_project' => 'serveros-shopdb', 'backup' => 'mongodump']];
@@ -1482,7 +1482,7 @@ test('an app with data the move can’t copy can’t move', function () {
     expect(MachineMove::query()->exists())->toBeFalse();
 });
 
-test('a copy whose container never shows up on the destination fails instead of waiting for ever', function () {
+test('a copy whose container never shows up on the destination fails instead of waiting for ever', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
@@ -1512,7 +1512,7 @@ test('a copy whose container never shows up on the destination fails instead of 
         ->error->toContain('never showed up on new-box');
 });
 
-test('a key the destination didn’t take off stays on record and is taken off again', function () {
+test('a key the destination didn’t take off stays on record and is taken off again', function (): void {
     [$workspace, $from, $to, $url, $move] = moveSwitched();
     $revokes = fn () => array_values(array_filter(moveJobs($to, 'backup_receiver'), fn (DaemonJob $j) => $j->command['job']['public_keys'] === []));
     expect($revokes())->toHaveCount(1);
@@ -1535,7 +1535,7 @@ test('a key the destination didn’t take off stays on record and is taken off a
     expect($revokes())->toHaveCount(2);
 });
 
-test('nothing deploys an app on the source while it switches over, and a deploy on its way holds the switch-over', function () {
+test('nothing deploys an app on the source while it switches over, and a deploy on its way holds the switch-over', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady();
     $queue = app(DaemonJobQueue::class);
     $spec = moveJobs($from, 'deploy')[0]->command['job'];
@@ -1567,7 +1567,7 @@ test('nothing deploys an app on the source while it switches over, and a deploy 
     expect($queue->deploy($to, $workspace->owner, ['service' => 'other', ...array_diff_key($spec, ['service' => true])])->state)->not->toBe('refused');
 });
 
-test('nothing deploys an app on the source while the move copies it, so the copies stay of the containers it runs', function () {
+test('nothing deploys an app on the source while the move copies it, so the copies stay of the containers it runs', function (): void {
     [$workspace, $from, , , $move] = moveToReady();
     $queue = app(DaemonJobQueue::class);
     $spec = moveJobs($from, 'deploy')[0]->command['job'];
@@ -1579,7 +1579,7 @@ test('nothing deploys an app on the source while the move copies it, so the copi
     expect($queue->deploy($from, $workspace->owner, $spec)->state)->not->toBe('refused');
 });
 
-test('a switch-over refuses when a container it copies from was replaced since the move started', function () {
+test('a switch-over refuses when a container it copies from was replaced since the move started', function (): void {
     [$workspace, $from, , $url, $move] = moveToReady();
     // A rollback on the source (not a deploy, so nothing refused it) runs another release now.
     $inventory = $from->inventory;
@@ -1592,7 +1592,7 @@ test('a switch-over refuses when a container it copies from was replaced since t
         ->and(moveJobs($from, 'service_action'))->toBe([]);
 });
 
-test('a job reported twice moves a copy on once', function () {
+test('a job reported twice moves a copy on once', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
@@ -1608,7 +1608,7 @@ test('a job reported twice moves a copy on once', function () {
     // The gateway and the tick both report it at once: while one has read
     // the copy as sending, the other applies the result and queues the restore.
     $other = false;
-    MachineMoveCopy::retrieved(function (MachineMoveCopy $copy) use (&$other, $send) {
+    MachineMoveCopy::retrieved(function (MachineMoveCopy $copy) use (&$other, $send): void {
         if (! $other && $copy->state === 'sending' && $copy->backup_job_id === $send->id) {
             $other = true;
             app(MachineMoves::class)->jobFinished($send->refresh());
@@ -1633,7 +1633,7 @@ test('a job reported twice moves a copy on once', function () {
     expect(moveJobs($to, 'deploy'))->toHaveCount(2);
 });
 
-test('an app in a project can’t move yet', function () {
+test('an app in a project can’t move yet', function (): void {
     [$workspace, $from, $to, $url] = moveSetup();
     $project = new Project(['name' => 'Storefront']);
     $project->forceFill(['workspace_id' => $workspace->id])->save();
@@ -1644,7 +1644,7 @@ test('an app in a project can’t move yet', function () {
         ->and($check['blocking'])->toContain('shop is in the project Storefront. Moves don’t take projects along yet, so its links and private network wouldn’t follow it.');
 });
 
-test('the destination gets the version the source runs, not a newer deploy it rolled back from', function () {
+test('the destination gets the version the source runs, not a newer deploy it rolled back from', function (): void {
     fakeMoveKeys();
     [$workspace, $from, $to, $url] = moveSetup();
     // Deployed b, then rolled back to a.
@@ -1663,9 +1663,9 @@ test('the destination gets the version the source runs, not a newer deploy it ro
     expect($shop->command['job']['commit'])->toBe(str_repeat('a', 40));
 });
 
-test('rolling back points Cloudflare records back at the source instead of deleting them', function () {
+test('rolling back points Cloudflare records back at the source instead of deleting them', function (): void {
     $cloudflare = null;
-    [$workspace, $from, $to, $url, $move] = moveSwitched(function (Machine $from) use (&$cloudflare) {
+    [$workspace, $from, $to, $url, $move] = moveSwitched(function (Machine $from) use (&$cloudflare): void {
         $cloudflare = FakeCloudflare::install(strict: false);
         $cloudflare->zone('example.com');
         $from->workspace->integrations()->create([
@@ -1706,7 +1706,7 @@ function moveCloudflare(Workspace $workspace): void
     ]);
 }
 
-test('a move that breaks while following a job never stops what else follows that job', function () {
+test('a move that breaks while following a job never stops what else follows that job', function (): void {
     Exceptions::fake();
     Queue::fake([PointCloudflareDomains::class]);
     [$workspace, $from] = moveSetup();
@@ -1727,7 +1727,7 @@ test('a move that breaks while following a job never stops what else follows tha
     Queue::assertPushed(PointCloudflareDomains::class, fn (PointCloudflareDomains $job) => $job->finishedJobId === $deploy->id);
 });
 
-test('a machine a move is under way to or from can’t go to another workspace', function () {
+test('a machine a move is under way to or from can’t go to another workspace', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady();
 
     foreach ([$from, $to] as $machine) {
@@ -1742,7 +1742,7 @@ test('a machine a move is under way to or from can’t go to another workspace',
     expect($from->refresh()->workspace_id)->toBe(Workspace::query()->where('name', 'Client B')->sole()->id);
 });
 
-test('rolling back during the switch-over starts an app only once its stop has finished', function () {
+test('rolling back during the switch-over starts an app only once its stop has finished', function (): void {
     [$workspace, $from, , $url, $move] = moveToReady();
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
     $stop = moveJobs($from, 'service_action')[0];
@@ -1761,16 +1761,16 @@ test('rolling back during the switch-over starts an app only once its stop has f
     expect($move->refresh()->state)->toBe('rolled_back');
 });
 
-test('with Cloudflare connected, a tunnel’s records stay on the tunnel through the switch-over and a rollback', function () {
+test('with Cloudflare connected, a tunnel’s records stay on the tunnel through the switch-over and a rollback', function (): void {
     $cloudflare = null;
-    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from) use (&$cloudflare) {
+    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from) use (&$cloudflare): void {
         $cloudflare = FakeCloudflare::install(strict: false);
         $cloudflare->zone('example.com');
         moveCloudflare($from->workspace);
         withMoveTunnel($from);
         app(CloudflareDns::class)->point($from, 'shop', ['shop.example.com']);
     });
-    $onTunnel = function () use ($cloudflare) {
+    $onTunnel = function () use ($cloudflare): void {
         $records = $cloudflare->recordsNamed('shop.example.com');
         expect($records)->toHaveCount(1)
             ->and($records[0])->toMatchArray(['type' => 'CNAME', 'content' => MOVE_TUNNEL_ID.'.cfargotunnel.com', 'proxied' => true]);
@@ -1828,7 +1828,7 @@ function moveContainerStopped(Machine $machine, string $key): void
     $machine->forceFill(['inventory' => $inventory, 'inventory_scanned_at' => now(), 'last_seen_at' => now()])->save();
 }
 
-test('the autoscaler and scaling leave an app alone on both machines while a move switches it over, and the source stays stopped after', function () {
+test('the autoscaler and scaling leave an app alone on both machines while a move switches it over, and the source stays stopped after', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => moveAutoscaled($from));
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
     finishMoveJob(moveJobs($from, 'service_action')[0]);
@@ -1859,7 +1859,7 @@ test('the autoscaler and scaling leave an app alone on both machines while a mov
         ->and($to->fresh()->app_settings['shop'])->not->toHaveKey('stopped');
 });
 
-test('a rolled back app is the source’s to scale again', function () {
+test('a rolled back app is the source’s to scale again', function (): void {
     [$workspace, $from, $to, $url, $move] = moveSwitched(fn (Machine $from) => moveAutoscaled($from));
     expect(AppScaling::stoppedByHand($from->fresh(), 'shop'))->toBeTrue();
 
@@ -1878,7 +1878,7 @@ test('a rolled back app is the source’s to scale again', function () {
         ->and(AppScaling::stoppedByHand($to->fresh(), 'shop'))->toBeTrue();
 });
 
-test('the final copy restores the databases with nothing else of the moved apps running on the destination, then the files, then deploys them again', function () {
+test('the final copy restores the databases with nothing else of the moved apps running on the destination, then the files, then deploys them again', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady();
     $roundOne = count(moveJobs($to, 'restore'));
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
@@ -1910,7 +1910,7 @@ test('the final copy restores the databases with nothing else of the moved apps 
     expect(MachineMoveApp::query()->pluck('state', 'name')->all())->toBe(['shop' => 'deploying_domains', 'shopdb' => 'deploying_domains']);
 });
 
-test('a destination stop that didn’t go through fails the switch-over, and is sent again on a retry', function () {
+test('a destination stop that didn’t go through fails the switch-over, and is sent again on a retry', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady();
     refuseJobs(fn (array $job) => ($job['action'] ?? null) === 'stop' && ($job['service'] ?? null) === 'docker:web2');
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
@@ -1928,10 +1928,10 @@ test('a destination stop that didn’t go through fails the switch-over, and is 
     expect(count(moveJobs($from, 'backup_to')))->toBe(4);
 });
 
-test('a key the destination keeps turning down is tried less often each time, and the move says so', function () {
+test('a key the destination keeps turning down is tried less often each time, and the move says so', function (): void {
     [$workspace, $from, $to, $url, $move] = moveSwitched();
     $revokes = fn () => array_values(array_filter(moveJobs($to, 'backup_receiver'), fn (DaemonJob $j) => $j->command['job']['public_keys'] === []));
-    $tick = function () use ($to) {
+    $tick = function () use ($to): void {
         $to->forceFill(['last_seen_at' => now()])->save();
         app(MachineMoves::class)->tick(CarbonImmutable::now());
     };
@@ -1970,7 +1970,7 @@ function queuedMoveJobs(Machine $machine, string $kind): array
     return array_values(array_filter(moveJobs($machine, $kind), fn (DaemonJob $j) => $j->refresh()->state === 'queued'));
 }
 
-test('rolling back stops the copies on the destination once they’ve let go of the domains, keeps them, and closes the ports the move opened', function () {
+test('rolling back stops the copies on the destination once they’ve let go of the domains, keeps them, and closes the ports the move opened', function (): void {
     [$workspace, $from, $to, $url, $move] = moveToReady(fn (Machine $from) => pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '8080/tcp'], 30));
     finishMoveJob(queuedMoveJobs($to, 'firewall_rule')[0]);
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
@@ -2012,8 +2012,8 @@ test('rolling back stops the copies on the destination once they’ve let go of 
         ->and(moveJobs($to, 'service_remove'))->toBe([]);
 });
 
-test('cancelling closes the ports the move opened on the destination, and leaves ones that were open there already', function () {
-    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from, Machine $to) {
+test('cancelling closes the ports the move opened on the destination, and leaves ones that were open there already', function (): void {
+    [$workspace, $from, $to, $url, $move] = moveToReady(function (Machine $from, Machine $to): void {
         pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '8080/tcp'], 30);
         pastJob($from, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '9000/tcp'], 25);
         pastJob($to, 'firewall_rule', ['type' => 'firewall_rule', 'action' => 'open', 'rule' => '9000/tcp'], 20);

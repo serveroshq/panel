@@ -21,7 +21,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeGitLab;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     config()->set('app.url', 'https://panel.example.com');
     config()->set('daemon.commands_enabled', true);
@@ -126,7 +126,7 @@ function glGatewayCommands(): array
         ->all();
 }
 
-test('connecting gitlab.com checks the token with GitLab and keeps it encrypted', function () {
+test('connecting gitlab.com checks the token with GitLab and keeps it encrypted', function (): void {
     $gitlab = FakeGitLab::install();
     $workspace = Workspace::factory()->create();
 
@@ -147,12 +147,12 @@ test('connecting gitlab.com checks the token with GitLab and keeps it encrypted'
 
     $page = $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))->assertOk();
     $deferred = null;
-    $page->assertInertia(function (Assert $p) use (&$deferred) {
+    $page->assertInertia(function (Assert $p) use (&$deferred): void {
         $p->where('integration.summary', '@liam on gitlab.com')
             ->where('provider.capabilities.0.key', 'repositories')
             ->where('provider.fields.1.value', 'https://gitlab.com')
             ->where('provider.fields.0.value', null)
-            ->loadDeferredProps(function (Assert $reload) use (&$deferred) {
+            ->loadDeferredProps(function (Assert $reload) use (&$deferred): void {
                 $deferred = $reload->toArray()['props'];
             });
     });
@@ -160,7 +160,7 @@ test('connecting gitlab.com checks the token with GitLab and keeps it encrypted'
         ->and(json_encode($page->viewData('page')['props']).json_encode($deferred))->not->toContain(FakeGitLab::TOKEN);
 });
 
-test('a self-managed GitLab is connected at its own address', function () {
+test('a self-managed GitLab is connected at its own address', function (): void {
     $gitlab = FakeGitLab::install();
     $workspace = Workspace::factory()->create();
     $gitlab->scopes = ['api'];
@@ -174,7 +174,7 @@ test('a self-managed GitLab is connected at its own address', function () {
         ->and(collect($gitlab->calls)->pluck('host')->unique()->all())->toBe(['gitlab.example.com']);
 });
 
-test('a GitLab address in a private network, or one that isn’t https, is refused before anything is sent', function (string $url) {
+test('a GitLab address in a private network, or one that isn’t https, is refused before anything is sent', function (string $url): void {
     FakeGitLab::install();
     $workspace = Workspace::factory()->create();
 
@@ -193,7 +193,7 @@ test('a GitLab address in a private network, or one that isn’t https, is refus
     'not an address' => ['https://exa mple.com'],
 ]);
 
-test('a token GitLab turns down, or one that can’t read code, is never saved', function () {
+test('a token GitLab turns down, or one that can’t read code, is never saved', function (): void {
     $gitlab = FakeGitLab::install();
     $workspace = Workspace::factory()->create();
 
@@ -205,7 +205,7 @@ test('a token GitLab turns down, or one that can’t read code, is never saved',
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('only people who manage machines connect GitLab or list its projects', function () {
+test('only people who manage machines connect GitLab or list its projects', function (): void {
     FakeGitLab::install()->project(11, 'acme/shop');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     glAccount($workspace);
@@ -216,7 +216,7 @@ test('only people who manage machines connect GitLab or list its projects', func
     $this->actingAs($viewer)->getJson($workspace->url('/gitlab/branches?repo=https://gitlab.com/acme/shop'))->assertForbidden();
 });
 
-test('the deploy dialog lists the projects of every GitLab account, newest first', function () {
+test('the deploy dialog lists the projects of every GitLab account, newest first', function (): void {
     FakeGitLab::install()
         ->project(11, 'acme/shop', overrides: ['last_activity_at' => '2026-11-20T10:00:00Z', 'visibility' => 'private'])
         ->project(12, 'acme/tools/docs', branches: ['trunk' => str_repeat('2', 40)], overrides: ['last_activity_at' => '2026-11-25T10:00:00Z', 'visibility' => 'internal'])
@@ -237,7 +237,7 @@ test('the deploy dialog lists the projects of every GitLab account, newest first
     $this->actingAs($workspace->owner)->getJson($workspace->url('/gitlab/branches?repo='.urlencode('https://gitlab.other.com/acme/shop')))->assertNotFound();
 });
 
-test('a GitLab account that stopped working shows why instead of its projects', function () {
+test('a GitLab account that stopped working shows why instead of its projects', function (): void {
     FakeGitLab::install();
     $workspace = Workspace::factory()->create();
     $account = glAccount($workspace, 'glpat-revoked-token-0123456789abcdef');
@@ -249,7 +249,7 @@ test('a GitLab account that stopped working shows why instead of its projects', 
         ->and($account->fresh()->status)->toBe(Integration::FAILING);
 });
 
-test('a private GitLab project is detected through the account, on a branch and in a folder', function () {
+test('a private GitLab project is detected through the account, on a branch and in a folder', function (): void {
     FakeGitLab::install()->project(11, 'acme/shop', [
         'composer.json' => json_encode(['require' => ['php' => '^8.3', 'laravel/framework' => '^12.0']]),
         'artisan' => '',
@@ -269,7 +269,7 @@ test('a private GitLab project is detected through the account, on a branch and 
         ->assertOk()->assertJsonPath('branch', 'release/v2');
 });
 
-test('a public gitlab.com project is detected without an account, and a private one says to connect GitLab', function () {
+test('a public gitlab.com project is detected without an account, and a private one says to connect GitLab', function (): void {
     $gitlab = FakeGitLab::install()
         ->project(21, 'oss/site', ['index.html' => '<h1>hi</h1>'], overrides: ['visibility' => 'public'])
         ->project(22, 'acme/secret', ['index.html' => '<h1>hi</h1>']);
@@ -283,7 +283,7 @@ test('a public gitlab.com project is detected without an account, and a private 
     expect(collect($gitlab->calls)->pluck('token')->filter()->all())->toBe([]);
 });
 
-test('a GitLab deploy clones with the account’s token, sent with the job and never stored', function () {
+test('a GitLab deploy clones with the account’s token, sent with the job and never stored', function (): void {
     FakeGitLab::install();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $workspace = Workspace::factory()->create();
@@ -302,7 +302,7 @@ test('a GitLab deploy clones with the account’s token, sent with the job and n
         ->and(json_encode(DaemonJob::query()->pluck('command')))->not->toContain(FakeGitLab::TOKEN);
 });
 
-test('deploying each push adds a webhook to the project, deploys pushes to the branch, and takes the webhook off again', function () {
+test('deploying each push adds a webhook to the project, deploys pushes to the branch, and takes the webhook off again', function (): void {
     $gitlab = FakeGitLab::install()->project(11, 'acme/shop');
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -340,7 +340,7 @@ test('deploying each push adds a webhook to the project, deploys pushes to the b
     glPush($hook)->assertUnauthorized();
 });
 
-test('a token that can only read can’t turn on deploying each push, and nothing is saved', function () {
+test('a token that can only read can’t turn on deploying each push, and nothing is saved', function (): void {
     FakeGitLab::install()->project(11, 'acme/shop');
     $workspace = Workspace::factory()->create();
     glAccount($workspace);
@@ -354,7 +354,7 @@ test('a token that can only read can’t turn on deploying each push, and nothin
         ->and(GitLabProjectHook::query()->count())->toBe(0);
 });
 
-test('a GitLab app with no connected account can’t deploy each push', function () {
+test('a GitLab app with no connected account can’t deploy each push', function (): void {
     FakeGitLab::install();
     $workspace = Workspace::factory()->create();
     [$machine] = glApp($workspace);
@@ -364,7 +364,7 @@ test('a GitLab app with no connected account can’t deploy each push', function
     Http::assertNothingSent();
 });
 
-test('removing the app stops it deploying each push and takes the webhook off', function () {
+test('removing the app stops it deploying each push and takes the webhook off', function (): void {
     $gitlab = FakeGitLab::install()->project(11, 'acme/shop');
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $workspace = Workspace::factory()->create();
@@ -384,7 +384,7 @@ test('removing the app stops it deploying each push and takes the webhook off', 
         ->and(ActivityLine::describe(Activity::query()->where('action', 'app.settings')->latest('id')->first(), false)['verb'])->toBe('turned off deploying each push for');
 });
 
-test('the service page shows commit messages and the deploy each push switch for a GitLab app', function () {
+test('the service page shows commit messages and the deploy each push switch for a GitLab app', function (): void {
     $gitlab = FakeGitLab::install()->project(11, 'acme/shop')->title('acme/shop', str_repeat('1', 40), 'Ship the new cart');
     $workspace = Workspace::factory()->create();
     glAccount($workspace);
@@ -396,7 +396,7 @@ test('the service page shows commit messages and the deploy each push switch for
         ->and(CommitMessages::for($workspace, 'https://gitlab.other.com/acme/shop.git', [str_repeat('1', 40)]))->toBe([]);
 });
 
-test('the account page lists the projects apps are deployed from, with their webhook, and disconnecting takes the webhooks off', function () {
+test('the account page lists the projects apps are deployed from, with their webhook, and disconnecting takes the webhooks off', function (): void {
     $gitlab = FakeGitLab::install()->project(11, 'acme/shop');
     $workspace = Workspace::factory()->create();
     $account = glAccount($workspace, FakeGitLab::HOOKS_TOKEN);
@@ -406,10 +406,10 @@ test('the account page lists the projects apps are deployed from, with their web
     $projects = function () use ($workspace, $account): array {
         $deferred = null;
         $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$account->id))
-            ->assertInertia(function (Assert $page) use (&$deferred) {
+            ->assertInertia(function (Assert $page) use (&$deferred): void {
                 $page->where('usage.0', '1 app is deployed from a project here.')
                     ->where('dependents.1', '1 app stops deploying each push, and ServerOS takes its webhook off GitLab.')
-                    ->loadDeferredProps(function (Assert $reload) use (&$deferred) {
+                    ->loadDeferredProps(function (Assert $reload) use (&$deferred): void {
                         $deferred = $reload->toArray()['props'];
                     });
             });

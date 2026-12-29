@@ -19,7 +19,7 @@ class PruneDeploySources extends Command
 
         $live = $this->liveTokens();
 
-        DeploySource::query()->where('expires_at', '<=', now())->each(function (DeploySource $source) use (&$pruned, $live) {
+        DeploySource::query()->where('expires_at', '<=', now())->each(function (DeploySource $source) use (&$pruned, $live): void {
             if (isset($live[$source->token]) && $source->status === 'ready') {
                 $source->forceFill(['expires_at' => now()->addHours(DeploySource::KEEP_HOURS)])->save();
 
@@ -34,7 +34,7 @@ class PruneDeploySources extends Command
         DeploySource::query()
             ->where('status', 'uploading')
             ->where('updated_at', '<=', now()->subMinutes(DeploySource::STALLED_MINUTES))
-            ->each(function (DeploySource $source) use (&$pruned) {
+            ->each(function (DeploySource $source) use (&$pruned): void {
                 File::deleteDirectory($source->directory());
                 $source->forceFill(['status' => 'failed'])->save();
                 $pruned++;
@@ -56,7 +56,7 @@ class PruneDeploySources extends Command
             ->whereIn('state', ['queued', 'running', 'succeeded'])
             ->orderByDesc('created_at')
             ->lazy()
-            ->each(function (DaemonJob $job) use (&$tokens, &$seen) {
+            ->each(function (DaemonJob $job) use (&$tokens, &$seen): void {
                 $app = $job->machine_id.'|'.$job->service;
                 if ($job->state === 'succeeded') {
                     if (isset($seen[$app])) {

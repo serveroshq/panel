@@ -39,7 +39,7 @@ function showPage(Monitor $monitor, string $query = ''): TestResponse
 
 beforeEach(fn () => $this->travelTo(CarbonImmutable::parse('2026-11-26 14:40:00')));
 
-test('the figures come from the checks and incidents', function () {
+test('the figures come from the checks and incidents', function (): void {
     $monitor = showMonitor();
     addCheck($monitor, '2026-11-26 14:00:00', ['response_ms' => 100]);
     addCheck($monitor, '2026-11-26 14:01:00', ['response_ms' => 300]);
@@ -57,7 +57,7 @@ test('the figures come from the checks and incidents', function () {
         ->where('figures.lastIncident.resolvedAt', now()->subDays(6)->toIso8601String()));
 });
 
-test('a monitor with no history shows empty figures', function () {
+test('a monitor with no history shows empty figures', function (): void {
     $monitor = showMonitor(['status' => 'pending']);
 
     showPage($monitor)->assertInertia(fn (Assert $page) => $page
@@ -70,7 +70,7 @@ test('a monitor with no history shows empty figures', function () {
         ->where('days.89.tone', 'none'));
 });
 
-test('the response chart has a bar every 15 minutes, or every 2 hours over 7 days', function () {
+test('the response chart has a bar every 15 minutes, or every 2 hours over 7 days', function (): void {
     $monitor = showMonitor();
     addCheck($monitor, '2026-11-26 14:31:00', ['response_ms' => 600]);
     addCheck($monitor, '2026-11-26 14:32:00', ['response_ms' => 700]);
@@ -100,7 +100,7 @@ test('the response chart has a bar every 15 minutes, or every 2 hours over 7 day
     showPage($monitor, '?range=1y')->assertSessionHasErrors('range');
 });
 
-test('each of the last 90 days is coloured by the longest outage that touched it', function () {
+test('each of the last 90 days is coloured by the longest outage that touched it', function (): void {
     $monitor = showMonitor(['status' => 'down']);
     $monitor->daily = [
         '2026-11-20' => [1440, 1431, 0],
@@ -131,7 +131,7 @@ test('each of the last 90 days is coloured by the longest outage that touched it
         ->where('days.0.tone', 'none'));
 });
 
-test('incidents from the last 90 days are listed with what went wrong', function () {
+test('incidents from the last 90 days are listed with what went wrong', function (): void {
     $monitor = showMonitor(['status' => 'down']);
     $monitor->incidents()->create(['started_at' => '2026-11-26 14:30:00', 'resolved_at' => null, 'cause' => 'Returned 503.']);
     $monitor->incidents()->create(['started_at' => '2026-11-20 03:12:00', 'resolved_at' => '2026-11-20 03:21:00', 'cause' => 'Timed out after 10 s.']);
@@ -151,7 +151,7 @@ test('incidents from the last 90 days are listed with what went wrong', function
         ->where('figures.lastIncident.resolvedAt', null));
 });
 
-test('the last five checks say what came back', function () {
+test('the last five checks say what came back', function (): void {
     $monitor = showMonitor();
     foreach (range(1, 6) as $minute) {
         addCheck($monitor, "2026-11-26 14:0{$minute}:00", ['response_ms' => 200 + $minute]);
@@ -173,7 +173,7 @@ test('the last five checks say what came back', function () {
     showPage($port)->assertInertia(fn (Assert $page) => $page->where('checks.0.label', 'Connected'));
 });
 
-test('another workspace cannot see the monitor', function () {
+test('another workspace cannot see the monitor', function (): void {
     $monitor = showMonitor();
     $other = Workspace::factory()->onPlan(Plan::Pro)->create();
 

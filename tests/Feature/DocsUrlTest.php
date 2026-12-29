@@ -3,7 +3,7 @@
 use App\Support\Docs\DocsUrl;
 use Illuminate\Routing\RouteCollection;
 
-test('docs links go to the docs site when the install has one, and to serveros.com’s docs when it doesn’t', function () {
+test('docs links go to the docs site when the install has one, and to serveros.com’s docs when it doesn’t', function (): void {
     $router = app('router');
     $routes = $router->getRoutes();
 

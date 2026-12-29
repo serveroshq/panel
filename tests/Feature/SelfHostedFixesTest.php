@@ -52,7 +52,7 @@ function fixesResolver(array $addresses, array $cnames = []): void
     });
 }
 
-test('a package’s tool guard refuses a tool through MCP and the REST API alike, and leaves the tool listed', function () {
+test('a package’s tool guard refuses a tool through MCP and the REST API alike, and leaves the tool listed', function (): void {
     $workspace = Workspace::factory()->create();
     app(Extensions::class)->addToolGuard(fn (Tool $tool, McpContext $context) => $tool->name() === 'update_workspace' ? 'Not today.' : null);
 
@@ -67,7 +67,7 @@ test('a package’s tool guard refuses a tool through MCP and the REST API alike
     expect($workspace->fresh()?->name)->not->toBe('Renamed');
 });
 
-test('a package’s head tags go in the page’s head, and there are none without one', function () {
+test('a package’s head tags go in the page’s head, and there are none without one', function (): void {
     $this->withoutVite();
     $login = 'https://'.config('app.domain').'/login';
     $before = (string) $this->get($login)->getContent();
@@ -80,7 +80,7 @@ test('a package’s head tags go in the page’s head, and there are none withou
         ->and($before)->not->toContain('x-test');
 });
 
-test('a self-hosted install without billing has no billing permission or billing wording in roles', function () {
+test('a self-hosted install without billing has no billing permission or billing wording in roles', function (): void {
     $cloud = [WorkspaceRole::Owner->description(), WorkspaceRole::Admin->description(), WorkspacePermission::offered()];
     expect($cloud[0])->toBe('Full access, including billing.')
         ->and($cloud[2])->toBe(WorkspacePermission::cases());
@@ -102,7 +102,7 @@ test('a self-hosted install without billing has no billing permission or billing
     expect(json_encode($roles))->not->toContain('manage-billing')->not->toContain('leaves Scale');
 });
 
-test('locked paid features on a self-hosted install say they need a license, not a plan', function () {
+test('locked paid features on a self-hosted install say they need a license, not a plan', function (): void {
     fixesSelfHosted();
     $workspace = Workspace::factory()->create();
 
@@ -119,7 +119,7 @@ test('locked paid features on a self-hosted install say they need a license, not
     expect($text)->toContain('needs a ServerOS license')->not->toContain('Scale');
 });
 
-test('the machine and monitor limits on a self-hosted install say what applies there', function () {
+test('the machine and monitor limits on a self-hosted install say what applies there', function (): void {
     fixesSelfHosted();
     config(['serveros.self_hosted.machines' => 1, 'serveros.self_hosted.monitors' => 0, 'daemon.install_ready' => true]);
     $workspace = Workspace::factory()->create();
@@ -133,7 +133,7 @@ test('the machine and monitor limits on a self-hosted install say what applies t
     expect(MonitorSettings::limitReached($workspace))->toContain('This install allows 0 monitors');
 });
 
-test('a licensed self-hosted workspace connects its own domain without Cloudflare, checked by DNS, and Caddy may get its certificate', function () {
+test('a licensed self-hosted workspace connects its own domain without Cloudflare, checked by DNS, and Caddy may get its certificate', function (): void {
     fixesSelfHosted();
     Http::fake();
     $workspace = Workspace::factory()->create(['slug' => 'acme']);
@@ -188,7 +188,7 @@ test('a licensed self-hosted workspace connects its own domain without Cloudflar
         ->and($workspace->fresh()?->host())->toBe('ops.acme.test');
 });
 
-test('serveros.com’s domains page is as it was', function () {
+test('serveros.com’s domains page is as it was', function (): void {
     config(['services.cloudflare.token' => 'cf-token', 'services.cloudflare.zone_id' => 'zone', 'services.cloudflare.cname_target' => 'customers.serveros.com']);
     $workspace = Workspace::factory()->create();
 
@@ -199,7 +199,7 @@ test('serveros.com’s domains page is as it was', function () {
         ->where('cnameTarget', 'customers.serveros.com'));
 });
 
-test('making another workspace on a self-hosted install mentions no trial or plan', function () {
+test('making another workspace on a self-hosted install mentions no trial or plan', function (): void {
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->getJson('/workspaces/movable-machines')->assertOk()->assertJsonMissingPath('selfHosted');
 

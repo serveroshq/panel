@@ -20,11 +20,11 @@ Route::middleware([
     SubstituteBindings::class,
     HandleInstallerRequests::class,
     EnsureInstalling::class,
-])->prefix('install')->name('install.')->group(function () {
+])->prefix('install')->name('install.')->group(function (): void {
     Route::get('/', [InstallController::class, 'show'])->name('show');
     Route::post('code', [InstallController::class, 'code'])->name('code');
 
-    Route::middleware(EnsureInstalling::class.':code')->group(function () {
+    Route::middleware(EnsureInstalling::class.':code')->group(function (): void {
         Route::post('check', [InstallController::class, 'check'])->name('check');
         Route::post('database/test', [InstallController::class, 'testDatabase'])->name('database.test');
         Route::post('database', [InstallController::class, 'saveDatabase'])->name('database');

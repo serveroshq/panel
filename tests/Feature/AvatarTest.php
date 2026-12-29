@@ -4,7 +4,7 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
-test('users can upload a profile picture', function () {
+test('users can upload a profile picture', function (): void {
     Storage::fake('public');
     $user = User::factory()->create();
 
@@ -18,7 +18,7 @@ test('users can upload a profile picture', function () {
         ->and($user->toArray())->toHaveKey('avatar')->not->toHaveKey('avatar_path');
 });
 
-test('uploading again replaces the old picture', function () {
+test('uploading again replaces the old picture', function (): void {
     Storage::fake('public');
     $user = User::factory()->create();
 
@@ -31,7 +31,7 @@ test('uploading again replaces the old picture', function () {
     Storage::disk('public')->assertExists($user->refresh()->avatar_path);
 });
 
-test('users can remove their profile picture', function () {
+test('users can remove their profile picture', function (): void {
     Storage::fake('public');
     $user = User::factory()->create();
     $this->actingAs($user)->post(route('profile.avatar.update'), ['avatar' => UploadedFile::fake()->image('me.jpg')]);
@@ -43,7 +43,7 @@ test('users can remove their profile picture', function () {
     expect($user->refresh()->avatar)->toBeNull();
 });
 
-test('profile pictures must be small images', function () {
+test('profile pictures must be small images', function (): void {
     Storage::fake('public');
 
     $this->actingAs(User::factory()->create())

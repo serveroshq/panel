@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('agent_fixes', function (Blueprint $table) {
+        Schema::create('agent_fixes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
@@ -34,14 +34,14 @@ return new class extends Migration
             $table->index(['workspace_id', 'created_at']);
         });
 
-        Schema::table('daemon_jobs', function (Blueprint $table) {
+        Schema::table('daemon_jobs', function (Blueprint $table): void {
             $table->foreignId('agent_fix_id')->nullable()->after('workflow_node')->constrained('agent_fixes')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::table('daemon_jobs', function (Blueprint $table) {
+        Schema::table('daemon_jobs', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('agent_fix_id');
         });
         Schema::dropIfExists('agent_fixes');

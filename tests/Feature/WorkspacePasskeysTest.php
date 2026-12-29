@@ -5,7 +5,7 @@ use App\Models\Workspace;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-test('passkeys work on a workspace address, not on other domains', function () {
+test('passkeys work on a workspace address, not on other domains', function (): void {
     config()->set('app.domain', 'serveros.test');
     config()->set('passkeys.allowed_origins', ['https://serveros.test']);
     $pass = fn () => new Response;
@@ -19,7 +19,7 @@ test('passkeys work on a workspace address, not on other domains', function () {
     expect(config('passkeys.allowed_origins'))->toBe(['https://serveros.test']);
 });
 
-test('a workspace page allows its own address for passkeys', function () {
+test('a workspace page allows its own address for passkeys', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get($workspace->url())->assertOk();

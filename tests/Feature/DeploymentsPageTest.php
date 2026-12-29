@@ -25,7 +25,7 @@ function deploymentJob(Machine $machine, string $kind, string $service, $at, arr
     return $job;
 }
 
-test('a member sees every deploy and rollback in the workspace, newest first', function () {
+test('a member sees every deploy and rollback in the workspace, newest first', function (): void {
     $workspace = Workspace::factory()->create();
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     $web->forceFill(['service_labels' => ['app:shop' => 'Shop front']])->save();
@@ -67,7 +67,7 @@ test('a member sees every deploy and rollback in the workspace, newest first', f
     $this->actingAs($viewer)->get($workspace->url('/deployments'))->assertOk();
 });
 
-test('other kinds of jobs and other workspaces’ deploys are left out', function () {
+test('other kinds of jobs and other workspaces’ deploys are left out', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     $mine = deploymentJob($machine, 'deploy', 'shop', now()->subMinute());
@@ -90,7 +90,7 @@ test('other kinds of jobs and other workspaces’ deploys are left out', functio
     $this->actingAs($workspace->owner)->get($other->url('/deployments'))->assertForbidden();
 });
 
-test('an empty workspace gets an empty list', function () {
+test('an empty workspace gets an empty list', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get($workspace->url('/deployments'))
@@ -100,13 +100,13 @@ test('an empty workspace gets an empty list', function () {
             ->has('deploys', 0));
 });
 
-test('guests are sent to sign in', function () {
+test('guests are sent to sign in', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->get($workspace->url('/deployments'))->assertRedirect(rtrim((string) config('app.url'), '/').'/login');
 });
 
-test('home shows the five latest workspace deploys to viewers', function () {
+test('home shows the five latest workspace deploys to viewers', function (): void {
     $workspace = Workspace::factory()->create();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -142,7 +142,7 @@ test('home shows the five latest workspace deploys to viewers', function () {
         ->where('recentDeploys.4.state', 'stale'));
 });
 
-test('home has no recent deploys when only hosted machines have deployed', function () {
+test('home has no recent deploys when only hosted machines have deployed', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $hosted = Machine::factory()->for($workspace)->create(['hosted_by' => 'serveros-agents']);
@@ -153,7 +153,7 @@ test('home has no recent deploys when only hosted machines have deployed', funct
         ->assertInertia(fn (Assert $page) => $page->where('recentDeploys', []));
 });
 
-test('home targets the running Compose container for a rollback', function () {
+test('home targets the running Compose container for a rollback', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $machine->forceFill(['inventory' => ['services' => [[
@@ -169,7 +169,7 @@ test('home targets the running Compose container for a rollback', function () {
         ->where('recentDeploys.1.serviceKey', 'docker:abc123'));
 });
 
-test('home keeps removed apps and marketplace stacks without links', function () {
+test('home keeps removed apps and marketplace stacks without links', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $removed = deploymentJob($machine, 'deploy', 'old', now()->subHour(), ['state' => 'failed']);
@@ -182,7 +182,7 @@ test('home keeps removed apps and marketplace stacks without links', function ()
         ->where('recentDeploys.1.serviceKey', null));
 });
 
-test('home includes waiting and build progress for deploy badges', function () {
+test('home includes waiting and build progress for deploy badges', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     deploymentJob($machine, 'deploy', 'shop', now()->subMinute(), ['state' => 'running', 'phase' => 'build', 'progress' => 42]);

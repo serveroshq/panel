@@ -58,7 +58,7 @@ function upload($test, Workspace $workspace, Machine $machine, string $zip)
     return $test->postJson("{$base}/{$id}/finish");
 }
 
-test('an uploaded zip becomes a Git repository, detected as Next.js', function () {
+test('an uploaded zip becomes a Git repository, detected as Next.js', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
 
@@ -76,7 +76,7 @@ test('an uploaded zip becomes a Git repository, detected as Next.js', function (
     File::deleteDirectory($source->directory());
 });
 
-test('zips that climb out of the folder are refused', function () {
+test('zips that climb out of the folder are refused', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
 
@@ -84,7 +84,7 @@ test('zips that climb out of the folder are refused', function () {
         ->assertUnprocessable()->assertJsonValidationErrors('file');
 });
 
-test('zips are held to the bytes they unpack to, not the sizes their headers claim', function () {
+test('zips are held to the bytes they unpack to, not the sizes their headers claim', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $this->app->instance(DeploySourcePacker::class, new DeploySourcePacker(app(RepositoryDetector::class), maxUnpackedBytes: 1024 * 1024));
@@ -109,7 +109,7 @@ test('zips are held to the bytes they unpack to, not the sizes their headers cla
     File::deleteDirectory($source->directory());
 });
 
-test('zips under the limit still unpack', function () {
+test('zips under the limit still unpack', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $this->app->instance(DeploySourcePacker::class, new DeploySourcePacker(app(RepositoryDetector::class), maxUnpackedBytes: 1024 * 1024));
@@ -120,7 +120,7 @@ test('zips under the limit still unpack', function () {
     File::deleteDirectory(DeploySource::query()->sole()->directory());
 });
 
-test('the repository is served for fetching only, and only while it lasts', function () {
+test('the repository is served for fetching only, and only while it lasts', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     upload($this->actingAs($workspace->owner), $workspace, $machine, nextZip())->assertOk();
@@ -138,7 +138,7 @@ test('the repository is served for fetching only, and only while it lasts', func
     File::deleteDirectory($source->directory());
 });
 
-test('viewers cannot upload', function () {
+test('viewers cannot upload', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $viewer = User::factory()->create();
@@ -149,7 +149,7 @@ test('viewers cannot upload', function () {
         ->assertForbidden();
 });
 
-test('a workspace can only upload so much in a day', function () {
+test('a workspace can only upload so much in a day', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $base = $workspace->url()."/machines/{$machine->id}/sources";
@@ -171,7 +171,7 @@ test('a workspace can only upload so much in a day', function () {
     DeploySource::query()->get()->each(fn (DeploySource $source) => File::deleteDirectory($source->directory()));
 });
 
-test('uploads that stop are cleared within the hour', function () {
+test('uploads that stop are cleared within the hour', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $this->actingAs($workspace->owner)

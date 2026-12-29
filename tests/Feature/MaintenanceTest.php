@@ -34,7 +34,7 @@ function on(Workspace $workspace, string $path): string
     return $workspace->url().$path;
 }
 
-test('maintenance holds alerts and workflows, and what is still wrong afterwards is alerted', function () {
+test('maintenance holds alerts and workflows, and what is still wrong afterwards is alerted', function (): void {
     [$workspace, $machine] = maintenanceMachine();
     $workspace->workflows()->create([
         'name' => 'Recover', 'enabled' => true, 'trigger' => 'machine.offline', 'run_as' => $workspace->owner_id,
@@ -62,7 +62,7 @@ test('maintenance holds alerts and workflows, and what is still wrong afterwards
     expect(Activity::query()->pluck('action')->all())->toContain('machine.maintenance', 'machine.offline');
 });
 
-test('a status page shows planned maintenance instead of an outage', function () {
+test('a status page shows planned maintenance instead of an outage', function (): void {
     [, $machine] = maintenanceMachine();
     $page = StatusPage::query()->forceCreate(['machine_id' => $machine->id, 'slug' => 'acme', 'enabled' => true]);
     $machine->forceFill(['last_seen_at' => now()->subMinutes(10), 'maintenance_until' => now()->addHour(), 'maintenance_reason' => 'Upgrading Postgres', 'maintenance_public' => true])->save();
@@ -73,7 +73,7 @@ test('a status page shows planned maintenance instead of an outage', function ()
         ->and($report['notice']['text'])->toStartWith('Upgrading Postgres. Expected to finish by');
 });
 
-test('ending maintenance early, and muting a monitor', function () {
+test('ending maintenance early, and muting a monitor', function (): void {
     [$workspace, $machine] = maintenanceMachine();
     $machine->forceFill(['maintenance_until' => now()->addHour()])->save();
     $monitor = $workspace->monitors()->create(['name' => 'Shop', 'type' => 'http', 'url' => 'https://shop.example.com', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);
@@ -90,7 +90,7 @@ test('ending maintenance early, and muting a monitor', function () {
     $this->actingAs($viewer)->post(on($workspace, "/machines/{$machine->id}/maintenance"), ['minutes' => 60, 'public' => true])->assertForbidden();
 });
 
-test('each person chooses which alert emails they get', function () {
+test('each person chooses which alert emails they get', function (): void {
     [$workspace, $machine] = maintenanceMachine();
     $admin = User::factory()->create();
     $workspace->members()->attach($admin, ['role' => 'admin']);
@@ -111,7 +111,7 @@ test('each person chooses which alert emails they get', function () {
         ->assertInertia(fn (Assert $page) => $page->where('notifications', ['alertEmails' => 'problems', 'weeklySummary' => false, 'getsAlerts' => true]));
 });
 
-test('the weekly summary goes once a week to those who want it', function () {
+test('the weekly summary goes once a week to those who want it', function (): void {
     [$workspace] = maintenanceMachine();
     $quiet = User::factory()->create();
     $workspace->members()->attach($quiet, ['role' => 'member', 'weekly_summary' => false]);
@@ -126,7 +126,7 @@ test('the weekly summary goes once a week to those who want it', function () {
     Notification::assertSentTimes(WeeklySummaryMail::class, 1);
 });
 
-test('the weekly summary counts outages that have already recovered', function () {
+test('the weekly summary counts outages that have already recovered', function (): void {
     [$workspace] = maintenanceMachine();
     $monitor = $workspace->monitors()->create(['name' => 'Shop', 'type' => 'http', 'url' => 'https://shop.example.com', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);
     $monitor->incidents()->create(['started_at' => now()->subDays(3), 'resolved_at' => now()->subDays(3)->addMinutes(5), 'cause' => 'Timed out']);
@@ -136,14 +136,14 @@ test('the weekly summary counts outages that have already recovered', function (
     Notification::assertSentTo($workspace->owner, WeeklySummaryMail::class, fn (WeeklySummaryMail $n) => $n->summary['headline'] === '2 outages this week');
 });
 
-test('the weekly summary says everything is running when nothing is watched', function () {
+test('the weekly summary says everything is running when nothing is watched', function (): void {
     [$workspace] = maintenanceMachine();
 
     $this->artisan('summaries:send')->expectsOutput('Sent 1 summary.')->assertSuccessful();
     Notification::assertSentTo($workspace->owner, WeeklySummaryMail::class, fn (WeeklySummaryMail $n) => $n->summary['headline'] === 'Everything is running');
 });
 
-test('search finds machines, services, monitors and workflows in the workspace only', function () {
+test('search finds machines, services, monitors and workflows in the workspace only', function (): void {
     [$workspace, $machine] = maintenanceMachine();
     $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:abc', 'name' => 'serveros-umami-umami-1', 'status' => 'running']]]])->save();
     $workspace->monitors()->create(['name' => 'Umami site', 'type' => 'http', 'url' => 'https://umami.example.com', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);

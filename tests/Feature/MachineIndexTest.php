@@ -6,7 +6,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('the machines page lists only the workspace machines', function () {
+test('the machines page lists only the workspace machines', function (): void {
     $workspace = Workspace::factory()->create();
     Machine::factory()->for($workspace)->environment(MachineEnvironment::Staging)->create([
         'name' => 'staging-01',
@@ -58,7 +58,7 @@ test('the machines page lists only the workspace machines', function () {
             ]));
 });
 
-test('the machines list sends what it shows of a scan, and the machine page the whole scan', function () {
+test('the machines list sends what it shows of a scan, and the machine page the whole scan', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $machine->forceFill(['inventory' => [
@@ -103,7 +103,7 @@ test('the machines list sends what it shows of a scan, and the machine page the 
             ->where('machine.inventory.services.0.exec', '/usr/sbin/nginx -g daemon off;'));
 });
 
-test('outsiders cannot list a workspace machines', function () {
+test('outsiders cannot list a workspace machines', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs(User::factory()->create())

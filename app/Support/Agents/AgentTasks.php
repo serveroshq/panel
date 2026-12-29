@@ -361,7 +361,7 @@ final class AgentTasks
         if ($machine->workspace_id !== $task->workspace_id) {
             throw new RuntimeException('That machine belongs to another workspace.');
         }
-        DB::transaction(function () use ($task, $machine, $service) {
+        DB::transaction(function () use ($task, $machine, $service): void {
             $workflow = $task->workflow;
             $graph = $workflow->graph;
             foreach ($graph['nodes'] as $i => $node) {
@@ -770,7 +770,7 @@ final class AgentTasks
     /** @param  array<string, mixed>  $values */
     private function remember(WorkflowRun $run, array $values): void
     {
-        DB::transaction(function () use ($run, $values) {
+        DB::transaction(function () use ($run, $values): void {
             $locked = WorkflowRun::query()->lockForUpdate()->findOrFail($run->id);
             $steps = $locked->steps;
             $steps[self::NODE] = [...($steps[self::NODE] ?? []), ...$values];

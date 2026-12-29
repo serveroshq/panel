@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             // How many backups of each service the machine keeps to restore
             // from. 7 is what every daemon kept before it could be chosen.
             $table->unsignedSmallInteger('backup_keep')->default(7)->after('backup_schedule');
@@ -17,7 +17,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn('backup_keep');
         });
     }

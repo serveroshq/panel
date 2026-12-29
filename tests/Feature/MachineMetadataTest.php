@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Http::fake(['127.0.0.1:8090/*' => Http::response(['ok' => true])]);
@@ -50,7 +50,7 @@ function detailsControls(string $type = 'reconfigure'): array
         ->values()->all();
 }
 
-test('a provider or region set by hand stays; emptied, detection fills it in again', function () {
+test('a provider or region set by hand stays; emptied, detection fills it in again', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = detailsMachine($workspace);
     $url = $workspace->url().'/machines/'.$machine->id;
@@ -79,7 +79,7 @@ test('a provider or region set by hand stays; emptied, detection fills it in aga
         ->assertSessionHasErrors('tags');
 });
 
-test('details can be set on many machines at once', function () {
+test('details can be set on many machines at once', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $a = detailsMachine($workspace, 'a');
     $b = detailsMachine($workspace, 'b');
@@ -98,7 +98,7 @@ test('details can be set on many machines at once', function () {
     expect(Activity::query()->where('action', 'machines.metadata')->sole()->meta)->toMatchArray(['machines' => 2]);
 });
 
-test('a policy can apply by machine details or a tag, and the first in order wins', function () {
+test('a policy can apply by machine details or a tag, and the first in order wins', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $fast = detailsMachine($workspace, 'fast');
     $cheap = detailsMachine($workspace, 'cheap');
@@ -139,7 +139,7 @@ test('a policy can apply by machine details or a tag, and the first in order win
     expect(collect($listed['data']['policies'])->firstWhere('name', 'Performance')['appliesTo'])->toHaveCount(2);
 });
 
-test('provisioning scripts tag a machine as it connects, and find machines by their details', function () {
+test('provisioning scripts tag a machine as it connects, and find machines by their details', function (): void {
     config()->set('daemon.install_ready', true);
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $key = mcpKey($workspace);
@@ -159,7 +159,7 @@ test('provisioning scripts tag a machine as it connects, and find machines by th
         ->and(collect(mcpCall($workspace, $key, 'list_machines', ['label' => 'customer=nope'])['data']['machines']))->toBeEmpty();
 });
 
-test('a pinned policy keeps machines on one release, and a pin set elsewhere is put back', function () {
+test('a pinned policy keeps machines on one release, and a pin set elsewhere is put back', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = detailsMachine($workspace);
     foreach (['v0.1.1-pre.23', 'v0.1.1-pre.25'] as $version) {
@@ -183,7 +183,7 @@ test('a pinned policy keeps machines on one release, and a pin set elsewhere is 
     expect(detailsControls())->toHaveCount($before);
 });
 
-test('machines that ask first get one workspace update notice and individual update activity', function () {
+test('machines that ask first get one workspace update notice and individual update activity', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     MachinePolicies::defaultFor($workspace)->update(['updates' => 'approve']);

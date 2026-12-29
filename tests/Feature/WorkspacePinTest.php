@@ -3,7 +3,7 @@
 use App\Models\User;
 use App\Models\Workspace;
 
-test('members can pin their workspaces to the sidebar and unpin them', function () {
+test('members can pin their workspaces to the sidebar and unpin them', function (): void {
     $user = User::factory()->create();
     $current = Workspace::factory()->create(['owner_id' => $user->id]);
     $other = Workspace::factory()->create();
@@ -23,7 +23,7 @@ test('members can pin their workspaces to the sidebar and unpin them', function 
     expect($pinned()[$other->slug])->toBeNull();
 });
 
-test('a workspace you are not in cannot be pinned', function () {
+test('a workspace you are not in cannot be pinned', function (): void {
     $user = User::factory()->create();
     $current = Workspace::factory()->create(['owner_id' => $user->id]);
     $stranger = Workspace::factory()->create();

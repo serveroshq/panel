@@ -69,7 +69,7 @@ function sentImageDeploy(): array
         ->sole();
 }
 
-test('an app deployed from an image can change its domain on its page', function () {
+test('an app deployed from an image can change its domain on its page', function (): void {
     [$workspace, , $url] = imageApp();
 
     $this->actingAs($workspace->owner)->get($url.'/services/app:web')
@@ -79,7 +79,7 @@ test('an app deployed from an image can change its domain on its page', function
             ->where('app.canMove', true));
 });
 
-test('an image app moves to a new domain with the same image, settings, files and volumes', function () {
+test('an image app moves to a new domain with the same image, settings, files and volumes', function (): void {
     [$workspace, , $url, $before] = imageApp();
 
     $this->actingAs($workspace->owner)
@@ -97,7 +97,7 @@ test('an image app moves to a new domain with the same image, settings, files an
         ->and($job['env'])->toBe(['APP_URL' => 'https://acme.dev', 'API_URL' => 'https://api.acme.io', 'SECRET' => 'keep-me']);
 });
 
-test('other domains are added beside the main one, and its wildcard and settings stay', function () {
+test('other domains are added beside the main one, and its wildcard and settings stay', function (): void {
     [$workspace, , $url, $before] = imageApp(['acme.io', '*.acme.io']);
 
     $this->actingAs($workspace->owner)
@@ -109,7 +109,7 @@ test('other domains are added beside the main one, and its wildcard and settings
         ->and($job['env'])->toBe($before['env']);
 });
 
-test('changing the main domain keeps the other domains and moves only the main one in settings', function () {
+test('changing the main domain keeps the other domains and moves only the main one in settings', function (): void {
     [$workspace, , $url] = imageApp(['acme.io', 'www.acme.io']);
 
     $this->actingAs($workspace->owner)
@@ -121,7 +121,7 @@ test('changing the main domain keeps the other domains and moves only the main o
         ->and($job['env']['APP_URL'])->toBe('https://acme.dev');
 });
 
-test('an empty list of other domains removes them', function () {
+test('an empty list of other domains removes them', function (): void {
     [$workspace, , $url] = imageApp(['acme.io', 'www.acme.io', 'acme.co']);
 
     $this->actingAs($workspace->owner)
@@ -131,7 +131,7 @@ test('an empty list of other domains removes them', function () {
     expect(sentImageDeploy()['domains'])->toBe(['acme.io']);
 });
 
-test('the same domains twice, a bad other domain, or one another app serves is refused, and nothing is sent', function () {
+test('the same domains twice, a bad other domain, or one another app serves is refused, and nothing is sent', function (): void {
     [$workspace, $machine, $url] = imageApp(['acme.io', 'www.acme.io']);
     DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'blog', 'state' => 'running', 'log' => [],
@@ -153,7 +153,7 @@ test('the same domains twice, a bad other domain, or one another app serves is r
     Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/commands'));
 });
 
-test('over MCP, get_app says an image app’s domain can change and set_app_domain adds other domains', function () {
+test('over MCP, get_app says an image app’s domain can change and set_app_domain adds other domains', function (): void {
     [$workspace, , , $before] = imageApp();
     $key = mcpKey($workspace);
 
@@ -169,7 +169,7 @@ test('over MCP, get_app says an image app’s domain can change and set_app_doma
         ->and($job['env'])->toBe($before['env']);
 });
 
-test('moving an image app never rewrites its image, even on a registry at the old domain', function (string $image) {
+test('moving an image app never rewrites its image, even on a registry at the old domain', function (string $image): void {
     [$workspace, , $url, $before] = imageApp(['acme.io'], $image);
     expect($before['files'][ImageDeploy::DOCKERFILE])->toContain('acme.io/web');
 
@@ -182,7 +182,7 @@ test('moving an image app never rewrites its image, even on a registry at the ol
         ->and($job['env']['APP_URL'])->toBe('https://acme.dev');
 })->with(['registry on the domain' => 'acme.io/web:1.4', 'registry on a subdomain' => 'registry.acme.io/web:1.4']);
 
-test('only the main domain as a whole host moves in settings, and only those settings are listed', function () {
+test('only the main domain as a whole host moves in settings, and only those settings are listed', function (): void {
     [$workspace, , $url] = imageApp(['acme.io', 'www.acme.io'], env: [
         'WWW_URL' => 'https://www.acme.io',
         'MAIL_FROM' => 'hi@acme.io',
@@ -207,7 +207,7 @@ test('only the main domain as a whole host moves in settings, and only those set
     ]);
 });
 
-test('after a rollback, a domain change sends the version rolled back to', function () {
+test('after a rollback, a domain change sends the version rolled back to', function (): void {
     [$workspace, $machine, $url, $before] = imageApp();
     $newer = 'sha256:'.str_repeat('d1', 32);
 
@@ -234,7 +234,7 @@ test('after a rollback, a domain change sends the version rolled back to', funct
         ->and($job['files'])->toBe($before['files']);
 });
 
-test('checking that the main and other domains are free reads the machine’s deploys once', function () {
+test('checking that the main and other domains are free reads the machine’s deploys once', function (): void {
     [$workspace, , $url] = imageApp();
     $others = array_map(fn (int $i) => "w{$i}.acme.io", range(1, 20));
 

@@ -22,7 +22,7 @@ function unbranded(): void
     config()->set('serveros.mail_socials', null);
 }
 
-test('an install that names nobody shows no company or terms, and signs its emails with its own name and address', function () {
+test('an install that names nobody shows no company or terms, and signs its emails with its own name and address', function (): void {
     unbranded();
 
     $this->get(route('login'))->assertInertia(fn (Assert $page) => $page
@@ -36,7 +36,7 @@ test('an install that names nobody shows no company or terms, and signs its emai
         ->not->toContain('agent@serveros.com');
 });
 
-test('a company, its address and its terms show where serveros.com’s always did', function () {
+test('a company, its address and its terms show where serveros.com’s always did', function (): void {
     unbranded();
     config()->set('serveros.brand', [
         'company' => 'Example Hosting Ltd', 'address' => '1 Example Street, London', 'website' => 'example.com',
@@ -51,7 +51,7 @@ test('a company, its address and its terms show where serveros.com’s always di
     expect(AgentSpec::script())->toContain('${SERVEROS_AGENT_AUTHOR_EMAIL:-bot@example.com}');
 });
 
-test('an agent email that could break out of the script is never used', function () {
+test('an agent email that could break out of the script is never used', function (): void {
     unbranded();
     config()->set('serveros.brand.agent_email', 'x"; rm -rf / #@example.com');
 

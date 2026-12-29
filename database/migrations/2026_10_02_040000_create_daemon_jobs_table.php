@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('daemon_jobs', function (Blueprint $table) {
+        Schema::create('daemon_jobs', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();

@@ -51,11 +51,11 @@ function hzMachineUrl(Machine $machine, string $path): string
     return $machine->workspace->url("/machines/{$machine->id}/server{$path}");
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
 });
 
-test('servers link to machines by public IPv4 or an address in their IPv6 network, and the rest wait to be imported', function () {
+test('servers link to machines by public IPv4 or an address in their IPv6 network, and the rest wait to be imported', function (): void {
     $hetzner = FakeHetzner::install()
         ->server(42, 'web-1', '198.51.100.7')
         ->server(43, 'v6-only', null, '2001:db8:43::/64')
@@ -90,7 +90,7 @@ test('servers link to machines by public IPv4 or an address in their IPv6 networ
         ->assertInertia(fn (Assert $page) => $page->where('cloudServer.server.id', '42'));
 });
 
-test('making a server sends Hetzner a cloud-init that installs ServerOS with a fresh join token, and links the machine when it says hello', function () {
+test('making a server sends Hetzner a cloud-init that installs ServerOS with a fresh join token, and links the machine when it says hello', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $hetzner = FakeHetzner::install();
@@ -160,7 +160,7 @@ test('making a server sends Hetzner a cloud-init that installs ServerOS with a f
         ->and(ServerOperations::props($operation->fresh())['steps'][2]['state'])->toBe('done');
 });
 
-test('a server that can’t be made says why in the form and gives its join token back', function () {
+test('a server that can’t be made says why in the form and gives its join token back', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $hetzner = FakeHetzner::install();
@@ -184,7 +184,7 @@ test('a server that can’t be made says why in the form and gives its join toke
         ->and(Activity::query()->where('action', 'machine.server_create')->count())->toBe(0);
 });
 
-test('resizing shuts the server down, changes its type and starts it again', function () {
+test('resizing shuts the server down, changes its type and starts it again', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
     $hetzner->actionPolls = 1;
 
@@ -215,7 +215,7 @@ test('resizing shuts the server down, changes its type and starts it again', fun
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_resize')->sole()))->toBe($workspace->owner->name.' started resizing web-1 from CX22 to CX32');
 });
 
-test('a server that won’t shut down is powered off after a minute, and one already off stays off', function () {
+test('a server that won’t shut down is powered off after a minute, and one already off stays off', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
     Queue::fake([AdvanceIntegrationOperation::class]);
     $hetzner->shutdownPolls = 1000;
@@ -245,7 +245,7 @@ test('a server that won’t shut down is powered off after a minute, and one alr
         ->and($hetzner->servers[42]['status'])->toBe('off');
 });
 
-test('when Hetzner can’t change the type, the resize fails with its reason and the server is started again', function () {
+test('when Hetzner can’t change the type, the resize fails with its reason and the server is started again', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
     $hetzner->failActions = 'change_type';
 
@@ -259,7 +259,7 @@ test('when Hetzner can’t change the type, the resize fails with its reason and
         ->and(ServerOperations::props($operation)['steps'][1]['state'])->toBe('failed');
 });
 
-test('restart and power cycle go through Hetzner, even with the daemon offline, and are recorded', function () {
+test('restart and power cycle go through Hetzner, even with the daemon offline, and are recorded', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
     $machine->forceFill(['last_seen_at' => now()->subDay(), 'disconnected_at' => now()->subDay()])->save();
 
@@ -278,7 +278,7 @@ test('restart and power cycle go through Hetzner, even with the daemon offline, 
     $this->actingAs($workspace->owner)->postJson(hzMachineUrl($other, '/reboot'))->assertNotFound();
 });
 
-test('a read-only token is told so in plain words', function () {
+test('a read-only token is told so in plain words', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
     $hetzner->failNext('POST', 'servers/42/actions/reboot', 403, ['error' => ['code' => 'forbidden', 'message' => 'insufficient permissions']]);
 
@@ -288,7 +288,7 @@ test('a read-only token is told so in plain words', function () {
     expect(Activity::query()->count())->toBe(0);
 });
 
-test('snapshots are listed for the machine’s server only, and can be taken and deleted', function () {
+test('snapshots are listed for the machine’s server only, and can be taken and deleted', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
     $hetzner->images[700] = ['id' => 700, 'type' => 'snapshot', 'status' => 'available', 'description' => 'before upgrade', 'image_size' => 1.8, 'disk_size' => 40, 'created' => '2026-11-20T10:00:00+00:00', 'created_from' => ['id' => 42, 'name' => 'web-1']];
     $hetzner->images[701] = ['id' => 701, 'type' => 'snapshot', 'status' => 'available', 'description' => 'other server', 'image_size' => 2.0, 'disk_size' => 40, 'created' => '2026-11-21T10:00:00+00:00', 'created_from' => ['id' => 99, 'name' => 'other']];
@@ -309,7 +309,7 @@ test('snapshots are listed for the machine’s server only, and can be taken and
         ->and(Activity::query()->orderBy('id')->pluck('action')->all())->toBe(['machine.snapshot_create', 'machine.snapshot_delete']);
 });
 
-test('deleting the server needs the machine’s name typed, and removes the machine unless asked to keep it', function () {
+test('deleting the server needs the machine’s name typed, and removes the machine unless asked to keep it', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
     $url = hzMachineUrl($machine, '');
 
@@ -324,7 +324,7 @@ test('deleting the server needs the machine’s name typed, and removes the mach
 
 });
 
-test('a server a move is under way from or to can’t be deleted, even keeping the machine', function () {
+test('a server a move is under way from or to can’t be deleted, even keeping the machine', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
     $other = Machine::factory()->for($workspace)->create(['name' => 'web-2']);
     $move = MachineMove::query()->create(['workspace_id' => $workspace->id, 'from_machine_id' => $other->id, 'to_machine_id' => $machine->id, 'state' => 'copying']);
@@ -341,7 +341,7 @@ test('a server a move is under way from or to can’t be deleted, even keeping t
     expect($hetzner->called('DELETE'))->toBe(['DELETE servers/42']);
 });
 
-test('deleting the server removes its machine too, by default', function () {
+test('deleting the server removes its machine too, by default', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
 
     $this->actingAs($workspace->owner)->delete(hzMachineUrl($machine, ''), ['confirm' => 'web-1'])
@@ -351,7 +351,7 @@ test('deleting the server removes its machine too, by default', function () {
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_delete')->sole()))->toBe($workspace->owner->name.' deleted the server of web-1 at Hetzner Cloud, and removed the machine');
 });
 
-test('busy or failing Hetzner calls are tried again, but a POST is never sent twice after a server error', function () {
+test('busy or failing Hetzner calls are tried again, but a POST is never sent twice after a server error', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
 
     $hetzner->failNext('GET', 'servers', 429, ['error' => ['code' => 'rate_limit_exceeded', 'message' => 'limit']], ['Retry-After' => '1']);
@@ -384,7 +384,7 @@ test('busy or failing Hetzner calls are tried again, but a POST is never sent tw
         ->assertJsonValidationErrors(['form' => 'Hetzner is limiting requests from this account right now. Try again in a few minutes.']);
 });
 
-test('a change whose job was lost stops counting as in progress, so the machine can be resized again', function () {
+test('a change whose job was lost stops counting as in progress, so the machine can be resized again', function (): void {
     [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
     $lost = $integration->operations()->create(['kind' => 'resize', 'machine_id' => $machine->id, 'server_id' => '42', 'state' => 'running', 'step' => 'changing', 'action_id' => '1']);
     $lost->forceFill(['updated_at' => now()->subHour()])->saveQuietly();

@@ -23,7 +23,7 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::create('tags', function (Blueprint $table) {
+        Schema::create('tags', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('name', self::MAX_NAME);
@@ -34,7 +34,7 @@ return new class extends Migration
             $table->unique(['workspace_id', 'key']);
         });
 
-        Schema::create('taggables', function (Blueprint $table) {
+        Schema::create('taggables', function (Blueprint $table): void {
             $table->foreignId('tag_id')->constrained()->cascadeOnDelete();
             $table->string('taggable_type', 30);
             $table->unsignedBigInteger('taggable_id');
@@ -42,26 +42,26 @@ return new class extends Migration
             $table->index(['taggable_type', 'taggable_id']);
         });
 
-        Schema::table('machine_policies', function (Blueprint $table) {
+        Schema::table('machine_policies', function (Blueprint $table): void {
             $table->unsignedInteger('position')->default(0);
         });
 
-        Schema::table('workspace_status_pages', function (Blueprint $table) {
+        Schema::table('workspace_status_pages', function (Blueprint $table): void {
             $table->json('tags')->nullable();
         });
 
         $this->moveGroupsAndLabels();
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('machine_group_id');
         });
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn('labels');
         });
-        Schema::table('daemon_enrolments', function (Blueprint $table) {
+        Schema::table('daemon_enrolments', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('machine_group_id');
         });
-        Schema::table('workspace_status_pages', function (Blueprint $table) {
+        Schema::table('workspace_status_pages', function (Blueprint $table): void {
             $table->dropColumn('machine_groups');
         });
         Schema::dropIfExists('machine_groups');
@@ -69,21 +69,21 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::create('machine_groups', function (Blueprint $table) {
+        Schema::create('machine_groups', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('name', 60);
             $table->foreignId('machine_policy_id')->nullable()->constrained('machine_policies')->nullOnDelete();
             $table->timestamps();
         });
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->foreignId('machine_group_id')->nullable()->constrained()->nullOnDelete();
             $table->json('labels')->nullable();
         });
-        Schema::table('daemon_enrolments', function (Blueprint $table) {
+        Schema::table('daemon_enrolments', function (Blueprint $table): void {
             $table->foreignId('machine_group_id')->nullable()->constrained('machine_groups')->nullOnDelete();
         });
-        Schema::table('workspace_status_pages', function (Blueprint $table) {
+        Schema::table('workspace_status_pages', function (Blueprint $table): void {
             $table->json('machine_groups')->nullable();
         });
 
@@ -139,10 +139,10 @@ return new class extends Migration
             DB::table('daemon_enrolments')->where('id', $enrolment->id)->update(['metadata' => $metadata === [] ? null : json_encode($metadata)]);
         }
 
-        Schema::table('workspace_status_pages', function (Blueprint $table) {
+        Schema::table('workspace_status_pages', function (Blueprint $table): void {
             $table->dropColumn('tags');
         });
-        Schema::table('machine_policies', function (Blueprint $table) {
+        Schema::table('machine_policies', function (Blueprint $table): void {
             $table->dropColumn('position');
         });
         Schema::dropIfExists('taggables');
@@ -178,7 +178,7 @@ return new class extends Migration
             }
         }
 
-        DB::table('machines')->whereNotNull('labels')->orderBy('id')->chunkById(200, function ($machines) {
+        DB::table('machines')->whereNotNull('labels')->orderBy('id')->chunkById(200, function ($machines): void {
             foreach ($machines as $machine) {
                 $labels = json_decode((string) $machine->labels, true);
                 foreach (is_array($labels) ? $labels : [] as $key => $value) {

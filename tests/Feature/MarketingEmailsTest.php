@@ -20,14 +20,14 @@ function marketingSignUp(array $extra = []): User
     return User::query()->where('email', 'test@example.com')->sole();
 }
 
-test('signing up says no to ServerOS emails unless the box is ticked', function () {
+test('signing up says no to ServerOS emails unless the box is ticked', function (): void {
     $user = marketingSignUp();
 
     expect($user->marketing_emails_at)->toBeNull()
         ->and(AccountEvent::query()->where('event', 'like', 'marketing_emails.%')->exists())->toBeFalse();
 });
 
-test('ticking the box at sign-up says yes, and keeps when and where in the account history', function () {
+test('ticking the box at sign-up says yes, and keeps when and where in the account history', function (): void {
     $this->freezeTime();
 
     $user = marketingSignUp(['marketing_emails' => '1']);
@@ -37,7 +37,7 @@ test('ticking the box at sign-up says yes, and keeps when and where in the accou
     expect($event->meta)->toMatchArray(['from' => 'signup']);
 });
 
-test('a self-hosted panel never asks, and ignores the field', function () {
+test('a self-hosted panel never asks, and ignores the field', function (): void {
     config(['serveros.edition' => 'self-hosted']);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 
@@ -49,7 +49,7 @@ test('a self-hosted panel never asks, and ignores the field', function () {
     expect($user->marketing_emails_at)->toBeNull();
 });
 
-test('the profile shows the setting, and it turns on and off', function () {
+test('the profile shows the setting, and it turns on and off', function (): void {
     $user = User::factory()->create();
     $workspace = Workspace::factory()->create();
     $workspace->members()->attach($user, ['role' => 'member']);
@@ -75,7 +75,7 @@ test('the profile shows the setting, and it turns on and off', function () {
         ->toBe(['marketing_emails.on', 'marketing_emails.off']);
 });
 
-test('saying yes again keeps the first time they did', function () {
+test('saying yes again keeps the first time they did', function (): void {
     $user = User::factory()->create();
     $user->forceFill(['marketing_emails_at' => now()->subMonth()])->save();
     $first = $user->marketing_emails_at;
@@ -86,7 +86,7 @@ test('saying yes again keeps the first time they did', function () {
         ->and(AccountEvent::query()->where('user_id', $user->id)->exists())->toBeFalse();
 });
 
-test('only on or off is accepted, and guests cannot change it', function () {
+test('only on or off is accepted, and guests cannot change it', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -98,7 +98,7 @@ test('only on or off is accepted, and guests cannot change it', function () {
     $this->put('/settings/profile/marketing-emails', ['on' => true])->assertRedirect();
 });
 
-test('a self-hosted panel has no such setting', function () {
+test('a self-hosted panel has no such setting', function (): void {
     config(['serveros.edition' => 'self-hosted']);
     $user = User::factory()->create();
     $workspace = Workspace::factory()->create();
@@ -112,7 +112,7 @@ test('a self-hosted panel has no such setting', function () {
     expect($user->refresh()->marketing_emails_at)->toBeNull();
 });
 
-test('unsubscribing from every email ends the yes', function () {
+test('unsubscribing from every email ends the yes', function (): void {
     $user = User::factory()->create(['email' => 'Someone@Example.com']);
     $user->forceFill(['marketing_emails_at' => now()])->save();
 
@@ -123,7 +123,7 @@ test('unsubscribing from every email ends the yes', function () {
     expect($event->meta)->toMatchArray(['from' => 'unsubscribe']);
 });
 
-test('the account history says what changed', function () {
+test('the account history says what changed', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->put('/settings/profile/marketing-emails', ['on' => true]);

@@ -15,7 +15,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeCloudflare;
 use Tests\Support\FakeR2;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     $this->cloudflare = new FakeCloudflare;
     $this->r2 = FakeR2::install($this->cloudflare);
@@ -71,8 +71,8 @@ function r2AccountProps(Workspace $workspace, Integration $integration): array
     $props = null;
     test()->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
         ->assertOk()
-        ->assertInertia(function (Assert $page) use (&$props) {
-            $page->loadDeferredProps(function (Assert $reload) use (&$props) {
+        ->assertInertia(function (Assert $page) use (&$props): void {
+            $page->loadDeferredProps(function (Assert $reload) use (&$props): void {
                 $props = $reload->toArray()['props']['account'];
             });
         });
@@ -80,7 +80,7 @@ function r2AccountProps(Workspace $workspace, Integration $integration): array
     return $props;
 }
 
-test('connecting finds the account the token reaches R2 in, keeps it with the token and never shows the token', function () {
+test('connecting finds the account the token reaches R2 in, keeps it with the token and never shows the token', function (): void {
     $workspace = r2Workspace();
 
     r2Connect($workspace)->assertSessionHasNoErrors()->assertRedirect();
@@ -94,7 +94,7 @@ test('connecting finds the account the token reaches R2 in, keeps it with the to
         ->and(json_encode($this->get($workspace->url('/integrations/'.$integration->id))->viewData('page')))->not->toContain(FakeR2::TOKEN);
 });
 
-test('a token that can’t use R2, a turned down token and one that reaches R2 in two accounts are told what to do', function () {
+test('a token that can’t use R2, a turned down token and one that reaches R2 in two accounts are told what to do', function (): void {
     $workspace = r2Workspace();
 
     $this->r2->token('fake-r2-token-without-r2-access', r2: false);
@@ -114,7 +114,7 @@ test('a token that can’t use R2, a turned down token and one that reaches R2 i
     r2Connect(r2Workspace('other'))->assertSessionHasErrors(['credentials.token' => 'Cloudflare R2 says these details aren’t allowed to do that. Check their permissions.']);
 });
 
-test('a connected Cloudflare account’s token can be used for R2', function () {
+test('a connected Cloudflare account’s token can be used for R2', function (): void {
     $workspace = r2Workspace();
     $this->r2->token(FakeCloudflare::TOKEN);
     $this->cloudflare->zone('acme.dev');
@@ -135,7 +135,7 @@ test('a connected Cloudflare account’s token can be used for R2', function () 
     r2Connect($other, ['from' => $cloudflare->id, 'credentials' => []], $other->owner)->assertSessionHasErrors('from');
 });
 
-test('a Cloudflare token without R2 says so when it’s reused', function () {
+test('a Cloudflare token without R2 says so when it’s reused', function (): void {
     $workspace = r2Workspace();
     $this->r2->token(FakeCloudflare::TOKEN, r2: false);
     $cloudflare = $workspace->integrations()->create([
@@ -148,7 +148,7 @@ test('a Cloudflare token without R2 says so when it’s reused', function () {
     expect(Integration::query()->where('provider', 'r2')->count())->toBe(0);
 });
 
-test('setting up backups makes an R2 bucket, its lifecycle rules and an account token for just that bucket', function () {
+test('setting up backups makes an R2 bucket, its lifecycle rules and an account token for just that bucket', function (): void {
     $workspace = r2Workspace();
     $integration = r2Account($workspace);
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -188,7 +188,7 @@ test('setting up backups makes an R2 bucket, its lifecycle rules and an account 
         ->and(json_encode(Activity::query()->get()->toArray()))->not->toContain($token['value']);
 });
 
-test('a token that can only make user tokens makes one of those, and it’s deleted the same way', function () {
+test('a token that can only make user tokens makes one of those, and it’s deleted the same way', function (): void {
     $workspace = r2Workspace();
     $this->r2->token(FakeR2::TOKEN, make: ['user']);
     $integration = r2Account($workspace);
@@ -204,7 +204,7 @@ test('a token that can only make user tokens makes one of those, and it’s dele
         ->and($this->r2->buckets)->toHaveKey('default/serveros-acme-backups');
 });
 
-test('when the token can’t make tokens the bucket waits for a key someone pastes, which is checked first', function () {
+test('when the token can’t make tokens the bucket waits for a key someone pastes, which is checked first', function (): void {
     $workspace = r2Workspace();
     $this->r2->token(FakeR2::TOKEN, make: []);
     $integration = r2Account($workspace);
@@ -238,7 +238,7 @@ test('when the token can’t make tokens the bucket waits for a key someone past
     expect($page['disconnectChoices'])->toBe([]);
 });
 
-test('usage comes from the GraphQL storage dataset, with the jurisdiction in the bucket name, and the cost is an estimate', function () {
+test('usage comes from the GraphQL storage dataset, with the jurisdiction in the bucket name, and the cost is an estimate', function (): void {
     config()->set('services.r2.price_per_gb_month', 0.015);
     $workspace = r2Workspace();
     $integration = r2Account($workspace);
@@ -254,7 +254,7 @@ test('usage comes from the GraphQL storage dataset, with the jurisdiction in the
         ->and($this->r2->bodyOf('POST', 'graphql')['variables'])->toMatchArray(['accountTag' => FakeR2::ACCOUNT, 'bucketName' => 'eu_serveros-acme-backups']);
 });
 
-test('a token without Account Analytics says how to see the size', function () {
+test('a token without Account Analytics says how to see the size', function (): void {
     $workspace = r2Workspace();
     $this->r2->token(FakeR2::TOKEN, analytics: false);
     $integration = r2Account($workspace);
@@ -266,7 +266,7 @@ test('a token without Account Analytics says how to see the size', function () {
         ->and($bucket['usageError'])->toBe('Give the token Account › Account Analytics › Read to see how much is stored here.');
 });
 
-test('a bucket name already in the account gets a number, and a clash on create picks another', function () {
+test('a bucket name already in the account gets a number, and a clash on create picks another', function (): void {
     $workspace = r2Workspace();
     $integration = r2Account($workspace);
     $this->r2->bucket('serveros-acme-backups');
@@ -280,7 +280,7 @@ test('a bucket name already in the account gets a number, and a clash on create 
         ->and(IntegrationBucket::query()->sole()->bucket)->toBe($names[1]);
 });
 
-test('disconnecting with the keys ticked deletes the account token ServerOS made and leaves the bucket', function () {
+test('disconnecting with the keys ticked deletes the account token ServerOS made and leaves the bucket', function (): void {
     $workspace = r2Workspace();
     $integration = r2Account($workspace);
     r2SetUp($workspace, $integration)->assertSessionHasNoErrors();

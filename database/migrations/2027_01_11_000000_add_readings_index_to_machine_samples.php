@@ -33,7 +33,7 @@ return new class extends Migration
             if ($postgres) {
                 DB::statement('create index concurrently if not exists '.self::INDEX.' on machine_samples (machine_id, ts) include ('.implode(', ', self::READINGS).')');
             } else {
-                Schema::table('machine_samples', function (Blueprint $table) {
+                Schema::table('machine_samples', function (Blueprint $table): void {
                     $table->index(['machine_id', 'ts', ...self::READINGS], self::INDEX);
                 });
             }
@@ -50,7 +50,7 @@ return new class extends Migration
             DB::statement('alter table machine_samples reset (autovacuum_vacuum_insert_threshold, autovacuum_vacuum_insert_scale_factor)');
         }
 
-        Schema::table('machine_samples', function (Blueprint $table) {
+        Schema::table('machine_samples', function (Blueprint $table): void {
             $table->dropIndex(self::INDEX);
         });
     }

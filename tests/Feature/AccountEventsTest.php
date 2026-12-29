@@ -44,7 +44,7 @@ const MAC_CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
 
 const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
-test('signing in, a wrong password and signing out are recorded, with the device', function () {
+test('signing in, a wrong password and signing out are recorded, with the device', function (): void {
     $user = User::factory()->create(['email' => 'sam@example.com']);
 
     $this->post(route('login.store'), ['email' => 'sam@example.com', 'password' => 'wrong']);
@@ -61,7 +61,7 @@ test('signing in, a wrong password and signing out are recorded, with the device
         ->and(AccountEvent::forPerson($user)[1]['device'])->toBe('Chrome on macOS');
 });
 
-test('a wrong password for an address with no account keeps nothing, and its lockout only the IP', function () {
+test('a wrong password for an address with no account keeps nothing, and its lockout only the IP', function (): void {
     foreach (range(1, 7) as $try) {
         $this->post(route('login.store'), ['email' => 'nobody@example.com', 'password' => 'guess'.$try]);
     }
@@ -73,7 +73,7 @@ test('a wrong password for an address with no account keeps nothing, and its loc
         ->and($lockout->ip)->toBe('127.0.0.1');
 });
 
-test('a lockout on a real account is theirs, once a minute', function () {
+test('a lockout on a real account is theirs, once a minute', function (): void {
     $user = User::factory()->create(['email' => 'sam@example.com']);
 
     foreach (range(1, 8) as $try) {
@@ -90,7 +90,7 @@ test('a lockout on a real account is theirs, once a minute', function () {
     expect(AccountEvent::query()->where('user_id', $user->id)->where('event', 'signin.locked_out')->count())->toBe(2);
 });
 
-test('two-factor sign-ins say how, and a wrong code is a failed sign-in', function () {
+test('two-factor sign-ins say how, and a wrong code is a failed sign-in', function (): void {
     $provider = Mockery::mock(TwoFactorAuthenticationProvider::class);
     $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
@@ -111,7 +111,7 @@ test('two-factor sign-ins say how, and a wrong code is a failed sign-in', functi
     ]);
 });
 
-test('Google sign-ins say so, through the code prompt too, and a new account says it was made', function () {
+test('Google sign-ins say so, through the code prompt too, and a new account says it was made', function (): void {
     config()->set('serveros.coming_soon', false);
     config()->set('services.google.client_id', 'id');
     config()->set('services.google.client_secret', 'secret');
@@ -146,7 +146,7 @@ test('Google sign-ins say so, through the code prompt too, and a new account say
         ->and(accountLines($sam))->toBe(['Signed in with Google and a two-factor code']);
 });
 
-test('View as signing staff in and back out is not a sign-in, and leaving it is not a sign-out', function () {
+test('View as signing staff in and back out is not a sign-in, and leaving it is not a sign-out', function (): void {
     $sam = User::factory()->create();
     $boss = securityAdmin();
 
@@ -158,7 +158,7 @@ test('View as signing staff in and back out is not a sign-in, and leaving it is 
     expect(AccountEvent::query()->count())->toBe(0);
 });
 
-test('a remembered browser coming back is not a new sign-in', function () {
+test('a remembered browser coming back is not a new sign-in', function (): void {
     $user = User::factory()->create(['email' => 'sam@example.com']);
     $this->post(route('login.store'), ['email' => 'sam@example.com', 'password' => 'password', 'remember' => 'on']);
 
@@ -167,7 +167,7 @@ test('a remembered browser coming back is not a new sign-in', function () {
     expect(accountLines($user))->toBe(['Signed in with your password']);
 });
 
-test('password, two-factor and passkey changes are recorded', function () {
+test('password, two-factor and passkey changes are recorded', function (): void {
     $user = User::factory()->create();
     $confirmed = ['auth.password_confirmed_at' => time()];
 
@@ -186,7 +186,7 @@ test('password, two-factor and passkey changes are recorded', function () {
     ]);
 });
 
-test('a password reset from the email link is recorded, and so is asking for one', function () {
+test('a password reset from the email link is recorded, and so is asking for one', function (): void {
     $user = User::factory()->create(['email' => 'sam@example.com']);
 
     $this->post(route('password.email'), ['email' => 'sam@example.com']);
@@ -196,7 +196,7 @@ test('a password reset from the email link is recorded, and so is asking for one
     expect(accountLines($user))->toBe(['Password reset link sent', 'Reset your password from an email link']);
 });
 
-test('profile, picture, connected accounts and the MCP terms are recorded once each', function () {
+test('profile, picture, connected accounts and the MCP terms are recorded once each', function (): void {
     Storage::fake('public');
     $user = User::factory()->create(['name' => 'Sam', 'email' => 'sam@example.com']);
     $user->socialAccounts()->create(['provider' => 'github', 'provider_id' => '9', 'email' => 'sam@example.com']);
@@ -221,7 +221,7 @@ test('profile, picture, connected accounts and the MCP terms are recorded once e
     expect(AccountEvent::query()->where('event', 'email.changed')->sole()->meta['from'])->toBe('sam@example.com');
 });
 
-test('a deleted account keeps its history for us, by email', function () {
+test('a deleted account keeps its history for us, by email', function (): void {
     $user = User::factory()->create(['email' => 'sam@example.com']);
 
     $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password']);
@@ -232,7 +232,7 @@ test('a deleted account keeps its history for us, by email', function () {
         ->and($deleted->email)->toBe('sam@example.com');
 });
 
-test('a change made while viewing as someone is theirs as Support, and in the admin log as the admin', function () {
+test('a change made while viewing as someone is theirs as Support, and in the admin log as the admin', function (): void {
     Storage::fake('public');
     $sam = User::factory()->create(['name' => 'Sam']);
     $boss = securityAdmin();
@@ -248,7 +248,7 @@ test('a change made while viewing as someone is theirs as Support, and in the ad
     expect($copy->meta)->toMatchArray(['action' => 'account.avatar.changed', 'what' => 'changed their profile picture']);
 });
 
-test('signed-in devices leave out staff viewing as you, and sign out one or all the others', function () {
+test('signed-in devices leave out staff viewing as you, and sign out one or all the others', function (): void {
     $user = User::factory()->create(['remember_token' => 'old-token']);
     storedSession($user, str_repeat('a', 40), MAC_CHROME);
     storedSession($user, str_repeat('b', 40), IPHONE_SAFARI);
@@ -270,7 +270,7 @@ test('signed-in devices leave out staff viewing as you, and sign out one or all 
         ->and(accountLines($user))->toBe(['Signed out Safari on iOS', 'Signed out every other device']);
 });
 
-test('staff viewing as someone can’t see or sign out their devices', function () {
+test('staff viewing as someone can’t see or sign out their devices', function (): void {
     $sam = User::factory()->create();
     storedSession($sam, str_repeat('a', 40), MAC_CHROME);
     $this->actingAs(securityAdmin())->post(viewAsUrl($sam), ['reason' => 'Helping']);
@@ -281,7 +281,7 @@ test('staff viewing as someone can’t see or sign out their devices', function 
     expect(DB::table('sessions')->count())->toBe(1);
 });
 
-test('sign-ins, failed ones and signing out are in what staff see of someone', function () {
+test('sign-ins, failed ones and signing out are in what staff see of someone', function (): void {
     $sam = User::factory()->create(['email' => 'sam@example.com']);
     $this->post(route('login.store'), ['email' => 'sam@example.com', 'password' => 'wrong']);
     $this->post(route('login.store'), ['email' => 'sam@example.com', 'password' => 'password']);
@@ -293,7 +293,7 @@ test('sign-ins, failed ones and signing out are in what staff see of someone', f
         ->and(AccountEvent::query()->where('event', 'signin.failed')->sole()->email)->toBe('sam@example.com');
 });
 
-test('a year is kept, and failed sign-ins for 90 days', function () {
+test('a year is kept, and failed sign-ins for 90 days', function (): void {
     $user = User::factory()->create();
     $at = fn (string $event, int $days) => AccountEvent::query()->create(['user_id' => $user->id, 'event' => $event, 'created_at' => now()->subDays($days)]);
     $at('signin', 300);
@@ -306,7 +306,7 @@ test('a year is kept, and failed sign-ins for 90 days', function () {
     expect(AccountEvent::query()->orderBy('id')->pluck('event')->all())->toBe(['signin', 'signin.failed']);
 });
 
-test('every Fortify and passkey route that changes something says what it records', function () {
+test('every Fortify and passkey route that changes something says what it records', function (): void {
     $vendor = collect(app('router')->getRoutes()->getRoutes())
         ->filter(fn (Route $r) => array_diff($r->methods(), ['GET', 'HEAD']) !== [] && ! str_starts_with((string) $r->getActionName(), 'App\\') && $r->getName() !== null)
         ->filter(fn (Route $r) => str_starts_with((string) $r->getActionName(), 'Laravel\\Fortify\\') || str_starts_with((string) $r->getActionName(), 'Laravel\\Passkeys\\'))

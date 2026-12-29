@@ -22,7 +22,7 @@ function editorWorkspace(): array
     return [$workspace, $machine];
 }
 
-test('the editor gets the latest run to draw on the canvas, and names services and monitors like the rest of the panel', function () {
+test('the editor gets the latest run to draw on the canvas, and names services and monitors like the rest of the panel', function (): void {
     [$workspace, $machine] = editorWorkspace();
     $monitor = $workspace->monitors()->create([
         'name' => 'Shop', 'type' => 'http', 'url' => 'https://shop.example.com/health',
@@ -60,7 +60,7 @@ test('the editor gets the latest run to draw on the canvas, and names services a
             ->where('options.machines.0.services.0.image', 'ghcr.io/acme/shop:1'));
 });
 
-test('a workflow that never ran has no last run', function () {
+test('a workflow that never ran has no last run', function (): void {
     [$workspace] = editorWorkspace();
     $workflow = $workspace->workflows()->create([
         'name' => 'Nothing yet', 'graph' => ['nodes' => [['id' => 'trigger', 'kind' => 'trigger', 'x' => 0, 'y' => 0, 'title' => '', 'description' => '', 'rules' => ['event' => 'manual']]], 'edges' => []],

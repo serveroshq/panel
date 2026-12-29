@@ -17,7 +17,7 @@ function mcpSettings(Workspace $workspace, string $path = ''): string
     return $workspace->url().'/settings/mcp'.$path;
 }
 
-test('keys need the experimental terms accepted first, and are shown once', function () {
+test('keys need the experimental terms accepted first, and are shown once', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
 
@@ -43,7 +43,7 @@ test('keys need the experimental terms accepted first, and are shown once', func
             ->missing('connections.0.secret'));
 });
 
-test('an MCP key that runs commands needs a fresh two-factor code, like the console', function () {
+test('an MCP key that runs commands needs a fresh two-factor code, like the console', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
     $owner->forceFill(['mcp_terms_accepted_at' => now(), 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
@@ -62,7 +62,7 @@ test('an MCP key that runs commands needs a fresh two-factor code, like the cons
     $this->actingAs($owner)->get(mcpSettings($workspace))->assertInertia(fn (Assert $page) => $page->where('consoleUnlocked', true));
 });
 
-test('a wrong code for a command key can’t be tried over and over', function () {
+test('a wrong code for a command key can’t be tried over and over', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
     $owner->forceFill(['mcp_terms_accepted_at' => now(), 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
@@ -78,7 +78,7 @@ test('a wrong code for a command key can’t be tried over and over', function (
     expect(McpToken::query()->count())->toBe(0);
 });
 
-test('people see their own connections; those who manage members see and revoke everyone’s', function () {
+test('people see their own connections; those who manage members see and revoke everyone’s', function (): void {
     $workspace = Workspace::factory()->create();
     $member = User::factory()->create(['mcp_terms_accepted_at' => now()]);
     $workspace->members()->attach($member, ['role' => WorkspaceRole::Member->value]);
@@ -93,7 +93,7 @@ test('people see their own connections; those who manage members see and revoke 
     mcpRequest($workspace, $secret, 'ping')->assertUnauthorized();
 });
 
-test('another workspace’s connection can’t be touched from here', function () {
+test('another workspace’s connection can’t be touched from here', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->create();
     [$key] = McpToken::issueKey($other, $other->owner, 'Theirs', Scopes::ALL);
@@ -102,7 +102,7 @@ test('another workspace’s connection can’t be touched from here', function (
     expect($key->fresh()->revoked_at)->toBeNull();
 });
 
-test('a key that can run commands needs a fresh two-factor code, for MCP and the API alike', function () {
+test('a key that can run commands needs a fresh two-factor code, for MCP and the API alike', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
     $owner->forceFill(['mcp_terms_accepted_at' => now(), 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
@@ -122,7 +122,7 @@ test('a key that can run commands needs a fresh two-factor code, for MCP and the
         ->assertCreated()->assertJsonPath('scopes', Scopes::ALL);
 });
 
-test('wrong two-factor codes share one limit across the console and the key forms', function () {
+test('wrong two-factor codes share one limit across the console and the key forms', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
     $owner->forceFill(['mcp_terms_accepted_at' => now(), 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();

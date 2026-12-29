@@ -33,7 +33,7 @@ function scheduledMachine(): array
     return [$workspace, $machine];
 }
 
-test('the machine page lists cron jobs and timers in plain words, linked to their services', function () {
+test('the machine page lists cron jobs and timers in plain words, linked to their services', function (): void {
     [$workspace, $machine] = scheduledMachine();
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$machine->id)
@@ -53,7 +53,7 @@ test('the machine page lists cron jobs and timers in plain words, linked to thei
             ->etc());
 });
 
-test('the machine page and get_machine keep millisecond and microsecond timer units', function () {
+test('the machine page and get_machine keep millisecond and microsecond timer units', function (): void {
     [$workspace, $machine] = scheduledMachine();
     $inventory = $machine->inventory;
     $inventory['scheduled'] = [
@@ -80,7 +80,7 @@ test('the machine page and get_machine keep millisecond and microsecond timer un
         ->and($tasks[2]['when'])->toBe('250 microseconds after the machine starts');
 });
 
-test('get_machine includes the scheduled tasks', function () {
+test('get_machine includes the scheduled tasks', function (): void {
     config()->set('mcp.groups', [MachineTools::class]);
     [$workspace, $machine] = scheduledMachine();
 

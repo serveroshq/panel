@@ -13,7 +13,7 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('tags', function (Blueprint $table) {
+        Schema::table('tags', function (Blueprint $table): void {
             $table->string('name', 141)->change();
             $table->string('key', 141)->change();
         });

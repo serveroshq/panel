@@ -34,7 +34,7 @@ function sentJobTypes(): array
         ->all();
 }
 
-test('a deploy refused for no Docker asks the machine to look again, once', function () {
+test('a deploy refused for no Docker asks the machine to look again, once', function (): void {
     [$workspace, $machine, $url] = machineScannedBeforeDocker();
     $deploy = [
         'service' => 'crm', 'repo' => 'https://github.com/acme/crm.git', 'commit' => str_repeat('a', 40),

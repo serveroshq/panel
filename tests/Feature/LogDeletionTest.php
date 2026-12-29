@@ -42,11 +42,11 @@ function delUrl(Workspace $workspace, string $path = '/logs'): string
     return $workspace->url().$path;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
 });
 
-test('the count matches what the filters show, and the delete takes exactly those', function () {
+test('the count matches what the filters show, and the delete takes exactly those', function (): void {
     [$workspace, $machine] = delMachine();
     $minute = now()->startOfMinute()->getTimestampMs();
     delShip($machine, [
@@ -78,7 +78,7 @@ test('the count matches what the filters show, and the delete takes exactly thos
         ->and(ActivityLine::sentence($activity))->toContain('deleted log lines from Web One');
 });
 
-test('picked lines go, and a minute left empty leaves the chart', function () {
+test('picked lines go, and a minute left empty leaves the chart', function (): void {
     [$workspace, $machine] = delMachine();
     $minute = now()->subMinutes(5)->startOfMinute()->getTimestampMs();
     delShip($machine, [
@@ -98,7 +98,7 @@ test('picked lines go, and a minute left empty leaves the chart', function () {
         ->and(Activity::query()->where('action', 'service.logs_delete')->sole()->meta)->toBe(['count' => 2, 'selected' => 2]);
 });
 
-test('another workspace’s lines can’t be picked', function () {
+test('another workspace’s lines can’t be picked', function (): void {
     [$workspace] = delMachine();
     [, $theirs] = delMachine();
     delShip($theirs, [delLine('not yours')]);
@@ -109,7 +109,7 @@ test('another workspace’s lines can’t be picked', function () {
     expect(LogEntry::query()->count())->toBe(1);
 });
 
-test('filters alone must narrow by time or service', function () {
+test('filters alone must narrow by time or service', function (): void {
     [$workspace, $machine] = delMachine();
     delShip($machine, [delLine('a line')]);
 
@@ -122,7 +122,7 @@ test('filters alone must narrow by time or service', function () {
     expect(LogEntry::query()->count())->toBe(1);
 });
 
-test('only people who manage machines can delete, or see the button', function () {
+test('only people who manage machines can delete, or see the button', function (): void {
     [$workspace, $machine] = delMachine();
     delShip($machine, [delLine('a line')]);
     $viewer = User::factory()->create();
@@ -135,7 +135,7 @@ test('only people who manage machines can delete, or see the button', function (
     expect(LogEntry::query()->count())->toBe(1);
 });
 
-test('a big delete runs in the background, in chunks', function () {
+test('a big delete runs in the background, in chunks', function (): void {
     [$workspace, $machine] = delMachine();
     $now = now()->getTimestampMs();
     $rows = array_map(fn (int $i) => ['machine_id' => $machine->id, 'service_key' => 'docker:aaa', 'service' => 'umami-umami-1', 'logged_at' => $now - $i, 'level' => 'info', 'stream' => 'stdout', 'message' => "line {$i}"], range(1, LogDeletion::SYNC_LIMIT + 1));

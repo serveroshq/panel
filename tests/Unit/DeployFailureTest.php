@@ -14,7 +14,7 @@ function causeOf(string $phase, string $message, array $tail = [], bool $timedOu
     return DeployFailure::fromError($phase, $message, $tail, $timedOut)['cause'] ?? null;
 }
 
-test('a snapshot of a stopped container isn’t blamed on disk space', function () {
+test('a snapshot of a stopped container isn’t blamed on disk space', function (): void {
     $why = DeployFailure::fromError('dump', 'docker exited 1', [
         'Error response from daemon: container efa4977e533b9227c68f06c06592551638b82af7fb4136854d25117edbabc7a2 is not running',
     ]);
@@ -23,14 +23,14 @@ test('a snapshot of a stopped container isn’t blamed on disk space', function 
         ->and($why['fix'])->toContain('Snapshot data before each deploy');
 });
 
-test('a template bound to an address the machine doesn’t have says so, not "fix the build"', function () {
+test('a template bound to an address the machine doesn’t have says so, not "fix the build"', function (): void {
     expect(causeOf('build', 'docker compose up exited 1', [
         'Container serveros-pgtest-postgres-1 Starting',
         'Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint serveros-pgtest-postgres-1 (9cbb1457f52a): failed to bind host port 172.17.0.1:5432/tcp: cannot assign requested address',
     ]))->toContain('address this machine doesn’t have');
 });
 
-test('a stopped Caddy says to start it, not just "check systemctl"', function () {
+test('a stopped Caddy says to start it, not just "check systemctl"', function (): void {
     $why = DeployFailure::fromError('proxy', 'caddy reload failed', [
         '{"level":"warn","msg":"Caddyfile input is not formatted; run \'caddy fmt --overwrite\' to fix inconsistencies"}',
         'Error: sending configuration to instance: performing request: Post "http://localhost:2019/load": dial tcp [::1]:2019: connect: connection refused',
@@ -40,7 +40,7 @@ test('a stopped Caddy says to start it, not just "check systemctl"', function ()
         ->and($why['command'])->toBe('systemctl enable --now caddy');
 });
 
-test('each common cause is recognised from its output', function (string $phase, string $message, array $tail, string $expected) {
+test('each common cause is recognised from its output', function (string $phase, string $message, array $tail, string $expected): void {
     expect(causeOf($phase, $message, $tail))->toContain($expected);
 })->with([
     'no docker' => ['build', 'Failed to find executable docker', [], 'Docker isn’t installed'],
@@ -67,11 +67,11 @@ test('each common cause is recognised from its output', function (string $phase,
     'never healthy' => ['health', 'release never became healthy: no response within 5s', [], 'never answered its health check'],
 ]);
 
-test('a timeout says so', function () {
+test('a timeout says so', function (): void {
     expect(causeOf('build', 'docker build timed out', [], timedOut: true))->toContain('took too long');
 });
 
-test('ordinary log lines about environment variables aren’t mistaken for a missing one', function () {
+test('ordinary log lines about environment variables aren’t mistaken for a missing one', function (): void {
     expect(causeOf('build', 'docker build failed at Step 9, exited 2', [
         'Step 4/9 : ENV NODE_ENV production',
         'Reading environment variable PATH from the image',
@@ -79,11 +79,11 @@ test('ordinary log lines about environment variables aren’t mistaken for a mis
     ]))->toBeNull();
 });
 
-test('something it doesn’t recognise keeps the daemon’s words', function () {
+test('something it doesn’t recognise keeps the daemon’s words', function (): void {
     expect(DeployFailure::fromError('build', 'docker build failed at Step 9, exited 2', ['src/index.ts(3,1): error TS2304: Cannot find name \'foo\'.']))->toBeNull();
 });
 
-test('missing Docker or its plugins offers to install them', function () {
+test('missing Docker or its plugins offers to install them', function (): void {
     expect(DeployFailure::fromError('build', 'Failed to find executable docker', [])['install'])
         ->toBe(['label' => 'Install Docker', 'packages' => DeployFailure::DOCKER_PACKAGES])
         ->and(DeployFailure::fromError('build', 'docker compose up exited 1', ["docker: 'compose' is not a docker command."])['install']['packages'])
@@ -91,7 +91,7 @@ test('missing Docker or its plugins offers to install them', function () {
         ->and(DeployFailure::fromError('build', 'docker build exited 1', ['no space left on device']))->not->toHaveKey('install');
 });
 
-test('other kinds of job get a cause and a fix for common failures too', function (string $state, string $message, array $log, ?string $expected) {
+test('other kinds of job get a cause and a fix for common failures too', function (string $state, string $message, array $log, ?string $expected): void {
     $job = (new DaemonJob)->forceFill(['kind' => 'update_machine', 'state' => $state, 'error' => ['message' => $message], 'log' => $log]);
 
     expect(DeployFailure::explain($job)['cause'] ?? null)->toBe($expected);
@@ -106,13 +106,13 @@ test('other kinds of job get a cause and a fix for common failures too', functio
     'still running' => ['running', 'No space left on device', [], null],
 ]);
 
-test('a console command’s own output isn’t explained as a machine problem', function () {
+test('a console command’s own output isn’t explained as a machine problem', function (): void {
     $job = (new DaemonJob)->forceFill(['kind' => 'service_exec', 'state' => 'failed', 'error' => ['message' => 'exited 1'], 'log' => ['curl: (6) Could not resolve host: nope']]);
 
     expect(DeployFailure::explain($job))->toBeNull();
 });
 
-test('a workflow step that fails says why, without leaking database or HTTP client details', function () {
+test('a workflow step that fails says why, without leaking database or HTTP client details', function (): void {
     $failure = Closure::bind(fn (Throwable $e): string => WorkflowEngine::failure($e), null, WorkflowEngine::class);
 
     expect($failure(new RuntimeException('Whoever last saved this workflow can no longer manage machines.')))->toBe('Whoever last saved this workflow can no longer manage machines.')
@@ -125,7 +125,7 @@ test('a workflow step that fails says why, without leaking database or HTTP clie
         ->and($failure((new ModelNotFoundException)->setModel(Machine::class, [5])))->toContain('was deleted')->not->toContain('App\\Models');
 });
 
-test('the most telling line of a failure’s output is picked out', function (array $lines, ?string $expected) {
+test('the most telling line of a failure’s output is picked out', function (array $lines, ?string $expected): void {
     expect(DeployFailure::keyLine($lines))->toBe($expected);
 })->with([
     'apt' => [['Reading package lists...', 'Building dependency tree...', 'E: Unable to locate package nginx-full', 'W: some warning'], 'E: Unable to locate package nginx-full'],
@@ -135,7 +135,7 @@ test('the most telling line of a failure’s output is picked out', function (ar
     'not text' => [[['nested'], 42], null],
 ]);
 
-test('the daemon’s own wording for new deploy failures gets a plain explanation', function (string $phase, string $message, string $expected) {
+test('the daemon’s own wording for new deploy failures gets a plain explanation', function (string $phase, string $message, string $expected): void {
     expect(causeOf($phase, $message))->toContain($expected);
 })->with([
     'health status' => ['health', 'the health check failed: / answered HTTP 404, expected HTTP 200 (or a redirect)', 'HTTP 404'],
@@ -152,13 +152,13 @@ test('the daemon’s own wording for new deploy failures gets a plain explanatio
     'timeout' => ['timeout', 'the deploy ran out of time', 'took too long'],
 ]);
 
-test('a Railpack app it can’t work out says to set a start command', function () {
+test('a Railpack app it can’t work out says to set a start command', function (): void {
     $why = DeployFailure::fromError('build', 'Railpack couldn\'t tell how to start this app', [], method: 'railpack');
 
     expect($why['settings'] ?? null)->toBe('start_command');
 });
 
-test('a health check failure isn’t blamed on a build line from earlier in the log', function () {
+test('a health check failure isn’t blamed on a build line from earlier in the log', function (): void {
     $why = DeployFailure::fromError('health', 'release never became healthy: Connection reset by peer (os error 104)', [
         'npm error Missing script: "build"',
         'Successfully built 008ac12e32fc',

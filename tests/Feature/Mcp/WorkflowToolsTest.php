@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('mcp.groups', [WorkflowTools::class]);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -91,7 +91,7 @@ const WF_TOOLS_READ = ['list_workflows', 'get_workflow', 'get_workflow_reference
 
 const WF_TOOLS_WRITE = ['create_workflow', 'update_workflow', 'run_workflow', 'cancel_workflow_run', 'delete_workflow'];
 
-test('tools are listed by what the connection and role allow', function () {
+test('tools are listed by what the connection and role allow', function (): void {
     [$workspace, , $key] = wfToolsSetup();
 
     $all = collect(mcpRequest($workspace, $key, 'tools/list')->json('result.tools'))->keyBy('name');
@@ -110,7 +110,7 @@ test('tools are listed by what the connection and role allow', function () {
     expect($viewer->all())->toEqualCanonicalizing(WF_TOOLS_READ);
 });
 
-test('list_workflows shows each workflow like the Workflows page', function () {
+test('list_workflows shows each workflow like the Workflows page', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $monitor = $workspace->monitors()->create(['name' => 'Shop site', 'type' => 'http', 'url' => 'https://shop.example.com', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);
     $nightly = wfToolsFlow($workspace, [
@@ -155,7 +155,7 @@ test('list_workflows shows each workflow like the Workflows page', function () {
         ->and(collect(mcpCall($workspace, $key, 'list_workflows', ['trigger' => 'monitor.down'])['data']['workflows'])->pluck('id')->all())->toBe([$down->id]);
 });
 
-test('get_workflow returns the graph, the steps in words and the problems, never the webhook URL', function () {
+test('get_workflow returns the graph, the steps in words and the problems, never the webhook URL', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $workflow = wfToolsFlow($workspace, [
         ['t', 'trigger', ['event' => 'webhook']],
@@ -201,7 +201,7 @@ test('get_workflow returns the graph, the steps in words and the problems, never
     expect(mcpCall($workspace, wfToolsViewer($workspace), 'get_workflow', ['workflow' => $workflow->id])['error'])->toBeFalse();
 });
 
-test('get_workflow_reference matches what the server accepts, and its example is a working graph', function () {
+test('get_workflow_reference matches what the server accepts, and its example is a working graph', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $workspace->monitors()->create(['name' => 'Shop site', 'type' => 'http', 'url' => 'https://shop.example.com', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up']);
 
@@ -233,7 +233,7 @@ test('get_workflow_reference matches what the server accepts, and its example is
         ->and($workflow->fresh()->trigger)->toBe('service.down');
 });
 
-test('list_workflow_templates lists the picker’s templates', function () {
+test('list_workflow_templates lists the picker’s templates', function (): void {
     [$workspace, , $key] = wfToolsSetup();
 
     $data = mcpCall($workspace, $key, 'list_workflow_templates')['data'];
@@ -245,7 +245,7 @@ test('list_workflow_templates lists the picker’s templates', function () {
     expect(mcpCall($essential, $essentialKey, 'list_workflow_templates')['data']['planAllows'])->toBeFalse();
 });
 
-test('create_workflow makes one from a template, off, credited via MCP', function () {
+test('create_workflow makes one from a template, off, credited via MCP', function (): void {
     [$workspace, , $key] = wfToolsSetup();
 
     $result = mcpCall($workspace, $key, 'create_workflow', ['template' => 'ci-deploy', 'name' => 'Ship it']);
@@ -274,7 +274,7 @@ test('create_workflow makes one from a template, off, credited via MCP', functio
     expect($bad['error'])->toBeTrue()->and($bad['data']['error'])->toContain('The template must be one of');
 });
 
-test('create_workflow needs Pro, and stops at 100', function () {
+test('create_workflow needs Pro, and stops at 100', function (): void {
     [$essential, , $essentialKey] = wfToolsSetup(Plan::Essential);
     $denied = mcpCall($essential, $essentialKey, 'create_workflow', ['template' => 'blank']);
     expect($denied['error'])->toBeTrue()
@@ -293,7 +293,7 @@ test('create_workflow needs Pro, and stops at 100', function () {
         ->and(mcpCall($workspace, mcpKey($workspace, scopes: [Scopes::READ]), 'create_workflow', ['template' => 'blank'])['data']['error'])->toContain('read-only');
 });
 
-test('update_workflow replaces the graph as the editor saves it, laying out new steps', function () {
+test('update_workflow replaces the graph as the editor saves it, laying out new steps', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $workflow = wfToolsFlow($workspace, [['t', 'trigger', ['event' => 'manual']]], name: 'Draft');
     $admin = User::factory()->create();
@@ -348,7 +348,7 @@ test('update_workflow replaces the graph as the editor saves it, laying out new 
     expect($nothing['error'])->toBeTrue()->and($nothing['data']['error'])->toContain('Give what to change');
 });
 
-test('update_workflow won’t turn on a workflow with problems, or on a plan without workflows', function () {
+test('update_workflow won’t turn on a workflow with problems, or on a plan without workflows', function (): void {
     [$workspace, , $key] = wfToolsSetup();
     $workflow = wfToolsFlow($workspace, [
         ['t', 'trigger', ['event' => 'manual']],
@@ -379,7 +379,7 @@ test('update_workflow won’t turn on a workflow with problems, or on a plan wit
         ->and(mcpCall($essential, $essentialKey, 'update_workflow', ['workflow' => $ok->id, 'name' => 'Still off'])['error'])->toBeFalse();
 });
 
-test('update_workflow tells the agent what is wrong with a graph instead of dropping it', function () {
+test('update_workflow tells the agent what is wrong with a graph instead of dropping it', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $workflow = wfToolsFlow($workspace, [['t', 'trigger', ['event' => 'manual']], ['a', 'alert', ['subject' => 'x'], 't']]);
     $before = $workflow->graph;
@@ -419,7 +419,7 @@ test('update_workflow tells the agent what is wrong with a graph instead of drop
     expect($tooMany['data']['error'])->toContain('up to 60 steps');
 });
 
-test('update_workflow sets the schedule’s next run and makes a webhook URL it never shows', function () {
+test('update_workflow sets the schedule’s next run and makes a webhook URL it never shows', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $this->travelTo(now()->setTime(2, 0));
     $workflow = wfToolsFlow($workspace, [['t', 'trigger', ['event' => 'manual']], ['b', 'backup', ['machine_id' => $machine->id], 't']]);
@@ -450,7 +450,7 @@ test('update_workflow sets the schedule’s next run and makes a webhook URL it 
     expect($workflow->fresh()->webhook_token)->toBe($token);
 });
 
-test('workflows with commands need two-factor and a connection that may run commands', function () {
+test('workflows with commands need two-factor and a connection that may run commands', function (): void {
     [$workspace, $machine] = wfToolsSetup();
     $workflow = wfToolsFlow($workspace, [['t', 'trigger', ['event' => 'manual']]]);
     $graph = [
@@ -482,7 +482,7 @@ test('workflows with commands need two-factor and a connection that may run comm
         ->and(WorkflowRun::query()->count())->toBe(0);
 });
 
-test('run_workflow runs it now like the Run button, and the run can be followed', function () {
+test('run_workflow runs it now like the Run button, and the run can be followed', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $workflow = wfToolsRestartFlow($workspace, $machine);
 
@@ -526,7 +526,7 @@ test('run_workflow runs it now like the Run button, and the run can be followed'
     expect(mcpCall($workspace, wfToolsViewer($workspace), 'get_workflow_run', ['run' => $run->id])['error'])->toBeFalse();
 });
 
-test('run_workflow waits for a run that finishes on its own', function () {
+test('run_workflow waits for a run that finishes on its own', function (): void {
     [$workspace, , $key] = wfToolsSetup();
     $workflow = wfToolsFlow($workspace, [['t', 'trigger', ['event' => 'webhook']], ['b', 'branch', ['condition' => 'trigger_field', 'field' => 'ref', 'value' => 'refs/heads/main'], 't'], ['a', 'alert', ['subject' => 'Main {{data.ref}}'], 'b', 'true']]);
 
@@ -537,7 +537,7 @@ test('run_workflow waits for a run that finishes on its own', function () {
         ->and(collect($result['data']['run']['steps'])->firstWhere('id', 'a')['message'])->toBe('Sent “Main refs/heads/main” to the team');
 });
 
-test('run_workflow refuses what the Run button refuses', function () {
+test('run_workflow refuses what the Run button refuses', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $broken = wfToolsFlow($workspace, [['t', 'trigger', ['event' => 'manual']], ['r', 'restart', ['machine_id' => $machine->id, 'service' => ''], 't']], name: 'Broken');
     $result = mcpCall($workspace, $key, 'run_workflow', ['workflow' => $broken->id]);
@@ -559,7 +559,7 @@ test('run_workflow refuses what the Run button refuses', function () {
         ->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('a test run only ever pretends to be about this workspace’s machines', function () {
+test('a test run only ever pretends to be about this workspace’s machines', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     [, $foreign] = wfToolsSetup();
     $foreign->update(['name' => 'their-secret-box']);
@@ -573,7 +573,7 @@ test('a test run only ever pretends to be about this workspace’s machines', fu
         ->and($result['text'])->not->toContain('their-secret-box');
 });
 
-test('list_workflow_runs lists runs newest first, by workflow, state and page', function () {
+test('list_workflow_runs lists runs newest first, by workflow, state and page', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $a = wfToolsRestartFlow($workspace, $machine, 'A');
     $b = wfToolsRestartFlow($workspace, $machine, 'B');
@@ -598,7 +598,7 @@ test('list_workflow_runs lists runs newest first, by workflow, state and page', 
     expect(collect(mcpCall($workspace, $key, 'list_workflow_runs', ['before' => $failed->id])['data']['runs'])->pluck('id')->all())->toBe([$first->id]);
 });
 
-test('runs are only found in this workspace, and under the workflow named', function () {
+test('runs are only found in this workspace, and under the workflow named', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $a = wfToolsRestartFlow($workspace, $machine, 'A');
     $b = wfToolsRestartFlow($workspace, $machine, 'B');
@@ -614,7 +614,7 @@ test('runs are only found in this workspace, and under the workflow named', func
     expect(mcpCall($other, $otherKey, 'cancel_workflow_run', ['run' => $run->id, 'confirm' => 'A'])['data']['error'])->toContain("No run #{$run->id}");
 });
 
-test('cancel_workflow_run stops a run after the person confirms', function () {
+test('cancel_workflow_run stops a run after the person confirms', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $workflow = wfToolsFlow($workspace, [['t', 'trigger', ['event' => 'manual']], ['w', 'wait', ['minutes' => 10], 't'], ['a', 'alert', ['subject' => 'x'], 'w']], name: 'Slow');
     $runId = mcpCall($workspace, $key, 'run_workflow', ['workflow' => $workflow->id])['data']['run']['id'];
@@ -640,7 +640,7 @@ test('cancel_workflow_run stops a run after the person confirms', function () {
     expect(mcpCall($workspace, wfToolsViewer($workspace), 'cancel_workflow_run', ['run' => $runId, 'confirm' => 'Slow'])['data']['error'])->toContain('doesn’t allow that');
 });
 
-test('delete_workflow needs the name typed, and is recorded', function () {
+test('delete_workflow needs the name typed, and is recorded', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $workflow = wfToolsRestartFlow($workspace, $machine, 'Old one');
     $workflow->runs()->create(['state' => 'succeeded', 'trigger' => ['kind' => 'manual', 'summary' => 'x'], 'graph' => $workflow->graph, 'steps' => [], 'frontier' => [], 'logs' => [], 'started_at' => now()]);
@@ -664,7 +664,7 @@ test('delete_workflow needs the name typed, and is recorded', function () {
     expect($activity->subject)->toBe('Old one')->and($activity->meta['via'])->toBe('mcp');
 });
 
-test('workflows are found by name, and several with one name need the id', function () {
+test('workflows are found by name, and several with one name need the id', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $one = wfToolsRestartFlow($workspace, $machine, 'Twin');
     $two = wfToolsRestartFlow($workspace, $machine, 'Twin');
@@ -678,7 +678,7 @@ test('workflows are found by name, and several with one name need the id', funct
     expect(mcpCall($workspace, $key, 'get_workflow', ['workflow' => ['x']])['data']['error'])->toContain('must be an id or a name');
 });
 
-test('get_workflow_run leaves a command step’s output out for people who don’t manage machines', function () {
+test('get_workflow_run leaves a command step’s output out for people who don’t manage machines', function (): void {
     [$workspace, $machine, $key] = wfToolsSetup();
     $workflow = wfToolsFlow($workspace, [
         ['t', 'trigger', ['event' => 'manual']],

@@ -7,7 +7,7 @@ use App\Support\Extensions\SettingsItem;
 use Illuminate\Http\Request;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('Help hands a package’s props to the page, for the workspace and the person', function () {
+test('Help hands a package’s props to the page, for the workspace and the person', function (): void {
     app(Extensions::class)->addPageProps('workspace/Help', fn (Request $request, ?Workspace $workspace) => [
         'helpDesk' => "{$workspace?->slug} for {$request->user()?->name}",
     ]);
@@ -24,7 +24,7 @@ test('Help hands a package’s props to the page, for the workspace and the pers
             ->where('helpDesk', 'northwind for Ana Souza'));
 });
 
-test('Help works with nothing added by a package', function () {
+test('Help works with nothing added by a package', function (): void {
     app()->instance(Extensions::class, new Extensions);
     $workspace = Workspace::factory()->create();
 
@@ -37,7 +37,7 @@ test('Help works with nothing added by a package', function () {
             ->has('docsUrl'));
 });
 
-test('Settings › Appearance hands a package’s props to the page, so it can add a section', function () {
+test('Settings › Appearance hands a package’s props to the page, so it can add a section', function (): void {
     app(Extensions::class)->addPageProps('workspace/settings/Appearance', fn (Request $request, ?Workspace $workspace) => [
         'addedHere' => "{$workspace?->slug} for {$request->user()?->name}",
     ]);
@@ -54,7 +54,7 @@ test('Settings › Appearance hands a package’s props to the page, so it can a
             ->where('addedHere', 'northwind for Ana Souza'));
 });
 
-test('a settings item can say what its page is for', function () {
+test('a settings item can say what its page is for', function (): void {
     $extensions = app(Extensions::class);
     $extensions->addSettingsItem(new SettingsItem(
         key: 'ledger-settings',
@@ -84,7 +84,7 @@ test('a settings item can say what its page is for', function () {
         )));
 });
 
-test('every settings page still opens for the workspace’s owner', function (string $route, string $component) {
+test('every settings page still opens for the workspace’s owner', function (string $route, string $component): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
@@ -105,7 +105,7 @@ test('every settings page still opens for the workspace’s owner', function (st
     'mcp' => ['workspace.settings.mcp', 'workspace/settings/Mcp'],
 ]);
 
-test('General shares what its alerts, registries and danger zone need', function () {
+test('General shares what its alerts, registries and danger zone need', function (): void {
     $workspace = Workspace::factory()->create(['alert_webhook_url' => 'https://hooks.slack.com/services/T0/B0/x']);
     $workspace->containerRegistries()->create(['host' => 'ghcr.io', 'username' => 'acme-bot', 'password' => 'secret']);
     $viewer = User::factory()->create();

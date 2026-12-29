@@ -22,7 +22,7 @@ use Tests\Support\FakeOpenBao;
 
 const OPENBAO_HTTPS_ONLY = 'ServerOS connects to OpenBao only over https, and this address uses http. Use the https:// address OpenBao answers at, like https://bao.example.com:8200.';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     $this->withoutDefer();
 
@@ -68,7 +68,7 @@ function openBaoMember(Workspace $workspace, string $role): User
     return $user;
 }
 
-test('connecting OpenBao with a token checks the mount, keeps the token encrypted and shows what it found', function () {
+test('connecting OpenBao with a token checks the mount, keeps the token encrypted and shows what it found', function (): void {
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
 
@@ -99,7 +99,7 @@ test('connecting OpenBao with a token checks the mount, keeps the token encrypte
     expect(json_encode($page->viewData('page')['props']))->not->toContain(FakeOpenBao::TOKEN);
 });
 
-test('an AppRole signs in for a short-lived token, in its namespace, and gives it back after the check', function () {
+test('an AppRole signs in for a short-lived token, in its namespace, and gives it back after the check', function (): void {
     $bao = FakeOpenBao::install();
     $bao->mounts = ['apps/kv' => ['type' => 'kv', 'options' => null]];
     $workspace = Workspace::factory()->create();
@@ -117,7 +117,7 @@ test('an AppRole signs in for a short-lived token, in its namespace, and gives i
         ->and(json_encode($integration->meta))->not->toContain(FakeOpenBao::LOGIN_TOKEN);
 });
 
-test('a sign-in OpenBao turns down is never saved', function (array $credentials, string $message) {
+test('a sign-in OpenBao turns down is never saved', function (array $credentials, string $message): void {
     FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
 
@@ -129,7 +129,7 @@ test('a sign-in OpenBao turns down is never saved', function (array $credentials
     'a wrong secret ID' => [['role_id' => FakeOpenBao::ROLE_ID, 'secret' => 'not-the-secret-id'], 'OpenBao turned the role ID and secret ID down. Check both are copied in full and the secret ID hasn’t expired or run out of uses.'],
 ]);
 
-test('a root token is refused, and an AppRole that signs in as root gives its token back', function () {
+test('a root token is refused, and an AppRole that signs in as root gives its token back', function (): void {
     $bao = FakeOpenBao::install();
     $bao->policies = ['root'];
     $workspace = Workspace::factory()->create();
@@ -141,7 +141,7 @@ test('a root token is refused, and an AppRole that signs in as root gives its to
         ->and(end($bao->calls))->toMatchArray(['path' => 'auth/token/revoke-self', 'token' => FakeOpenBao::LOGIN_TOKEN]);
 });
 
-test('the mount has to be a key-value mount the sign-in can see', function () {
+test('the mount has to be a key-value mount the sign-in can see', function (): void {
     $bao = FakeOpenBao::install();
     $bao->mounts['pki'] = ['type' => 'pki', 'options' => null];
     $workspace = Workspace::factory()->create();
@@ -156,7 +156,7 @@ test('the mount has to be a key-value mount the sign-in can see', function () {
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('a sealed OpenBao, or one that isn’t set up, says so before any sign-in is sent', function (string $state, string $message) {
+test('a sealed OpenBao, or one that isn’t set up, says so before any sign-in is sent', function (string $state, string $message): void {
     $bao = FakeOpenBao::install();
     $bao->sealed = $state === 'sealed';
     $bao->initialized = $state !== 'new';
@@ -170,7 +170,7 @@ test('a sealed OpenBao, or one that isn’t set up, says so before any sign-in i
     ['new', 'That OpenBao isn’t set up yet. Initialize it, then try again.'],
 ]);
 
-test('an OpenBao address in a private network, or one that isn’t https, is refused before anything is sent', function (string $url) {
+test('an OpenBao address in a private network, or one that isn’t https, is refused before anything is sent', function (string $url): void {
     FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
 
@@ -186,7 +186,7 @@ test('an OpenBao address in a private network, or one that isn’t https, is ref
     'a name that points inside' => ['https://bao.internal:8200'],
 ]);
 
-test('a self-hosted panel can reach its own OpenBao on a private address when it allows that', function () {
+test('a self-hosted panel can reach its own OpenBao on a private address when it allows that', function (): void {
     config()->set('serveros.edition', 'self-hosted');
     config()->set('monitors.allow_private', true);
     $bao = FakeOpenBao::install();
@@ -198,7 +198,7 @@ test('a self-hosted panel can reach its own OpenBao on a private address when it
         ->and($bao->calls[0]['host'])->toBe('10.0.0.7');
 });
 
-test('a self-hosted panel refuses an OpenBao address that isn’t https, before the token or secret ID is sent', function (string $url, array $credentials) {
+test('a self-hosted panel refuses an OpenBao address that isn’t https, before the token or secret ID is sent', function (string $url, array $credentials): void {
     config()->set('serveros.edition', 'self-hosted');
     config()->set('monitors.allow_private', true);
     FakeOpenBao::install();
@@ -217,7 +217,7 @@ test('a self-hosted panel refuses an OpenBao address that isn’t https, before 
     'an AppRole' => [['role_id' => FakeOpenBao::ROLE_ID, 'secret' => FakeOpenBao::SECRET_ID]],
 ]);
 
-test('an account saved with an http address fails Check again as an http address, not a refused sign-in, and nothing sends its token or secret ID', function (array $credentials) {
+test('an account saved with an http address fails Check again as an http address, not a refused sign-in, and nothing sends its token or secret ID', function (array $credentials): void {
     config()->set('serveros.edition', 'self-hosted');
     config()->set('monitors.allow_private', true);
     FakeOpenBao::install();
@@ -239,7 +239,7 @@ test('an account saved with an http address fails Check again as an http address
     'an AppRole' => [['role_id' => FakeOpenBao::ROLE_ID, 'secret' => FakeOpenBao::SECRET_ID]],
 ]);
 
-test('the integrations list shows an http account as needing an https address, even one marked failing before', function (string $status) {
+test('the integrations list shows an http account as needing an https address, even one marked failing before', function (string $status): void {
     config()->set('serveros.edition', 'self-hosted');
     $workspace = Workspace::factory()->create();
     openBaoHttpAccount($workspace)->forceFill(['status' => $status])->save();
@@ -251,7 +251,7 @@ test('the integrations list shows an http account as needing an https address, e
             ->where('integrations', fn ($all) => collect($all)->firstWhere('key', 'openbao')['attention'] === true));
 })->with([Integration::CONNECTED, Integration::FAILING]);
 
-test('an http account moves to an https address in place, keeping its allowed paths, with the secret typed again', function (array $credentials, string $secret, array $calls) {
+test('an http account moves to an https address in place, keeping its allowed paths, with the secret typed again', function (array $credentials, string $secret, array $calls): void {
     config()->set('serveros.edition', 'self-hosted');
     config()->set('monitors.allow_private', true);
     $bao = FakeOpenBao::install();
@@ -293,7 +293,7 @@ test('an http account moves to an https address in place, keeping its allowed pa
     'an AppRole' => [['role_id' => FakeOpenBao::ROLE_ID, 'secret' => 'old-secret-id-never-sent'], FakeOpenBao::SECRET_ID, ['GET sys/health', 'POST auth/approle/login', 'GET sys/internal/ui/mounts/secret', 'POST auth/token/revoke-self']],
 ]);
 
-test('a move OpenBao turns down, or someone without settings access tries, leaves the http account as it was, and no typed secret stays in the session', function () {
+test('a move OpenBao turns down, or someone without settings access tries, leaves the http account as it was, and no typed secret stays in the session', function (): void {
     config()->set('serveros.edition', 'self-hosted');
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
@@ -320,7 +320,7 @@ test('a move OpenBao turns down, or someone without settings access tries, leave
         ->and($integration->credential('secret'))->toBe(FakeOpenBao::TOKEN);
 });
 
-test('a move drops the versions apps ran with even when the cluster name matches, and one that changes the mount’s version is refused', function () {
+test('a move drops the versions apps ran with even when the cluster name matches, and one that changes the mount’s version is refused', function (): void {
     config()->set('serveros.edition', 'self-hosted');
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
@@ -338,7 +338,7 @@ test('a move drops the versions apps ran with even when the cluster name matches
     expect($integration->refresh()->settings)->toBe(['paths' => ['secret/apps']]);
 });
 
-test('a move that another one beat to the account is refused, and leaves what that one saved', function () {
+test('a move that another one beat to the account is refused, and leaves what that one saved', function (): void {
     config()->set('serveros.edition', 'self-hosted');
     FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
@@ -354,7 +354,7 @@ test('a move that another one beat to the account is refused, and leaves what th
         ->and(Activity::query()->where('action', 'integration.openbao_address')->exists())->toBeFalse();
 });
 
-test('only people who manage settings connect OpenBao, and Check again marks an account that lost its mount as failing', function () {
+test('only people who manage settings connect OpenBao, and Check again marks an account that lost its mount as failing', function (): void {
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
 
@@ -369,7 +369,7 @@ test('only people who manage settings connect OpenBao, and Check again marks an 
         ->and($integration->last_error)->toBe('That sign-in can’t see secret. Give its policy read on that mount, or check the mount’s path.');
 });
 
-test('an AppRole turned on at another path signs in there, and the account says where', function () {
+test('an AppRole turned on at another path signs in there, and the account says where', function (): void {
     $bao = FakeOpenBao::install();
     $bao->approle = 'apps/approle';
     $workspace = Workspace::factory()->create();
@@ -388,7 +388,7 @@ test('an AppRole turned on at another path signs in there, and the account says 
         ->and($bao->calls[5]['path'])->toBe('auth/apps/approle/login');
 });
 
-test('the AppRole path has to be a path', function (string $path) {
+test('the AppRole path has to be a path', function (string $path): void {
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
 
@@ -398,7 +398,7 @@ test('the AppRole path has to be a path', function (string $path) {
     expect($bao->calls)->toBe([]);
 })->with(['a way out' => ['../sys'], 'a space' => ['app role'], 'a query' => ['approle?x=1'], 'a dot segment' => ['apps/./approle']]);
 
-test('an OpenBao with no AppRole at the path says so on the AppRole path, not that the IDs are wrong', function (?string $approle, string $path) {
+test('an OpenBao with no AppRole at the path says so on the AppRole path, not that the IDs are wrong', function (?string $approle, string $path): void {
     $bao = FakeOpenBao::install();
     $bao->approle = $approle;
     $workspace = Workspace::factory()->create();
@@ -415,7 +415,7 @@ test('an OpenBao with no AppRole at the path says so on the AppRole path, not th
     'AppRole is at another path' => ['apps-approle', 'approle'],
 ]);
 
-test('a namespace OpenBao doesn’t have is said on the namespace, for an AppRole and a token alike', function (array $credentials, string $call) {
+test('a namespace OpenBao doesn’t have is said on the namespace, for an AppRole and a token alike', function (array $credentials, string $call): void {
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
 
@@ -431,7 +431,7 @@ test('a namespace OpenBao doesn’t have is said on the namespace, for an AppRol
     'a token' => [[], 'auth/token/lookup-self'],
 ]);
 
-test('a token signs in and checks the mount in its namespace', function () {
+test('a token signs in and checks the mount in its namespace', function (): void {
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
 
@@ -444,7 +444,7 @@ test('a token signs in and checks the mount in its namespace', function () {
     Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/sys/health') && $r->hasHeader('X-Vault-Namespace'));
 });
 
-test('the token an AppRole signed in for is given back when the mount check fails', function (string $mount, string $message) {
+test('the token an AppRole signed in for is given back when the mount check fails', function (string $mount, string $message): void {
     $bao = FakeOpenBao::install();
     $bao->mounts['pki'] = ['type' => 'pki', 'options' => null];
     $workspace = Workspace::factory()->create();
@@ -460,7 +460,7 @@ test('the token an AppRole signed in for is given back when the mount check fail
     'a mount that isn’t key-value' => ['pki', 'That isn’t a key-value mount. Use the mount your secrets are in.'],
 ]);
 
-test('a token is never given back, even when the mount check fails', function () {
+test('a token is never given back, even when the mount check fails', function (): void {
     $bao = FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
 
@@ -469,7 +469,7 @@ test('a token is never given back, even when the mount check fails', function ()
     expect($bao->called())->not->toContain('POST auth/token/revoke-self');
 });
 
-test('a login refused for another reason than the IDs says so in the panel’s words, never OpenBao’s, which can repeat the secret ID', function () {
+test('a login refused for another reason than the IDs says so in the panel’s words, never OpenBao’s, which can repeat the secret ID', function (): void {
     $bao = FakeOpenBao::install();
     $bao->loginRefused = 'secret ID '.FakeOpenBao::SECRET_ID.' is bound to CIDR 198.51.100.0/24';
     $workspace = Workspace::factory()->create();
@@ -479,7 +479,7 @@ test('a login refused for another reason than the IDs says so in the panel’s w
     expect(serialize(session()->all()))->not->toContain(FakeOpenBao::SECRET_ID)->not->toContain('198.51.100.0');
 });
 
-test('a secret ID with a use limit stops working on a later check, and one without keeps working', function (?int $uses, bool $failing) {
+test('a secret ID with a use limit stops working on a later check, and one without keeps working', function (?int $uses, bool $failing): void {
     $bao = FakeOpenBao::install();
     $bao->secretIdUses = $uses;
     $workspace = Workspace::factory()->create();
@@ -497,14 +497,14 @@ test('a secret ID with a use limit stops working on a later check, and one witho
     'no limit' => [null, false],
 ]);
 
-test('the secret ID’s help asks for one with no use limit', function () {
+test('the secret ID’s help asks for one with no use limit', function (): void {
     $help = collect((new OpenBaoProvider)->fields())->firstWhere('key', 'secret')->help;
 
     expect($help)->toContain('make it with no use limit; a TTL is fine')
         ->not->toContain('uses the secret ID once');
 });
 
-test('a performance standby is an OpenBao like any other', function () {
+test('a performance standby is an OpenBao like any other', function (): void {
     $bao = FakeOpenBao::install();
     $bao->performanceStandby = true;
     $workspace = Workspace::factory()->create();
@@ -515,7 +515,7 @@ test('a performance standby is an OpenBao like any other', function () {
     Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/sys/health?') && str_contains($r->url(), 'perfstandbyok=true'));
 });
 
-test('a certificate ServerOS doesn’t trust is said in words about the certificate, without trying again', function () {
+test('a certificate ServerOS doesn’t trust is said in words about the certificate, without trying again', function (): void {
     $bao = FakeOpenBao::install();
     $bao->untrusted = true;
     $workspace = Workspace::factory()->create();
@@ -526,7 +526,7 @@ test('a certificate ServerOS doesn’t trust is said in words about the certific
     expect($bao->called())->toBe(['GET sys/health']);
 });
 
-test('the token’s end says it ran out once it’s past', function (string $expires, string $label, string $value) {
+test('the token’s end says it ran out once it’s past', function (string $expires, string $label, string $value): void {
     Carbon::setTestNow('2027-01-15T10:00:00Z');
     $bao = FakeOpenBao::install();
     $bao->expires = $expires;
@@ -541,7 +541,7 @@ test('the token’s end says it ran out once it’s past', function (string $exp
     'past' => ['2027-01-12T10:00:00Z', 'Token ran out', '3 days ago'],
 ]);
 
-test('OpenBao’s errors are said in the person’s language', function () {
+test('OpenBao’s errors are said in the person’s language', function (): void {
     FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
     $workspace->owner->forceFill(['locale' => 'de'])->save();
@@ -550,7 +550,7 @@ test('OpenBao’s errors are said in the person’s language', function () {
         ->assertSessionHasErrors(['credentials.namespace' => 'OpenBao hat unter diesem Pfad keinen Namespace. Prüfen Sie ihn, oder lassen Sie ihn für den Root-Namespace leer.']);
 });
 
-test('a 400 with no words from OpenBao is about the IDs, not OpenBao’s words twice', function () {
+test('a 400 with no words from OpenBao is about the IDs, not OpenBao’s words twice', function (): void {
     $bao = FakeOpenBao::install();
     $bao->loginRefused = '';
     $workspace = Workspace::factory()->create();
@@ -559,7 +559,7 @@ test('a 400 with no words from OpenBao is about the IDs, not OpenBao’s words t
         ->assertSessionHasErrors(['credentials.secret' => 'OpenBao turned the role ID and secret ID down. Check both are copied in full and the secret ID hasn’t expired or run out of uses.']);
 });
 
-test('an AppRole path is kept as it was typed, so Check again signs in at the same one', function () {
+test('an AppRole path is kept as it was typed, so Check again signs in at the same one', function (): void {
     $bao = FakeOpenBao::install();
     $bao->approle = 'auth/team-login';
     $workspace = Workspace::factory()->create();
@@ -588,7 +588,7 @@ function openBaoMigrate(): void
     (require database_path('migrations/2026_12_31_005700_add_auth_mount_to_openbao_integrations.php'))->up();
 }
 
-test('an account connected before the AppRole path field is caught as connected already once it’s migrated', function (array $credentials) {
+test('an account connected before the AppRole path field is caught as connected already once it’s migrated', function (array $credentials): void {
     FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
     openBaoConnect($workspace, $credentials)->assertSessionHasNoErrors();
@@ -607,7 +607,7 @@ test('an account connected before the AppRole path field is caught as connected 
     'an AppRole' => [['role_id' => FakeOpenBao::ROLE_ID, 'secret' => FakeOpenBao::SECRET_ID]],
 ]);
 
-test('the migration leaves accounts that have an AppRole path, other providers and a duplicate already made as they are', function () {
+test('the migration leaves accounts that have an AppRole path, other providers and a duplicate already made as they are', function (): void {
     FakeOpenBao::install();
     $workspace = Workspace::factory()->create();
     openBaoConnect($workspace)->assertSessionHasNoErrors();

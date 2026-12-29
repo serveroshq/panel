@@ -13,21 +13,21 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->string('hosted_by', 40)->nullable()->index();
         });
-        Schema::table('daemon_enrolments', function (Blueprint $table) {
+        Schema::table('daemon_enrolments', function (Blueprint $table): void {
             $table->string('hosted_by', 40)->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropIndex(['hosted_by']);
             $table->dropColumn('hosted_by');
         });
-        Schema::table('daemon_enrolments', function (Blueprint $table) {
+        Schema::table('daemon_enrolments', function (Blueprint $table): void {
             $table->dropColumn('hosted_by');
         });
     }

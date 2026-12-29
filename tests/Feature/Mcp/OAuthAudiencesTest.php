@@ -85,7 +85,7 @@ function audienceRequest(string $resource, string $scope): array
     ])];
 }
 
-test('without a package’s audiences, the OAuth server only knows a workspace’s MCP server', function () {
+test('without a package’s audiences, the OAuth server only knows a workspace’s MCP server', function (): void {
     app()->instance(Extensions::class, new Extensions);
 
     expect(array_keys(app(Extensions::class)->oauthAudiences()))->toBe([McpToken::WORKSPACE])
@@ -108,7 +108,7 @@ test('without a package’s audiences, the OAuth server only knows a workspace�
         ->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
 });
 
-test('a package’s audience gets its own consent page, codes, tokens and scopes', function () {
+test('a package’s audience gets its own consent page, codes, tokens and scopes', function (): void {
     app()->instance(Extensions::class, $extensions = new Extensions);
     $extensions->addOAuthAudience(new OAuthAudiencesTestNotes);
     $user = User::factory()->create();
@@ -122,7 +122,7 @@ test('a package’s audience gets its own consent page, codes, tokens and scopes
         ->assertInertia(fn (Assert $page) => $page->where('problem', 'Notes are only for the team.'));
 
     $nonce = null;
-    $this->actingAs($user)->get($url)->assertOk()->assertHeader('X-Frame-Options', 'DENY')->assertInertia(function (Assert $page) use (&$nonce) {
+    $this->actingAs($user)->get($url)->assertOk()->assertHeader('X-Frame-Options', 'DENY')->assertInertia(function (Assert $page) use (&$nonce): void {
         $page->component('auth/OAuthAuthorize')
             ->where('notes', true)
             ->where('requested', ['notes:read', 'notes:write'])
@@ -144,7 +144,7 @@ test('a package’s audience gets its own consent page, codes, tokens and scopes
         ->assertOk()->assertJsonPath('scope', 'notes:read');
 });
 
-test('a package can’t take the workspace audience’s key', function () {
+test('a package can’t take the workspace audience’s key', function (): void {
     (new Extensions)->addOAuthAudience(new class extends OAuthAudiencesTestNotes
     {
         public function key(): string

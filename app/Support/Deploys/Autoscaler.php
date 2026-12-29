@@ -919,7 +919,7 @@ final class Autoscaler
         // scaled app; only those are loaded whole.
         $auto = [];
         Machine::query()->whereNotNull('app_settings')->select(['id', 'app_settings'])
-            ->lazyById(500)->each(function (Machine $machine) use (&$auto) {
+            ->lazyById(500)->each(function (Machine $machine) use (&$auto): void {
                 // One machine's odd settings never stop the others.
                 try {
                     /** @var mixed $settings as stored, whatever it holds */

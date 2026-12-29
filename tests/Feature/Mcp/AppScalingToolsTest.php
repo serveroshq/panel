@@ -109,7 +109,7 @@ function scalingApiSetup(): array
     return [$workspace, $machine, $hz, $cfInt, $key, $hetzner, $cf];
 }
 
-test('API v1 and MCP tools inspect and update scaling, load balancing, and elastic cloud workers', function () {
+test('API v1 and MCP tools inspect and update scaling, load balancing, and elastic cloud workers', function (): void {
     [$workspace, $machine, $hz, , $key] = scalingApiSetup();
     $call = fn (string $method, string $path, array $body = []) => test()
         ->withHeader('Authorization', "Bearer {$key}")

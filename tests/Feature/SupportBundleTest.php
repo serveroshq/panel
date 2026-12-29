@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->versionFile = tempnam(sys_get_temp_dir(), 'serveros-version');
     file_put_contents($this->versionFile, "1.3.2\n");
     config()->set('serveros.updates.version_file', $this->versionFile);
@@ -27,7 +27,7 @@ beforeEach(function () {
     Http::fake(['127.0.0.1:8090/*' => Http::response('', 404)]);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     @unlink($this->versionFile);
     @unlink($this->logFile);
 });
@@ -56,7 +56,7 @@ function supportBundleFiles(TestResponse $response): array
     return $files;
 }
 
-test('only the install admin of a self-hosted panel can download it', function () {
+test('only the install admin of a self-hosted panel can download it', function (): void {
     $workspace = Workspace::factory()->create();
     $url = $workspace->url().'/settings/support-bundle';
 
@@ -74,7 +74,7 @@ test('only the install admin of a self-hosted panel can download it', function (
         ->assertDownload();
 });
 
-test('the download is throttled', function () {
+test('the download is throttled', function (): void {
     supportBundleSelfHosted();
     $workspace = Workspace::factory()->create();
     $url = $workspace->url().'/settings/support-bundle';
@@ -85,7 +85,7 @@ test('the download is throttled', function () {
     $this->actingAs($workspace->owner)->get($url)->assertTooManyRequests();
 });
 
-test('the bundle has versions, drivers, health checks and the end of the log', function () {
+test('the bundle has versions, drivers, health checks and the end of the log', function (): void {
     supportBundleSelfHosted();
     Cache::forever(Heartbeat::Scheduler->value, now()->subMinute()->getTimestamp());
     $workspace = Workspace::factory()->create();
@@ -114,7 +114,7 @@ test('the bundle has versions, drivers, health checks and the end of the log', f
         ->and(end($lines))->toEndWith('line 600');
 });
 
-test('the gateway check says when it is unreachable or not set up', function () {
+test('the gateway check says when it is unreachable or not set up', function (): void {
     Http::swap(new Factory);
     Http::fake(['127.0.0.1:8090/*' => fn () => throw new ConnectionException('Connection refused')]);
     $bundle = new SupportBundle(new Redactor);
@@ -126,7 +126,7 @@ test('the gateway check says when it is unreachable or not set up', function () 
         ->and($bundle->summary()['health']['scheduler'])->toBe(['ok' => false, 'last_run' => null]);
 });
 
-test('no planted secret makes it into the bundle', function () {
+test('no planted secret makes it into the bundle', function (): void {
     supportBundleSelfHosted();
     $appKey = 'base64:'.base64_encode('planted-app-key-0123456789abcdef');
     config()->set([
@@ -184,7 +184,7 @@ test('no planted secret makes it into the bundle', function () {
         ->and(json_decode($files['summary.json'], true)['panel']['url'])->toBe('https://[redacted]@panel.example.com');
 });
 
-test('the redactor removes values by key name, however deep', function () {
+test('the redactor removes values by key name, however deep', function (): void {
     $clean = (new Redactor)->array([
         'DB_PASSWORD' => 'one',
         'name' => 'web',
@@ -210,7 +210,7 @@ test('the redactor removes values by key name, however deep', function () {
     ]);
 });
 
-test('the general settings page offers the download only to the install admin', function () {
+test('the general settings page offers the download only to the install admin', function (): void {
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->get($workspace->url().'/settings/general')
         ->assertInertia(fn ($page) => $page->where('panelUpdate', null));

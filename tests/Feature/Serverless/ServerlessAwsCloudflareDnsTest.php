@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serverless.enabled', true);
     Sleep::fake();
 });
@@ -101,7 +101,7 @@ function dnsWrites(): array
         ->values()->all();
 }
 
-test('a domain on AWS in a connected Cloudflare zone gets its validation and traffic records put in, DNS only', function () {
+test('a domain on AWS in a connected Cloudflare zone gets its validation and traffic records put in, DNS only', function (): void {
     [$workspace, $app] = awsDnsApp();
     fakeAwsAndCloudflare();
 
@@ -122,7 +122,7 @@ test('a domain on AWS in a connected Cloudflare zone gets its validation and tra
     expect(dnsWrites())->toHaveCount(2);
 });
 
-test('a record already there is kept, and one pointing elsewhere is left alone and said so', function () {
+test('a record already there is kept, and one pointing elsewhere is left alone and said so', function (): void {
     [$workspace, $app] = awsDnsApp();
     fakeAwsAndCloudflare([
         '_abc.shop.example.com' => [['id' => 'theirs-1', 'type' => 'CNAME', 'name' => '_abc.shop.example.com', 'content' => '_def.acm-validations.aws']],
@@ -138,7 +138,7 @@ test('a record already there is kept, and one pointing elsewhere is left alone a
         ->and($dns[1]['error'])->toContain('a record for shop.example.com (A)');
 });
 
-test('removing the domain deletes only the records ServerOS made', function () {
+test('removing the domain deletes only the records ServerOS made', function (): void {
     [$workspace, $app] = awsDnsApp();
     fakeAwsAndCloudflare([
         '_abc.shop.example.com' => [['id' => 'theirs-1', 'type' => 'CNAME', 'name' => '_abc.shop.example.com', 'content' => '_def.acm-validations.aws']],
@@ -154,7 +154,7 @@ test('removing the domain deletes only the records ServerOS made', function () {
         ->and(ServerlessDomain::query()->count())->toBe(0);
 });
 
-test('a name in no connected zone is left for the person to point', function () {
+test('a name in no connected zone is left for the person to point', function (): void {
     [$workspace, $app] = awsDnsApp();
     fakeAwsAndCloudflare(host: 'shop.other.org');
 

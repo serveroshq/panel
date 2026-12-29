@@ -48,11 +48,11 @@ function hzMember(Workspace $workspace, string $role): User
     return $user;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
 });
 
-test('connecting Hetzner checks the token with Hetzner, keeps it encrypted and links machines by address', function () {
+test('connecting Hetzner checks the token with Hetzner, keeps it encrypted and links machines by address', function (): void {
     $hetzner = FakeHetzner::install()->server(42, 'web-1', '198.51.100.7')->server(43, 'spare', '198.51.100.8');
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'ip_address' => '198.51.100.7']);
@@ -76,7 +76,7 @@ test('connecting Hetzner checks the token with Hetzner, keeps it encrypted and l
         ->and(json_encode($activity->meta))->not->toContain(FakeHetzner::TOKEN);
 });
 
-test('a token Hetzner turns down is never saved, and the form says why', function () {
+test('a token Hetzner turns down is never saved, and the form says why', function (): void {
     FakeHetzner::install();
     $workspace = Workspace::factory()->create();
 
@@ -88,7 +88,7 @@ test('a token Hetzner turns down is never saved, and the form says why', functio
         ->and(Activity::query()->where('action', 'like', 'integration.%')->count())->toBe(0);
 });
 
-test('the same project can’t be connected twice, but another one can', function () {
+test('the same project can’t be connected twice, but another one can', function (): void {
     FakeHetzner::install();
     $workspace = Workspace::factory()->create();
 
@@ -98,7 +98,7 @@ test('the same project can’t be connected twice, but another one can', functio
     expect(Integration::query()->count())->toBe(1);
 });
 
-test('credentials never reach the browser or the activity log', function () {
+test('credentials never reach the browser or the activity log', function (): void {
     $hetzner = FakeHetzner::install()->server(42, 'web-1', '198.51.100.7');
     $workspace = Workspace::factory()->create();
     hzConnect($workspace)->assertSessionHasNoErrors();
@@ -107,8 +107,8 @@ test('credentials never reach the browser or the activity log', function () {
     $index = $this->actingAs($workspace->owner)->get($workspace->url('/integrations'))->assertOk();
     $show = $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))->assertOk();
     $deferred = null;
-    $show->assertInertia(function (Assert $page) use (&$deferred) {
-        $page->loadDeferredProps(function (Assert $reload) use (&$deferred) {
+    $show->assertInertia(function (Assert $page) use (&$deferred): void {
+        $page->loadDeferredProps(function (Assert $reload) use (&$deferred): void {
             $deferred = $reload->toArray()['props'];
         });
     });
@@ -119,7 +119,7 @@ test('credentials never reach the browser or the activity log', function () {
     expect($deferred['servers']['list'][0]['name'])->toBe('web-1');
 });
 
-test('the Integrations page shows Hetzner as connectable, then as a real account with what it is doing', function () {
+test('the Integrations page shows Hetzner as connectable, then as a real account with what it is doing', function (): void {
     FakeHetzner::install()->server(42, 'web-1', '198.51.100.7');
     $workspace = Workspace::factory()->create();
     Machine::factory()->for($workspace)->create(['name' => 'web-1', 'ip_address' => '198.51.100.7']);
@@ -154,7 +154,7 @@ test('the Integrations page shows Hetzner as connectable, then as a real account
             ->missing('servers'));
 });
 
-test('a second project shows both accounts, and Manage lists them', function () {
+test('a second project shows both accounts, and Manage lists them', function (): void {
     FakeHetzner::install();
     $workspace = Workspace::factory()->create();
     $first = hzAccount($workspace, 'Prod');
@@ -167,7 +167,7 @@ test('a second project shows both accounts, and Manage lists them', function () 
     ]]);
 });
 
-test('only people who manage machines can connect, see or change an account', function () {
+test('only people who manage machines can connect, see or change an account', function (): void {
     FakeHetzner::install();
     $workspace = Workspace::factory()->create();
     $integration = hzAccount($workspace);
@@ -189,7 +189,7 @@ test('only people who manage machines can connect, see or change an account', fu
     expect($integration->fresh()->label)->toBe('Hetzner Cloud');
 });
 
-test('checking again marks a revoked token as failing, and a working one as connected again', function () {
+test('checking again marks a revoked token as failing, and a working one as connected again', function (): void {
     $hetzner = FakeHetzner::install();
     $workspace = Workspace::factory()->create();
     $integration = hzAccount($workspace);
@@ -210,7 +210,7 @@ test('checking again marks a revoked token as failing, and a working one as conn
     expect(Activity::query()->where('action', 'integration.check')->pluck('meta')->map(fn ($m) => $m['ok'])->all())->toBe([false, true]);
 });
 
-test('renaming and disconnecting are recorded, and disconnecting a linked account needs its name typed', function () {
+test('renaming and disconnecting are recorded, and disconnecting a linked account needs its name typed', function (): void {
     FakeHetzner::install();
     $workspace = Workspace::factory()->create();
     $integration = hzAccount($workspace);
@@ -232,7 +232,7 @@ test('renaming and disconnecting are recorded, and disconnecting a linked accoun
         ->and(Activity::query()->where('action', 'integration.disconnect')->sole()->meta)->toBe(['provider' => 'Hetzner Cloud', 'machines' => 1]);
 });
 
-test('an account nothing depends on disconnects without typing its name', function () {
+test('an account nothing depends on disconnects without typing its name', function (): void {
     FakeHetzner::install();
     $workspace = Workspace::factory()->create();
     $integration = hzAccount($workspace);

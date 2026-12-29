@@ -75,11 +75,11 @@ function awsUrl(Machine $machine, string $path): string
     return $machine->workspace->url("/machines/{$machine->id}/server{$path}");
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
 });
 
-test('connecting AWS checks the key with STS and EC2, names the account after it and links instances by public IP', function () {
+test('connecting AWS checks the key with STS and EC2, names the account after it and links instances by public IP', function (): void {
     FakeAws::install()
         ->instance('eu-west-2', FakeAws::instanceId(1), 'web-1', '198.51.100.7', ['disk' => 40])
         ->instance('eu-west-2', FakeAws::instanceId(2), 'worker', null, ['instanceState' => ['code' => 80, 'name' => 'stopped'], 'instanceType' => 't4g.small'])
@@ -143,7 +143,7 @@ test('connecting AWS checks the key with STS and EC2, names the account after it
             ->where('cloudServer.rules.stopChangesIp', true));
 });
 
-test('the connect form shows an IAM policy with exactly the actions ServerOS uses', function () {
+test('the connect form shows an IAM policy with exactly the actions ServerOS uses', function (): void {
     $policy = json_decode(AwsProvider::policy(), true);
 
     expect($policy['Statement'][0]['Action'])->toBe(AwsProvider::ACTIONS)
@@ -151,7 +151,7 @@ test('the connect form shows an IAM policy with exactly the actions ServerOS use
         ->and(AwsProvider::ACTIONS)->not->toContain('ec2:*')->toContain('ec2:RunInstances', 'ec2:ModifyInstanceAttribute', 'ec2:CreateSnapshot', 'pricing:GetProducts');
 });
 
-test('keys AWS turns down are never saved, and each reason lands on the field to fix', function () {
+test('keys AWS turns down are never saved, and each reason lands on the field to fix', function (): void {
     $aws = FakeAws::install();
     $workspace = Workspace::factory()->create();
 
@@ -170,7 +170,7 @@ test('keys AWS turns down are never saved, and each reason lands on the field to
         ->and(collect($aws->calls)->pluck('authorization')->implode(' '))->not->toContain(FakeAws::SECRET);
 });
 
-test('the regions ServerOS looks in are picked on the account page, and one with a linked machine can’t be dropped', function () {
+test('the regions ServerOS looks in are picked on the account page, and one with a linked machine can’t be dropped', function (): void {
     [$workspace, $machine, $integration, $aws] = awsLinkedMachine();
     $aws->instance('us-east-1', FakeAws::instanceId(7), 'api-1', '198.51.100.70');
     $api = Machine::factory()->for($workspace)->create(['name' => 'api-1', 'ip_address' => '198.51.100.70']);
@@ -196,7 +196,7 @@ test('the regions ServerOS looks in are picked on the account page, and one with
     expect(Activity::query()->where('action', 'integration.regions')->count())->toBe(1);
 });
 
-test('making an instance resolves Ubuntu from SSM, opens a serveros security group once, and starts it with cloud-init that installs ServerOS', function () {
+test('making an instance resolves Ubuntu from SSM, opens a serveros security group once, and starts it with cloud-init that installs ServerOS', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $aws = FakeAws::install()
@@ -270,7 +270,7 @@ test('making an instance resolves Ubuntu from SSM, opens a serveros security gro
         ->and($aws->paramsOf('RunInstances'))->not->toHaveKey('KeyName');
 });
 
-test('a region without a default VPC says so, gives the join token back and makes nothing', function () {
+test('a region without a default VPC says so, gives the join token back and makes nothing', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $aws = FakeAws::install();
@@ -287,7 +287,7 @@ test('a region without a default VPC says so, gives the join token back and make
         ->and(DaemonEnrolment::query()->sole()->expires_at->isPast())->toBeTrue();
 });
 
-test('without pricing permission there are no prices, and the types still show', function () {
+test('without pricing permission there are no prices, and the types still show', function (): void {
     $aws = FakeAws::install();
     $aws->pricingAllowed = false;
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -300,7 +300,7 @@ test('without pricing permission there are no prices, and the types still show',
         ->and($aws->called('pricing'))->toBe(['us-east-1 GetProducts']);
 });
 
-test('resizing stops the instance, changes its type to one of the same architecture offered in its zone and starts it again', function () {
+test('resizing stops the instance, changes its type to one of the same architecture offered in its zone and starts it again', function (): void {
     [$workspace, $machine, $integration, $aws, $id] = awsLinkedMachine();
     $instance = FakeAws::instanceId(1);
     $aws->notInZone['eu-west-2a'] = ['c7i.xlarge'];
@@ -334,7 +334,7 @@ test('resizing stops the instance, changes its type to one of the same architect
         ->and($machine->cloudServer->details)->toMatchArray(['type' => 'm7i.large', 'memoryGb' => 8, 'diskGb' => 40, 'status' => 'running']);
 });
 
-test('when the type can’t be changed, the instance is started again and the reason is kept', function () {
+test('when the type can’t be changed, the instance is started again and the reason is kept', function (): void {
     [$workspace, $machine, $integration, $aws, $id] = awsLinkedMachine();
     $aws->failNext('ModifyInstanceAttribute', 400, 'Unsupported', 'The instance configuration for this AWS Marketplace product is not supported.');
 
@@ -351,7 +351,7 @@ test('when the type can’t be changed, the instance is started again and the re
         ->and($aws->instances['eu-west-2'][FakeAws::instanceId(1)]['instanceType'])->toBe('t3.small');
 });
 
-test('restart reboots the instance, and power cycle stops it hard and starts it once it’s off', function () {
+test('restart reboots the instance, and power cycle stops it hard and starts it once it’s off', function (): void {
     [$workspace, $machine, $integration, $aws, $id] = awsLinkedMachine();
     Queue::fake([AdvanceIntegrationOperation::class]);
     $instance = FakeAws::instanceId(1);
@@ -385,7 +385,7 @@ test('restart reboots the instance, and power cycle stops it hard and starts it 
     $this->actingAs($viewer)->postJson(awsUrl($machine, '/power-cycle'))->assertForbidden();
 });
 
-test('a stop without an Elastic IP gives the instance a new public address, and the machine stays linked', function () {
+test('a stop without an Elastic IP gives the instance a new public address, and the machine stays linked', function (): void {
     $instance = FakeAws::instanceId(1);
     $aws = FakeAws::install()->instance('eu-west-2', $instance, 'web-1', '198.51.100.7');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -405,7 +405,7 @@ test('a stop without an Elastic IP gives the instance a new public address, and 
         ->and($machine->fresh()->cloudServer->machine_id)->toBe($machine->id);
 });
 
-test('snapshots are EBS snapshots of the root volume, newest first, taken without stopping it and deleted once ready', function () {
+test('snapshots are EBS snapshots of the root volume, newest first, taken without stopping it and deleted once ready', function (): void {
     [$workspace, $machine, $integration, $aws, $id] = awsLinkedMachine();
     $volume = $aws->volumeOf('eu-west-2', FakeAws::instanceId(1));
     $aws->snapshots['eu-west-2']['snap-0older'] = FakeAws::snapshotOf('snap-0older', $volume, 'before upgrade', started: '2026-11-02T09:00:00.000Z', size: 40);
@@ -435,7 +435,7 @@ test('snapshots are EBS snapshots of the root volume, newest first, taken withou
         ->and(Activity::query()->orderBy('id')->pluck('action')->all())->toBe(['machine.snapshot_create', 'machine.snapshot_delete']);
 });
 
-test('deleting the server terminates the instance and can keep the machine', function () {
+test('deleting the server terminates the instance and can keep the machine', function (): void {
     [$workspace, $machine, $integration, $aws, $id] = awsLinkedMachine();
 
     $this->actingAs($workspace->owner)->delete(awsUrl($machine, ''), ['confirm' => 'web-2'])->assertSessionHasErrors('confirm');
@@ -448,7 +448,7 @@ test('deleting the server terminates the instance and can keep the machine', fun
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_delete')->sole()))->toBe($workspace->owner->name.' deleted the server of web-1 at AWS, and kept the machine');
 });
 
-test('throttled AWS calls are tried again, reads are tried again when EC2 is down, but a reboot is never sent twice', function () {
+test('throttled AWS calls are tried again, reads are tried again when EC2 is down, but a reboot is never sent twice', function (): void {
     [$workspace, $machine, $integration, $aws, $id] = awsLinkedMachine();
 
     $aws->failNext('DescribeInstances', 503, 'RequestLimitExceeded', 'Request limit exceeded.');
@@ -468,7 +468,7 @@ test('throttled AWS calls are tried again, reads are tried again when EC2 is dow
     expect($aws->called('ec2'))->toBe(['eu-west-2 RebootInstances', 'eu-west-2 RebootInstances']);
 });
 
-test('a key that loses EC2 access marks the account failing, and the error names what’s missing', function () {
+test('a key that loses EC2 access marks the account failing, and the error names what’s missing', function (): void {
     [$workspace, $machine, $integration, $aws] = awsLinkedMachine();
     $aws->failNext('DescribeInstances', 403, 'UnauthorizedOperation', 'You are not authorized to perform this operation. User: '.FakeAws::ARN.' is not authorized to perform: ec2:DescribeInstances because no identity-based policy allows the ec2:DescribeInstances action.');
 

@@ -17,7 +17,7 @@ return new class extends Migration
             Schema::drop('integrations');
         }
 
-        Schema::create('integrations', function (Blueprint $table) {
+        Schema::create('integrations', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('provider', 40);
@@ -35,7 +35,7 @@ return new class extends Migration
             $table->unique(['workspace_id', 'provider', 'fingerprint']);
         });
 
-        Schema::create('integration_servers', function (Blueprint $table) {
+        Schema::create('integration_servers', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('integration_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->nullable()->unique()->constrained()->nullOnDelete();
@@ -49,7 +49,7 @@ return new class extends Migration
             $table->unique(['integration_id', 'server_id']);
         });
 
-        Schema::create('integration_operations', function (Blueprint $table) {
+        Schema::create('integration_operations', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('integration_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->nullable()->constrained()->nullOnDelete();

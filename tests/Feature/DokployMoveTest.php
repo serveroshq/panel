@@ -116,7 +116,7 @@ function movedDeploys(): array
         ->values()->all();
 }
 
-test('moving makes the projects and deploys each ready service next to Dokploy, database first, without domains', function () {
+test('moving makes the projects and deploys each ready service next to Dokploy, database first, without domains', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $owner = $workspace->owner;
@@ -183,7 +183,7 @@ test('moving makes the projects and deploys each ready service next to Dokploy, 
         ->toBe("{$owner->name} started moving shop-db from Dokploy, as shop-db in Shop on old-box");
 });
 
-test('a finished deploy marks its service moved, and a failed one is taken off the project and tried again on the next run', function () {
+test('a finished deploy marks its service moved, and a failed one is taken off the project and tried again on the next run', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move");
@@ -214,7 +214,7 @@ test('a finished deploy marks its service moved, and a failed one is taken off t
         ->and(Project::query()->sole()->nodes()->where('name', 'web')->count())->toBe(1);
 });
 
-test('a service that can’t be deployed fails on its own, and the rest still move', function () {
+test('a service that can’t be deployed fails on its own, and the rest still move', function (): void {
     [$workspace, $machine] = moveMachine(branchExists: false);
     $import = movableImport($workspace, $machine);
 
@@ -226,7 +226,7 @@ test('a service that can’t be deployed fails on its own, and the rest still mo
         ->and(collect(movedDeploys())->pluck('service')->all())->toBe(['shop-db', 'edge', 'web']);
 });
 
-test('once services move, the import keeps its machine, and long environment names fit', function () {
+test('once services move, the import keeps its machine, and long environment names fit', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $snapshot = $import->snapshot;
@@ -241,7 +241,7 @@ test('once services move, the import keeps its machine, and long environment nam
     expect($import->fresh()->machine_id)->toBe($machine->id);
 });
 
-test('moving needs an admin, a read import and a machine', function () {
+test('moving needs an admin, a read import and a machine', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $member = User::factory()->create();
@@ -256,7 +256,7 @@ test('moving needs an admin, a read import and a machine', function () {
     expect(movedDeploys())->toBe([])->and(Project::query()->count())->toBe(0);
 });
 
-test('a database tried again keeps the port the apps moved with it were pointed at', function () {
+test('a database tried again keeps the port the apps moved with it were pointed at', function (): void {
     [$workspace, $machine] = moveMachine();
     DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'other-db',
         'state' => 'succeeded', 'command' => ['job' => ['type' => 'deploy', 'service' => 'other-db', 'port' => 5432]]]);
@@ -276,7 +276,7 @@ test('a database tried again keeps the port the apps moved with it were pointed 
     expect(collect(movedDeploys())->firstWhere('service', 'shop-db')['port'])->toBe(5433);
 });
 
-test('a database stays off the ports Dokploy publishes and what the machine says listens', function () {
+test('a database stays off the ports Dokploy publishes and what the machine says listens', function (): void {
     [$workspace, $machine] = moveMachine();
     $machine->forceFill(['inventory' => ['listeners' => [['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 5433, 'exe' => '/usr/bin/something']], 'services' => []]])->save();
     $import = movableImport($workspace, $machine);
@@ -295,7 +295,7 @@ test('a database stays off the ports Dokploy publishes and what the machine says
         ->and(collect(movedDeploys())->firstWhere('service', 'storefront')['env']['DATABASE_URL'])->toContain('@172.17.0.1:5434/');
 });
 
-test('a database whose port was taken is tried again on another, and the apps moved with it say so', function () {
+test('a database whose port was taken is tried again on another, and the apps moved with it say so', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move");
@@ -320,7 +320,7 @@ test('a database whose port was taken is tried again on another, and the apps mo
         ->and(Imports::moves($import)['application:app_www']['error'])->toBeNull();
 });
 
-test('a move stops between services when its time is up, and one move runs at a time', function () {
+test('a move stops between services when its time is up, and one move runs at a time', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
 
@@ -339,7 +339,7 @@ test('a move stops between services when its time is up, and one move runs at a 
     expect(collect(movedDeploys())->pluck('service')->all())->toBe(['shop-db', 'storefront', 'edge', 'web']);
 });
 
-test('a Move while the import is already moving, or queued to, is refused and says so', function () {
+test('a Move while the import is already moving, or queued to, is refused and says so', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $move = fn () => $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move");
@@ -371,7 +371,7 @@ test('a Move while the import is already moving, or queued to, is refused and sa
     Queue::assertPushed(MoveImport::class, 2);
 });
 
-test('an import says it’s moving from when its move is queued until its last run ends, so the page keeps looking', function () {
+test('an import says it’s moving from when its move is queued until its last run ends, so the page keeps looking', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $page = fn () => $this->actingAs($workspace->owner)->get($workspace->url()."/imports/{$import->id}")->assertOk();
@@ -388,7 +388,7 @@ test('an import says it’s moving from when its move is queued until its last r
     $page()->assertInertia(fn (Assert $p) => $p->where('summary.moving', false)->where('moves.postgres:pg_shop.state', ImportItem::DEPLOYING));
 });
 
-test('a service tried again never takes the name another service of the import moved to', function () {
+test('a service tried again never takes the name another service of the import moved to', function (): void {
     [$workspace, $machine] = moveMachine();
     // Two databases that both become "db".
     $snapshot = DokploySnapshot::make([[
@@ -421,7 +421,7 @@ test('a service tried again never takes the name another service of the import m
         ->and($items['postgres:pg2']->fresh())->service->toBe('db-2')->state->toBe(ImportItem::DONE);
 });
 
-test('moving takes what deploying does, as well as settings', function () {
+test('moving takes what deploying does, as well as settings', function (): void {
     [, $machine] = moveMachine();
     $workspace = $machine->workspace;
     $workspace->forceFill(['plan' => Plan::Business, 'trial_ends_at' => null])->save();
@@ -435,7 +435,7 @@ test('moving takes what deploying does, as well as settings', function () {
     expect(movedDeploys())->toBe([]);
 });
 
-test('a machine moved to another workspace isn’t deployed onto', function () {
+test('a machine moved to another workspace isn’t deployed onto', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $machine->forceFill(['workspace_id' => Workspace::factory()->create()->id])->save();
@@ -447,7 +447,7 @@ test('a machine moved to another workspace isn’t deployed onto', function () {
         ->and(movedDeploys())->toBe([])->and(Project::query()->count())->toBe(0);
 });
 
-test('an offline machine gets no projects made', function () {
+test('an offline machine gets no projects made', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     config()->set('daemon.commands_enabled', false);
@@ -456,7 +456,7 @@ test('an offline machine gets no projects made', function () {
         ->and(Project::query()->count())->toBe(0);
 });
 
-test('a move that stops before anything goes out says why on the import, until the next move starts', function () {
+test('a move that stops before anything goes out says why on the import, until the next move starts', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     Queue::fake();
@@ -486,7 +486,7 @@ test('a move that stops before anything goes out says why on the import, until t
     expect($import->fresh())->error->toBe('Dokploy said that key isn’t valid.')->error_field->toBe('api_key');
 });
 
-test('a service stuck moving is settled from its deploy', function () {
+test('a service stuck moving is settled from its deploy', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move");
@@ -511,7 +511,7 @@ test('a service stuck moving is settled from its deploy', function () {
         ->and(Project::query()->sole()->nodes()->pluck('name')->all())->not->toContain('edge');
 });
 
-test('a move’s deploy cancelled and retried from its job page is settled from the retry, which is never taken off', function () {
+test('a move’s deploy cancelled and retried from its job page is settled from the retry, which is never taken off', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move");
@@ -552,7 +552,7 @@ test('a move’s deploy cancelled and retried from its job page is settled from 
     expect(Imports::pinned($import->fresh())['application:app_store'] ?? null)->toBe('storefront');
 });
 
-test('a move’s retry cancelled moments ago isn’t taken off until its time is up, since it may still be running', function () {
+test('a move’s retry cancelled moments ago isn’t taken off until its time is up, since it may still be running', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move");
@@ -583,13 +583,13 @@ test('a move’s retry cancelled moments ago isn’t taken off until its time is
         ->and(Project::query()->sole()->nodes()->pluck('name')->all())->not->toContain('storefront');
 });
 
-test('a deploy whose worker stopped before noting it is settled from it, and trying it again keeps its name', function () {
+test('a deploy whose worker stopped before noting it is settled from it, and trying it again keeps its name', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move");
     $items = $import->items()->whereNotNull('daemon_job_id')->get()->keyBy('service');
     // The worker stopped between sending each deploy and noting it on its item.
-    $unnoted = fn (string $service) => tap(DaemonJob::query()->findOrFail($items[$service]->daemon_job_id), function (DaemonJob $job) use ($items, $service) {
+    $unnoted = fn (string $service) => tap(DaemonJob::query()->findOrFail($items[$service]->daemon_job_id), function (DaemonJob $job) use ($items, $service): void {
         ImportItem::query()->whereKey($items[$service]->id)->update(['daemon_job_id' => null, 'updated_at' => now()->subMinutes(20)]);
         $job->forceFill(['created_at' => now()->subMinutes(19)])->save();
     });
@@ -621,7 +621,7 @@ test('a deploy whose worker stopped before noting it is settled from it, and try
         ->and(Imports::moves($import)['application:app_www'])->toMatchArray(['state' => ImportItem::DEPLOYING, 'service' => 'web']);
 });
 
-test('an import whose every service failed isn’t kept, and a moved one forgets what it read after a month', function () {
+test('an import whose every service failed isn’t kept, and a moved one forgets what it read after a month', function (): void {
     [$workspace, $machine] = moveMachine();
     $failed = movableImport($workspace, $machine);
     ImportItem::query()->forceCreate(['import_id' => $failed->id, 'key' => 'application:app_www', 'service' => 'web', 'state' => ImportItem::FAILED]);
@@ -636,7 +636,7 @@ test('an import whose every service failed isn’t kept, and a moved one forgets
         ->and($moved->fresh())->not->toBeNull()->snapshot->toBeNull();
 });
 
-test('an import a week old whose services are all still moving is kept', function () {
+test('an import a week old whose services are all still moving is kept', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move");
@@ -649,7 +649,7 @@ test('an import a week old whose services are all still moving is kept', functio
         ->and(collect(Imports::moves($import))->pluck('state')->unique()->all())->toBe([ImportItem::DEPLOYING]);
 });
 
-test('once what it read is cleared, moving asks for it to be read again rather than starting', function () {
+test('once what it read is cleared, moving asks for it to be read again rather than starting', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     ImportItem::query()->forceCreate(['import_id' => $import->id, 'key' => 'application:app_www', 'service' => 'web', 'state' => ImportItem::DONE]);
@@ -665,7 +665,7 @@ test('once what it read is cleared, moving asks for it to be read again rather t
         ->assertInertia(fn (Assert $page) => $page->where('summary.cleared', true)->where('preview', null));
 });
 
-test('a moved database’s host and port are pointed at it, but not a URL’s scheme or user', function () {
+test('a moved database’s host and port are pointed at it, but not a URL’s scheme or user', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $snapshot = $import->snapshot;
@@ -695,7 +695,7 @@ test('a moved database’s host and port are pointed at it, but not a URL’s sc
         ]);
 });
 
-test('a service stuck moving isn’t settled from someone’s own deploy of a service with its name', function () {
+test('a service stuck moving isn’t settled from someone’s own deploy of a service with its name', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move");
@@ -722,7 +722,7 @@ test('a service stuck moving isn’t settled from someone’s own deploy of a se
         ->and($theirs->fresh()->state)->toBe('failed');
 });
 
-test('a Compose file that publishes ports or names its containers says so, and one with nothing to take out is sent as it was', function () {
+test('a Compose file that publishes ports or names its containers says so, and one with nothing to take out is sent as it was', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $file = "services:\n  web:\n    image: nginx:1.27-alpine\n    container_name: shop-web\n    ports:\n      - \"8080:80\"\n    environment:\n      SINCE: 2024-01-01\n";
@@ -755,7 +755,7 @@ function withCompose(Import $import, string $file): Import
     return $import;
 }
 
-test('a Compose app on data Dokploy’s copy also uses waits, and isn’t deployed', function (string $file, string $what) {
+test('a Compose app on data Dokploy’s copy also uses waits, and isn’t deployed', function (string $file, string $what): void {
     [$workspace, $machine] = moveMachine();
     $import = withCompose(movableImport($workspace, $machine), $file);
 
@@ -779,7 +779,7 @@ test('a Compose app on data Dokploy’s copy also uses waits, and isn’t deploy
     'another service’s volumes' => ["services:\n  db:\n    image: postgres:16\n  backup:\n    image: alpine\n    volumes_from:\n      - db\n", 'volumes_from: db'],
 ]);
 
-test('a Compose app that keeps files in its Compose folder waits, since every deploy empties that folder', function (string $file, string $paths) {
+test('a Compose app that keeps files in its Compose folder waits, since every deploy empties that folder', function (string $file, string $paths): void {
     [$workspace, $machine] = moveMachine();
     $import = withCompose(movableImport($workspace, $machine), $file);
 
@@ -797,7 +797,7 @@ test('a Compose app that keeps files in its Compose folder waits, since every de
     'the folder itself' => ["services:\n  web:\n    image: nginx:1.27-alpine\n    volumes:\n      - .:/usr/share/nginx/html\n", '.'],
 ]);
 
-test('a Compose app that mounts a folder above its own waits, since other apps keep theirs there', function (string $file, string $paths) {
+test('a Compose app that mounts a folder above its own waits, since other apps keep theirs there', function (string $file, string $paths): void {
     [$workspace, $machine] = moveMachine();
     $import = withCompose(movableImport($workspace, $machine), $file);
 
@@ -812,7 +812,7 @@ test('a Compose app that mounts a folder above its own waits, since other apps k
     'another app’s files' => ["services:\n  db:\n    image: postgres:16\n    volumes:\n      - type: bind\n        source: ../files/../../storefront/files/x\n        target: /srv/x\n", '../files/../../storefront/files/x'],
 ]);
 
-test('a Compose app that can control the machine isn’t deployed, and says to check it first', function (string $file) {
+test('a Compose app that can control the machine isn’t deployed, and says to check it first', function (string $file): void {
     [$workspace, $machine] = moveMachine();
     $import = withCompose(movableImport($workspace, $machine), $file);
 
@@ -829,7 +829,7 @@ test('a Compose app that can control the machine isn’t deployed, and says to c
     'another runtime’s socket' => ["services:\n  agent:\n    image: alpine\n    environment:\n      CONTAINER_HOST: unix:///run/podman/podman.sock\n"],
 ]);
 
-test('a Compose app with volumes and folders of its own moves, and says they start empty', function () {
+test('a Compose app with volumes and folders of its own moves, and says they start empty', function (): void {
     [$workspace, $machine] = moveMachine();
     // The daemon runs it from /var/lib/serveros/apps/edge/compose: ../files and ../../edge/… are edge's own, and last.
     $file = "services:\n  db:\n    image: postgres:16\n    volumes:\n      - pg:/var/lib/postgresql/data\n      - ../files/conf:/etc/conf\n      - type: bind\n        source: ../../edge/uploads\n        target: /srv/uploads\n      - /tmp/scratch\nvolumes:\n  pg:\n    driver: local\n";
@@ -845,7 +845,7 @@ test('a Compose app with volumes and folders of its own moves, and says they sta
     expect(collect(movedDeploys())->firstWhere('service', 'edge')['files']['compose.yaml'])->toBe($file);
 });
 
-test('an app’s bind mounts and files are said not to come along, and its volumes to start empty', function () {
+test('an app’s bind mounts and files are said not to come along, and its volumes to start empty', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $snapshot = $import->snapshot;
@@ -872,12 +872,12 @@ test('an app’s bind mounts and files are said not to come along, and its volum
     expect(collect(movedDeploys())->firstWhere('service', 'web')['volumes'])->toBe([['name' => 'var-cache-nginx', 'path' => '/var/cache/nginx']]);
 });
 
-test('an app’s volumes at folders with the same name get names of their own, the same each time it moves', function () {
+test('an app’s volumes at folders with the same name get names of their own, the same each time it moves', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $long = '/srv/'.str_repeat('very-long-folder/', 5).'cache';
     $mounts = fn (array $paths) => array_map(fn (string $path) => ['type' => 'volume', 'name' => 'web-'.md5($path), 'hostPath' => null, 'filePath' => null, 'content' => null, 'mountPath' => $path], $paths);
-    $withMounts = function (array $paths) use ($import, $mounts) {
+    $withMounts = function (array $paths) use ($import, $mounts): void {
         $snapshot = $import->fresh()->snapshot;
         foreach ($snapshot['projects'][0]['environments'][1]['services'] as $i => $service) {
             if ($service['name'] === 'web') {
@@ -910,7 +910,7 @@ test('an app’s volumes at folders with the same name get names of their own, t
         ->and($again['/srv/cache'])->toBe('srv-cache');
 });
 
-test('the preview says a moved app shares what’s outside the machine with Dokploy’s copy', function () {
+test('the preview says a moved app shares what’s outside the machine with Dokploy’s copy', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     $line = 'A moved app runs next to Dokploy’s copy with the same env, so both copies use anything outside the machine at once: a managed database, a queue, S3, scheduled jobs, mail.';
@@ -926,7 +926,7 @@ test('the preview says a moved app shares what’s outside the machine with Dokp
     expect(Imports::preview($import)['warnings'])->not->toContain($line);
 });
 
-test('moving from the page may deploy Compose apps on every run, and a run that may not leaves them and says why', function () {
+test('moving from the page may deploy Compose apps on every run, and a run that may not leaves them and says why', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     Queue::fake();
@@ -960,7 +960,7 @@ function withDatabaseInLaterProject(Import $import): Import
     return $import;
 }
 
-test('an app is pointed at a database in a project read after its own, and the database goes out first', function () {
+test('an app is pointed at a database in a project read after its own, and the database goes out first', function (): void {
     [$workspace, $machine] = moveMachine();
     DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'other-db',
         'state' => 'succeeded', 'command' => ['job' => ['type' => 'deploy', 'service' => 'other-db', 'port' => 5432]]]);
@@ -978,7 +978,7 @@ test('an app is pointed at a database in a project read after its own, and the d
         ->and(Project::query()->where('name', 'Data')->sole()->nodes()->pluck('name')->all())->toBe(['shop-db']);
 });
 
-test('an app moved before its database says its env still names Dokploy’s once the database moves', function () {
+test('an app moved before its database says its env still names Dokploy’s once the database moves', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     // The database waits on a Dokploy server that isn't joined yet.
@@ -1011,7 +1011,7 @@ test('an app moved before its database says its env still names Dokploy’s once
         ->and($moves['application:app_www']['error'])->toBeNull();
 });
 
-test('a database whose deploy doesn’t go out leaves the apps after it on Dokploy’s name, and they say so once it moves', function () {
+test('a database whose deploy doesn’t go out leaves the apps after it on Dokploy’s name, and they say so once it moves', function (): void {
     [$workspace, $machine] = moveMachine();
     $import = movableImport($workspace, $machine);
     // The gateway turns down the database's deploy, so it never goes out.
@@ -1049,7 +1049,7 @@ function withDatabaseImage(Import $import, string $kind, string $image): Import
     return $import;
 }
 
-test('a database is made on Dokploy’s version of its engine’s official image', function (string $kind, string $image, string $runs, string $volume) {
+test('a database is made on Dokploy’s version of its engine’s official image', function (string $kind, string $image, string $runs, string $volume): void {
     [$workspace, $machine] = moveMachine();
     $import = withDatabaseImage(movableImport($workspace, $machine), $kind, $image);
 
@@ -1071,7 +1071,7 @@ test('a database is made on Dokploy’s version of its engine’s official image
     'Redis' => ['redis', 'redis:7', 'redis:7', 'data:/data'],
 ]);
 
-test('a database on an image that isn’t its engine’s official one waits, names the image, and isn’t made', function (string $kind, string $image, string $engine) {
+test('a database on an image that isn’t its engine’s official one waits, names the image, and isn’t made', function (string $kind, string $image, string $engine): void {
     [$workspace, $machine] = moveMachine();
     $import = withDatabaseImage(movableImport($workspace, $machine), $kind, $image);
 

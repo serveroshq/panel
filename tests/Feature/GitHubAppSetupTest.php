@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('services.github_app', ['id' => null, 'slug' => null, 'client_id' => null, 'client_secret' => null, 'private_key' => null, 'webhook_secret' => null]);
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
@@ -49,7 +49,7 @@ function freshStoredApp(): void
     app(StoredGitHubApp::class)->forget();
 }
 
-test('the setup page is only for self-hosted installs', function () {
+test('the setup page is only for self-hosted installs', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get(onWorkspaceHost($workspace, 'settings/github/app'))->assertNotFound();
@@ -57,7 +57,7 @@ test('the setup page is only for self-hosted installs', function () {
         ->assertInertia(fn (Assert $page) => $page->where('githubSetup', null)->where('githubAppSetup', false));
 });
 
-test('the sidebar links to the setup page only for whoever can open it', function () {
+test('the sidebar links to the setup page only for whoever can open it', function (): void {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
     $admin = User::factory()->create();
@@ -69,7 +69,7 @@ test('the sidebar links to the setup page only for whoever can open it', functio
         ->assertInertia(fn (Assert $page) => $page->where('githubAppSetup', false));
 });
 
-test('a self-hosted owner without an app is offered setup, with a manifest GitHub can make the app from', function () {
+test('a self-hosted owner without an app is offered setup, with a manifest GitHub can make the app from', function (): void {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
 
@@ -94,7 +94,7 @@ test('a self-hosted owner without an app is offered setup, with a manifest GitHu
             ->where('webhooks', true));
 });
 
-test('a panel GitHub can’t reach gets an app without a webhook, which GitHub would turn down', function () {
+test('a panel GitHub can’t reach gets an app without a webhook, which GitHub would turn down', function (): void {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
 
@@ -109,7 +109,7 @@ test('a panel GitHub can’t reach gets an app without a webhook, which GitHub w
     }
 });
 
-test('only the workspace owner can set up the install’s GitHub App', function () {
+test('only the workspace owner can set up the install’s GitHub App', function (): void {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
     $admin = User::factory()->create();
@@ -121,7 +121,7 @@ test('only the workspace owner can set up the install’s GitHub App', function 
         ->assertInertia(fn (Assert $page) => $page->where('githubSetup.canSetUp', false));
 });
 
-test('an app made by hand is checked with GitHub, saved encrypted and used from then on', function () {
+test('an app made by hand is checked with GitHub, saved encrypted and used from then on', function (): void {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
     fakeGitHubApp();
@@ -154,7 +154,7 @@ test('an app made by hand is checked with GitHub, saved encrypted and used from 
     expect(app(GitHubApp::class)->tokenFor($workspace, 'acme', 'private-app'))->toBe('ghs_stored');
 });
 
-test('a key GitHub doesn’t accept, or a wrong client secret, isn’t saved', function () {
+test('a key GitHub doesn’t accept, or a wrong client secret, isn’t saved', function (): void {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
     $form = ['app_id' => '4242', 'client_id' => 'Iv23liabc', 'client_secret' => 'nope', 'private_key' => $this->pem];
@@ -178,7 +178,7 @@ test('a key GitHub doesn’t accept, or a wrong client secret, isn’t saved', f
     expect(GitHubAppSetting::query()->count())->toBe(0);
 });
 
-test('GitHub’s manifest code is turned into the app’s settings when the state matches', function () {
+test('GitHub’s manifest code is turned into the app’s settings when the state matches', function (): void {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
     $state = Crypt::encryptString((string) json_encode(['workspace' => $workspace->id, 'user' => $workspace->owner_id, 'at' => now()->getTimestamp()]));
@@ -209,7 +209,7 @@ test('GitHub’s manifest code is turned into the app’s settings when the stat
     expect(DB::table('activities')->where('action', 'github.app_set_up')->where('workspace_id', $workspace->id)->exists())->toBeTrue();
 });
 
-test('GITHUB_APP_* in .env wins, and the page won’t change it', function () {
+test('GITHUB_APP_* in .env wins, and the page won’t change it', function (): void {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
     GitHubAppSetting::query()->create(['app_id' => '1', 'slug' => 'stored', 'client_id' => 'a', 'client_secret' => 'b', 'private_key' => 'c']);
@@ -223,7 +223,7 @@ test('GITHUB_APP_* in .env wins, and the page won’t change it', function () {
     expect(GitHubAppSetting::query()->count())->toBe(1);
 });
 
-test('a different app, or removing it, disconnects the installations made for the old one', function () {
+test('a different app, or removing it, disconnects the installations made for the old one', function (): void {
     selfHostedForGitHub();
     $workspace = Workspace::factory()->create();
     GitHubAppSetting::query()->create(['app_id' => '4242', 'slug' => 'serveros-acme', 'client_id' => 'a', 'client_secret' => 'b', 'private_key' => $this->pem]);

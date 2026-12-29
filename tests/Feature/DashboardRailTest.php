@@ -4,7 +4,7 @@ use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
 
-test('on the new dashboard, every page shows the workspace’s machines in the side bar by state', function () {
+test('on the new dashboard, every page shows the workspace’s machines in the side bar by state', function (): void {
     $user = User::factory()->create(['dashboard_design' => 'new']);
     $workspace = Workspace::factory()->create();
     $workspace->members()->attach($user, ['role' => 'owner']);
@@ -28,7 +28,7 @@ test('on the new dashboard, every page shows the workspace’s machines in the s
             ]));
 });
 
-test('the classic dashboard doesn’t load the side bar', function () {
+test('the classic dashboard doesn’t load the side bar', function (): void {
     $user = User::factory()->create();
     $workspace = Workspace::factory()->create();
     $workspace->members()->attach($user, ['role' => 'owner']);

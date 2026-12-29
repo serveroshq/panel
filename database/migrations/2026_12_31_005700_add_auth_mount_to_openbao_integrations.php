@@ -18,7 +18,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::table('integrations')->where('provider', 'openbao')->select(['id', 'workspace_id', 'credentials'])->orderBy('id')->chunkById(200, function ($rows) {
+        DB::table('integrations')->where('provider', 'openbao')->select(['id', 'workspace_id', 'credentials'])->orderBy('id')->chunkById(200, function ($rows): void {
             foreach ($rows as $row) {
                 try {
                     $credentials = json_decode(Crypt::decryptString((string) $row->credentials), true);

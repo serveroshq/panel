@@ -6,7 +6,7 @@ use Sentry\Event;
 use Sentry\ExceptionDataBag;
 use Sentry\UserDataBag;
 
-it('masks secrets, emails and SQL values in text', function () {
+it('masks secrets, emails and SQL values in text', function (): void {
     $text = Scrub::text('SQLSTATE[23505]: dup (Connection: pgsql, SQL: insert into "users" ("email", "id") values (sam@example.com, 42))');
     expect($text)->not->toContain('sam@example.com')->not->toContain('42')->toContain('insert into "users"');
 
@@ -17,7 +17,7 @@ it('masks secrets, emails and SQL values in text', function () {
         ->and(Scrub::text('Undefined variable $machine in Show.php'))->toBe('Undefined variable $machine in Show.php');
 });
 
-it('drops request data and the user, and scrubs exceptions, breadcrumbs and extra', function () {
+it('drops request data and the user, and scrubs exceptions, breadcrumbs and extra', function (): void {
     $event = Event::createEvent();
     $event->setRequest(['method' => 'POST', 'url' => 'https://serveros.com/login?next=/x', 'data' => ['password' => 'hunter2'], 'cookies' => ['s' => '1']]);
     $event->setUser(UserDataBag::createFromUserIdentifier('7'));

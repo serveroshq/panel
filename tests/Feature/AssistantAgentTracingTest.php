@@ -43,7 +43,7 @@ function streamed(Response $response): string
 
 afterEach(fn () => SentrySdk::getCurrentHub()->setSpan(null));
 
-test('an assistant answer is an invoke_agent span with a chat span, tokens and the scrubbed conversation', function () {
+test('an assistant answer is an invoke_agent span with a chat span, tokens and the scrubbed conversation', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::response(
@@ -79,7 +79,7 @@ test('an assistant answer is an invoke_agent span with a chat span, tokens and t
     Http::assertSent(fn ($request) => $request['stream_options'] === ['include_usage' => true]);
 });
 
-test('the panel assistant never sends its system prompt, and content can be turned off', function () {
+test('the panel assistant never sends its system prompt, and content can be turned off', function (): void {
     config()->set('services.groq.key', 'test-key');
     Http::fake(['api.groq.com/*' => Http::response("data: {\"choices\":[{\"delta\":{\"content\":\"Hi.\"}}]}\n\ndata: [DONE]\n\n")]);
     $prompt = [['role' => 'system', 'content' => 'Name: Sam'], ['role' => 'user', 'content' => 'Hello']];
@@ -96,7 +96,7 @@ test('the panel assistant never sends its system prompt, and content can be turn
         ->not->toHaveKey('gen_ai.input.messages')->not->toHaveKey('gen_ai.output.messages');
 });
 
-test('a failed call ends the AI spans as failed, and nothing is traced without a sampled request', function () {
+test('a failed call ends the AI spans as failed, and nothing is traced without a sampled request', function (): void {
     config()->set('services.groq.key', 'test-key');
     Http::fake(['api.groq.com/*' => Http::response(['error' => 'down'], 500)]);
     $transaction = tracedRequest();
@@ -109,7 +109,7 @@ test('a failed call ends the AI spans as failed, and nothing is traced without a
     app(GroqStream::class)->respond([['role' => 'user', 'content' => 'Hi']]);
 });
 
-test('assistant requests are always traced, the rest at the sample rate', function () {
+test('assistant requests are always traced, the rest at the sample rate', function (): void {
     config()->set('sentry.traces_sample_rate', 0.05);
     $rate = fn (string $name) => Scrub::tracesSampler(SamplingContext::getDefault(TransactionContext::make()->setName($name)));
 

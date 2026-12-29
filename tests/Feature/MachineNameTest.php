@@ -31,7 +31,7 @@ function machineNameSetup(): array
     return [$workspace, $machine, mcpKey($workspace, $member, [Scopes::READ, Scopes::WRITE])];
 }
 
-test('a name with a line break or a control character is refused through a connection', function (string $name) {
+test('a name with a line break or a control character is refused through a connection', function (string $name): void {
     [$workspace, $machine, $key] = machineNameSetup();
 
     $renamed = mcpCall($workspace, $key, 'update_machine', ['machine' => 'web-1', 'name' => $name]);
@@ -48,7 +48,7 @@ test('a name with a line break or a control character is refused through a conne
     "web\u{202E}1",
 ]);
 
-test('the dashboard refuses one too, and takes an ordinary name', function () {
+test('the dashboard refuses one too, and takes an ordinary name', function (): void {
     [$workspace, $machine] = machineNameSetup();
     $url = $workspace->url()."/machines/{$machine->id}";
 
@@ -61,7 +61,7 @@ test('the dashboard refuses one too, and takes an ordinary name', function () {
     expect($machine->refresh()->name)->toBe('Wéb 1 (EU) #2');
 });
 
-test('a name is saved as one line wherever it comes from', function () {
+test('a name is saved as one line wherever it comes from', function (): void {
     [, $machine] = machineNameSetup();
 
     $machine->forceFill(['name' => "db-1\n!echo marker\r\n-mkdir x\t"])->save();
@@ -70,7 +70,7 @@ test('a name is saved as one line wherever it comes from', function () {
         ->and(MachineName::clean("a\x00b\u{2029}c"))->toBe('a b c');
 });
 
-test('a backup of a machine whose stored name has line breaks sends a one-line prefix', function () {
+test('a backup of a machine whose stored name has line breaks sends a one-line prefix', function (): void {
     [$workspace, $machine, $key] = machineNameSetup();
     $vault = Machine::factory()->for($workspace)->create(['name' => 'vault', 'ip_address' => '203.0.113.9']);
     $vault->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'inventory' => ['services' => []]])->save();

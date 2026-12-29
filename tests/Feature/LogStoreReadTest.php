@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     foreach (array_keys(DB::getConnections()) as $name) {
         if (str_starts_with($name, 'logs_ws_')) {
             DB::purge($name);
@@ -50,7 +50,7 @@ function lsrBreak(WorkspaceLogStore $store): void
     LogStore::flush();
 }
 
-test('the Logs page reads lines, services and the chart from the workspace\'s own store', function () {
+test('the Logs page reads lines, services and the chart from the workspace\'s own store', function (): void {
     [$workspace, $machine] = lsrSetup();
     $theirs = LogStore::connection($workspace);
     lsrLine($theirs, $machine, 'from their database');
@@ -74,7 +74,7 @@ test('the Logs page reads lines, services and the chart from the workspace\'s ow
         ->assertInertia(fn (Assert $page) => $page->has('lines', 1)->where('lines.0.message', 'their nginx failed'));
 });
 
-test('a workspace on ours says so, and its page reads ours', function () {
+test('a workspace on ours says so, and its page reads ours', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create();
     lsrLine(LogStore::ours(), $machine, 'ours');
@@ -85,7 +85,7 @@ test('a workspace on ours says so, and its page reads ours', function () {
             ->has('lines', 1));
 });
 
-test('following, scrolling back and context read the own store', function () {
+test('following, scrolling back and context read the own store', function (): void {
     [$workspace, $machine] = lsrSetup();
     $theirs = LogStore::connection($workspace);
     lsrLine($theirs, $machine, 'first');
@@ -101,7 +101,7 @@ test('following, scrolling back and context read the own store', function () {
         ->assertOk()->assertJsonCount(2, 'lines');
 });
 
-test('deleting lines takes them, and their counts, from the own store only', function () {
+test('deleting lines takes them, and their counts, from the own store only', function (): void {
     [$workspace, $machine] = lsrSetup();
     $theirs = LogStore::connection($workspace);
     lsrLine($theirs, $machine, 'a');
@@ -120,7 +120,7 @@ test('deleting lines takes them, and their counts, from the own store only', fun
         ->and(DB::table('log_counts')->sum('n'))->toEqual(1);
 });
 
-test('a background delete carries the workspace and runs on its store', function () {
+test('a background delete carries the workspace and runs on its store', function (): void {
     [$workspace, $machine] = lsrSetup();
     lsrLine(LogStore::connection($workspace), $machine, 'a');
     lsrLine(LogStore::ours(), $machine, 'ours');
@@ -133,7 +133,7 @@ test('a background delete carries the workspace and runs on its store', function
         ->and(LogEntry::query()->count())->toBe(1);
 });
 
-test('an own store that doesn\'t answer still opens the page, empty, and says why', function () {
+test('an own store that doesn\'t answer still opens the page, empty, and says why', function (): void {
     [$workspace, $machine, $store] = lsrSetup();
     lsrLine(LogStore::ours(), $machine, 'ours');
     lsrBreak($store);
@@ -160,7 +160,7 @@ test('an own store that doesn\'t answer still opens the page, empty, and says wh
     expect(LogEntry::query()->count())->toBe(1);
 });
 
-test('the page clears an old unreachable once the store answers', function () {
+test('the page clears an old unreachable once the store answers', function (): void {
     [$workspace, , $store] = lsrSetup();
     $store->forceFill(['status' => 'unreachable', 'last_error' => 'timed out'])->save();
 
@@ -170,7 +170,7 @@ test('the page clears an old unreachable once the store answers', function () {
         ->and($store->fresh()->last_error)->toBeNull();
 });
 
-test('logs:prune prunes own stores that want it, skips those that don\'t, and gets past one that\'s down', function () {
+test('logs:prune prunes own stores that want it, skips those that don\'t, and gets past one that\'s down', function (): void {
     [$pruned, $prunedMachine] = lsrSetup(['prune' => true]);
     [$kept, $keptMachine] = lsrSetup(['prune' => false]);
     [$down, , $downStore] = lsrSetup(['prune' => true]);
@@ -189,7 +189,7 @@ test('logs:prune prunes own stores that want it, skips those that don\'t, and ge
         ->and($downStore->fresh()->status)->toBe('unreachable');
 });
 
-test('admin log volume never reads own stores, it counts them', function () {
+test('admin log volume never reads own stores, it counts them', function (): void {
     [$workspace, $machine] = lsrSetup();
     lsrLine(LogStore::ours(), $machine, 'ours');
 
@@ -198,7 +198,7 @@ test('admin log volume never reads own stores, it counts them', function () {
         ->and($summary['ownStorage'])->toBe(1);
 });
 
-test('search_logs reads the own store, and says so when it can\'t be reached', function () {
+test('search_logs reads the own store, and says so when it can\'t be reached', function (): void {
     [$workspace, $machine, $store] = lsrSetup();
     $key = mcpKey($workspace);
     lsrLine(LogStore::connection($workspace), $machine, 'ERROR from their database', ['level' => 'error']);

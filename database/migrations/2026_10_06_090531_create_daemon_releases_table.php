@@ -24,7 +24,7 @@ return new class extends Migration
             }
         }
 
-        Schema::create('daemon_releases', function (Blueprint $table) {
+        Schema::create('daemon_releases', function (Blueprint $table): void {
             $table->id();
             $table->string('version', 40);
             $table->string('arch', 16);

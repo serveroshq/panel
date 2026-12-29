@@ -13,20 +13,20 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('workflows', function (Blueprint $table) {
+        Schema::table('workflows', function (Blueprint $table): void {
             $table->boolean('host_control')->default(true);
         });
-        Schema::table('workflow_runs', function (Blueprint $table) {
+        Schema::table('workflow_runs', function (Blueprint $table): void {
             $table->boolean('host_control')->default(true);
         });
     }
 
     public function down(): void
     {
-        Schema::table('workflows', function (Blueprint $table) {
+        Schema::table('workflows', function (Blueprint $table): void {
             $table->dropColumn('host_control');
         });
-        Schema::table('workflow_runs', function (Blueprint $table) {
+        Schema::table('workflow_runs', function (Blueprint $table): void {
             $table->dropColumn('host_control');
         });
     }

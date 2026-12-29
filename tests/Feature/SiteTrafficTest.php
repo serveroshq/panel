@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -86,7 +86,7 @@ function finishTrafficJob(Machine $machine, string $state, ?array $result = null
     ])]]);
 }
 
-test('telemetry stores each site’s minutes in one go, and a minute sent again replaces it', function () {
+test('telemetry stores each site’s minutes in one go, and a minute sent again replaces it', function (): void {
     [, $machine] = trafficApp();
 
     sendTraffic($machine, [rollupOf('shop', minuteAgo(2)), rollupOf('shop', minuteAgo(1)), rollupOf('blog', minuteAgo(1))]);
@@ -101,7 +101,7 @@ test('telemetry stores each site’s minutes in one go, and a minute sent again 
         ->and(TrafficRollup::query()->where('site', 'blog')->count())->toBe(1);
 });
 
-test('rollups that don’t make sense are dropped or clamped, and older daemons send none', function () {
+test('rollups that don’t make sense are dropped or clamped, and older daemons send none', function (): void {
     [, $machine] = trafficApp();
 
     sendTraffic($machine, [
@@ -126,7 +126,7 @@ test('rollups that don’t make sense are dropped or clamped, and older daemons 
         ->and($machine->fresh()->cpu_percent)->toBe(5);
 });
 
-test('minutes roll into hours: counters add up, response times are weighted by requests and the top lists merge', function () {
+test('minutes roll into hours: counters add up, response times are weighted by requests and the top lists merge', function (): void {
     [, $machine] = trafficApp();
     $hour = intdiv(now()->getTimestamp(), 3600) * 3600 - 3600;
 
@@ -152,7 +152,7 @@ test('minutes roll into hours: counters add up, response times are weighted by r
     expect(TrafficRollup::query()->where('seconds', 3600)->sole()->requests)->toBe(500);
 });
 
-test('minutes go after two days, hours after 90 days, and everything goes with the machine', function () {
+test('minutes go after two days, hours after 90 days, and everything goes with the machine', function (): void {
     [, $machine] = trafficApp();
     $now = now()->getTimestamp();
     $row = fn (int $bucket, int $seconds) => ['machine_id' => $machine->id, 'site' => 'shop', 'bucket' => $bucket, 'seconds' => $seconds, 'requests' => 1, 'rolled' => true];
@@ -170,7 +170,7 @@ test('minutes go after two days, hours after 90 days, and everything goes with t
     expect(TrafficRollup::query()->count())->toBe(0);
 });
 
-test('the report adds up a range, with points, top pages and referrers', function () {
+test('the report adds up a range, with points, top pages and referrers', function (): void {
     [, $machine] = trafficApp('my.shop');
     $minute = minuteAgo(5);
     sendTraffic($machine, [
@@ -200,7 +200,7 @@ test('the report adds up a range, with points, top pages and referrers', functio
         ->and(SiteTraffic::report($machine, 'my.shop', '30d')['step'])->toBe(21600);
 });
 
-test('the Traffic tab reads its numbers from its own endpoint, for anyone in the workspace', function () {
+test('the Traffic tab reads its numbers from its own endpoint, for anyone in the workspace', function (): void {
     [$workspace, $machine, $base] = trafficApp();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -217,7 +217,7 @@ test('the Traffic tab reads its numbers from its own endpoint, for anyone in the
     $this->actingAs($other->owner)->getJson($other->url()."/machines/{$machine->id}/apps/shop/traffic")->assertNotFound();
 });
 
-test('the app page and machine settings say whether traffic is counted', function () {
+test('the app page and machine settings say whether traffic is counted', function (): void {
     [$workspace, $machine, $base] = trafficApp('shop', []);
     $machine->forceFill(['inventory' => ['services' => [
         ['key' => 'docker:new', 'name' => 'serveros-shop-bbbbbbbbbbbb', 'kind' => 'app', 'status' => 'running', 'details' => ['managed' => 'true']],
@@ -234,7 +234,7 @@ test('the app page and machine settings say whether traffic is counted', functio
             ->where('traffic.blocked', 'Update the ServerOS daemon on web-1 to v0.1.1-pre.46 or later to count traffic.'));
 });
 
-test('turning traffic on sends the machine a job, and its answer is kept', function () {
+test('turning traffic on sends the machine a job, and its answer is kept', function (): void {
     [$workspace, $machine, $base] = trafficApp();
 
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/traffic", ['enabled' => true])
@@ -253,7 +253,7 @@ test('turning traffic on sends the machine a job, and its answer is kept', funct
         ->and(SiteTraffic::state($machine->fresh(), 'shop', ['shop.example.com'])['collecting'])->toBeTrue();
 });
 
-test('a change the machine refuses goes back, and says why', function () {
+test('a change the machine refuses goes back, and says why', function (): void {
     [$workspace, $machine, $base] = trafficApp();
 
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/traffic", ['enabled' => true])->assertStatus(202);
@@ -262,7 +262,7 @@ test('a change the machine refuses goes back, and says why', function () {
     expect(TrafficSwitch::props($machine->fresh()))->toMatchArray(['enabled' => false, 'error' => 'Couldn’t read the Caddy access log.']);
 });
 
-test('traffic can’t be turned on with an old daemon, without a proxy, or by a viewer', function () {
+test('traffic can’t be turned on with an old daemon, without a proxy, or by a viewer', function (): void {
     [$workspace, $machine, $base] = trafficApp(daemon: '0.1.1-pre.45');
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -279,7 +279,7 @@ test('traffic can’t be turned on with an old daemon, without a proxy, or by a 
     expect(trafficJobs($machine))->toHaveCount(0);
 });
 
-test('get_site_traffic and the API show the same numbers as the tab', function () {
+test('get_site_traffic and the API show the same numbers as the tab', function (): void {
     [$workspace, $machine] = trafficApp();
     $machine->forceFill(['traffic' => ['enabled' => true, 'previous' => true, 'job' => null, 'sites' => 1]])->save();
     sendTraffic($machine, [rollupOf('shop', minuteAgo(1))]);

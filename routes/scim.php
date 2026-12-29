@@ -10,7 +10,7 @@ Route::middleware('api')->group(fn () => Route::domain((string) config('app.doma
     ->prefix('scim/v2/{tenant}')
     ->whereNumber('tenant')
     ->middleware(AuthenticateScimToken::class)
-    ->group(function () {
+    ->group(function (): void {
         Route::get('ServiceProviderConfig', [ScimController::class, 'serviceProviderConfig'])->name('scim.service-provider-config');
         Route::get('ResourceTypes', [ScimController::class, 'resourceTypes'])->name('scim.resource-types');
         Route::get('ResourceTypes/{id}', [ScimController::class, 'resourceType'])->name('scim.resource-type');

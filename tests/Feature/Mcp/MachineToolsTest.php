@@ -76,7 +76,7 @@ function machineToolsSent(): array
 
 const MACHINE_TOOLS_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
-test('tools are listed by what the connection and role allow', function () {
+test('tools are listed by what the connection and role allow', function (): void {
     [$workspace] = machineToolsSetup();
 
     $all = collect(mcpRequest($workspace, mcpKey($workspace), 'tools/list')->json('result.tools'))->keyBy('name');
@@ -108,7 +108,7 @@ test('tools are listed by what the connection and role allow', function () {
     expect($viewer->all())->toEqualCanonicalizing(['list_machines', 'get_machine', 'list_machine_groups', 'list_machine_policies', 'rescan_machine', 'get_updates_result', 'get_firewall', 'list_package_updates', 'get_package_rollout', 'list_vulnerabilities']);
 });
 
-test('list_machines filters, sorts and pages like the machines page', function () {
+test('list_machines filters, sorts and pages like the machines page', function (): void {
     [$workspace, $web, $key] = machineToolsSetup();
     $web->forceFill(['cpu_percent' => 10, 'ip_address' => '10.0.0.1', 'provider' => 'Hetzner'])->save();
     $db = machineToolsMachine($workspace, 'db-1', ['environment' => MachineEnvironment::Staging, 'cpu_percent' => 80, 'provider' => 'DigitalOcean']);
@@ -155,7 +155,7 @@ test('list_machines filters, sorts and pages like the machines page', function (
         ->and(mcpCall($workspace, $key, 'list_machines', ['limit' => 1000])['error'])->toBeTrue();
 });
 
-test('get_machine gives the whole picture, without secrets', function () {
+test('get_machine gives the whole picture, without secrets', function (): void {
     [$workspace, $machine, $key] = machineToolsSetup();
     $destination = new BackupDestination(['name' => 'R2', 'type' => 's3', 'settings' => [
         'endpoint' => 'acc.r2.cloudflarestorage.com', 'region' => 'auto', 'bucket' => 'worlds',
@@ -221,7 +221,7 @@ test('get_machine gives the whole picture, without secrets', function () {
         ->and(mcpCall($workspace, $key, 'get_machine', ['machine' => ['x']])['text'])->toContain('Invalid arguments');
 });
 
-test('get_machine and list_machines give an offline machine’s readings only as its last reading, with each disk once', function () {
+test('get_machine and list_machines give an offline machine’s readings only as its last reading, with each disk once', function (): void {
     [$workspace, $machine, $key] = machineToolsSetup();
     $mounts = ['/etc/resolv.conf', '/etc/hostname', '/etc/hosts', '/var/lib/docker'];
     $machine->forceFill([
@@ -244,7 +244,7 @@ test('get_machine and list_machines give an offline machine’s readings only as
         ->and($row['lastReading']['cpuPercent'])->toBe(66);
 });
 
-test('update_machine renames and moves environments like settings, recorded via MCP', function () {
+test('update_machine renames and moves environments like settings, recorded via MCP', function (): void {
     [$workspace, $machine, $key] = machineToolsSetup();
 
     $result = mcpCall($workspace, $key, 'update_machine', ['machine' => $machine->id, 'name' => '  api-1 ', 'environment' => 'staging']);
@@ -271,7 +271,7 @@ test('update_machine renames and moves environments like settings, recorded via 
         ->and($machine->fresh()->name)->toBe('api-1');
 });
 
-test('set_machine_icon fetches a public image and stores it like an upload; remove_machine_icon clears it', function () {
+test('set_machine_icon fetches a public image and stores it like an upload; remove_machine_icon clears it', function (): void {
     Storage::fake('public');
     app()->instance(HostResolver::class, new class extends HostResolver
     {
@@ -307,7 +307,7 @@ test('set_machine_icon fetches a public image and stores it like an upload; remo
         ->and(mcpCall($workspace, $key, 'remove_machine_icon', ['machine' => 'web-1'])['data']['removed'])->toBeFalse();
 });
 
-test('the deprecated machine group tools still work, on tags', function () {
+test('the deprecated machine group tools still work, on tags', function (): void {
     [$workspace, $web, $key] = machineToolsSetup();
     $db = machineToolsMachine($workspace, 'db-1');
     $cache = machineToolsMachine($workspace, 'cache-1');
@@ -362,7 +362,7 @@ test('the deprecated machine group tools still work, on tags', function () {
     expect(mcpCall($workspace, machineToolsViewer($workspace), 'create_machine_group', ['name' => 'V'])['text'])->toContain('doesn’t allow that');
 });
 
-test('maintenance starts and ends like the maintenance dialog', function () {
+test('maintenance starts and ends like the maintenance dialog', function (): void {
     [$workspace, $machine, $key] = machineToolsSetup();
 
     $started = mcpCall($workspace, $key, 'start_maintenance', ['machine' => 'web-1', 'reason' => ' Kernel upgrade ']);
@@ -391,7 +391,7 @@ test('maintenance starts and ends like the maintenance dialog', function () {
     expect(mcpCall($workspace, machineToolsViewer($workspace), 'start_maintenance', ['machine' => 'web-1'])['text'])->toContain('doesn’t allow that');
 });
 
-test('maintenance planned and called off through MCP reads as done through MCP', function () {
+test('maintenance planned and called off through MCP reads as done through MCP', function (): void {
     [$workspace, $machine, $key] = machineToolsSetup();
 
     $planned = mcpCall($workspace, $key, 'start_maintenance', ['machine' => 'web-1', 'starts_at' => now()->addDay()->toIso8601String(), 'reason' => 'Disk swap']);
@@ -405,7 +405,7 @@ test('maintenance planned and called off through MCP reads as done through MCP',
         ->and(Activity::query()->where('action', 'machine.maintenance_cancelled')->count())->toBe(1);
 });
 
-test('reboot_machine needs the name typed and holds alerts while it restarts', function () {
+test('reboot_machine needs the name typed and holds alerts while it restarts', function (): void {
     machineToolsGateway();
     [$workspace, $machine, $key] = machineToolsSetup();
 
@@ -437,7 +437,7 @@ test('reboot_machine needs the name typed and holds alerts while it restarts', f
     expect(mcpCall($workspace, machineToolsViewer($workspace), 'reboot_machine', ['machine' => 'web-1', 'confirm' => 'web-1'])['text'])->toContain('doesn’t allow that');
 });
 
-test('checking for updates and reading the result', function () {
+test('checking for updates and reading the result', function (): void {
     machineToolsGateway();
     [$workspace, $machine, $key] = machineToolsSetup();
 
@@ -479,7 +479,7 @@ test('checking for updates and reading the result', function () {
     expect(mcpCall($workspace, $key, 'check_updates', ['machine' => $other->id])['text'])->toContain('isn’t turned on');
 });
 
-test('install_updates confirms, installs one batch at a time, and is recorded', function () {
+test('install_updates confirms, installs one batch at a time, and is recorded', function (): void {
     machineToolsGateway();
     [$workspace, $machine, $key] = machineToolsSetup();
 
@@ -510,7 +510,7 @@ test('install_updates confirms, installs one batch at a time, and is recorded', 
     expect(mcpCall($workspace, machineToolsViewer($workspace), 'install_updates', ['machine' => 'web-1', 'confirm' => 'web-1'])['text'])->toContain('doesn’t allow that');
 });
 
-test('install_packages confirms, sends a package_add job of its own, and needs a daemon that can', function () {
+test('install_packages confirms, sends a package_add job of its own, and needs a daemon that can', function (): void {
     machineToolsGateway();
     [$workspace, $machine, $key] = machineToolsSetup();
 
@@ -537,7 +537,7 @@ test('install_packages confirms, sends a package_add job of its own, and needs a
     expect(mcpCall($workspace, machineToolsViewer($workspace), 'install_packages', ['machine' => 'web-1', 'confirm' => 'web-1', 'packages' => ['git']])['text'])->toContain('doesn’t allow that');
 });
 
-test('a finished package_add leaves waiting updates alone and checks again', function () {
+test('a finished package_add leaves waiting updates alone and checks again', function (): void {
     [$workspace, $machine] = machineToolsSetup();
     MachinePackageUpdate::query()->insert(['machine_id' => $machine->id, 'name' => 'openssl', 'installed' => '3.0.1', 'candidate' => '3.0.2', 'security' => true, 'created_at' => now(), 'updated_at' => now()]);
     Queue::fake();
@@ -550,7 +550,7 @@ test('a finished package_add leaves waiting updates alone and checks again', fun
     Queue::assertPushed(CheckMachineUpdates::class);
 });
 
-test('rescan_machine asks for a scan once, for anyone, and says when it can’t', function () {
+test('rescan_machine asks for a scan once, for anyone, and says when it can’t', function (): void {
     machineToolsGateway();
     [$workspace, $machine] = machineToolsSetup();
     $viewer = machineToolsViewer($workspace);
@@ -576,7 +576,7 @@ test('rescan_machine asks for a scan once, for anyone, and says when it can’t'
         ->and($offline['data']['lastScannedAt'])->not->toBeNull();
 });
 
-test('add_machine gives a one-time install command and its status can be followed', function () {
+test('add_machine gives a one-time install command and its status can be followed', function (): void {
     [$workspace, , $key] = machineToolsSetup();
 
     expect(mcpCall($workspace, $key, 'add_machine')['text'])->toContain('not published yet');
@@ -614,7 +614,7 @@ test('add_machine gives a one-time install command and its status can be followe
         ->and(mcpCall($workspace, machineToolsViewer($workspace), 'get_machine_connection_status', ['enrolment' => $enrolment->id])['text'])->toContain('doesn’t allow that');
 });
 
-test('add_machine keeps to the plan’s machine limit', function () {
+test('add_machine keeps to the plan’s machine limit', function (): void {
     config()->set('daemon.install_ready', true);
     config()->set('daemon.install_url', 'https://serveros.test/install.sh');
     config()->set('daemon.panel_url', 'https://serveros.test');
@@ -633,7 +633,7 @@ test('add_machine keeps to the plan’s machine limit', function () {
     expect(mcpCall($workspace, $key, 'add_machine')['text'])->toContain('reached its machine limit');
 });
 
-test('remove_machine needs the name typed, and only reaches this workspace', function () {
+test('remove_machine needs the name typed, and only reaches this workspace', function (): void {
     [$workspace, $machine, $key] = machineToolsSetup();
     $theirs = machineToolsMachine(Workspace::factory()->create(), 'web-1');
 
@@ -654,7 +654,7 @@ test('remove_machine needs the name typed, and only reaches this workspace', fun
         ->and($activity->meta)->toMatchArray(['via' => 'mcp']);
 });
 
-test('get_machine says when the plan has no status pages, and whether the fleet page shows it', function () {
+test('get_machine says when the plan has no status pages, and whether the fleet page shows it', function (): void {
     [$workspace, $machine, $key] = machineToolsSetup(Plan::Essential);
     StatusPage::draftFor($machine)->fill(['enabled' => true])->save();
 
@@ -674,7 +674,7 @@ test('get_machine says when the plan has no status pages, and whether the fleet 
         ->and(mcpCall($workspace, $key, 'get_machine', ['machine' => 'db-1'])['data']['statusPage']['fleet']['showsThisMachine'])->toBeFalse();
 });
 
-test('server work keeps to the pace the dashboard allows', function () {
+test('server work keeps to the pace the dashboard allows', function (): void {
     machineToolsGateway();
     [$workspace, $machine, $key] = machineToolsSetup();
 
@@ -702,7 +702,7 @@ test('server work keeps to the pace the dashboard allows', function () {
     expect(mcpCall($workspace, $key, 'reboot_machine', ['machine' => 'web-1', 'confirm' => 'web-1'])['error'])->toBeFalse();
 });
 
-test('rescan_machine says when the gateway can’t be reached, and reads only this workspace', function () {
+test('rescan_machine says when the gateway can’t be reached, and reads only this workspace', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -720,7 +720,7 @@ test('rescan_machine says when the gateway can’t be reached, and reads only th
         ->and(DaemonJob::query()->where('machine_id', $theirs->id)->exists())->toBeFalse();
 });
 
-test('a machine in another workspace can’t be changed, put in maintenance or rebooted', function () {
+test('a machine in another workspace can’t be changed, put in maintenance or rebooted', function (): void {
     machineToolsGateway();
     [$workspace, , $key] = machineToolsSetup();
     $theirs = machineToolsMachine(Workspace::factory()->create(), 'theirs');
@@ -747,7 +747,7 @@ test('a machine in another workspace can’t be changed, put in maintenance or r
         ->and(Activity::query()->count())->toBe(0);
 });
 
-test('remove_machine says what goes with a machine that receives backups', function () {
+test('remove_machine says what goes with a machine that receives backups', function (): void {
     [$workspace, $receiver, $key] = machineToolsSetup();
     $sender = machineToolsMachine($workspace, 'db-1');
     $destination = new BackupDestination(['name' => 'Vault', 'type' => 'machine', 'machine_id' => $receiver->id]);
@@ -769,7 +769,7 @@ test('remove_machine says what goes with a machine that receives backups', funct
         ->and($sender->fresh()->backup_destination_id)->toBeNull();
 });
 
-test('a disk scan says what\'s using the disk and what\'s safe to clear', function () {
+test('a disk scan says what\'s using the disk and what\'s safe to clear', function (): void {
     machineToolsGateway();
     [$workspace, $machine, $key] = machineToolsSetup();
 

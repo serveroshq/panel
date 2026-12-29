@@ -41,7 +41,7 @@ class ServiceGroup extends Model
     {
         $services = array_values(array_unique($services));
 
-        DB::transaction(function () use ($machine, $group, $name, $services) {
+        DB::transaction(function () use ($machine, $group, $name, $services): void {
             $group->forceFill(['machine_id' => $machine->id, 'name' => $name, 'services' => $services])->save();
 
             foreach ($machine->serviceGroups()->whereKeyNot($group->id)->get() as $other) {

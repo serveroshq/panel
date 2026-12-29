@@ -16,7 +16,7 @@ use PragmaRX\Google2FA\Google2FA;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeOidc();
 });
@@ -33,7 +33,7 @@ function linkOwnerSignIn(object $test, Workspace $workspace, array $claims = [])
     return ssoOidcSignIn($test, $workspace, ['sub' => 'idp-boss', 'email' => 'boss@acme.com', ...$claims]);
 }
 
-test('an IdP asserting the owner’s email doesn’t sign in as the owner: it asks for the account first', function () {
+test('an IdP asserting the owner’s email doesn’t sign in as the owner: it asks for the account first', function (): void {
     $workspace = ssoWorkspace();
     $owner = linkOwner($workspace);
 
@@ -52,7 +52,7 @@ test('an IdP asserting the owner’s email doesn’t sign in as the owner: it as
     expect($owner->fresh()->two_factor_confirmed_at)->toBeNull();
 });
 
-test('any way in of its own means the account is proved first', function (Closure $give) {
+test('any way in of its own means the account is proved first', function (Closure $give): void {
     $workspace = ssoWorkspace();
     $other = ssoWorkspace(domain: 'other.com');
     $ada = User::factory()->withoutPassword()->create(['email' => 'ada@acme.com']);
@@ -71,7 +71,7 @@ test('any way in of its own means the account is proved first', function (Closur
     'a workspace of its own' => [fn (User $user) => Workspace::factory()->create(['owner_id' => $user->id])],
 ]);
 
-test('an account SSO or SCIM made, with no other way in, links straight away', function () {
+test('an account SSO or SCIM made, with no other way in, links straight away', function (): void {
     $workspace = ssoWorkspace();
     $ada = User::factory()->withoutPassword()->create(['email' => 'ada@acme.com']);
 
@@ -81,7 +81,7 @@ test('an account SSO or SCIM made, with no other way in, links straight away', f
     expect(SsoIdentity::query()->sole()->user_id)->toBe($ada->id);
 });
 
-test('proving the account with its password links it, signs in through SSO, and is recorded', function () {
+test('proving the account with its password links it, signs in through SSO, and is recorded', function (): void {
     $workspace = ssoWorkspace();
     $owner = linkOwner($workspace);
     linkOwnerSignIn($this, $workspace)->assertRedirect(ssoRoot('/sso/link'));
@@ -108,7 +108,7 @@ test('proving the account with its password links it, signs in through SSO, and 
     $this->assertAuthenticatedAs($owner);
 });
 
-test('a wrong password links nothing, and tries run out', function () {
+test('a wrong password links nothing, and tries run out', function (): void {
     $workspace = ssoWorkspace();
     $owner = linkOwner($workspace);
     linkOwnerSignIn($this, $workspace);
@@ -125,7 +125,7 @@ test('a wrong password links nothing, and tries run out', function () {
     RateLimiter::clear('sso-link|'.$owner->id);
 });
 
-test('with two-factor on, the code comes after the password', function () {
+test('with two-factor on, the code comes after the password', function (): void {
     $workspace = ssoWorkspace();
     $owner = linkOwner($workspace);
     $google2fa = app(Google2FA::class);
@@ -148,7 +148,7 @@ test('with two-factor on, the code comes after the password', function () {
     expect(Activity::query()->where('action', 'sso.identity_link')->sole()->meta['proof'])->toBe('password_and_code');
 });
 
-test('a recovery code works for the second step, once', function () {
+test('a recovery code works for the second step, once', function (): void {
     $workspace = ssoWorkspace();
     $owner = linkOwner($workspace);
     $owner->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_recovery_codes' => encrypt(json_encode(['recovery-1', 'recovery-2'])), 'two_factor_confirmed_at' => now()])->save();
@@ -161,7 +161,7 @@ test('a recovery code works for the second step, once', function () {
     expect($owner->fresh()->recoveryCodes())->not->toContain('recovery-1');
 });
 
-test('a passkey from the link page gets options, and one that doesn’t check out links nothing', function () {
+test('a passkey from the link page gets options, and one that doesn’t check out links nothing', function (): void {
     $workspace = ssoWorkspace();
     linkOwner($workspace);
     linkOwnerSignIn($this, $workspace);
@@ -176,7 +176,7 @@ test('a passkey from the link page gets options, and one that doesn’t check ou
     expect(SsoIdentity::query()->count())->toBe(0);
 });
 
-test('without a sign-in waiting, the link page sends you to sign in', function () {
+test('without a sign-in waiting, the link page sends you to sign in', function (): void {
     $this->get(ssoRoot('/sso/link'))->assertRedirect(ssoRoot('/login'));
     $this->post(ssoRoot('/sso/link'), ['password' => 'password'])->assertRedirect(ssoRoot('/login'));
     $this->getJson(ssoRoot('/sso/link/passkey/options'))->assertStatus(419);
@@ -189,7 +189,7 @@ test('without a sign-in waiting, the link page sends you to sign in', function (
     $this->assertGuest();
 });
 
-test('SAML sign-ins ask for the account too', function () {
+test('SAML sign-ins ask for the account too', function (): void {
     $workspace = ssoWorkspace('saml');
     $owner = linkOwner($workspace);
     $connection = ssoConnection($workspace);
@@ -204,7 +204,7 @@ test('SAML sign-ins ask for the account too', function () {
     expect(SsoIdentity::query()->sole()->subject)->toBe('boss@acme.com');
 });
 
-test('only the owner can unlink the owner’s SSO sign-in; admins can unlink everyone else', function () {
+test('only the owner can unlink the owner’s SSO sign-in; admins can unlink everyone else', function (): void {
     $workspace = ssoWorkspace();
     $owner = linkOwner($workspace);
     $admin = User::factory()->create();
@@ -223,7 +223,7 @@ test('only the owner can unlink the owner’s SSO sign-in; admins can unlink eve
     expect($ownerIdentity->fresh())->toBeNull();
 });
 
-test('the settings page lists linked people by email and last use, never the IdP’s subject', function () {
+test('the settings page lists linked people by email and last use, never the IdP’s subject', function (): void {
     $workspace = ssoWorkspace();
     $owner = linkOwner($workspace);
     $admin = User::factory()->create();
@@ -238,7 +238,7 @@ test('the settings page lists linked people by email and last use, never the IdP
         ->and($identity['canUnlink'])->toBeFalse();
 });
 
-test('trusting a new IdP certificate unlinks the accounts that have their own way in, so they prove them again', function () {
+test('trusting a new IdP certificate unlinks the accounts that have their own way in, so they prove them again', function (): void {
     $workspace = ssoWorkspace('saml');
     $owner = linkOwner($workspace);
     $connection = ssoConnection($workspace);
@@ -256,7 +256,7 @@ test('trusting a new IdP certificate unlinks the accounts that have their own wa
         ->and(Activity::query()->where('action', 'sso.identities_reset')->sole()->meta)->toBe(['count' => 1]);
 });
 
-test('another OIDC issuer unlinks them too', function () {
+test('another OIDC issuer unlinks them too', function (): void {
     $workspace = ssoWorkspace();
     $owner = linkOwner($workspace);
     $connection = ssoConnection($workspace);
@@ -268,7 +268,7 @@ test('another OIDC issuer unlinks them too', function () {
     expect($connection->identities()->count())->toBe(0);
 });
 
-test('emptying the certificates first and adding one later still unlinks, and the new key doesn’t sign in as the owner', function () {
+test('emptying the certificates first and adding one later still unlinks, and the new key doesn’t sign in as the owner', function (): void {
     $workspace = ssoWorkspace('saml');
     $owner = linkOwner($workspace);
     $admin = User::factory()->create(['email' => 'admin@acme.com']);
@@ -299,7 +299,7 @@ test('emptying the certificates first and adding one later still unlinks, and th
     $this->assertGuest();
 });
 
-test('a certificate taken out and put back later is new trust again', function () {
+test('a certificate taken out and put back later is new trust again', function (): void {
     $workspace = ssoWorkspace('saml');
     $owner = linkOwner($workspace);
     $connection = ssoConnection($workspace);
@@ -315,7 +315,7 @@ test('a certificate taken out and put back later is new trust again', function (
     expect($connection->identities()->count())->toBe(0);
 });
 
-test('emptying the entity ID or the issuer first is no way round either, and another client unlinks too', function () {
+test('emptying the entity ID or the issuer first is no way round either, and another client unlinks too', function (): void {
     $workspace = ssoWorkspace('saml');
     $owner = linkOwner($workspace);
     $connection = ssoConnection($workspace);

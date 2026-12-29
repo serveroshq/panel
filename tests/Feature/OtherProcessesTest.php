@@ -20,7 +20,7 @@ function sendOther(Machine $machine, array $payload): void
         ->assertOk();
 }
 
-test('what runs outside the services is kept and shown on the machine page', function () {
+test('what runs outside the services is kept and shown on the machine page', function (): void {
     $this->travelTo('2026-12-06 12:00:00');
     $machine = machineSendingOther();
 
@@ -59,7 +59,7 @@ test('what runs outside the services is kept and shown on the machine page', fun
             ->where('machine.otherProcesses.processes', 212));
 });
 
-test('a batch that says nothing about other processes leaves the last reading alone', function () {
+test('a batch that says nothing about other processes leaves the last reading alone', function (): void {
     $machine = machineSendingOther();
     sendOther($machine, ['samples' => [], 'other' => ['cpu_percent' => 5, 'mem_used' => 10, 'processes' => 1, 'top' => []]]);
 
@@ -68,7 +68,7 @@ test('a batch that says nothing about other processes leaves the last reading al
     expect($machine->refresh()->other_processes['cpu'])->toEqual(5);
 });
 
-test('an old reading of other processes is not shown', function () {
+test('an old reading of other processes is not shown', function (): void {
     $machine = machineSendingOther();
     sendOther($machine, ['samples' => [], 'other' => ['cpu_percent' => 5, 'mem_used' => 10, 'processes' => 1, 'top' => []]]);
     expect($machine->refresh()->otherProcessesNow())->not->toBeNull();

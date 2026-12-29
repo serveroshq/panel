@@ -70,7 +70,7 @@ class DaemonJobQueue
         } finally {
             self::$deferred = $outer;
         }
-        DB::afterCommit(function () use ($sends) {
+        DB::afterCommit(function () use ($sends): void {
             foreach ($sends as $send) {
                 try {
                     $send();

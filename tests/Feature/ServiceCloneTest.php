@@ -42,7 +42,7 @@ function sentCloneJob(): array
     return json_decode($request->body(), true)['command'];
 }
 
-test('the service page offers a clone with a free name and port', function () {
+test('the service page offers a clone with a free name and port', function (): void {
     [$workspace, , $url] = cloneMachine();
 
     $this->actingAs($workspace->owner)->get($url.'docker:aaa111bbb222')
@@ -55,7 +55,7 @@ test('the service page offers a clone with a free name and port', function () {
         ->assertInertia(fn (Assert $page) => $page->where('clone', null));
 });
 
-test('cloning sends the daemon the copy to make, and notes it in the activity', function () {
+test('cloning sends the daemon the copy to make, and notes it in the activity', function (): void {
     [$workspace, , $url] = cloneMachine();
 
     $this->actingAs($workspace->owner)->postJson($url.'docker:aaa111bbb222/clone', [
@@ -77,7 +77,7 @@ test('cloning sends the daemon the copy to make, and notes it in the activity', 
     expect(sentCloneJob()['job'])->toMatchArray(['domain' => 'test.example.com', 'port' => 18001, 'copy_data' => false]);
 });
 
-test('names and ports already used on the machine are refused', function () {
+test('names and ports already used on the machine are refused', function (): void {
     [$workspace, , $url] = cloneMachine();
 
     $this->actingAs($workspace->owner)->postJson($url.'docker:aaa111bbb222/clone', ['name' => 'shop-db-1-test', 'port' => 18000, 'copy_data' => true])
@@ -87,7 +87,7 @@ test('names and ports already used on the machine are refused', function () {
     expect(DaemonJob::query()->count())->toBe(0);
 });
 
-test('only adopted containers on a new enough daemon can be cloned, by people who manage machines', function () {
+test('only adopted containers on a new enough daemon can be cloned, by people who manage machines', function (): void {
     [$workspace, $machine, $url] = cloneMachine();
     $payload = ['name' => 'copy', 'port' => 15432, 'copy_data' => false];
 
@@ -106,7 +106,7 @@ test('only adopted containers on a new enough daemon can be cloned, by people wh
     expect(DaemonJob::query()->count())->toBe(0);
 });
 
-test('clone_service over MCP sends the same job', function () {
+test('clone_service over MCP sends the same job', function (): void {
     [$workspace, $machine] = cloneMachine();
     $key = mcpKey($workspace);
 
@@ -119,7 +119,7 @@ test('clone_service over MCP sends the same job', function () {
         ->and(mcpCall($workspace, $key, 'clone_service', ['machine' => $machine->id, 'service' => 'docker:aaa111bbb222', 'name' => 'shop-db-1-test', 'port' => 15433, 'copy_data' => true])['text'])->toContain('already called that');
 });
 
-test('a container that reaches Docker on the machine is only cloned over MCP by a connection allowed to run commands', function () {
+test('a container that reaches Docker on the machine is only cloned over MCP by a connection allowed to run commands', function (): void {
     [$workspace, $machine] = cloneMachine();
     $inventory = $machine->inventory;
     $inventory['services'][] = ['key' => 'docker:eee555fff666', 'name' => 'portainer', 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => [9443], 'confidence' => 90,

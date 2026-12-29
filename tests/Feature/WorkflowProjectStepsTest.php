@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -101,7 +101,7 @@ function wfpFinish(DaemonJob $job, string $state, array $result = []): void
     app(WorkflowEngine::class)->jobFinished($job->fresh());
 }
 
-test('the steps need a project in the workspace and the right environments', function () {
+test('the steps need a project in the workspace and the right environments', function (): void {
     [$workspace, , $project, $production, $staging] = wfpSetup();
     $other = Workspace::factory()->create()->projects()->create(['name' => 'Theirs']);
 
@@ -120,7 +120,7 @@ test('the steps need a project in the workspace and the right environments', fun
         ->and($problems('promote', ['project' => $project->id, 'from' => $staging->id, 'to' => $production->id]))->toBeNull();
 });
 
-test('copying data waits for the copy, with a longer timeout, and goes on when it worked', function () {
+test('copying data waits for the copy, with a longer timeout, and goes on when it worked', function (): void {
     [$workspace, , $project, , $staging] = wfpSetup();
     $run = wfpRun($workspace, 'copy_data', ['project' => $project->id, 'environment' => $staging->id]);
 
@@ -146,7 +146,7 @@ test('copying data waits for the copy, with a longer timeout, and goes on when i
         ->and(ProjectNode::query()->where('name', 'shop-db-staging')->value('data_state'))->toBe('copied');
 });
 
-test('a copy that exits badly takes the failed path, and one that never reports times out at 70 minutes', function () {
+test('a copy that exits badly takes the failed path, and one that never reports times out at 70 minutes', function (): void {
     [$workspace, , $project, , $staging] = wfpSetup();
     $run = wfpRun($workspace, 'copy_data', ['project' => $project->id, 'environment' => $staging->id]);
     wfpFinish(DaemonJob::query()->where('kind', 'service_exec')->sole(), 'succeeded', ['exit_code' => 1]);
@@ -164,7 +164,7 @@ test('a copy that exits badly takes the failed path, and one that never reports 
     expect($again->fresh()->steps['s'])->toMatchArray(['state' => 'failed', 'message' => 'The machine didn’t report back within 70 minutes.']);
 });
 
-test('copying into an environment with no database to copy fails and says so', function () {
+test('copying into an environment with no database to copy fails and says so', function (): void {
     [$workspace, , $project, , $staging] = wfpSetup();
     $staging->nodes()->where('kind', 'database')->delete();
 
@@ -173,7 +173,7 @@ test('copying into an environment with no database to copy fails and says so', f
         ->and($run->steps)->toHaveKey('bad');
 });
 
-test('promoting waits on each deploy and follows how they went', function () {
+test('promoting waits on each deploy and follows how they went', function (): void {
     [$workspace, , $project, $production, $staging] = wfpSetup();
     $run = wfpRun($workspace, 'promote', ['project' => $project->id, 'from' => $staging->id, 'to' => $production->id]);
 
@@ -194,7 +194,7 @@ test('promoting waits on each deploy and follows how they went', function () {
         ->and($failing->fresh()->steps)->toHaveKey('bad');
 });
 
-test('with nothing to promote the step goes straight on', function () {
+test('with nothing to promote the step goes straight on', function (): void {
     [$workspace, $machine, $project, $production, $staging] = wfpSetup();
     wfpDeploy($machine, 'shop-staging', ['type' => 'deploy', 'service' => 'shop-staging', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('a', 40), 'env' => [], 'domains' => [], 'port' => 3000]);
 
@@ -203,7 +203,7 @@ test('with nothing to promote the step goes straight on', function () {
         ->and($run->steps)->toHaveKey('ok');
 });
 
-test('a step pointed at another workspace’s project fails without touching it', function () {
+test('a step pointed at another workspace’s project fails without touching it', function (): void {
     [$workspace] = wfpSetup();
     [, , $theirs, , $theirStaging] = wfpSetup();
 
@@ -212,7 +212,7 @@ test('a step pointed at another workspace’s project fails without touching it'
         ->and(DaemonJob::query()->where('kind', 'service_exec')->exists())->toBeFalse();
 });
 
-test('the staging templates fill in the first project’s copy, and the editor gets projects to choose from', function () {
+test('the staging templates fill in the first project’s copy, and the editor gets projects to choose from', function (): void {
     [$workspace, , $project, $production, $staging] = wfpSetup();
 
     $refresh = WorkflowTemplates::build('staging-refresh', $workspace);
@@ -230,7 +230,7 @@ test('the staging templates fill in the first project’s copy, and the editor g
     ]]);
 });
 
-test('a command that exits badly takes the failed path, and one that works goes on', function (int $code, string $port) {
+test('a command that exits badly takes the failed path, and one that works goes on', function (int $code, string $port): void {
     [$workspace, $machine] = wfpSetup();
     $workspace->owner->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:app1', 'name' => 'serveros-shop-aaaaaaaaaaaa', 'kind' => 'app', 'status' => 'running', 'details' => ['managed' => 'true']]]]])->save();
@@ -245,7 +245,7 @@ test('a command that exits badly takes the failed path, and one that works goes 
     }
 })->with(['exits 0' => [0, 'out'], 'exits 1' => [1, 'failed']]);
 
-test('a copy already running (a nightly refresh) is waited on, not mistaken for an empty environment', function () {
+test('a copy already running (a nightly refresh) is waited on, not mistaken for an empty environment', function (): void {
     [$workspace, , $project, , $staging] = wfpSetup();
     app(ProjectData::class)->refresh($staging, $workspace->owner);
     $job = DaemonJob::query()->where('kind', 'service_exec')->sole();
@@ -259,7 +259,7 @@ test('a copy already running (a nightly refresh) is waited on, not mistaken for 
     expect($run->fresh()->steps['s']['state'])->toBe('succeeded');
 });
 
-test('a copy that couldn’t start fails the step and says why', function () {
+test('a copy that couldn’t start fails the step and says why', function (): void {
     [$workspace, $machine, $project, , $staging] = wfpSetup();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.30'])->save();
 
@@ -269,7 +269,7 @@ test('a copy that couldn’t start fails the step and says why', function () {
         ->and($run->steps)->toHaveKey('bad');
 });
 
-test('a promote that can’t deploy fails instead of saying there was nothing to promote, and unrelated environments are refused', function () {
+test('a promote that can’t deploy fails instead of saying there was nothing to promote, and unrelated environments are refused', function (): void {
     [$workspace, $machine, $project, $production, $staging] = wfpSetup();
     $machine->forceFill(['last_seen_at' => now()->subDay()])->save();
 

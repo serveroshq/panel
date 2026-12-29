@@ -66,7 +66,7 @@ function policyPushes(): array
     return array_values(Queue::pushed(ApplyMachinePolicy::class)->map(fn (ApplyMachinePolicy $job) => $job->machineId)->all());
 }
 
-test('tags are created, renamed, recoloured and deleted from settings', function () {
+test('tags are created, renamed, recoloured and deleted from settings', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
 
@@ -108,7 +108,7 @@ test('tags are created, renamed, recoloured and deleted from settings', function
     ]);
 });
 
-test('viewers cannot change tags, and another workspace’s tags are not found', function () {
+test('viewers cannot change tags, and another workspace’s tags are not found', function (): void {
     $workspace = Workspace::factory()->create();
     $mine = aTag($workspace, 'Mine');
     $machine = Machine::factory()->for($workspace)->create();
@@ -134,7 +134,7 @@ test('viewers cannot change tags, and another workspace’s tags are not found',
         ->and(Activity::query()->count())->toBe(0);
 });
 
-test('the tags settings page lists the workspace’s tags with how many machines and projects carry each', function () {
+test('the tags settings page lists the workspace’s tags with how many machines and projects carry each', function (): void {
     $workspace = Workspace::factory()->create();
     [$a, $b] = Machine::factory()->count(2)->for($workspace)->create();
     $shop = aProject($workspace, 'Shop');
@@ -155,7 +155,7 @@ test('the tags settings page lists the workspace’s tags with how many machines
             ]));
 });
 
-test('machines and projects are tagged a few at a time or all at once', function () {
+test('machines and projects are tagged a few at a time or all at once', function (): void {
     $workspace = Workspace::factory()->create();
     [$a, $b] = Machine::factory()->count(2)->for($workspace)->create();
     $shop = aProject($workspace, 'Shop');
@@ -198,7 +198,7 @@ test('machines and projects are tagged a few at a time or all at once', function
     expect(Activity::query()->where('action', 'tags.assign')->count())->toBe(7);
 });
 
-test('tagging refuses two tags of one scope, other workspaces’ machines and tags, and too many tags', function () {
+test('tagging refuses two tags of one scope, other workspaces’ machines and tags, and too many tags', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $theirMachine = Machine::factory()->create();
@@ -225,7 +225,7 @@ test('tagging refuses two tags of one scope, other workspaces’ machines and ta
         ->and($theirMachine->fresh()->tags)->toHaveCount(0);
 });
 
-test('a refused tagging leaves no new tags behind', function () {
+test('a refused tagging leaves no new tags behind', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
 
@@ -238,7 +238,7 @@ test('a refused tagging leaves no new tags behind', function () {
         ->and(DaemonEnrolment::query()->count())->toBe(0);
 });
 
-test('tagging a machine moves it to the policy with a rule for that tag, and the first policy in order wins', function () {
+test('tagging a machine moves it to the policy with a rule for that tag, and the first policy in order wins', function (): void {
     Queue::fake([ApplyMachinePolicy::class]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     [$a, $b] = Machine::factory()->count(2)->for($workspace)->create();
@@ -285,7 +285,7 @@ test('tagging a machine moves it to the policy with a rule for that tag, and the
     $this->actingAs(tagsViewer($workspace))->post($workspace->url().'/settings/machine-policies/order', ['policies' => [$gpuPolicy->id]])->assertForbidden();
 });
 
-test('a policy rule can name its tag, and keeps it by id', function () {
+test('a policy rule can name its tag, and keeps it by id', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $gpu = aTag($workspace, 'gpu');
     $default = MachinePolicies::defaultFor($workspace);
@@ -311,7 +311,7 @@ test('a policy rule can name its tag, and keeps it by id', function () {
             ->where('policy.rule', ['field' => 'tag', 'value' => 'gpu']));
 });
 
-test('saving a machine’s tags on its settings page sends a changed policy once', function () {
+test('saving a machine’s tags on its settings page sends a changed policy once', function (): void {
     Queue::fake([ApplyMachinePolicy::class]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -326,7 +326,7 @@ test('saving a machine’s tags on its settings page sends a changed policy once
         ->and(policyPushes())->toBe([$machine->id]);
 });
 
-test('merging a tag moves its machines, projects, policy rules, status pages and join commands to the other', function () {
+test('merging a tag moves its machines, projects, policy rules, status pages and join commands to the other', function (): void {
     Queue::fake([ApplyMachinePolicy::class]);
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     [$a, $b, $c] = Machine::factory()->count(3)->for($workspace)->create();
@@ -363,7 +363,7 @@ test('merging a tag moves its machines, projects, policy rules, status pages and
     $this->actingAs($workspace->owner)->post(tagsUrl($workspace, '/'.$into->id.'/merge'), ['into' => $into->id])->assertSessionHasErrors('into');
 });
 
-test('merging and renaming keep one tag per scope, and a merge sends the policy to machines that only had the target', function () {
+test('merging and renaming keep one tag per scope, and a merge sends the policy to machines that only had the target', function (): void {
     Queue::fake([ApplyMachinePolicy::class]);
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     [$a, $b] = Machine::factory()->count(2)->for($workspace)->create();
@@ -385,7 +385,7 @@ test('merging and renaming keep one tag per scope, and a merge sends the policy 
         ->and(policyPushes())->toContain($b->id);
 });
 
-test('deleting a tag takes it off everything and out of policy rules and status pages', function () {
+test('deleting a tag takes it off everything and out of policy rules and status pages', function (): void {
     Queue::fake([ApplyMachinePolicy::class]);
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $machine = Machine::factory()->for($workspace)->create();
@@ -415,7 +415,7 @@ test('deleting a tag takes it off everything and out of policy rules and status 
     expect($both->fresh()->tags)->toBeNull();
 });
 
-test('the fleet status page covers machines by their tags, including ones tagged later', function () {
+test('the fleet status page covers machines by their tags, including ones tagged later', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $online = fn (string $name) => tap(Machine::factory()->for($workspace)->create(['name' => $name]), fn (Machine $m) => $m->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()])->save());
     $lon = $online('lon-1');
@@ -443,7 +443,7 @@ test('the fleet status page covers machines by their tags, including ones tagged
     ])->assertSessionHasErrors('tags.0');
 });
 
-test('a join command with tags puts them on the machine as it enrols, following a merge in between, one per scope', function () {
+test('a join command with tags puts them on the machine as it enrols, following a merge in between, one per scope', function (): void {
     config()->set('daemon.install_ready', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -489,7 +489,7 @@ test('a join command with tags puts them on the machine as it enrols, following 
     }
 });
 
-test('a deleted machine or project leaves no tag links, and a machine that moves workspace leaves its tags behind', function () {
+test('a deleted machine or project leaves no tag links, and a machine that moves workspace leaves its tags behind', function (): void {
     $workspace = Workspace::factory()->create();
     [$gone, $mover, $stays] = Machine::factory()->count(3)->for($workspace)->create();
     $shop = aProject($workspace, 'Shop');
@@ -512,7 +512,7 @@ test('a deleted machine or project leaves no tag links, and a machine that moves
         ->and($tag->fresh()->workspace_id)->toBe($workspace->id);
 });
 
-test('the projects list shows each project’s tags and the workspace’s', function () {
+test('the projects list shows each project’s tags and the workspace’s', function (): void {
     $workspace = Workspace::factory()->create();
     $shop = aProject($workspace, 'Shop');
     $tag = aTag($workspace, 'team:web', 'blue');
@@ -525,7 +525,7 @@ test('the projects list shows each project’s tags and the workspace’s', func
             ->where('projects.0.tags.0.name', 'team:web'));
 });
 
-test('AI apps and the API list, create, change, merge and delete tags, and tag machines and projects', function () {
+test('AI apps and the API list, create, change, merge and delete tags, and tag machines and projects', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $key = mcpKey($workspace);
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -609,7 +609,7 @@ test('AI apps and the API list, create, change, merge and delete tags, and tag m
     expect(Tag::query()->where('key', 'from api')->exists())->toBeTrue();
 });
 
-test('the tags migration turns groups and labels into tags', function () {
+test('the tags migration turns groups and labels into tags', function (): void {
     // Back to just before the tags migration, however many came after it.
     $since = DB::table('migrations')->where('migration', '>=', '2027_01_01_000000_create_tags')->count();
     expect(DB::table('migrations')->where('migration', '2027_01_01_000000_create_tags')->exists())->toBeTrue();

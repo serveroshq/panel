@@ -17,7 +17,7 @@ function sampleAt(Machine $machine, int $ts, string $service = 'docker:abc123def
     ServiceSample::query()->create(['machine_id' => $machine->id, 'service' => $service, 'ts' => $ts, 'cpu' => 1, 'mem_used' => 100]);
 }
 
-test('service readings are kept at most once per 15 seconds per machine', function () {
+test('service readings are kept at most once per 15 seconds per machine', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Carbon::setTestNow('2026-10-10 12:00:00');
     $machine = Machine::factory()->create();
@@ -33,7 +33,7 @@ test('service readings are kept at most once per 15 seconds per machine', functi
     expect(ServiceSample::query()->count())->toBe(2);
 });
 
-test('pruning drops day-old readings from every machine and thins older ones to a minute', function () {
+test('pruning drops day-old readings from every machine and thins older ones to a minute', function (): void {
     Carbon::setTestNow('2026-10-10 12:00:00');
     $now = now()->getTimestamp();
     $quiet = Machine::factory()->create();

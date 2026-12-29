@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('machine_ssh_access', function (Blueprint $table) {
+        Schema::create('machine_ssh_access', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();

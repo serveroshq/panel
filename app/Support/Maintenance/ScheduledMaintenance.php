@@ -80,14 +80,14 @@ class ScheduledMaintenance
 
         MaintenanceWindow::query()->where('state', 'scheduled')->where('starts_at', '<=', now())
             ->with(['machine.workspace', 'creator'])->get()
-            ->each(function (MaintenanceWindow $window) use (&$changed) {
+            ->each(function (MaintenanceWindow $window) use (&$changed): void {
                 $this->start($window);
                 $changed++;
             });
 
         MaintenanceWindow::query()->where('state', 'active')
             ->with(['machine.workspace', 'creator'])->get()
-            ->each(function (MaintenanceWindow $window) use (&$changed) {
+            ->each(function (MaintenanceWindow $window) use (&$changed): void {
                 $changed += $this->progress($window) ? 1 : 0;
             });
 
@@ -108,7 +108,7 @@ class ScheduledMaintenance
             return;
         }
 
-        DB::transaction(function () use ($window, $machine) {
+        DB::transaction(function () use ($window, $machine): void {
             $until = $machine->inMaintenance() && $machine->maintenance_until->gt($window->ends_at) ? $machine->maintenance_until : $window->ends_at;
             $machine->forceFill([
                 'maintenance_until' => $until,

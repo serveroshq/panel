@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('install_identity', function (Blueprint $table) {
+        Schema::table('install_identity', function (Blueprint $table): void {
             $table->string('backup_time', 5)->default('03:17');
             // 0 is Sunday, as in cron; null backs up every day.
             $table->unsignedTinyInteger('backup_weekday')->nullable();
@@ -18,7 +18,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('install_identity', function (Blueprint $table) {
+        Schema::table('install_identity', function (Blueprint $table): void {
             $table->dropColumn(['backup_time', 'backup_weekday', 'backup_keep']);
         });
     }

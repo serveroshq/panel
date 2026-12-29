@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -91,7 +91,7 @@ function withSites(Machine $machine): void
     ]]);
 }
 
-test('telemetry keeps the reported list of web server sites, cleaned, and their minutes under their own keys', function () {
+test('telemetry keeps the reported list of web server sites, cleaned, and their minutes under their own keys', function (): void {
     [, $machine] = webServerMachine();
 
     sendSiteEnvelopes($machine, [
@@ -127,7 +127,7 @@ test('telemetry keeps the reported list of web server sites, cleaned, and their 
     expect(ExistingSites::all($machine->fresh()))->toBe([]);
 });
 
-test('a web server’s page lists its sites with their last day, and each one opens its own report', function () {
+test('a web server’s page lists its sites with their last day, and each one opens its own report', function (): void {
     [$workspace, $machine, $base] = webServerMachine();
     withSites($machine);
     sendSiteEnvelopes($machine, ['traffic' => [siteMinute('nginx.shop.example.com', 1), siteMinute('nginx.shop.example.com', 2)]]);
@@ -165,7 +165,7 @@ test('a web server’s page lists its sites with their last day, and each one op
     $this->actingAs($other->owner)->getJson($other->url()."/machines/{$machine->id}/sites/nginx.shop.example.com/traffic")->assertNotFound();
 });
 
-test('machines whose daemon doesn’t count web server sites say so on the tab and show no numbers', function () {
+test('machines whose daemon doesn’t count web server sites say so on the tab and show no numbers', function (): void {
     [$workspace, $machine, $base] = webServerMachine();
     withSites($machine);
     $machine->forceFill(['daemon_version' => '0.1.1-pre.46', 'proxy' => 'caddy'])->save();
@@ -180,7 +180,7 @@ test('machines whose daemon doesn’t count web server sites say so on the tab a
     expect(TrafficSwitch::props($machine)['existing'])->toBeNull();
 });
 
-test('the machine’s traffic table lists the apps and the web server’s sites with their last day', function () {
+test('the machine’s traffic table lists the apps and the web server’s sites with their last day', function (): void {
     [$workspace, $machine, $base] = webServerMachine(proxy: 'caddy');
     withSites($machine);
     $inventory = $machine->inventory;
@@ -204,7 +204,7 @@ test('the machine’s traffic table lists the apps and the web server’s sites 
         ->and($sites[3]['url'])->toBe("/machines/{$machine->id}/services/systemd:apache2.service/traffic?site=apache.legacy.example.com");
 });
 
-test('response times for a site are asked for first, then added, by someone who manages machines', function () {
+test('response times for a site are asked for first, then added, by someone who manages machines', function (): void {
     [$workspace, $machine, $base] = webServerMachine();
     withSites($machine);
     $viewer = User::factory()->create();
@@ -246,7 +246,7 @@ function sendEnvelopesForJob(Machine $machine, string $jobId, string $state, ?ar
         ->assertOk();
 }
 
-test('with a daemon that counts web server sites, traffic can be turned on with no proxy, and the count comes back', function () {
+test('with a daemon that counts web server sites, traffic can be turned on with no proxy, and the count comes back', function (): void {
     [$workspace, $machine, $base] = webServerMachine(proxy: 'none');
     $machine->forceFill(['traffic' => null])->save();
 
@@ -260,7 +260,7 @@ test('with a daemon that counts web server sites, traffic can be turned on with 
     expect(TrafficSwitch::blocked($machine))->toBe('No proxy serves sites on web-1, so there are no visits to count.');
 });
 
-test('list_site_traffic and get_site_traffic read the web server’s sites, and so does the API', function () {
+test('list_site_traffic and get_site_traffic read the web server’s sites, and so does the API', function (): void {
     [$workspace, $machine] = webServerMachine();
     withSites($machine);
     sendSiteEnvelopes($machine, ['traffic' => [siteMinute('nginx.shop.example.com', 1)]]);

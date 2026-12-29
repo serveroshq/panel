@@ -22,7 +22,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeOidc();
 });
@@ -40,7 +40,7 @@ function ssoAdmin(Workspace $workspace, string $email = 'boss@acme.com'): User
     return $admin;
 }
 
-test('setting up a connection is on every plan', function () {
+test('setting up a connection is on every plan', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Essential)->create();
 
     $this->actingAs($workspace->owner)
@@ -50,7 +50,7 @@ test('setting up a connection is on every plan', function () {
     expect(WorkspaceSsoConnection::query()->count())->toBe(1);
 });
 
-test('an OIDC connection is set up, its issuer checked against discovery, its secret kept hidden', function () {
+test('an OIDC connection is set up, its issuer checked against discovery, its secret kept hidden', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $this->actingAs($workspace->owner);
 
@@ -88,7 +88,7 @@ test('an OIDC connection is set up, its issuer checked against discovery, its se
     expect(ssoActions($workspace))->toContain('sso.connection_create', 'sso.connection_update');
 });
 
-test('an issuer whose discovery says otherwise is refused', function () {
+test('an issuer whose discovery says otherwise is refused', function (): void {
     $workspace = ssoWorkspace();
 
     $this->actingAs($workspace->owner)
@@ -96,7 +96,7 @@ test('an issuer whose discovery says otherwise is refused', function () {
         ->assertSessionHasErrors('issuer');
 });
 
-test('an issuer on a private address or plain http is refused', function (string $issuer) {
+test('an issuer on a private address or plain http is refused', function (string $issuer): void {
     $workspace = ssoWorkspace();
 
     $this->actingAs($workspace->owner)
@@ -105,7 +105,7 @@ test('an issuer on a private address or plain http is refused', function (string
     Http::assertNothingSent();
 })->with(['https://127.0.0.1', 'https://169.254.169.254', 'http://idp.example.com']);
 
-test('turning it on needs it filled in; off, it can’t be while SSO is required', function () {
+test('turning it on needs it filled in; off, it can’t be while SSO is required', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $this->actingAs($workspace->owner);
     $this->post(ssoHost($workspace, '/settings/sso'), ['type' => 'saml']);
@@ -125,7 +125,7 @@ test('turning it on needs it filled in; off, it can’t be while SSO is required
         ->and(ssoActions($workspace))->toContain('sso.connection_disable', 'sso.connection_delete');
 });
 
-test('members can’t change SSO', function () {
+test('members can’t change SSO', function (): void {
     $workspace = ssoWorkspace();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -134,7 +134,7 @@ test('members can’t change SSO', function () {
     $this->actingAs($member)->post(ssoHost($workspace, '/settings/sso/role-mappings'), ['group' => 'x', 'role' => 'admin'])->assertForbidden();
 });
 
-test('group mappings are added, changed and removed, one per group', function () {
+test('group mappings are added, changed and removed, one per group', function (): void {
     $workspace = ssoWorkspace();
     $role = $workspace->customRoles()->create(['name' => 'Deployer', 'permissions' => ['manage_machines']]);
     $this->actingAs($workspace->owner);
@@ -157,7 +157,7 @@ test('group mappings are added, changed and removed, one per group', function ()
     $this->delete(ssoHost($workspace, "/settings/sso/role-mappings/{$theirs->id}"))->assertNotFound();
 });
 
-test('the most powerful mapped role wins', function () {
+test('the most powerful mapped role wins', function (): void {
     $workspace = ssoWorkspace();
     $deployer = $workspace->customRoles()->create(['name' => 'Deployer', 'permissions' => ['manage_machines']]);
     WorkspaceSsoRoleMapping::forWorkspace($workspace)->createMany([
@@ -178,7 +178,7 @@ test('the most powerful mapped role wins', function () {
     expect(GroupRoles::resolve($workspace->fresh(), ['deployers'])?->label())->toBe('Deployer');
 });
 
-test('with roles in sync, a member’s role follows their groups on each sign-in', function () {
+test('with roles in sync, a member’s role follows their groups on each sign-in', function (): void {
     $workspace = ssoWorkspace(connection: ['sync_roles' => true]);
     WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'admins', 'role' => 'admin']);
     WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'readers', 'role' => 'viewer']);
@@ -199,7 +199,7 @@ test('with roles in sync, a member’s role follows their groups on each sign-in
     expect($workspace->roleOf($ada)?->value)->toBe('member');
 });
 
-test('without sync, a member keeps the role they have', function () {
+test('without sync, a member keeps the role they have', function (): void {
     $workspace = ssoWorkspace();
     WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'admins', 'role' => 'admin']);
 
@@ -212,7 +212,7 @@ test('without sync, a member keeps the role they have', function () {
         ->and(Activity::query()->where('action', 'member.role')->exists())->toBeFalse();
 });
 
-test('the owner is never demoted by their groups', function () {
+test('the owner is never demoted by their groups', function (): void {
     $workspace = ssoWorkspace(connection: ['sync_roles' => true]);
     $workspace->owner->forceFill(['email' => 'ada@acme.com'])->save();
     ssoConnection($workspace)->identities()->create(['user_id' => $workspace->owner_id, 'subject' => 'idp-user-1', 'email' => 'ada@acme.com']);
@@ -224,7 +224,7 @@ test('the owner is never demoted by their groups', function () {
     expect($workspace->roleOf($workspace->owner)?->value)->toBe('owner');
 });
 
-test('a test sign-in shows what came back and changes nothing', function () {
+test('a test sign-in shows what came back and changes nothing', function (): void {
     $workspace = ssoWorkspace(connection: ['tested_at' => null, 'enabled' => false]);
     WorkspaceSsoRoleMapping::forWorkspace($workspace)->create(['group' => 'admins', 'role' => 'admin']);
     $admin = ssoAdmin($workspace);
@@ -254,7 +254,7 @@ test('a test sign-in shows what came back and changes nothing', function () {
         ->assertInertia(fn (Assert $page) => $page->where('sso.test', null));
 });
 
-test('a failed test sign-in says why', function () {
+test('a failed test sign-in says why', function (): void {
     $workspace = ssoWorkspace(connection: ['tested_at' => null]);
     $this->actingAs($workspace->owner);
 
@@ -267,7 +267,7 @@ test('a failed test sign-in says why', function () {
     expect(ssoConnection($workspace)->tested_at)->toBeNull();
 });
 
-test('a test sign-in the token endpoint turns down shows its error code, not its description, which can repeat the client secret', function () {
+test('a test sign-in the token endpoint turns down shows its error code, not its description, which can repeat the client secret', function (): void {
     $workspace = ssoWorkspace(connection: ['tested_at' => null, 'client_secret' => 'fake-oidc-client-secret-for-tests']);
     $this->actingAs($workspace->owner);
     $start = $this->get(ssoRoot('/sso/'.$workspace->slug.'?test=1'));
@@ -283,7 +283,7 @@ test('a test sign-in the token endpoint turns down shows its error code, not its
             ->where('sso.test.detail', 'Token endpoint answered 401: invalid_client.'));
 });
 
-test('only people who manage settings can run a test', function () {
+test('only people who manage settings can run a test', function (): void {
     $workspace = ssoWorkspace();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -291,7 +291,7 @@ test('only people who manage settings can run a test', function () {
     $this->actingAs($member)->get(ssoRoot('/sso/'.$workspace->slug.'?test=1'))->assertForbidden();
 });
 
-test('requiring SSO needs a tested connection, and the person turning it on signed in with it or the owner', function () {
+test('requiring SSO needs a tested connection, and the person turning it on signed in with it or the owner', function (): void {
     $workspace = ssoWorkspace(connection: ['tested_at' => null]);
     $admin = ssoAdmin($workspace);
 
@@ -311,7 +311,7 @@ test('requiring SSO needs a tested connection, and the person turning it on sign
     expect($workspace->fresh()->require_sso)->toBeFalse();
 });
 
-test('requiring SSO can’t be on alongside Require Google sign-in', function () {
+test('requiring SSO can’t be on alongside Require Google sign-in', function (): void {
     $workspace = ssoWorkspace();
     $workspace->forceFill(['require_google_sign_in' => true])->save();
     $this->actingAs($workspace->owner)->put(ssoHost($workspace, '/settings/require-sso'), ['require' => true])->assertSessionHasErrors('require');
@@ -320,7 +320,7 @@ test('requiring SSO can’t be on alongside Require Google sign-in', function ()
     $this->actingAs($workspace->owner)->put(ssoHost($workspace, '/settings/require-google'), ['require' => true])->assertSessionHasErrors('require');
 });
 
-test('when SSO is required, a password session is sent through SSO', function () {
+test('when SSO is required, a password session is sent through SSO', function (): void {
     $workspace = ssoWorkspace();
     $workspace->forceFill(['require_sso' => true])->save();
     $member = User::factory()->create(['email' => 'ada@acme.com']);
@@ -353,7 +353,7 @@ test('when SSO is required, a password session is sent through SSO', function ()
         ->assertInertia(fn (Assert $page) => $page->component('workspace/settings/Members'));
 });
 
-test('the owner always gets in when SSO is required', function () {
+test('the owner always gets in when SSO is required', function (): void {
     $workspace = ssoWorkspace();
     $workspace->forceFill(['require_sso' => true])->save();
 
@@ -364,7 +364,7 @@ test('the owner always gets in when SSO is required', function () {
         ->assertInertia(fn (Assert $page) => $page->component('workspace/settings/Members'));
 });
 
-test('a real SSO sign-in passes the requirement', function () {
+test('a real SSO sign-in passes the requirement', function (): void {
     $workspace = ssoWorkspace();
     $workspace->forceFill(['require_sso' => true])->save();
 
@@ -373,7 +373,7 @@ test('a real SSO sign-in passes the requirement', function () {
     $this->get(ssoHost($workspace, '/settings/members'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('workspace/settings/Members'));
 });
 
-test('“Continue with SSO” signs out and starts SSO for the workspace', function () {
+test('“Continue with SSO” signs out and starts SSO for the workspace', function (): void {
     $workspace = ssoWorkspace();
     $workspace->forceFill(['require_sso' => true])->save();
     $member = User::factory()->create(['email' => 'ada@acme.com']);
@@ -389,7 +389,7 @@ test('“Continue with SSO” signs out and starts SSO for the workspace', funct
     expect(session('url.intended'))->toBe($workspace->url());
 });
 
-test('a password sign-in on a domain that requires SSO is sent to SSO', function () {
+test('a password sign-in on a domain that requires SSO is sent to SSO', function (): void {
     $workspace = ssoWorkspace();
     $workspace->forceFill(['require_sso' => true])->save();
     User::factory()->create(['email' => 'ada@acme.com', 'password' => 'secret-password-1']);
@@ -404,7 +404,7 @@ test('a password sign-in on a domain that requires SSO is sent to SSO', function
         ->assertSessionMissing('sso_steer');
 });
 
-test('the owner can still sign in with a password', function () {
+test('the owner can still sign in with a password', function (): void {
     $workspace = ssoWorkspace();
     $workspace->forceFill(['require_sso' => true])->save();
     $workspace->owner->forceFill(['email' => 'founder@acme.com', 'password' => bcrypt('secret-password-1')])->save();
@@ -413,7 +413,7 @@ test('the owner can still sign in with a password', function () {
     $this->assertAuthenticatedAs($workspace->owner);
 });
 
-test('Google sign-in on a domain that requires SSO is sent to SSO too, and no account is made', function () {
+test('Google sign-in on a domain that requires SSO is sent to SSO too, and no account is made', function (): void {
     config()->set('services.google.client_id', 'id');
     config()->set('services.google.client_secret', 'secret');
     $workspace = ssoWorkspace();
@@ -436,7 +436,7 @@ test('Google sign-in on a domain that requires SSO is sent to SSO too, and no ac
     expect(User::query()->where('email', 'ada@acme.com')->exists())->toBeFalse();
 });
 
-test('without the requirement, passwords work as before', function () {
+test('without the requirement, passwords work as before', function (): void {
     ssoWorkspace();
     $ada = User::factory()->create(['email' => 'ada@acme.com', 'password' => 'secret-password-1']);
 
@@ -444,7 +444,7 @@ test('without the requirement, passwords work as before', function () {
     $this->assertAuthenticatedAs($ada);
 });
 
-test('an email on a domain with SSO finds it', function () {
+test('an email on a domain with SSO finds it', function (): void {
     $workspace = ssoWorkspace();
 
     $this->post(ssoRoot('/sso/discover'), ['email' => 'Ada@Acme.com'], ['X-Inertia' => 'true'])
@@ -452,7 +452,7 @@ test('an email on a domain with SSO finds it', function () {
         ->assertHeader('X-Inertia-Location', ssoConnection($workspace)->connectionStartUrl().'&email=ada%40acme.com');
 });
 
-test('an unknown domain, or one without SSO on, gets the same answer', function (string $email) {
+test('an unknown domain, or one without SSO on, gets the same answer', function (string $email): void {
     $workspace = ssoWorkspace();
     ssoConnection($workspace)->forceFill(['enabled' => false])->save();
     $google = Workspace::factory()->onPlan(Plan::Business)->create();
@@ -462,7 +462,7 @@ test('an unknown domain, or one without SSO on, gets the same answer', function 
         ->assertSessionHasErrors(['sso_email' => 'We couldn’t find SSO for that email. Sign in another way, or ask your admin.']);
 })->with(['ada@acme.com', 'someone@nosso.com', 'someone@unknown.com']);
 
-test('finding SSO by email is rate limited', function () {
+test('finding SSO by email is rate limited', function (): void {
     foreach (range(1, 10) as $_) {
         $this->post(ssoRoot('/sso/discover'), ['email' => "x{$_}@unknown.com"])->assertRedirect();
     }
@@ -470,7 +470,7 @@ test('finding SSO by email is rate limited', function () {
     $this->post(ssoRoot('/sso/discover'), ['email' => 'x@unknown.com'])->assertStatus(429);
 });
 
-test('every SSO action reads as a sentence and sits under Security', function () {
+test('every SSO action reads as a sentence and sits under Security', function (): void {
     foreach (['sso.connection_create', 'sso.connection_update', 'sso.connection_delete', 'sso.connection_enable', 'sso.connection_disable', 'sso.connection_test', 'sso.require_on', 'sso.require_off', 'sso.role_mapping_add', 'sso.role_mapping_update', 'sso.role_mapping_remove', 'sso.identity_link', 'sso.identities_reset'] as $action) {
         $line = ActivityLine::describe(new Activity(['action' => $action, 'meta' => ['role' => 'Admin', 'ok' => true]]), true);
         expect($line['verb'])->not->toBe($action)

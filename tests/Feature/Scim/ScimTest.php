@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
-afterEach(function () {
+afterEach(function (): void {
     ScimRoles::fake(null);
 });
 
@@ -83,7 +83,7 @@ function scimProvision(Workspace $workspace, string $secret, array $body): strin
     return scimCall('POST', scimUrl($workspace, '/Users'), $secret, $body)->assertCreated()->json('id');
 }
 
-test('without a token, SCIM answers 401 as a SCIM error', function () {
+test('without a token, SCIM answers 401 as a SCIM error', function (): void {
     $workspace = scimWorkspace();
 
     $response = scimCall('GET', scimUrl($workspace, '/Users'), null)->assertUnauthorized();
@@ -94,7 +94,7 @@ test('without a token, SCIM answers 401 as a SCIM error', function () {
         ->and($response->json('status'))->toBe('401');
 });
 
-test('a wrong, revoked or other workspace’s token is refused', function () {
+test('a wrong, revoked or other workspace’s token is refused', function (): void {
     $workspace = scimWorkspace();
     $other = scimWorkspace(domain: 'other.com');
     [$revoked, $revokedSecret] = WorkspaceScimToken::issue($workspace, $workspace->owner, 'Old');
@@ -106,7 +106,7 @@ test('a wrong, revoked or other workspace’s token is refused', function () {
     scimCall('GET', scimUrl($workspace, '/Users'), mcpKey($workspace))->assertUnauthorized();
 });
 
-test('SCIM is on every plan, and stops when the workspace has none', function () {
+test('SCIM is on every plan, and stops when the workspace has none', function (): void {
     $workspace = scimWorkspace(Plan::Essential);
     $secret = scimSecret($workspace);
 
@@ -118,7 +118,7 @@ test('SCIM is on every plan, and stops when the workspace has none', function ()
         ->assertJsonPath('detail', fn (string $detail) => str_contains($detail, 'needs a plan'));
 });
 
-test('a token notes when it was last used', function () {
+test('a token notes when it was last used', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
 
@@ -127,7 +127,7 @@ test('a token notes when it was last used', function () {
     expect(WorkspaceScimToken::query()->sole()->last_used_at)->not->toBeNull();
 });
 
-test('an address sending wrong tokens is slowed down', function () {
+test('an address sending wrong tokens is slowed down', function (): void {
     $workspace = scimWorkspace();
     foreach (range(1, 30) as $i) {
         scimCall('GET', scimUrl($workspace, '/Users'), 'scim_wrong')->assertUnauthorized();
@@ -136,13 +136,13 @@ test('an address sending wrong tokens is slowed down', function () {
     scimCall('GET', scimUrl($workspace, '/Users'), scimSecret($workspace))->assertStatus(429);
 });
 
-test('SCIM lives on the main domain only', function () {
+test('SCIM lives on the main domain only', function (): void {
     $workspace = scimWorkspace();
 
     scimCall('GET', 'https://'.$workspace->host().'/scim/v2/'.$workspace->id.'/Users', scimSecret($workspace))->assertNotFound();
 });
 
-test('the service provider config says what’s supported', function () {
+test('the service provider config says what’s supported', function (): void {
     $workspace = scimWorkspace();
 
     scimCall('GET', scimUrl($workspace, '/ServiceProviderConfig'), scimSecret($workspace))
@@ -157,7 +157,7 @@ test('the service provider config says what’s supported', function () {
         ->assertJsonPath('authenticationSchemes.0.type', 'oauthbearertoken');
 });
 
-test('resource types and schemas are listed', function () {
+test('resource types and schemas are listed', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
 
@@ -178,7 +178,7 @@ test('resource types and schemas are listed', function () {
     scimCall('GET', scimUrl($workspace, '/Schemas/'.Scim::GROUP), $secret)->assertOk()->assertJsonPath('name', 'Group');
 });
 
-test('an unknown SCIM endpoint answers with a SCIM error, not a page', function () {
+test('an unknown SCIM endpoint answers with a SCIM error, not a page', function (): void {
     $workspace = scimWorkspace();
 
     scimCall('GET', scimUrl($workspace, '/Devices'), scimSecret($workspace))
@@ -186,7 +186,7 @@ test('an unknown SCIM endpoint answers with a SCIM error, not a page', function 
         ->assertJsonPath('schemas', [Scim::ERROR]);
 });
 
-test('Okta’s flow: look up, create, deactivate, reactivate', function () {
+test('Okta’s flow: look up, create, deactivate, reactivate', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
 
@@ -246,7 +246,7 @@ test('Okta’s flow: look up, create, deactivate, reactivate', function () {
     expect($workspace->roleOf($ada))->toBe(WorkspaceRole::Member);
 });
 
-test('Google sign-in on the domain doesn’t bring back someone deprovisioned', function () {
+test('Google sign-in on the domain doesn’t bring back someone deprovisioned', function (): void {
     $workspace = scimWorkspace();
     $workspace->forceFill(['domain_join' => 'auto'])->save();
     $secret = scimSecret($workspace);
@@ -259,7 +259,7 @@ test('Google sign-in on the domain doesn’t bring back someone deprovisioned', 
         ->and($workspace->hasMember($ada))->toBeFalse();
 });
 
-test('deactivating someone who’s in other workspaces leaves their sessions alone', function () {
+test('deactivating someone who’s in other workspaces leaves their sessions alone', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $grace = User::factory()->create(['email' => 'Grace@Acme.com', 'name' => 'Grace Hopper']);
@@ -278,7 +278,7 @@ test('deactivating someone who’s in other workspaces leaves their sessions alo
         ->and(DB::table('sessions')->where('user_id', $grace->id)->exists())->toBeTrue();
 });
 
-test('a pending invite for someone deprovisioned is cancelled', function () {
+test('a pending invite for someone deprovisioned is cancelled', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, oktaUser());
@@ -296,7 +296,7 @@ test('a pending invite for someone deprovisioned is cancelled', function () {
     expect($workspace->invitations()->count())->toBe(0);
 });
 
-test('Entra’s flow: look up by externalId, create, patch with paths and value objects, delete', function () {
+test('Entra’s flow: look up by externalId, create, patch with paths and value objects, delete', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace, 'Entra ID');
 
@@ -368,7 +368,7 @@ test('Entra’s flow: look up by externalId, create, patch with paths and value 
         ->and(Activity::query()->where('action', 'scim.user_delete')->exists())->toBeTrue();
 });
 
-test('deleting an active user removes them from the workspace', function () {
+test('deleting an active user removes them from the workspace', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, oktaUser());
@@ -379,7 +379,7 @@ test('deleting an active user removes them from the workspace', function () {
         ->and(Activity::query()->where('action', 'member.remove')->sole()->meta['reason'])->toBe('deleted');
 });
 
-test('deprovisioning someone revokes their keys and app connections here', function () {
+test('deprovisioning someone revokes their keys and app connections here', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, oktaUser());
@@ -391,7 +391,7 @@ test('deprovisioning someone revokes their keys and app connections here', funct
     expect($key->fresh()->revoked_at)->not->toBeNull();
 });
 
-test('a PUT replaces the user', function () {
+test('a PUT replaces the user', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, oktaUser());
@@ -410,7 +410,7 @@ test('a PUT replaces the user', function () {
     expect(User::query()->where('email', 'ada@acme.com')->sole()->name)->toBe('Ada Byron');
 });
 
-test('a userName that’s taken here is a 409', function () {
+test('a userName that’s taken here is a 409', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     scimProvision($workspace, $secret, oktaUser());
@@ -425,7 +425,7 @@ test('a userName that’s taken here is a 409', function () {
         ->assertStatus(409);
 });
 
-test('people on a domain the workspace hasn’t verified can’t be added', function () {
+test('people on a domain the workspace hasn’t verified can’t be added', function (): void {
     $workspace = scimWorkspace();
     $workspace->emailDomains()->create(['domain' => 'pending.com']);
 
@@ -438,7 +438,7 @@ test('people on a domain the workspace hasn’t verified can’t be added', func
         ->and(ScimUser::query()->count())->toBe(0);
 });
 
-test('without a verified domain, SCIM says to verify one', function () {
+test('without a verified domain, SCIM says to verify one', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
 
     scimCall('POST', scimUrl($workspace, '/Users'), scimSecret($workspace), oktaUser())
@@ -446,7 +446,7 @@ test('without a verified domain, SCIM says to verify one', function () {
         ->assertJsonPath('detail', fn (string $detail) => str_contains($detail, 'verified an email domain yet'));
 });
 
-test('someone already a member can be provisioned from any domain, and keeps their role', function () {
+test('someone already a member can be provisioned from any domain, and keeps their role', function (): void {
     $workspace = scimWorkspace();
     $contractor = User::factory()->create(['email' => 'sam@contractor.io']);
     $workspace->members()->attach($contractor->id, ['role' => 'admin']);
@@ -459,7 +459,7 @@ test('someone already a member can be provisioned from any domain, and keeps the
         ->and(Activity::query()->where('action', 'member.join')->exists())->toBeFalse();
 });
 
-test('a user needs a userName and an email', function () {
+test('a user needs a userName and an email', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
 
@@ -471,7 +471,7 @@ test('a user needs a userName and an email', function () {
         ->assertJsonPath('scimType', 'invalidValue');
 });
 
-test('the owner is never deprovisioned', function () {
+test('the owner is never deprovisioned', function (): void {
     $workspace = scimWorkspace();
     $owner = $workspace->owner;
     $owner->forceFill(['email' => 'boss@acme.com'])->save();
@@ -488,7 +488,7 @@ test('the owner is never deprovisioned', function () {
         ->and(Activity::query()->where('action', 'scim.owner_kept')->count())->toBe(2);
 });
 
-test('people join with the provisioning role picked in settings', function () {
+test('people join with the provisioning role picked in settings', function (): void {
     $workspace = scimWorkspace();
     $role = $workspace->customRoles()->create(['name' => 'Deployers', 'permissions' => []]);
     $workspace->forceFill(['scim_default_role' => 'viewer', 'scim_default_custom_role_id' => $role->id])->save();
@@ -500,7 +500,7 @@ test('people join with the provisioning role picked in settings', function () {
         ->and($workspace->customRoleOf($ada)?->id)->toBe($role->id);
 });
 
-test('lists page from startIndex, by count', function () {
+test('lists page from startIndex, by count', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     foreach (['a', 'b', 'c', 'd', 'e'] as $letter) {
@@ -524,7 +524,7 @@ test('lists page from startIndex, by count', function () {
         ->assertJsonPath('Resources.0.userName', 'b@acme.com');
 });
 
-test('users can be found by their work email, and only asked-for attributes come back', function () {
+test('users can be found by their work email, and only asked-for attributes come back', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, oktaUser());
@@ -542,7 +542,7 @@ test('users can be found by their work email, and only asked-for attributes come
     expect($without->json())->not->toHaveKeys(['groups', 'meta'])->toHaveKey('userName');
 });
 
-test('bad filters and bodies are SCIM errors', function () {
+test('bad filters and bodies are SCIM errors', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, oktaUser());
@@ -569,7 +569,7 @@ test('bad filters and bodies are SCIM errors', function () {
     scimCall('GET', scimUrl($workspace, '/Users/'.Str::uuid()), $secret)->assertNotFound()->assertJsonPath('status', '404');
 });
 
-test('another workspace’s users are out of reach', function () {
+test('another workspace’s users are out of reach', function (): void {
     $workspace = scimWorkspace();
     $other = scimWorkspace(domain: 'other.com');
     $id = scimProvision($other, scimSecret($other), oktaUser('ada@other.com'));
@@ -578,7 +578,7 @@ test('another workspace’s users are out of reach', function () {
     scimCall('GET', scimUrl($workspace, '/Users'), scimSecret($workspace))->assertJsonPath('totalResults', 0);
 });
 
-test('groups are made, found, changed and deleted', function () {
+test('groups are made, found, changed and deleted', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $ada = scimProvision($workspace, $secret, oktaUser());
@@ -636,7 +636,7 @@ test('groups are made, found, changed and deleted', function () {
         ->toEqualCanonicalizing(['scim.group_create', 'scim.group_members', 'scim.group_rename', 'scim.group_delete']);
 });
 
-test('group names are unique, and members have to be provisioned', function () {
+test('group names are unique, and members have to be provisioned', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     scimCall('POST', scimUrl($workspace, '/Groups'), $secret, ['schemas' => [Scim::GROUP], 'displayName' => 'Admins'])->assertCreated();
@@ -651,7 +651,7 @@ test('group names are unique, and members have to be provisioned', function () {
         ->assertStatus(400);
 });
 
-test('groups decide roles through the mappings, never the owner’s', function () {
+test('groups decide roles through the mappings, never the owner’s', function (): void {
     $workspace = scimWorkspace();
     $workspace->owner->forceFill(['email' => 'boss@acme.com'])->save();
     $secret = scimSecret($workspace);
@@ -698,7 +698,7 @@ test('groups decide roles through the mappings, never the owner’s', function (
     expect($workspace->roleOf($adaUser))->toBe(WorkspaceRole::Admin);
 });
 
-test('groups pushed over SCIM take the roles mapped in single sign-on settings, with no fakes', function () {
+test('groups pushed over SCIM take the roles mapped in single sign-on settings, with no fakes', function (): void {
     ScimRoles::fake(null);
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
@@ -719,7 +719,7 @@ function scimSettings(Workspace $workspace, string $path): string
     return $workspace->url($path);
 }
 
-test('managers make a token, shown once, and revoke it', function () {
+test('managers make a token, shown once, and revoke it', function (): void {
     $workspace = scimWorkspace();
 
     $response = $this->actingAs($workspace->owner)
@@ -744,7 +744,7 @@ test('managers make a token, shown once, and revoke it', function () {
     scimCall('GET', scimUrl($workspace, '/Users'), $secret)->assertUnauthorized();
 });
 
-test('tokens are on every plan, and for people who manage members', function () {
+test('tokens are on every plan, and for people who manage members', function (): void {
     $essential = scimWorkspace(Plan::Essential, domain: 'essential.com');
     $this->actingAs($essential->owner)
         ->postJson(scimSettings($essential, '/settings/scim/tokens'), ['name' => 'Okta'])
@@ -769,7 +769,7 @@ test('tokens are on every plan, and for people who manage members', function () 
     expect(WorkspaceScimToken::query()->active()->count())->toBe(2);
 });
 
-test('the provisioning role is set with the same choices as invites', function () {
+test('the provisioning role is set with the same choices as invites', function (): void {
     $workspace = scimWorkspace();
 
     $this->actingAs($workspace->owner)
@@ -786,7 +786,7 @@ test('the provisioning role is set with the same choices as invites', function (
         ->assertSessionHasErrors('role');
 });
 
-test('the provisioning role can’t have more access than whoever sets it', function () {
+test('the provisioning role can’t have more access than whoever sets it', function (): void {
     $workspace = scimWorkspace();
     $people = $workspace->customRoles()->create(['name' => 'People', 'permissions' => ['manage-members']]);
     $sam = User::factory()->create();
@@ -801,7 +801,7 @@ test('the provisioning role can’t have more access than whoever sets it', func
     expect($workspace->fresh()->scim_default_role)->toBe('viewer');
 });
 
-test('the Members page shows provisioning and who it manages', function () {
+test('the Members page shows provisioning and who it manages', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     scimProvision($workspace, $secret, oktaUser());
@@ -828,7 +828,7 @@ test('the Members page shows provisioning and who it manages', function () {
         ->assertInertia(fn (Assert $page) => $page->where('scim', null));
 });
 
-test('required attributes can’t be removed', function () {
+test('required attributes can’t be removed', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, oktaUser());
@@ -842,7 +842,7 @@ test('required attributes can’t be removed', function () {
         ->assertJsonPath('scimType', 'mutability');
 });
 
-test('searches can be POSTed to .search', function () {
+test('searches can be POSTed to .search', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, oktaUser());
@@ -861,7 +861,7 @@ test('searches can be POSTed to .search', function () {
         ->assertJsonPath('totalResults', 0);
 });
 
-test('extension attributes are selected, excluded and removed one by one or whole', function () {
+test('extension attributes are selected, excluded and removed one by one or whole', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $id = scimProvision($workspace, $secret, [...oktaUser(), Scim::ENTERPRISE_USER => ['department' => 'Engines', 'division' => 'R&D']]);
@@ -882,7 +882,7 @@ test('extension attributes are selected, excluded and removed one by one or whol
         ->assertJsonMissingPath('emails');
 });
 
-test('provisioning an address whose account never confirmed it removes every way in to that account first', function () {
+test('provisioning an address whose account never confirmed it removes every way in to that account first', function (): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $elsewhere = Workspace::factory()->create();
@@ -921,7 +921,7 @@ test('provisioning an address whose account never confirmed it removes every way
     expect($early->fresh()->email)->toBe('newhire@acme.com');
 });
 
-test('an unconfirmed account that SCIM can’t speak for is a conflict, not a member', function (string $case) {
+test('an unconfirmed account that SCIM can’t speak for is a conflict, not a member', function (string $case): void {
     $workspace = scimWorkspace();
     $secret = scimSecret($workspace);
     $email = $case === 'outside the verified domains' ? 'contractor@elsewhere.example' : 'boss@acme.com';
@@ -943,7 +943,7 @@ test('an unconfirmed account that SCIM can’t speak for is a conflict, not a me
         ->and($workspace->roleOf($existing)?->value)->toBe($case === 'an install admin' ? null : 'viewer');
 })->with(['outside the verified domains', 'an install admin']);
 
-test('provisioning a confirmed account leaves its sign-in methods alone', function () {
+test('provisioning a confirmed account leaves its sign-in methods alone', function (): void {
     $workspace = scimWorkspace();
     $existing = User::factory()->create(['email' => 'ada@acme.com']);
     $existing->socialAccounts()->create(['provider' => 'github', 'provider_id' => 'gh-ada', 'email' => 'ada@acme.com']);
@@ -979,7 +979,7 @@ function scimActive(bool $active): array
     return scimPatch(['op' => 'replace', 'path' => 'active', 'value' => $active]);
 }
 
-test('a token can’t be made by someone who couldn’t give the provisioning role themselves', function () {
+test('a token can’t be made by someone who couldn’t give the provisioning role themselves', function (): void {
     [$workspace, $hal] = scimPeopleWorkspace();
     expect($workspace->scim_default_role)->toBe('member');
 
@@ -993,7 +993,7 @@ test('a token can’t be made by someone who couldn’t give the provisioning ro
     expect(WorkspaceScimToken::forWorkspace($workspace)->sole()->ceiling)->toBe(['manage-members']);
 });
 
-test('a token never brings anyone in with more access than its maker has', function () {
+test('a token never brings anyone in with more access than its maker has', function (): void {
     [$workspace, $hal] = scimPeopleWorkspace();
     $workspace->forceFill(['scim_default_role' => 'viewer'])->save();
     $secret = WorkspaceScimToken::issue($workspace, $hal, 'Directory')[1];
@@ -1018,7 +1018,7 @@ test('a token never brings anyone in with more access than its maker has', funct
         ->and($workspace->customRoleOf($hal))->toBeNull();
 });
 
-test('a token can’t remove or demote someone with access its maker lacks', function () {
+test('a token can’t remove or demote someone with access its maker lacks', function (): void {
     [$workspace, $hal, $ada] = scimPeopleWorkspace();
     $workspace->forceFill(['scim_default_role' => 'viewer'])->save();
     $secret = WorkspaceScimToken::issue($workspace, $hal, 'Directory')[1];
@@ -1052,7 +1052,7 @@ test('a token can’t remove or demote someone with access its maker lacks', fun
         ->and($workspace->hasMember($ada))->toBeFalse();
 });
 
-test('a token follows its maker down, and outlives them only if they made it as an Admin', function () {
+test('a token follows its maker down, and outlives them only if they made it as an Admin', function (): void {
     [$workspace, $hal, $ada] = scimPeopleWorkspace();
     $workspace->forceFill(['scim_default_role' => 'viewer'])->save();
     $adas = WorkspaceScimToken::issue($workspace, $ada, 'Okta')[1];
@@ -1081,7 +1081,7 @@ test('a token follows its maker down, and outlives them only if they made it as 
     expect($workspace->hasMember($kim))->toBeTrue();
 });
 
-test('a token made before ceilings were stored goes by what its maker has now', function () {
+test('a token made before ceilings were stored goes by what its maker has now', function (): void {
     [$workspace, $hal, $ada] = scimPeopleWorkspace();
     [$token, $secret] = WorkspaceScimToken::issue($workspace, $hal, 'Old');
     $token->forceFill(['ceiling' => null])->save();

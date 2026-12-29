@@ -22,7 +22,7 @@ const SL_CF_ACCOUNT = '0123456789abcdef0123456789abcdef';
 
 const SL_COMMIT = 'c0ffee0c0ffee0c0ffee0c0ffee0c0ffee0c0ffe';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serverless.enabled', true);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -82,7 +82,7 @@ function slSent(): array
         ->all();
 }
 
-test('the list and an app page show for anyone in the workspace, and 404 when serverless is off', function () {
+test('the list and an app page show for anyone in the workspace, and 404 when serverless is off', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     $app = slApp($workspace, $machine, $integration);
 
@@ -104,7 +104,7 @@ test('the list and an app page show for anyone in the workspace, and 404 when se
     $this->actingAs($workspace->owner)->get($workspace->url().'/serverless')->assertNotFound();
 });
 
-test('making an app checks the name is free at Cloudflare, then deploys it on the build machine without storing a secret', function () {
+test('making an app checks the name is free at Cloudflare, then deploys it on the build machine without storing a secret', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     Http::fake([
         'api.cloudflare.com/client/v4/accounts/'.SL_CF_ACCOUNT.'/workers/scripts/my-shop/settings' => Http::response(['success' => false, 'errors' => [['code' => 10007, 'message' => 'workers.api.error.script_not_found']]], 404),
@@ -156,7 +156,7 @@ test('making an app checks the name is free at Cloudflare, then deploys it on th
         ->and(Activity::query()->where('action', 'serverless.deploy')->exists())->toBeTrue();
 });
 
-test('a name a Worker already has in the account is turned down, so nothing is replaced', function () {
+test('a name a Worker already has in the account is turned down, so nothing is replaced', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     Http::fake([
         'api.cloudflare.com/client/v4/accounts/*/workers/scripts/shop/settings' => Http::response(['success' => true, 'result' => []]),
@@ -170,7 +170,7 @@ test('a name a Worker already has in the account is turned down, so nothing is r
     expect(ServerlessApp::query()->count())->toBe(0);
 });
 
-test('a machine whose daemon is too old, or an account of another workspace, can’t be picked', function () {
+test('a machine whose daemon is too old, or an account of another workspace, can’t be picked', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.40'])->save();
     [, , $otherAccount] = slWorkspace();
@@ -183,7 +183,7 @@ test('a machine whose daemon is too old, or an account of another workspace, can
         ->assertSessionHasErrors(['integrationId']);
 });
 
-test('someone who can only view can’t make, deploy or remove apps', function () {
+test('someone who can only view can’t make, deploy or remove apps', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     $app = slApp($workspace, $machine, $integration);
     $viewer = User::factory()->create();
@@ -195,7 +195,7 @@ test('someone who can only view can’t make, deploy or remove apps', function (
         ->assertInertia(fn ($page) => $page->where('canManage', false)->where('app.env.1.value', null));
 });
 
-test('an app of another workspace is not found', function () {
+test('an app of another workspace is not found', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     $app = slApp($workspace, $machine, $integration);
     [$other] = slWorkspace();
@@ -203,7 +203,7 @@ test('an app of another workspace is not found', function () {
     $this->actingAs($other->owner)->get($other->url().'/serverless/'.$app->id)->assertNotFound();
 });
 
-test('a build that finishes puts its Worker version live, and one that fails says why', function () {
+test('a build that finishes puts its Worker version live, and one that fails says why', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $app = slApp($workspace, $machine, $integration);
@@ -236,7 +236,7 @@ test('a build that finishes puts its Worker version live, and one that fails say
         ->and($app->state)->toBe(ServerlessApp::LIVE);
 });
 
-test('a build that hands back nothing fails the deploy instead of putting nothing live', function () {
+test('a build that hands back nothing fails the deploy instead of putting nothing live', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $app = slApp($workspace, $machine, $integration);
@@ -252,7 +252,7 @@ test('a build that hands back nothing fails the deploy instead of putting nothin
         ->and($app->refresh()->state)->toBe(ServerlessApp::FAILED);
 });
 
-test('an offline build machine fails the deploy with what to do', function () {
+test('an offline build machine fails the deploy with what to do', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     $machine->forceFill(['last_seen_at' => now()->subHour()])->save();
     $app = slApp($workspace, $machine, $integration);
@@ -264,7 +264,7 @@ test('an offline build machine fails the deploy with what to do', function () {
         ->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('rolling back on Cloudflare points the Worker at the earlier version, as a deploy of its own', function () {
+test('rolling back on Cloudflare points the Worker at the earlier version, as a deploy of its own', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     $app = slApp($workspace, $machine, $integration, ['resources' => ['script' => 'shop', 'account_id' => SL_CF_ACCOUNT]]);
     $old = $app->deployments()->create(['number' => 1, 'state' => 'succeeded', 'trigger' => 'manual', 'commit' => SL_COMMIT, 'version' => 'ver-old']);
@@ -291,7 +291,7 @@ test('rolling back on Cloudflare points the Worker at the earlier version, as a 
         ->assertSessionHasErrors('rollback');
 });
 
-test('a push to the branch deploys every app that deploys pushes of that repository', function () {
+test('a push to the branch deploys every app that deploys pushes of that repository', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $on = slApp($workspace, $machine, $integration);
@@ -311,7 +311,7 @@ test('a push to the branch deploys every app that deploys pushes of that reposit
     expect($on->deployments()->count())->toBe(1);
 });
 
-test('removing an app deletes its Worker at Cloudflare, then the app', function () {
+test('removing an app deletes its Worker at Cloudflare, then the app', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     $app = slApp($workspace, $machine, $integration, ['resources' => ['script' => 'shop', 'account_id' => SL_CF_ACCOUNT]]);
     Http::fake(['api.cloudflare.com/client/v4/accounts/'.SL_CF_ACCOUNT.'/workers/scripts/shop*' => Http::response(['success' => true, 'result' => null])]);
@@ -323,7 +323,7 @@ test('removing an app deletes its Worker at Cloudflare, then the app', function 
         ->and(Activity::query()->where('action', 'serverless.removed')->exists())->toBeTrue();
 });
 
-test('removing an app can leave what it made at the provider alone', function () {
+test('removing an app can leave what it made at the provider alone', function (): void {
     Queue::fake();
     [$workspace, $machine, $integration] = slWorkspace();
     $app = slApp($workspace, $machine, $integration);
@@ -334,7 +334,7 @@ test('removing an app can leave what it made at the provider alone', function ()
     expect($app->refresh()->state)->toBe(ServerlessApp::REMOVING);
 });
 
-test('settings change the next deploy, and where it runs stays as it is', function () {
+test('settings change the next deploy, and where it runs stays as it is', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     $app = slApp($workspace, $machine, $integration);
 
@@ -353,7 +353,7 @@ test('settings change the next deploy, and where it runs stays as it is', functi
         ->and($app->settings())->toBe(['API_URL' => 'https://api2.example.com']);
 });
 
-test('settings ServerOS sets for the build can’t be overridden', function () {
+test('settings ServerOS sets for the build can’t be overridden', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     $app = slApp($workspace, $machine, $integration);
 
@@ -364,7 +364,7 @@ test('settings ServerOS sets for the build can’t be overridden', function () {
     ])->assertSessionHasErrors('env.0.key');
 });
 
-test('a failed build still says which commit it built, from its log', function () {
+test('a failed build still says which commit it built, from its log', function (): void {
     [$workspace, $machine, $integration] = slWorkspace();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $app = slApp($workspace, $machine, $integration);

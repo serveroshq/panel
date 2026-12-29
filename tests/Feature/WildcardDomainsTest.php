@@ -44,7 +44,7 @@ function sentDeploy(): array
         ->sole();
 }
 
-test('a wildcard deploy serves the domain and every subdomain under it', function () {
+test('a wildcard deploy serves the domain and every subdomain under it', function (): void {
     expect(DeployRequest::domains('Acme.io', true))->toBe(['acme.io', '*.acme.io'])
         ->and(DeployRequest::domains('acme.io'))->toBe(['acme.io'])
         ->and(DeployRequest::domains(null, true))->toBe([])
@@ -60,7 +60,7 @@ test('a wildcard deploy serves the domain and every subdomain under it', functio
     expect($job['domains'])->toBe(['acme.io', '*.acme.io']);
 });
 
-test('ticking wildcard on the same domain redeploys with every subdomain, leaving settings alone', function () {
+test('ticking wildcard on the same domain redeploys with every subdomain, leaving settings alone', function (): void {
     [$workspace, , $url] = wildcardApp();
 
     $this->actingAs($workspace->owner)
@@ -72,7 +72,7 @@ test('ticking wildcard on the same domain redeploys with every subdomain, leavin
         ->and($job['env']['APP_URL'])->toBe('https://acme.io');
 });
 
-test('moving a wildcard app keeps its subdomains and moves only the plain domain in settings', function () {
+test('moving a wildcard app keeps its subdomains and moves only the plain domain in settings', function (): void {
     [$workspace, , $url] = wildcardApp(['acme.io', '*.acme.io']);
 
     $this->actingAs($workspace->owner)
@@ -84,7 +84,7 @@ test('moving a wildcard app keeps its subdomains and moves only the plain domain
         ->and($job['env']['APP_URL'])->toBe('https://acmecrm.io');
 });
 
-test('unticking wildcard serves only the domain again, and the same setting twice is refused', function () {
+test('unticking wildcard serves only the domain again, and the same setting twice is refused', function (): void {
     [$workspace, , $url] = wildcardApp(['acme.io', '*.acme.io']);
 
     $this->actingAs($workspace->owner)
@@ -98,7 +98,7 @@ test('unticking wildcard serves only the domain again, and the same setting twic
     expect(sentDeploy()['domains'])->toBe(['acme.io']);
 });
 
-test('a daemon too old for wildcards is told to update, and nothing is sent', function () {
+test('a daemon too old for wildcards is told to update, and nothing is sent', function (): void {
     [$workspace, , $url] = wildcardApp(['acme.io'], '0.1.1-pre.33');
 
     $this->actingAs($workspace->owner)
@@ -109,7 +109,7 @@ test('a daemon too old for wildcards is told to update, and nothing is sent', fu
     Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/commands'));
 });
 
-test('the DNS check says whether every subdomain points at the machine too', function () {
+test('the DNS check says whether every subdomain points at the machine too', function (): void {
     [$workspace, , $url] = wildcardApp();
 
     app()->instance(DomainResolver::class, new class extends DomainResolver

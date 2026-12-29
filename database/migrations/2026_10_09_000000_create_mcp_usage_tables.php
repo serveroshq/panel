@@ -8,11 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->integer('mcp_call_limit_override')->nullable()->after('machine_limit_override');
         });
 
-        Schema::create('mcp_usage', function (Blueprint $table) {
+        Schema::create('mcp_usage', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('period', 7);
@@ -22,7 +22,7 @@ return new class extends Migration
             $table->unique(['workspace_id', 'period']);
         });
 
-        Schema::create('mcp_call_packs', function (Blueprint $table) {
+        Schema::create('mcp_call_packs', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('period', 7);
@@ -39,7 +39,7 @@ return new class extends Migration
         Schema::dropIfExists('mcp_call_packs');
         Schema::dropIfExists('mcp_usage');
 
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->dropColumn('mcp_call_limit_override');
         });
     }

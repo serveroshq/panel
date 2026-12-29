@@ -34,7 +34,7 @@ function inviteOnlyInstall(): void
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 }
 
-test('the emailed reset link points at the panel, whatever host the request came in on', function () {
+test('the emailed reset link points at the panel, whatever host the request came in on', function (): void {
     Notification::fake();
     $user = User::factory()->create();
 
@@ -47,14 +47,14 @@ test('the emailed reset link points at the panel, whatever host the request came
     });
 });
 
-test('the emailed verify link points at the panel, whatever host the request came in on', function () {
+test('the emailed verify link points at the panel, whatever host the request came in on', function (): void {
     $user = User::factory()->unverified()->create();
     app('url')->setRequest(Request::create('https://evil.example/register'));
 
     expect((string) (new VerifyEmail)->toMail($user)->actionUrl)->toStartWith('https://serveros.test/email/verify/');
 });
 
-test('asking for a reset link says the same thing whether or not the email has an account', function () {
+test('asking for a reset link says the same thing whether or not the email has an account', function (): void {
     Notification::fake();
     $user = User::factory()->create();
 
@@ -69,7 +69,7 @@ test('asking for a reset link says the same thing whether or not the email has a
         ->and($again->getSession()->get('status'))->toBe($known->getSession()->get('status'));
 });
 
-test('an email can’t be taken twice by changing its case', function () {
+test('an email can’t be taken twice by changing its case', function (): void {
     User::factory()->create(['email' => 'Ada@Example.com']);
     $eve = User::factory()->create();
 
@@ -88,7 +88,7 @@ test('an email can’t be taken twice by changing its case', function () {
     expect(User::query()->whereRaw('lower(email) = ?', ['ada@example.com'])->count())->toBe(1);
 });
 
-test('a changed email is kept in lower case, and the same email in another case isn’t a change', function () {
+test('a changed email is kept in lower case, and the same email in another case isn’t a change', function (): void {
     $user = User::factory()->create(['email' => 'Sam@Example.com']);
 
     $this->actingAs($user)->patch(route('profile.update'), ['name' => 'Sam', 'email' => 'sam@example.com'])->assertSessionHasNoErrors();
@@ -99,7 +99,7 @@ test('a changed email is kept in lower case, and the same email in another case 
     expect($user->fresh()->email)->toBe('sam@new.example.com');
 });
 
-test('changing your email needs your password, and the old address hears about it', function () {
+test('changing your email needs your password, and the old address hears about it', function (): void {
     Notification::fake();
     $user = User::factory()->create(['email' => 'sam@example.com']);
 
@@ -121,7 +121,7 @@ test('changing your email needs your password, and the old address hears about i
     });
 });
 
-test('someone who only signs in with Google or GitHub can change their email without a password', function () {
+test('someone who only signs in with Google or GitHub can change their email without a password', function (): void {
     Notification::fake();
     $user = User::factory()->withoutPassword()->create(['email' => 'sam@example.com']);
 
@@ -131,7 +131,7 @@ test('someone who only signs in with Google or GitHub can change their email wit
     Notification::assertSentOnDemand(EmailChanged::class);
 });
 
-test('changing your password signs out your other devices', function () {
+test('changing your password signs out your other devices', function (): void {
     $user = User::factory()->create(['remember_token' => 'old-token']);
     otherSession($user, str_repeat('a', 40));
     otherSession(User::factory()->create(), str_repeat('b', 40));
@@ -147,7 +147,7 @@ test('changing your password signs out your other devices', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-test('resetting your password signs out every device', function () {
+test('resetting your password signs out every device', function (): void {
     Notification::fake();
     $user = User::factory()->create(['remember_token' => 'old-token']);
     otherSession($user, str_repeat('a', 40));
@@ -168,7 +168,7 @@ test('resetting your password signs out every device', function () {
         ->and($user->fresh()->remember_token)->not->toBe('old-token');
 });
 
-test('a passkey only counts for required two-factor when this session signed in with it', function () {
+test('a passkey only counts for required two-factor when this session signed in with it', function (): void {
     $workspace = Workspace::factory()->create(['require_two_factor' => true]);
     $sam = User::factory()->create();
     $workspace->members()->attach($sam, ['role' => 'admin']);
@@ -183,7 +183,7 @@ test('a passkey only counts for required two-factor when this session signed in 
     expect($workspace->satisfiesTwoFactor($sam))->toBeTrue();
 });
 
-test('a self-hosted panel is invite only once it has an owner', function () {
+test('a self-hosted panel is invite only once it has an owner', function (): void {
     inviteOnlyInstall();
     $workspace = Workspace::factory()->create();
     $signUp = fn (string $email) => $this->post(route('register.store'), [
@@ -210,7 +210,7 @@ test('a self-hosted panel is invite only once it has an owner', function () {
     expect(User::query()->where('email', 'open@example.com')->exists())->toBeTrue();
 });
 
-test('serveros.com sign-ups stay open whatever the setting says', function () {
+test('serveros.com sign-ups stay open whatever the setting says', function (): void {
     config(['serveros.sign_ups' => 'closed']);
     Workspace::factory()->create();
 
@@ -224,7 +224,7 @@ test('serveros.com sign-ups stay open whatever the setting says', function () {
     expect(User::query()->where('email', 'ada@example.com')->exists())->toBeTrue();
 });
 
-test('new two-factor secrets are 160 bits', function () {
+test('new two-factor secrets are 160 bits', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])
@@ -234,7 +234,7 @@ test('new two-factor secrets are 160 bits', function () {
     expect(strlen(decrypt($user->fresh()->two_factor_secret)))->toBe(32);
 });
 
-test('staff need two-factor on for the admin pages and Pulse, and are told how to get it', function () {
+test('staff need two-factor on for the admin pages and Pulse, and are told how to get it', function (): void {
     Route::middleware(['web', 'auth', 'verified', StaffTwoFactor::class, 'can:viewAdmin'])->get('admin/test-page', fn () => 'Admin');
     $admin = User::factory()->admin()->create();
     $admin->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null])->save();
@@ -255,7 +255,7 @@ test('staff need two-factor on for the admin pages and Pulse, and are told how t
     $this->actingAs($admin->fresh())->get('/admin/test-page')->assertOk();
 });
 
-test('an older account that shares its email with another apart from case can still save its name', function () {
+test('an older account that shares its email with another apart from case can still save its name', function (): void {
     $older = User::factory()->create(['email' => 'Sam@Example.com']);
     User::factory()->create(['email' => 'sam@example.com']);
 

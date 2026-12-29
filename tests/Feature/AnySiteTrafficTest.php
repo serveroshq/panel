@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -83,7 +83,7 @@ function sendAnySiteTraffic(Machine $machine, array $rollups): void
         ->assertOk();
 }
 
-test('the reported sites keep what ties them to services, and junk is dropped', function () {
+test('the reported sites keep what ties them to services, and junk is dropped', function (): void {
     [, $machine] = anySiteMachine();
     $sites = collect(ExistingSites::all($machine))->keyBy('site');
 
@@ -103,7 +103,7 @@ test('the reported sites keep what ties them to services, and junk is dropped', 
         ->and($cleaned[1])->toMatchArray(['container' => null, 'unlogged' => null]);
 });
 
-test('a Laravel app’s systemd services show the Caddy sites whose root is in their folder', function () {
+test('a Laravel app’s systemd services show the Caddy sites whose root is in their folder', function (): void {
     [$workspace, $machine, $base] = anySiteMachine();
     sendAnySiteTraffic($machine, [anySiteMinute('caddy.any', 500), anySiteMinute('caddy.gateway.serveros.com', 50)]);
     $viewer = User::factory()->create();
@@ -140,7 +140,7 @@ test('a Laravel app’s systemd services show the Caddy sites whose root is in t
         ->assertInertia(fn ($page) => $page->where('siteTraffic', null));
 });
 
-test('a web server’s page lists its own sites, the ones with no log last, and containers count as theirs', function () {
+test('a web server’s page lists its own sites, the ones with no log last, and containers count as theirs', function (): void {
     [$workspace, $machine, $base] = anySiteMachine();
     sendAnySiteTraffic($machine, [anySiteMinute('caddy.releases.serveros.com', 5), anySiteMinute('caddy.any', 500)]);
 
@@ -177,7 +177,7 @@ test('a web server’s page lists its own sites, the ones with no log last, and 
             ->where('siteTraffic.sites.1.existing.unlogged', 'off'));
 });
 
-test('with traffic off or an older daemon the tab still shows, saying what to do', function () {
+test('with traffic off or an older daemon the tab still shows, saying what to do', function (): void {
     [$workspace, $machine, $base] = anySiteMachine(collecting: false);
     $this->actingAs($workspace->owner)->get($base."/machines/{$machine->id}/services/systemd:serveros-queue.service/traffic")
         ->assertInertia(fn ($page) => $page->where('siteTraffic.collecting', false)->has('siteTraffic.sites', 2));
@@ -193,7 +193,7 @@ test('with traffic off or an older daemon the tab still shows, saying what to do
             ->where('siteTraffic.update', 'Update the ServerOS daemon on web-1 to v0.1.1-pre.48 or later to count this service’s traffic.'));
 });
 
-test('the machine’s table links each site to its web server’s page and lists unlogged ones last', function () {
+test('the machine’s table links each site to its web server’s page and lists unlogged ones last', function (): void {
     [$workspace, $machine, $base] = anySiteMachine();
     sendAnySiteTraffic($machine, [anySiteMinute('caddy.any', 500), anySiteMinute('traefik-coolify-proxy.shop.test', 20)]);
 
@@ -205,7 +205,7 @@ test('the machine’s table links each site to its web server’s page and lists
     expect(SiteTraffic::sites($machine))->toHaveCount(7);
 });
 
-test('a site’s log is started and stopped by someone who manages machines, dry run first', function () {
+test('a site’s log is started and stopped by someone who manages machines, dry run first', function (): void {
     [$workspace, $machine, $base] = anySiteMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -233,7 +233,7 @@ test('a site’s log is started and stopped by someone who manages machines, dry
     $this->actingAs($workspace->owner)->postJson($url, ['action' => 'add', 'apply' => false])->assertStatus(409);
 });
 
-test('a log ServerOS added can be taken out again', function () {
+test('a log ServerOS added can be taken out again', function (): void {
     [$workspace, $machine, $base] = anySiteMachine();
     $sites = $machine->traffic_sites;
     $sites['sites'][3] = [...$sites['sites'][3], 'copy' => true, 'unlogged' => null, 'logs' => ['/var/log/serveros-traffic/existing/caddy.quiet.test.log']];
@@ -246,7 +246,7 @@ test('a log ServerOS added can be taken out again', function () {
         ->and(ActivityLine::describe(Activity::query()->where('action', 'machine.traffic_logging')->sole(), false)['verb'])->toBe('took ServerOS’s log out of quiet.test’s config on');
 });
 
-test('an app’s own log file can be counted and stopped', function () {
+test('an app’s own log file can be counted and stopped', function (): void {
     [$workspace, $machine, $base] = anySiteMachine();
 
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/traffic/files", ['name' => 'other', 'path' => '/proc/self/environ'])->assertStatus(422);
@@ -265,7 +265,7 @@ test('an app’s own log file can be counted and stopped', function () {
     $this->actingAs($workspace->owner)->deleteJson($base."/machines/{$machine->id}/traffic/files/caddy.any")->assertNotFound();
 });
 
-test('list_site_traffic, get_site_traffic and change_site_logging cover every kind of site', function () {
+test('list_site_traffic, get_site_traffic and change_site_logging cover every kind of site', function (): void {
     [$workspace, $machine] = anySiteMachine();
     $read = mcpKey($workspace, scopes: [Scopes::READ]);
     $write = mcpKey($workspace, scopes: [Scopes::READ, Scopes::WRITE]);

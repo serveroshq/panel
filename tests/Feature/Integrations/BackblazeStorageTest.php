@@ -14,7 +14,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeB2;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     $this->b2 = FakeB2::install();
     app()->instance(HostResolver::class, new class extends HostResolver
@@ -69,8 +69,8 @@ function b2AccountProps(Workspace $workspace, Integration $integration): array
     $props = null;
     test()->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
         ->assertOk()
-        ->assertInertia(function (Assert $page) use (&$props) {
-            $page->loadDeferredProps(function (Assert $reload) use (&$props) {
+        ->assertInertia(function (Assert $page) use (&$props): void {
+            $page->loadDeferredProps(function (Assert $reload) use (&$props): void {
                 $props = $reload->toArray()['props']['account'];
             });
         });
@@ -78,7 +78,7 @@ function b2AccountProps(Workspace $workspace, Integration $integration): array
     return $props;
 }
 
-test('connecting checks the key with Backblaze, keeps it encrypted and opens the account ready to set up backups', function () {
+test('connecting checks the key with Backblaze, keeps it encrypted and opens the account ready to set up backups', function (): void {
     $workspace = b2Workspace();
 
     b2Connect($workspace)->assertSessionHasNoErrors()->assertRedirect();
@@ -96,7 +96,7 @@ test('connecting checks the key with Backblaze, keeps it encrypted and opens the
         ->and($page->viewData('page')['props']['integration']['summary'])->toBe('No bucket set up yet');
 });
 
-test('the connect redirect opens the set up dialog', function () {
+test('the connect redirect opens the set up dialog', function (): void {
     $workspace = b2Workspace();
 
     $response = b2Connect($workspace);
@@ -104,7 +104,7 @@ test('the connect redirect opens the set up dialog', function () {
     expect($response->headers->get('Location'))->toBe($workspace->url('/integrations/'.Integration::query()->sole()->id.'?setup'));
 });
 
-test('a wrong key, a key for one bucket and a key without writeKeys are turned down with words', function () {
+test('a wrong key, a key for one bucket and a key without writeKeys are turned down with words', function (): void {
     $workspace = b2Workspace();
 
     b2Connect($workspace, ['key_id' => FakeB2::KEY_ID, 'application_key' => 'fake-b2-wrong-key-for-tests'])
@@ -122,7 +122,7 @@ test('a wrong key, a key for one bucket and a key without writeKeys are turned d
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('setting up backups makes a private bucket, a key that can only write there, and the destination, and sends the chosen machines there', function () {
+test('setting up backups makes a private bucket, a key that can only write there, and the destination, and sends the chosen machines there', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'backup_schedule' => 'off']);
@@ -176,7 +176,7 @@ test('setting up backups makes a private bucket, a key that can only write there
         ->and(json_encode(Activity::query()->get()->toArray()))->not->toContain($key['key']);
 });
 
-test('a name the account has already gets a number, and one another account has gets a random end', function () {
+test('a name the account has already gets a number, and one another account has gets a random end', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     $this->b2->bucket('serveros-acme-backups');
@@ -192,7 +192,7 @@ test('a name the account has already gets a number, and one another account has 
         ->and(collect($this->b2->calls)->where('path', 'b2_create_bucket')->pluck('body.bucketName')->all())->toBe(['serveros-acme-backups-2', $name]);
 });
 
-test('how long backups stay is set as a lifecycle rule, at set up and later', function () {
+test('how long backups stay is set as a lifecycle rule, at set up and later', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
 
@@ -220,7 +220,7 @@ test('how long backups stay is set as a lifecycle rule, at set up and later', fu
     expect($bucket->fresh()->keep_days)->toBeNull();
 });
 
-test('choosing machines later sends exactly those there, and the ones left out stop', function () {
+test('choosing machines later sends exactly those there, and the ones left out stop', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -237,7 +237,7 @@ test('choosing machines later sends exactly those there, and the ones left out s
     $this->put($workspace->url("/integrations/{$integration->id}/storage/{$bucket->id}"), ['machines' => [$other->id]])->assertSessionHasErrors('machines.0');
 });
 
-test('the account page shows each bucket’s size, file count and an estimated monthly cost', function () {
+test('the account page shows each bucket’s size, file count and an estimated monthly cost', function (): void {
     config()->set('services.backblaze.price_per_tb_month', 6.95);
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
@@ -272,7 +272,7 @@ test('the account page shows each bucket’s size, file count and an estimated m
         ->and($props['buckets'][0]['usageError'])->toStartWith('Backblaze says this key isn’t allowed');
 });
 
-test('a key without listFiles or deleteKeys says what it can’t show or clean up', function () {
+test('a key without listFiles or deleteKeys says what it can’t show or clean up', function (): void {
     $workspace = b2Workspace();
     $key = $this->b2->accountKey('fakeb2fewcaps', ['listBuckets', 'writeBuckets', 'writeKeys']);
 
@@ -283,7 +283,7 @@ test('a key without listFiles or deleteKeys says what it can’t show or clean u
         ->and(b2AccountProps($workspace, $integration)['notes'])->toHaveCount(2);
 });
 
-test('when the key can’t be made the bucket is kept, and trying again carries on from it', function () {
+test('when the key can’t be made the bucket is kept, and trying again carries on from it', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -305,7 +305,7 @@ test('when the key can’t be made the bucket is kept, and trying again carries 
         ->and(collect($this->b2->calls)->where('path', 'b2_create_bucket')->count())->toBe(1);
 });
 
-test('a test upload that doesn’t go through still sets it up, and says so', function () {
+test('a test upload that doesn’t go through still sets it up, and says so', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     app()->instance(HostResolver::class, new class extends HostResolver
@@ -324,7 +324,7 @@ test('a test upload that doesn’t go through still sets it up, and says so', fu
         ->and($this->b2->uploads)->toBe([]);
 });
 
-test('disconnecting keeps the bucket, its key and the backups going unless the keys are ticked', function () {
+test('disconnecting keeps the bucket, its key and the backups going unless the keys are ticked', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -347,7 +347,7 @@ test('disconnecting keeps the bucket, its key and the backups going unless the k
         ->and(collect($this->b2->calls)->where('path', 'b2_delete_key')->count())->toBe(0);
 });
 
-test('disconnecting with the keys ticked deletes only the keys ServerOS made and their destinations', function () {
+test('disconnecting with the keys ticked deletes only the keys ServerOS made and their destinations', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -367,7 +367,7 @@ test('disconnecting with the keys ticked deletes only the keys ServerOS made and
         ->and(Activity::query()->where('action', 'integration.disconnect')->sole()->meta['also'])->toBe('keys');
 });
 
-test('removing the destination on the Backups page deletes the key ServerOS made and leaves the bucket', function () {
+test('removing the destination on the Backups page deletes the key ServerOS made and leaves the bucket', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     b2SetUp($workspace, $integration)->assertSessionHasNoErrors();
@@ -380,7 +380,7 @@ test('removing the destination on the Backups page deletes the key ServerOS made
         ->and($this->b2->bucketNamed('serveros-acme-backups'))->not->toBeNull();
 });
 
-test('a key that can’t delete keys leaves the bucket recorded with what to do', function () {
+test('a key that can’t delete keys leaves the bucket recorded with what to do', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     b2SetUp($workspace, $integration)->assertSessionHasNoErrors();
@@ -394,7 +394,7 @@ test('a key that can’t delete keys leaves the bucket recorded with what to do'
         ->and($this->b2->keys)->toHaveKey($bucket->key_id);
 });
 
-test('only people who manage machines can set up backups, and only in their workspace', function () {
+test('only people who manage machines can set up backups, and only in their workspace', function (): void {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);
     $viewer = User::factory()->create();
@@ -408,7 +408,7 @@ test('only people who manage machines can set up backups, and only in their work
         ->and(IntegrationBucket::query()->count())->toBe(0);
 });
 
-test('the Integrations row connects Backblaze, and the Backups page offers it', function () {
+test('the Integrations row connects Backblaze, and the Backups page offers it', function (): void {
     $workspace = b2Workspace();
 
     $row = collect($this->actingAs($workspace->owner)->get($workspace->url('/integrations'))->viewData('page')['props']['integrations'])->firstWhere('key', 'backblaze');

@@ -49,10 +49,10 @@ Route::match(['get', 'post'], 'deploy-sources/{token}.git/{path}', GitSourceCont
     ->middleware('throttle:120,1')
     ->name('deploy-sources.git');
 
-Route::prefix('v1')->group(function () {
+Route::prefix('v1')->group(function (): void {
     Route::get('openapi.json', [ApiController::class, 'openapi'])->name('api.v1.openapi');
 
-    Route::middleware(AuthenticateApiKey::class)->group(function () {
+    Route::middleware(AuthenticateApiKey::class)->group(function (): void {
         Route::get('/', [ApiController::class, 'index'])->name('api.v1.index');
         Route::get('tools', [ApiController::class, 'tools'])->name('api.v1.tools');
         Route::post('tools/{name}', [ApiController::class, 'tool'])->where('name', '[a-z_]{1,64}')->name('api.v1.tool');

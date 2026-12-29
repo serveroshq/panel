@@ -12,13 +12,13 @@ function runAnalyticsPrivacy(string $script): mixed
     return json_decode($process->getOutput(), true);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     if ((new ExecutableFinder)->find('node') === null) {
         $this->markTestSkipped('Needs node.');
     }
 });
 
-it('keeps reset tokens, emails and invitation tokens out of analytics events', function () {
+it('keeps reset tokens, emails and invitation tokens out of analytics events', function (): void {
     $out = runAnalyticsPrivacy(<<<'JS'
         const event = p.scrubEvent({
             event: '$pageview',
@@ -45,7 +45,7 @@ it('keeps reset tokens, emails and invitation tokens out of analytics events', f
         ->and($out['$set_once']['$initial_current_url'])->toBe('https://serveros.com/email/verify/[redacted]');
 });
 
-it('leaves ordinary pages and campaign tags alone', function () {
+it('leaves ordinary pages and campaign tags alone', function (): void {
     $out = runAnalyticsPrivacy(<<<'JS'
         console.log(JSON.stringify([
             p.scrubUrl('https://acme.serveros.com/machines/xyz'),
@@ -63,7 +63,7 @@ it('leaves ordinary pages and campaign tags alone', function () {
     ]);
 });
 
-it('scrubs page URLs nested in web vitals and custom domain status links', function () {
+it('scrubs page URLs nested in web vitals and custom domain status links', function (): void {
     $out = runAnalyticsPrivacy(<<<'JS'
         const event = p.scrubEvent({
             event: '$web_vitals',
@@ -94,7 +94,7 @@ it('scrubs page URLs nested in web vitals and custom domain status links', funct
         ->and($out[3])->toBe(['name' => 'https://acme.serveros.com/login']);
 });
 
-it('masks panel text in analytics and scrubs every event', function () {
+it('masks panel text in analytics and scrubs every event', function (): void {
     $source = file_get_contents(dirname(__DIR__, 2).'/resources/js/lib/analytics.ts');
 
     expect($source)->toContain('before_send: (event) => scrubEvent(event)')

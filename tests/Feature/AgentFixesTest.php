@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -69,7 +69,7 @@ function fixJobDone(Machine $machine, DaemonJob $job, string $state = 'succeeded
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('asking the agent starts an investigation in the background', function () {
+test('asking the agent starts an investigation in the background', function (): void {
     Queue::fake();
     [$workspace, $machine] = fixWorkspace();
 
@@ -82,7 +82,7 @@ test('asking the agent starts an investigation in the background', function () {
     expect(Activity::query()->where('action', 'fix.start')->exists())->toBeTrue();
 });
 
-test('the agent reads the logs and state, and only steps from the allowlist survive', function () {
+test('the agent reads the logs and state, and only steps from the allowlist survive', function (): void {
     [$workspace, $machine] = fixWorkspace();
     LogStore::entries($workspace)->insert([
         'machine_id' => $machine->id, 'service_key' => 'docker:shop', 'service' => 'shop', 'logged_at' => now()->getTimestampMs(), 'level' => 'error', 'stream' => 'stderr', 'message' => 'Out of memory: Killed process 4121 (node)',
@@ -119,7 +119,7 @@ test('the agent reads the logs and state, and only steps from the allowlist surv
         && str_contains($r['messages'][0]['content'], '- command: Run a shell command inside a managed container'));
 });
 
-test('no steps means nothing to run', function () {
+test('no steps means nothing to run', function (): void {
     [$workspace, $machine] = fixWorkspace();
     groqAnswer(['title' => 'Needs a code change', 'cause' => 'A missing setting.', 'explanation' => 'Set DATABASE_URL.', 'confidence' => 'medium', 'steps' => []]);
     $fix = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'investigating']);
@@ -127,7 +127,7 @@ test('no steps means nothing to run', function () {
     expect($fix->refresh()->state)->toBe('nothing_to_do');
 });
 
-test('a model that doesn’t answer says so', function () {
+test('a model that doesn’t answer says so', function (): void {
     [$workspace, $machine] = fixWorkspace();
     Http::fake(['api.groq.com/*' => Http::response('busy', 503)]);
     $broken = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'investigating']);
@@ -135,7 +135,7 @@ test('a model that doesn’t answer says so', function () {
     expect($broken->refresh()->only(['state', 'error']))->toBe(['state' => 'error', 'error' => 'The model didn’t answer (503). Try again in a minute.']);
 });
 
-test('approving runs the steps one at a time as the approver, and stops at a failure', function () {
+test('approving runs the steps one at a time as the approver, and stops at a failure', function (): void {
     [$workspace, $machine] = fixWorkspace();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $fix = AgentFix::query()->create([
@@ -165,7 +165,7 @@ test('approving runs the steps one at a time as the approver, and stops at a fai
         ->and(DaemonJob::query()->where('agent_fix_id', $fix->id)->count())->toBe(2);
 });
 
-test('when every step works the fix is done', function () {
+test('when every step works the fix is done', function (): void {
     [$workspace, $machine] = fixWorkspace();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $fix = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'needs_approval', 'title' => 'nginx is stale',
@@ -178,7 +178,7 @@ test('when every step works the fix is done', function () {
         ->and(Activity::query()->pluck('action')->all())->toContain('fix.approve', 'fix.done');
 });
 
-test('the rest of a fix stops when the approver can no longer manage machines', function () {
+test('the rest of a fix stops when the approver can no longer manage machines', function (): void {
     [$workspace, $machine] = fixWorkspace();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $admin = User::factory()->create(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()]);
@@ -199,7 +199,7 @@ test('the rest of a fix stops when the approver can no longer manage machines', 
         ->and(DaemonJob::query()->where('agent_fix_id', $fix->id)->count())->toBe(1);
 });
 
-test('approving the same fix twice queues its first step once', function () {
+test('approving the same fix twice queues its first step once', function (): void {
     [$workspace, $machine] = fixWorkspace();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $fix = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'needs_approval', 'title' => 'x',
@@ -212,7 +212,7 @@ test('approving the same fix twice queues its first step once', function () {
         ->and(DaemonJob::query()->count())->toBe(1);
 });
 
-test('approving needs machine rights and two-factor; declining runs nothing; other workspaces can’t see it', function () {
+test('approving needs machine rights and two-factor; declining runs nothing; other workspaces can’t see it', function (): void {
     [$workspace, $machine] = fixWorkspace();
     Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
     $fix = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'needs_approval', 'title' => 'x',
@@ -235,7 +235,7 @@ test('approving needs machine rights and two-factor; declining runs nothing; oth
     $this->actingAs($other->owner)->post(fixUrl($other, "/{$fix->id}/decline"))->assertNotFound();
 });
 
-test('the page lists what needs you and shows the selected fix', function () {
+test('the page lists what needs you and shows the selected fix', function (): void {
     [$workspace, $machine] = fixWorkspace();
     AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'fixed', 'title' => 'Old one', 'created_at' => now()->subDay()]);
     $waiting = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'needs_approval', 'title' => 'shop is down', 'confidence' => 'high',
@@ -251,7 +251,7 @@ test('the page lists what needs you and shows the selected fix', function () {
             ->has('machines.0.services', 3));
 });
 
-test('the hour’s allowance is shown, and once it’s used the page says when you can ask again', function () {
+test('the hour’s allowance is shown, and once it’s used the page says when you can ask again', function (): void {
     Queue::fake();
     $this->travelTo(now()->setTime(13, 0));
     [$workspace, $machine] = fixWorkspace();
@@ -277,7 +277,7 @@ test('the hour’s allowance is shown, and once it’s used the page says when y
     expect(AgentFix::query()->count())->toBe(21);
 });
 
-test('on the workspace’s own AI key the allowance is bigger', function () {
+test('on the workspace’s own AI key the allowance is bigger', function (): void {
     Queue::fake();
     [$workspace, $machine] = fixWorkspace();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'anthropic', 'key' => 'sk-ant-theirs', 'hint' => '…eirs']);
@@ -290,7 +290,7 @@ test('on the workspace’s own AI key the allowance is bigger', function () {
     $this->actingAs($workspace->owner)->post(fixUrl($workspace), ['machine' => $machine->id])->assertSessionHasNoErrors();
 });
 
-test('asking many times at once is slowed down with words, not a 429', function () {
+test('asking many times at once is slowed down with words, not a 429', function (): void {
     Queue::fake();
     [$workspace, $machine] = fixWorkspace();
     foreach (range(1, 5) as $i) {
@@ -304,7 +304,7 @@ test('asking many times at once is slowed down with words, not a 429', function 
         ->and(AgentFix::query()->count())->toBe(5);
 });
 
-test('a fix’s command output reaches only people who manage machines', function () {
+test('a fix’s command output reaches only people who manage machines', function (): void {
     [$workspace, $machine] = fixWorkspace();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => WorkspaceRole::Viewer->value]);

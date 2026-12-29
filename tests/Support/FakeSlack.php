@@ -118,7 +118,7 @@ final class FakeSlack
     public static function text(array $message): string
     {
         $out = [];
-        array_walk_recursive($message, function ($value, $key) use (&$out) {
+        array_walk_recursive($message, function ($value, $key) use (&$out): void {
             if ($key === 'text' && is_string($value)) {
                 $out[] = $value;
             }

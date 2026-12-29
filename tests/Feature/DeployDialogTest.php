@@ -18,7 +18,7 @@ function githubAppConfigured(): void
     ]);
 }
 
-test('the deploy dialog can offer every machine in the workspace to run on', function () {
+test('the deploy dialog can offer every machine in the workspace to run on', function (): void {
     $workspace = Workspace::factory()->create();
     $web = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'provider' => 'Hetzner']);
     $web->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()])->save();
@@ -34,7 +34,7 @@ test('the deploy dialog can offer every machine in the workspace to run on', fun
         ]);
 });
 
-test('the repository picker names the connected GitHub accounts, who connected them, and each repository’s language', function () {
+test('the repository picker names the connected GitHub accounts, who connected them, and each repository’s language', function (): void {
     githubAppConfigured();
     $workspace = Workspace::factory()->create();
     $sam = User::factory()->create(['name' => 'Sam Carter']);
@@ -59,7 +59,7 @@ test('the repository picker names the connected GitHub accounts, who connected t
         ->assertJsonPath('repositories.1.language', null);
 });
 
-test('without a connected account the repository picker lists nothing', function () {
+test('without a connected account the repository picker lists nothing', function (): void {
     githubAppConfigured();
     $workspace = Workspace::factory()->create();
 
@@ -69,7 +69,7 @@ test('without a connected account the repository picker lists nothing', function
         ->assertJson(['connected' => false, 'accounts' => [], 'repositories' => []]);
 });
 
-test('an uploaded Laravel app says which PHP it asks for, for the dialog’s detected chips', function () {
+test('an uploaded Laravel app says which PHP it asks for, for the dialog’s detected chips', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $path = tempnam(sys_get_temp_dir(), 'zip').'.zip';
@@ -97,7 +97,7 @@ test('an uploaded Laravel app says which PHP it asks for, for the dialog’s det
     File::deleteDirectory(DeploySource::query()->sole()->directory());
 });
 
-test('what the dialog sends for a scanned Laravel 10 app keeps its PHP, checks / for health and carries its build settings', function () {
+test('what the dialog sends for a scanned Laravel 10 app keeps its PHP, checks / for health and carries its build settings', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');

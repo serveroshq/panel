@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeSentry;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
 });
 
@@ -75,7 +75,7 @@ function snLink(Integration $integration, Machine $machine, string $project = 'a
     ]);
 }
 
-test('Sentry connects with a token and organization, through the organization’s region', function () {
+test('Sentry connects with a token and organization, through the organization’s region', function (): void {
     $sentry = FakeSentry::install();
     $workspace = Workspace::factory()->create();
 
@@ -99,7 +99,7 @@ test('Sentry connects with a token and organization, through the organization’
     expect($page->getContent())->not->toContain(FakeSentry::TOKEN);
 });
 
-test('an app is linked to a Sentry project from its deploy settings, and unlinked again', function () {
+test('an app is linked to a Sentry project from its deploy settings, and unlinked again', function (): void {
     FakeSentry::install();
     [$workspace, $machine] = snShop();
     snJob($machine, 'deploy', SN_NEW);
@@ -127,7 +127,7 @@ test('an app is linked to a Sentry project from its deploy settings, and unlinke
         ->and(Activity::query()->where('action', 'app.sentry_off')->count())->toBe(1);
 });
 
-test('each deploy of a linked app makes a Sentry release with its commit, a deploy and a finalized date', function () {
+test('each deploy of a linked app makes a Sentry release with its commit, a deploy and a finalized date', function (): void {
     $sentry = FakeSentry::install();
     [$workspace, $machine] = snShop();
     $integration = snAccount($workspace);
@@ -162,7 +162,7 @@ test('each deploy of a linked app makes a Sentry release with its commit, a depl
     expect(IntegrationEvent::query()->count())->toBe(1);
 });
 
-test('rolling back marks the older release deployed, making it first if Sentry never had it', function () {
+test('rolling back marks the older release deployed, making it first if Sentry never had it', function (): void {
     $sentry = FakeSentry::install();
     [$workspace, $machine] = snShop();
     $integration = snAccount($workspace);
@@ -184,7 +184,7 @@ test('rolling back marks the older release deployed, making it first if Sentry n
         ->assertInertia(fn (Assert $page) => $page->where('events.0.label', 'Rolled back to')->where('events.0.subject', 'shop on web-1 · aaaaaaa'));
 });
 
-test('a release that fails half way is tried again without making anything twice', function () {
+test('a release that fails half way is tried again without making anything twice', function (): void {
     $sentry = FakeSentry::install();
     [$workspace, $machine] = snShop();
     snLink(snAccount($workspace), $machine);
@@ -205,7 +205,7 @@ test('a release that fails half way is tried again without making anything twice
         ->and($sentry->releases[SN_NEW]['dateReleased'])->not->toBeNull();
 });
 
-test('a release Sentry won’t take commits for is made without them', function () {
+test('a release Sentry won’t take commits for is made without them', function (): void {
     $sentry = FakeSentry::install();
     $sentry->rejectCommits = true;
     [$workspace, $machine] = snShop();
@@ -217,7 +217,7 @@ test('a release Sentry won’t take commits for is made without them', function 
         ->and(IntegrationEvent::query()->sole()->state)->toBe('sent');
 });
 
-test('a linked app deploys with SENTRY_RELEASE set to its commit', function () {
+test('a linked app deploys with SENTRY_RELEASE set to its commit', function (): void {
     [$workspace, $machine] = snShop();
     $job = ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => strtoupper(SN_NEW), 'env' => (object) ['APP_ENV' => 'production']];
 
@@ -228,7 +228,7 @@ test('a linked app deploys with SENTRY_RELEASE set to its commit', function () {
         ->and(SentryReleases::withRelease($machine, [...$job, 'service' => 'blog']))->toBe([...$job, 'service' => 'blog']);
 });
 
-test('the Deploys card links each release and counts its new issues, asking Sentry at most every few minutes', function () {
+test('the Deploys card links each release and counts its new issues, asking Sentry at most every few minutes', function (): void {
     $sentry = FakeSentry::install();
     [$workspace, $machine] = snShop();
     $integration = snAccount($workspace);
@@ -241,8 +241,8 @@ test('the Deploys card links each release and counts its new issues, asking Sent
     $props = function () use ($workspace, $machine): array {
         $deferred = null;
         $this->actingAs($workspace->owner)->get($workspace->url("/machines/{$machine->id}/services/app:shop"))->assertOk()
-            ->assertInertia(function (Assert $page) use (&$deferred) {
-                $page->loadDeferredProps(function (Assert $reload) use (&$deferred) {
+            ->assertInertia(function (Assert $page) use (&$deferred): void {
+                $page->loadDeferredProps(function (Assert $reload) use (&$deferred): void {
                     $deferred = $reload->toArray()['props'];
                 });
             });

@@ -23,7 +23,7 @@ beforeEach(fn () => $this->withoutVite());
 
 afterEach(fn () => LogStore::flush());
 
-test('only Scale workspaces can set it up', function () {
+test('only Scale workspaces can set it up', function (): void {
     $pro = Workspace::factory()->onPlan(Plan::Pro)->create();
 
     $this->actingAs($pro->owner)->get(logStorageUrl($pro))->assertOk()
@@ -34,7 +34,7 @@ test('only Scale workspaces can set it up', function () {
     expect(WorkspaceLogStore::query()->count())->toBe(0);
 });
 
-test('saving keeps the connection, off, and the password never reaches the page', function () {
+test('saving keeps the connection, off, and the password never reaches the page', function (): void {
     config()->set('serveros.egress_ip', '198.51.100.7');
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
 
@@ -59,7 +59,7 @@ test('saving keeps the connection, off, and the password never reaches the page'
     expect($page->getContent())->not->toContain('hunter2');
 });
 
-test('the form refuses bad details and private hosts', function () {
+test('the form refuses bad details and private hosts', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
 
     $this->actingAs($workspace->owner)->put(logStorageUrl($workspace), logStorageForm(['port' => 70000]))->assertSessionHasErrors('port');
@@ -75,7 +75,7 @@ test('the form refuses bad details and private hosts', function () {
     expect(WorkspaceLogStore::query()->count())->toBe(0);
 });
 
-test('testing the saved connection says whether it works, without turning it on', function () {
+test('testing the saved connection says whether it works, without turning it on', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $store = ownLogStore($workspace, ['enabled' => false]);
 
@@ -88,7 +88,7 @@ test('testing the saved connection says whether it works, without turning it on'
     expect($store->fresh()->enabled)->toBeFalse()->and($store->fresh()->status)->toBe('unreachable');
 });
 
-test('turning it on creates the tables and sends lines there', function () {
+test('turning it on creates the tables and sends lines there', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $path = tempnam(sys_get_temp_dir(), 'serveros-logstore-');
     $store = WorkspaceLogStore::query()->forceCreate([
@@ -106,7 +106,7 @@ test('turning it on creates the tables and sends lines there', function () {
         ->and(Activity::query()->where('workspace_id', $workspace->id)->where('action', 'workspace.log_storage_enable')->exists())->toBeTrue();
 });
 
-test('a store that fails its test is not turned on', function () {
+test('a store that fails its test is not turned on', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $store = ownLogStore($workspace, ['enabled' => false]);
     $store->forceFill(['database' => sys_get_temp_dir().'/no-such-dir-'.uniqid().'/logs.sqlite'])->save();
@@ -117,7 +117,7 @@ test('a store that fails its test is not turned on', function () {
         ->and(LogStore::isExternal($workspace))->toBeFalse();
 });
 
-test('turning it off sends new lines back to ours, and only then can it be removed', function () {
+test('turning it off sends new lines back to ours, and only then can it be removed', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $store = ownLogStore($workspace);
     expect(LogStore::isExternal($workspace))->toBeTrue();
@@ -135,7 +135,7 @@ test('turning it off sends new lines back to ours, and only then can it be remov
         ->toContain('workspace.log_storage_disable', 'workspace.log_storage_remove');
 });
 
-test('saving and changing it is recorded', function () {
+test('saving and changing it is recorded', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
 
     $this->actingAs($workspace->owner)->put(logStorageUrl($workspace), logStorageForm());
@@ -148,7 +148,7 @@ test('saving and changing it is recorded', function () {
         ->and($entries[1]->meta)->toBe(['prune' => false]);
 });
 
-test('changing where an enabled store points tests it first', function () {
+test('changing where an enabled store points tests it first', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $store = ownLogStore($workspace);
 
@@ -158,7 +158,7 @@ test('changing where an enabled store points tests it first', function () {
     expect($store->fresh()->host)->toBe('db.example.com');
 });
 
-test('the saved password is never sent to a different server or user', function () {
+test('the saved password is never sent to a different server or user', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $store = ownLogStore($workspace, ['host' => '93.184.215.10', 'enabled' => false]);
     $message = 'Enter the password again when you change the host, port or user.';
@@ -175,7 +175,7 @@ test('the saved password is never sent to a different server or user', function 
     expect($store->fresh()->host)->toBe('93.184.215.66')->and($store->fresh()->password)->toBe('new-one');
 });
 
-test('members who can’t change settings can’t manage it', function () {
+test('members who can’t change settings can’t manage it', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $store = ownLogStore($workspace);
     $member = User::factory()->create();

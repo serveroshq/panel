@@ -8,11 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('container_registries', function (Blueprint $table) {
+        Schema::table('container_registries', function (Blueprint $table): void {
             $table->foreignId('integration_id')->nullable()->after('user_id')->constrained()->nullOnDelete();
         });
 
-        Schema::create('docker_hub_apps', function (Blueprint $table) {
+        Schema::create('docker_hub_apps', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->string('service', 63);
@@ -37,7 +37,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('docker_hub_apps');
-        Schema::table('container_registries', function (Blueprint $table) {
+        Schema::table('container_registries', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('integration_id');
         });
     }

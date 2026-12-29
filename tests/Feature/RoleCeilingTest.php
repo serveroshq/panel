@@ -22,7 +22,7 @@ function ceilingJoin(Workspace $workspace, string $role = 'viewer', ?WorkspaceCu
     return $user;
 }
 
-test('someone who only manages members can’t hand out, take away or make more access than they have', function () {
+test('someone who only manages members can’t hand out, take away or make more access than they have', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $people = $workspace->customRoles()->create(['name' => 'People', 'permissions' => ['manage-members']]);
@@ -53,7 +53,7 @@ test('someone who only manages members can’t hand out, take away or make more 
     expect($workspace->hasMember($sam))->toBeFalse();
 });
 
-test('an admin can’t mint billing access through a custom role, but still runs the team', function () {
+test('an admin can’t mint billing access through a custom role, but still runs the team', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $billing = $workspace->customRoles()->create(['name' => 'Billing', 'permissions' => ['manage-billing']]);
@@ -83,7 +83,7 @@ test('an admin can’t mint billing access through a custom role, but still runs
     expect($workspace->allows($sam, WorkspacePermission::ManageBilling))->toBeTrue();
 });
 
-test('join requests and the domain join role stop at the decider’s own access', function () {
+test('join requests and the domain join role stop at the decider’s own access', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $workspace->emailDomains()->create(['domain' => 'acme.com'])->forceFill(['verified_at' => now()])->save();
     $runner = $workspace->customRoles()->create(['name' => 'Runner', 'permissions' => ['manage-members', 'manage-settings']]);
@@ -103,7 +103,7 @@ test('join requests and the domain join role stop at the decider’s own access'
     expect($workspace->roleOf($ada)?->value)->toBe('viewer');
 });
 
-test('the MCP team tools keep to the same ceiling', function () {
+test('the MCP team tools keep to the same ceiling', function (): void {
     config()->set('mcp.groups', [TeamTools::class]);
     Notification::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();

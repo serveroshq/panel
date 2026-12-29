@@ -8,13 +8,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('agent_tasks', function (Blueprint $table) {
+        Schema::table('agent_tasks', function (Blueprint $table): void {
             // What the task started from: a failed deploy, a machine's logs, a monitor.
             $table->json('context')->nullable()->after('prompt');
         });
 
         // Agents waiting for room on their machine, or for a quiet hour.
-        Schema::create('agent_task_queue', function (Blueprint $table) {
+        Schema::create('agent_task_queue', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('agent_task_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
@@ -30,7 +30,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('agent_task_queue');
-        Schema::table('agent_tasks', function (Blueprint $table) {
+        Schema::table('agent_tasks', function (Blueprint $table): void {
             $table->dropColumn('context');
         });
     }

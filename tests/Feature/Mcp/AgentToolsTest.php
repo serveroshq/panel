@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.agents', true);
     config()->set('mcp.groups', [AgentTools::class]);
     config()->set('daemon.commands_enabled', true);
@@ -66,7 +66,7 @@ function agentToolsMachine(Workspace $workspace, string $name, int $memoryGb = 8
 
 const AGENT_TOOLS_READ = ['list_agent_machines', 'list_agent_tasks', 'get_agent_task'];
 
-test('agent tools are listed only while Agents is on, and by what the connection allows', function () {
+test('agent tools are listed only while Agents is on, and by what the connection allows', function (): void {
     [$workspace, , $key] = agentToolsSetup();
 
     $all = collect(mcpRequest($workspace, $key, 'tools/list')->json('result.tools'))->keyBy('name');
@@ -86,7 +86,7 @@ test('agent tools are listed only while Agents is on, and by what the connection
     expect(mcpRequest($workspace, $key, 'tools/list')->json('result.tools'))->toBe([]);
 });
 
-test('list_agent_machines shows where agents can run and how many fit', function () {
+test('list_agent_machines shows where agents can run and how many fit', function (): void {
     [$workspace, $machine, $key] = agentToolsSetup(memoryGb: 8);
 
     $result = mcpCall($workspace, $key, 'list_agent_machines');
@@ -97,7 +97,7 @@ test('list_agent_machines shows where agents can run and how many fit', function
         ->and($result['data']['note'])->toBeNull();
 });
 
-test('start_agents runs 20 agents on a machine: as many as fit start, the rest wait in line', function () {
+test('start_agents runs 20 agents on a machine: as many as fit start, the rest wait in line', function (): void {
     [$workspace, $machine, $key] = agentToolsSetup(memoryGb: 8);
 
     $result = mcpCall($workspace, $key, 'start_agents', [
@@ -120,7 +120,7 @@ test('start_agents runs 20 agents on a machine: as many as fit start, the rest w
         ->and(Activity::query()->where('action', 'agent.task')->sole()->meta)->toMatchArray(['via' => 'mcp', 'agents' => 20]);
 });
 
-test('start_agents works on an open pull request: agents start from its branch', function () {
+test('start_agents works on an open pull request: agents start from its branch', function (): void {
     [$workspace, , $key] = agentToolsSetup();
 
     $result = mcpCall($workspace, $key, 'start_agents', [
@@ -139,7 +139,7 @@ test('start_agents works on an open pull request: agents start from its branch',
         ->and(AgentTask::query()->count())->toBe(1);
 });
 
-test('start_agents picks the online machine with an agent container and the most room', function () {
+test('start_agents picks the online machine with an agent container and the most room', function (): void {
     [$workspace, , $key] = agentToolsSetup(memoryGb: 4);
     agentToolsMachine($workspace, 'big', memoryGb: 32);
     agentToolsMachine($workspace, 'bigger-no-agent', memoryGb: 64, agentContainer: false);
@@ -153,7 +153,7 @@ test('start_agents picks the online machine with an agent container and the most
         ->and($result['data']['task']['repo'])->toBeNull();
 });
 
-test('start_agents needs two-factor authentication, a managed container and a connection that runs commands', function () {
+test('start_agents needs two-factor authentication, a managed container and a connection that runs commands', function (): void {
     [$workspace, , $key] = agentToolsSetup();
 
     expect(mcpCall($workspace, $key, 'start_agents', ['prompt' => 'x', 'machine' => 'web-1', 'container' => 'nginx'])['text'])->toContain('No managed container “nginx”');
@@ -169,7 +169,7 @@ test('start_agents needs two-factor authentication, a managed container and a co
         ->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('get_agent_task, add_agents and stop_agent_task follow a task through', function () {
+test('get_agent_task, add_agents and stop_agent_task follow a task through', function (): void {
     [$workspace, , $key] = agentToolsSetup(memoryGb: 2);
     $id = mcpCall($workspace, $key, 'start_agents', ['prompt' => 'Fix the coupon total.', 'agents' => 2, 'repo' => 'acme/shop'])['data']['task']['id'];
     $task = AgentTask::query()->findOrFail($id);
@@ -200,7 +200,7 @@ test('get_agent_task, add_agents and stop_agent_task follow a task through', fun
     expect(mcpCall($other, mcpKey($other), 'get_agent_task', ['task' => $id])['text'])->toContain("No agent task #{$id}");
 });
 
-test('merge_agent_pull_request only merges with confirm set to the pull request', function () {
+test('merge_agent_pull_request only merges with confirm set to the pull request', function (): void {
     [$workspace, , $key] = agentToolsSetup();
     $id = mcpCall($workspace, $key, 'start_agents', ['prompt' => 'Fix it.', 'repo' => 'acme/shop'])['data']['task']['id'];
     $run = AgentTask::query()->findOrFail($id)->runs()->sole();

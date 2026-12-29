@@ -33,7 +33,7 @@ function detectUrl(Workspace $workspace): string
     return $workspace->url().'/services/detect';
 }
 
-test('a Laravel repository is detected as a web app on its latest commit', function () {
+test('a Laravel repository is detected as a web app on its latest commit', function (): void {
     fakeGitHubRepo(['composer.json' => json_encode(['require' => ['laravel/framework' => '^12.0']]), 'artisan' => '']);
     $workspace = Workspace::factory()->create();
 
@@ -51,7 +51,7 @@ test('a Laravel repository is detected as a web app on its latest commit', funct
         ]);
 });
 
-test('the detector recognises the common stacks', function (array $files, ?string $template, ?string $type) {
+test('the detector recognises the common stacks', function (array $files, ?string $template, ?string $type): void {
     $match = app(RepositoryDetector::class)->match(array_keys($files), $files);
 
     expect($match['template'] ?? null)->toBe($template)
@@ -76,7 +76,7 @@ test('the detector recognises the common stacks', function (array $files, ?strin
     'nothing known' => [['README.md' => '# hi'], null, null],
 ]);
 
-test('only public GitHub links are accepted', function () {
+test('only public GitHub links are accepted', function (): void {
     fakeGitHubRepo([]);
     $workspace = Workspace::factory()->create();
 
@@ -91,7 +91,7 @@ test('only public GitHub links are accepted', function () {
         ->assertJsonValidationErrors('repository');
 });
 
-test('the panel’s own GitHub token only ever reads public repositories', function () {
+test('the panel’s own GitHub token only ever reads public repositories', function (): void {
     config()->set('services.github.token', 'ghp_operator');
     $sha = str_repeat('b', 40);
     Http::fake([
@@ -119,7 +119,7 @@ test('the panel’s own GitHub token only ever reads public repositories', funct
     Http::assertSent(fn ($request) => str_contains($request->url(), 'acme/app/commits/main') && $request->hasHeader('Authorization', 'Bearer ghp_operator'));
 });
 
-test('viewers cannot detect repositories', function () {
+test('viewers cannot detect repositories', function (): void {
     $workspace = Workspace::factory()->create();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -129,7 +129,7 @@ test('viewers cannot detect repositories', function () {
         ->assertForbidden();
 });
 
-test('a /tree/ link to a folder detects the app in that folder', function () {
+test('a /tree/ link to a folder detects the app in that folder', function (): void {
     $sha = str_repeat('a', 40);
     Http::fake([
         'api.github.com/repos/acme/app' => Http::response(['default_branch' => 'main']),
@@ -152,7 +152,7 @@ test('a /tree/ link to a folder detects the app in that folder', function () {
         ->assertStatus(422)->assertJsonValidationErrors(['repository' => 'Couldn’t find the folder apps/missing']);
 });
 
-test('a Compose file in a folder is named by its path from the root', function () {
+test('a Compose file in a folder is named by its path from the root', function (): void {
     $sha = str_repeat('a', 40);
     Http::fake([
         'api.github.com/repos/acme/app' => Http::response(['default_branch' => 'main']),
@@ -166,7 +166,7 @@ test('a Compose file in a folder is named by its path from the root', function (
     expect($found)->template->toBe('compose-file')->composeFile->toBe('deploy/compose.yaml')->baseDir->toBe('deploy');
 });
 
-test('when GitHub rate limits detection, a machine that can read repositories reads it instead', function () {
+test('when GitHub rate limits detection, a machine that can read repositories reads it instead', function (): void {
     Http::fake(['api.github.com/*' => Http::response(['message' => 'API rate limit exceeded'], 403, ['X-RateLimit-Remaining' => '0'])]);
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();

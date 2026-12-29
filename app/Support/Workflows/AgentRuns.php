@@ -174,7 +174,7 @@ class AgentRuns
     /** @throws RuntimeException */
     public function approve(WorkflowRun $run, User $user): void
     {
-        DB::transaction(function () use ($run, $user) {
+        DB::transaction(function () use ($run, $user): void {
             $this->lockWaiting($run);
             $agent = $run->agent ?? [];
             $agent['approval'] = ['state' => 'approved', 'by' => $user->id, 'byName' => $user->name, 'at' => now()->toIso8601String()];
@@ -190,7 +190,7 @@ class AgentRuns
     /** @throws RuntimeException */
     public function decline(WorkflowRun $run, User $user, ?string $why): void
     {
-        DB::transaction(function () use ($run, $user, $why) {
+        DB::transaction(function () use ($run, $user, $why): void {
             $this->lockWaiting($run);
             $why = self::reason($why);
             $agent = $run->agent ?? [];
@@ -211,7 +211,7 @@ class AgentRuns
             ->where('started_at', '<', now()->subHours(self::APPROVAL_HOURS))
             ->limit(200)
             ->get()
-            ->each(function (WorkflowRun $run) use (&$expired) {
+            ->each(function (WorkflowRun $run) use (&$expired): void {
                 $done = DB::transaction(function () use ($run) {
                     $locked = WorkflowRun::query()->lockForUpdate()->find($run->id);
                     if ($locked === null || $locked->state !== self::STATE) {

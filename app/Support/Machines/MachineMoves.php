@@ -360,7 +360,7 @@ final class MachineMoves
         }
         // What's stopped is recorded in the same transaction as the stops,
         // which go out only once it commits: a failure part way sends none.
-        $this->step(function () use ($move, $user, $tunnelToken) {
+        $this->step(function () use ($move, $user, $tunnelToken): void {
             $locked = self::lock($move);
             if ($locked->state !== 'ready') {
                 throw new RuntimeException(self::say('Only a move that’s ready can switch over.'));
@@ -468,7 +468,7 @@ final class MachineMoves
 
             return;
         }
-        $this->step(function () use ($move, $user) {
+        $this->step(function () use ($move, $user): void {
             $locked = self::lock($move);
             if (! in_array($locked->state, ['switching', 'switched', 'failed'], true) || $locked->round !== 2) {
                 throw new RuntimeException(self::say('This move can’t be rolled back.'));
@@ -496,7 +496,7 @@ final class MachineMoves
 
             return;
         }
-        $this->step(function () use ($move, $user) {
+        $this->step(function () use ($move, $user): void {
             $locked = self::lock($move);
             if ($locked->state !== 'switched') {
                 throw new RuntimeException(self::say('Only a move that has switched over can be finished.'));
@@ -522,7 +522,7 @@ final class MachineMoves
 
             return;
         }
-        $this->step(function () use ($move, $user) {
+        $this->step(function () use ($move, $user): void {
             $locked = self::lock($move);
             if (! in_array($locked->state, ['copying', 'ready', 'failed'], true) || $locked->round !== 1) {
                 throw new RuntimeException(self::say('A move that has started switching over is rolled back instead.'));
@@ -548,7 +548,7 @@ final class MachineMoves
 
             return;
         }
-        $this->step(function () use ($move, $user) {
+        $this->step(function () use ($move, $user): void {
             $locked = self::lock($move);
             if ($locked->state !== 'failed') {
                 throw new RuntimeException(self::say('Only a move that failed can be tried again.'));
@@ -843,7 +843,7 @@ final class MachineMoves
 
     private function advance(MachineMove $move): void
     {
-        $this->step(function () use ($move) {
+        $this->step(function () use ($move): void {
             $move = MachineMove::query()->lockForUpdate()->find($move->id);
             if ($move === null || $move->whole() || ! in_array($move->state, self::WORKING, true)) {
                 return;
@@ -1275,7 +1275,7 @@ final class MachineMoves
         $app->forceFill(['state' => 'rolled_back', 'error' => $error])->save();
         $move = $app->move;
         $domains = Deploys::lastDeploy($move->from, $app->name)?->command['job']['domains'] ?? [];
-        DB::afterCommit(function () use ($move, $app, $domains) {
+        DB::afterCommit(function () use ($move, $app, $domains): void {
             if ((array) $domains === [] || ! $this->dns->connected($move->workspace_id)) {
                 return;
             }
@@ -1295,7 +1295,7 @@ final class MachineMoves
      */
     private function cleanUp(MachineMove $move): void
     {
-        $this->step(function () use ($move) {
+        $this->step(function () use ($move): void {
             $move = MachineMove::query()->lockForUpdate()->find($move->id);
             if ($move === null || $move->whole() || $move->state !== 'cancelled') {
                 return;

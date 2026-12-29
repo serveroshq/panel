@@ -10,7 +10,7 @@ use App\Support\Updates\PanelBackups;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.install.docker', true);
 });
 
@@ -27,13 +27,13 @@ function backupsUrl(Workspace $workspace, string $path = 'panel-backups'): strin
     return $workspace->url().'/settings/'.$path;
 }
 
-test('an install keeps backing up at 03:17 every night, keeping 14, until someone changes it', function () {
+test('an install keeps backing up at 03:17 every night, keeping 14, until someone changes it', function (): void {
     expect(PanelBackups::settings())->toBe(['frequency' => 'daily', 'time' => '03:17', 'weekday' => 0, 'keep' => 14]);
 
     $this->artisan('panel:backup-schedule')->expectsOutput('17 3 * 14')->assertSuccessful();
 });
 
-test('the install’s first account sees the backup schedule; an admin of the workspace doesn’t, and can’t change it', function () {
+test('the install’s first account sees the backup schedule; an admin of the workspace doesn’t, and can’t change it', function (): void {
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->get(backupsUrl($workspace, 'general'))
         ->assertInertia(fn (Assert $page) => $page->where('panelBackups', null));
@@ -60,7 +60,7 @@ test('the install’s first account sees the backup schedule; an admin of the wo
     expect(PanelBackups::settings()['time'])->toBe('03:17');
 });
 
-test('choosing a weekly backup tells the server, and says so in Activity', function () {
+test('choosing a weekly backup tells the server, and says so in Activity', function (): void {
     backupsPanel();
     $workspace = Workspace::factory()->create();
 
@@ -85,7 +85,7 @@ test('choosing a weekly backup tells the server, and says so in Activity', funct
     expect(Activity::query()->where('action', 'panel.backups')->count())->toBe(2);
 });
 
-test('a schedule the server can’t run is refused', function (array $input, string $field) {
+test('a schedule the server can’t run is refused', function (array $input, string $field): void {
     backupsPanel();
     $workspace = Workspace::factory()->create();
 

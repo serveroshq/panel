@@ -41,7 +41,7 @@ class PastBackup extends Model
     /** Keeps the last year of a machine's backups for the workspace it's about to leave. */
     public static function keep(Machine $machine): void
     {
-        DB::transaction(function () use ($machine) {
+        DB::transaction(function () use ($machine): void {
             self::query()->where('workspace_id', $machine->workspace_id)->where('machine_id', $machine->id)->delete();
             self::query()->insertUsing(
                 ['workspace_id', 'machine_id', 'machine_name', 'service_name', 'trigger', 'state', 'bytes', 'error', 'finished_at', 'created_at'],

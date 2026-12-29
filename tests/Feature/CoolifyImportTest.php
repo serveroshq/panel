@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Symfony\Component\Yaml\Yaml;
 
-beforeEach(function () {
+beforeEach(function (): void {
     app()->instance(HostResolver::class, new class extends HostResolver
     {
         public function resolve(string $host): array
@@ -178,7 +178,7 @@ function coolifyMachine(Workspace $workspace, string $name = 'coolify-box'): Mac
     return $machine;
 }
 
-test('Coolify is read through its API, with what each app, database and service becomes, and the token isn’t kept', function () {
+test('Coolify is read through its API, with what each app, database and service becomes, and the token isn’t kept', function (): void {
     fakeCoolifyApi();
     $workspace = Workspace::factory()->create();
     $machine = coolifyMachine($workspace);
@@ -226,7 +226,7 @@ test('Coolify is read through its API, with what each app, database and service 
         ->assertInertia(fn (Assert $p) => $p->where('summary.platform', 'coolify')->where('summary.status', 'ready'));
 });
 
-test('moving a Coolify import deploys next to Coolify, with its env, and points apps at the moved database', function () {
+test('moving a Coolify import deploys next to Coolify, with its env, and points apps at the moved database', function (): void {
     fakeCoolifyApi();
     $workspace = Workspace::factory()->create();
     $machine = coolifyMachine($workspace);
@@ -274,7 +274,7 @@ test('moving a Coolify import deploys next to Coolify, with its env, and points 
         ->toBe("{$workspace->owner->name} started moving shop-db from Coolify, as shop-db in Shop on coolify-box");
 });
 
-test('a token Coolify turns down, one that can’t see secrets, or an address that isn’t Coolify fails with the field to fix', function () {
+test('a token Coolify turns down, one that can’t see secrets, or an address that isn’t Coolify fails with the field to fix', function (): void {
     fakeCoolifyApi();
     $workspace = Workspace::factory()->create();
     $read = function (string $url, string $token) use ($workspace) {
@@ -300,7 +300,7 @@ test('a token Coolify turns down, one that can’t see secrets, or an address th
         ->error->toContain('not like Coolify does');
 });
 
-test('Coolify is read only through its API, and its address has to be one', function () {
+test('Coolify is read only through its API, and its address has to be one', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace), [
@@ -319,7 +319,7 @@ test('Coolify is read only through its API, and its address has to be one', func
     expect(Import::query()->count())->toBe(0);
 });
 
-test('a Coolify import is read again on its page with a new token, not through the Dokploy tool', function () {
+test('a Coolify import is read again on its page with a new token, not through the Dokploy tool', function (): void {
     fakeCoolifyApi();
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->post(coolifyImportsUrl($workspace), [
@@ -334,7 +334,7 @@ test('a Coolify import is read again on its page with a new token, not through t
         ->toBe("{$workspace->owner->name} read the import again from Coolify at https://coolify.example.com");
 });
 
-test('a machine running Coolify offers its import, and the dialog picks it', function () {
+test('a machine running Coolify offers its import, and the dialog picks it', function (): void {
     $workspace = Workspace::factory()->create();
     $coolify = Machine::factory()->for($workspace)->create(['name' => 'old-box']);
     $coolify->forceFill(['inventory' => ['services' => [
@@ -365,7 +365,7 @@ test('a machine running Coolify offers its import, and the dialog picks it', fun
         ->assertInertia(fn (Assert $p) => $p->where('importPlatform', null));
 });
 
-test('a Coolify without the calls for every database or for storage still reads, without what they’d add', function () {
+test('a Coolify without the calls for every database or for storage still reads, without what they’d add', function (): void {
     fakeCoolifyApi(broken: ['/databases' => 404, '/applications/app_web/storages' => 404]);
     $workspace = Workspace::factory()->create();
 
@@ -377,7 +377,7 @@ test('a Coolify without the calls for every database or for storage still reads,
         ->and($keys)->not->toContain('keydb:kd_sessions')->toContain('postgres:pg_shop');
 });
 
-test('a Coolify failing at the calls for every database or for storage fails the read, rather than leave things out unsaid', function (string $path, int $status) {
+test('a Coolify failing at the calls for every database or for storage fails the read, rather than leave things out unsaid', function (string $path, int $status): void {
     fakeCoolifyApi(broken: [$path => $status]);
     $workspace = Workspace::factory()->create();
 

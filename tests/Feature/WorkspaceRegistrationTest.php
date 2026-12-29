@@ -20,7 +20,7 @@ function registrationData(array $overrides = []): array
     ];
 }
 
-test('users can pick their workspace name when registering', function () {
+test('users can pick their workspace name when registering', function (): void {
     $this->post(route('register.store'), registrationData(['workspace' => 'Northwind']))
         ->assertRedirect(route('dashboard', absolute: false));
 
@@ -33,13 +33,13 @@ test('users can pick their workspace name when registering', function () {
         ->and($workspace->members()->first()->pivot->role)->toBe('owner');
 });
 
-test('a workspace is generated from the name when none is picked', function () {
+test('a workspace is generated from the name when none is picked', function (): void {
     $this->post(route('register.store'), registrationData())->assertSessionHasNoErrors();
 
     expect(User::firstWhere('email', 'alex@northwind.dev')->defaultWorkspace()->slug)->toBe('alex-rivera');
 });
 
-test('a generated workspace avoids names that are taken', function () {
+test('a generated workspace avoids names that are taken', function (): void {
     Workspace::factory()->create(['slug' => 'alex-rivera']);
 
     $this->post(route('register.store'), registrationData())->assertSessionHasNoErrors();
@@ -49,7 +49,7 @@ test('a generated workspace avoids names that are taken', function () {
     expect($slug)->not->toBe('alex-rivera')->toStartWith('alex-rivera-');
 });
 
-test('taken workspace names are rejected with suggestions', function () {
+test('taken workspace names are rejected with suggestions', function (): void {
     Workspace::factory()->create(['slug' => 'northwind']);
 
     $this->post(route('register.store'), registrationData(['workspace' => 'northwind']))
@@ -59,12 +59,12 @@ test('taken workspace names are rejected with suggestions', function () {
     expect(User::where('email', 'alex@northwind.dev')->exists())->toBeFalse();
 });
 
-test('reserved and malformed workspace names are rejected', function (string $slug) {
+test('reserved and malformed workspace names are rejected', function (string $slug): void {
     $this->post(route('register.store'), registrationData(['workspace' => $slug]))
         ->assertSessionHasErrors('workspace');
 })->with(['www', 'admin', 'ab', 'north.wind', 'north_wind', 'north wind', str_repeat('a', 33)]);
 
-test('the availability check reports free names', function () {
+test('the availability check reports free names', function (): void {
     $this->getJson(route('workspaces.availability', ['slug' => 'Northwind']))
         ->assertOk()
         ->assertExactJson([
@@ -75,7 +75,7 @@ test('the availability check reports free names', function () {
         ]);
 });
 
-test('the availability check suggests free alternatives for taken names', function () {
+test('the availability check suggests free alternatives for taken names', function (): void {
     Workspace::factory()->create(['slug' => 'northwind']);
     Workspace::factory()->create(['slug' => 'northwind-hq']);
 
@@ -91,7 +91,7 @@ test('the availability check suggests free alternatives for taken names', functi
         ->and(collect($suggestions)->every(fn (string $slug) => app(WorkspaceSlugs::class)->isAvailable($slug)))->toBeTrue();
 });
 
-test('suggestions stay within the length limit', function () {
+test('suggestions stay within the length limit', function (): void {
     $long = str_repeat('a', 32);
     Workspace::factory()->create(['slug' => $long]);
 
@@ -101,7 +101,7 @@ test('suggestions stay within the length limit', function () {
         ->each(fn ($slug) => $slug->toMatch(WorkspaceSlugs::PATTERN)->and(strlen($slug->value))->toBeLessThanOrEqual(32));
 });
 
-test('signing up celebrates the trial once, on the first workspace page', function () {
+test('signing up celebrates the trial once, on the first workspace page', function (): void {
     $this->post(route('register.store'), [
         'name' => 'Sam',
         'email' => 'sam@example.com',
@@ -123,7 +123,7 @@ test('signing up celebrates the trial once, on the first workspace page', functi
     $this->get($home)->assertInertia(fn ($page) => $page->where('celebrate', false));
 });
 
-test('throwaway inboxes can’t sign up, by their domain or by the mail service behind it', function () {
+test('throwaway inboxes can’t sign up, by their domain or by the mail service behind it', function (): void {
     $this->post(route('register.store'), registrationData(['email' => 'rtq7m2x9@maxxspace.com']))
         ->assertSessionHasErrors(['email' => 'Use an email address you keep. Temporary inboxes can’t be used for a ServerOS account.']);
     $this->post(route('register.store'), registrationData(['email' => 'someone@mail.yopmail.com']))->assertSessionHasErrors('email');
@@ -136,7 +136,7 @@ test('throwaway inboxes can’t sign up, by their domain or by the mail service 
     expect(User::query()->where('email', 'like', '%maxxspace%')->exists())->toBeFalse();
 });
 
-test('one network can only make a few accounts an hour', function () {
+test('one network can only make a few accounts an hour', function (): void {
     foreach (range(1, CreateNewUser::SIGNUPS_PER_HOUR) as $i) {
         $this->post(route('register.store'), registrationData(['email' => "person{$i}@acme.dev", 'workspace' => "team-{$i}"]))->assertSessionHasNoErrors();
         auth()->logout();
@@ -147,14 +147,14 @@ test('one network can only make a few accounts an hour', function () {
     expect(User::query()->where('email', 'one-more@acme.dev')->exists())->toBeFalse();
 });
 
-test('an email can’t be changed to a throwaway inbox either', function () {
+test('an email can’t be changed to a throwaway inbox either', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)->patch(route('profile.update'), ['name' => $user->name, 'email' => 'x@maxxspace.com'])
         ->assertSessionHasErrors('email');
 });
 
-test('with Turnstile set up, signing up needs Cloudflare to say it was a person', function () {
+test('with Turnstile set up, signing up needs Cloudflare to say it was a person', function (): void {
     config()->set('services.turnstile', ['site_key' => '0x4AAAAAAAsite', 'secret_key' => '0x4AAAAAAAsecret']);
     Http::fake([Turnstile::VERIFY_URL => Http::sequence()
         ->push(['success' => false, 'error-codes' => ['invalid-input-response']])
@@ -172,7 +172,7 @@ test('with Turnstile set up, signing up needs Cloudflare to say it was a person'
         && $request['secret'] === '0x4AAAAAAAsecret' && $request['response'] === 'good');
 });
 
-test('without Turnstile keys, signing up asks Cloudflare nothing', function () {
+test('without Turnstile keys, signing up asks Cloudflare nothing', function (): void {
     config()->set('services.turnstile', ['site_key' => null, 'secret_key' => null]);
     Http::fake();
 

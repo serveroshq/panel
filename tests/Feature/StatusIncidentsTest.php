@@ -33,7 +33,7 @@ function incidentsSetup(): array
     return [$workspace, $machine, $workspace->url()];
 }
 
-test('an incident is posted, updated and resolved, and visitors follow it', function () {
+test('an incident is posted, updated and resolved, and visitors follow it', function (): void {
     [$workspace, $machine, $base] = incidentsSetup();
 
     $this->actingAs($workspace->owner)->post("{$base}/status-incidents", [
@@ -77,7 +77,7 @@ test('an incident is posted, updated and resolved, and visitors follow it', func
     $this->get('/status/web-one')->assertInertia(fn (Assert $page) => $page->has('status.notices', 0));
 });
 
-test('an incident about nothing in particular shows on the workspace page only', function () {
+test('an incident about nothing in particular shows on the workspace page only', function (): void {
     [$workspace, , $base] = incidentsSetup();
 
     $this->actingAs($workspace->owner)->post("{$base}/status-incidents", [
@@ -93,7 +93,7 @@ test('an incident about nothing in particular shows on the workspace page only',
         ->has('status.notices', 0));
 });
 
-test('the monitors page lists incidents, and only people who manage machines can post or delete them', function () {
+test('the monitors page lists incidents, and only people who manage machines can post or delete them', function (): void {
     [$workspace, $machine, $base] = incidentsSetup();
     $other = Machine::factory()->for(Workspace::factory())->create();
     $viewer = User::factory()->create();

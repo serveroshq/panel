@@ -17,7 +17,7 @@ use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as ProviderUser;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     foreach (['google', 'github'] as $provider) {
         config()->set("services.{$provider}.client_id", 'id');
@@ -61,7 +61,7 @@ function verifiedDomainFor(Plan $plan = Plan::Pro, string $join = 'auto', string
     return $workspace;
 }
 
-test('a domain is added, then verified by its TXT record', function () {
+test('a domain is added, then verified by its TXT record', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
     $this->actingAs($workspace->owner)
@@ -86,7 +86,7 @@ test('a domain is added, then verified by its TXT record', function () {
         ->toContain('email_domain.add', 'email_domain.verified');
 });
 
-test('the record works on the domain itself too', function () {
+test('the record works on the domain itself too', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $domain = $workspace->emailDomains()->create(['domain' => 'acme.com']);
     txtFake()->records['acme.com'] = ['"'.$domain->recordValue().'"'];
@@ -96,7 +96,7 @@ test('the record works on the domain itself too', function () {
     expect($domain->fresh()->isVerified())->toBeTrue();
 });
 
-test('public mail domains and ours are refused', function (string $input) {
+test('public mail domains and ours are refused', function (string $input): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
     $this->actingAs($workspace->owner)
@@ -106,7 +106,7 @@ test('public mail domains and ours are refused', function (string $input) {
     expect(WorkspaceEmailDomain::count())->toBe(0);
 })->with(['gmail.com', 'Outlook.com', 'yahoo.com', 'icloud.com', 'proton.me', 'serveros.test', 'acme.serveros.test', 'not a domain']);
 
-test('a domain verified by another workspace cannot be verified again', function () {
+test('a domain verified by another workspace cannot be verified again', function (): void {
     $other = verifiedDomainFor();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -122,7 +122,7 @@ test('a domain verified by another workspace cannot be verified again', function
         ->and($other->emailDomains()->sole()->isVerified())->toBeTrue();
 });
 
-test('verified domains need a plan, and settings rights', function () {
+test('verified domains need a plan, and settings rights', function (): void {
     config(['serveros.hard_paywall' => false]);
     $essential = Workspace::factory()->trialExpired()->create();
     $this->actingAs($essential->owner)
@@ -139,7 +139,7 @@ test('verified domains need a plan, and settings rights', function () {
     expect(WorkspaceEmailDomain::count())->toBe(0);
 });
 
-test('the daily check unverifies a domain whose record is gone, but not on a DNS hiccup', function () {
+test('the daily check unverifies a domain whose record is gone, but not on a DNS hiccup', function (): void {
     $workspace = verifiedDomainFor();
     $domain = $workspace->emailDomains()->sole();
     $kept = verifiedDomainFor(domain: 'globex.com')->emailDomains()->sole();
@@ -155,7 +155,7 @@ test('the daily check unverifies a domain whose record is gone, but not on a DNS
         ->and(Activity::query()->where('workspace_id', $workspace->id)->where('action', 'email_domain.unverified')->exists())->toBeTrue();
 });
 
-test('a Google account on a verified domain joins with the chosen role and lands there', function () {
+test('a Google account on a verified domain joins with the chosen role and lands there', function (): void {
     $workspace = verifiedDomainFor(attributes: ['domain_join_role' => 'viewer']);
     googleReturns(googleAccount('ada@acme.com', 'acme.com'));
 
@@ -172,7 +172,7 @@ test('a Google account on a verified domain joins with the chosen role and lands
         ->and($entry->meta)->toMatchArray(['via' => 'google_domain', 'domain' => 'acme.com', 'role' => 'Viewer']);
 });
 
-test('somewhere they were going already wins', function () {
+test('somewhere they were going already wins', function (): void {
     $workspace = verifiedDomainFor();
     googleReturns(googleAccount('ada@acme.com', 'acme.com'));
 
@@ -183,7 +183,7 @@ test('somewhere they were going already wins', function () {
     expect($workspace->members()->where('email', 'ada@acme.com')->exists())->toBeTrue();
 });
 
-test('nobody joins without a matching, verified Google Workspace domain', function (ProviderUser $account, ?string $hd) {
+test('nobody joins without a matching, verified Google Workspace domain', function (ProviderUser $account, ?string $hd): void {
     verifiedDomainFor();
     $unverified = Workspace::factory()->onPlan(Plan::Pro)->create();
     $unverified->forceFill(['domain_join' => 'auto'])->save();
@@ -204,7 +204,7 @@ test('nobody joins without a matching, verified Google Workspace domain', functi
     'a domain nobody verified' => [fn () => googleAccount('ada@globex.com', 'globex.com'), 'globex.com'],
 ]);
 
-test('an unverified Google email never gets as far as joining', function () {
+test('an unverified Google email never gets as far as joining', function (): void {
     $workspace = verifiedDomainFor();
     googleReturns(googleAccount('ada@acme.com', 'acme.com', verified: false));
 
@@ -214,7 +214,7 @@ test('an unverified Google email never gets as far as joining', function () {
     expect($workspace->members()->count())->toBe(1);
 });
 
-test('joining as a custom role sits it on top of Viewer, on Scale', function () {
+test('joining as a custom role sits it on top of Viewer, on Scale', function (): void {
     $workspace = verifiedDomainFor(Plan::Business);
     $role = $workspace->customRoles()->create(['name' => 'Ops', 'permissions' => ['manage-machines']]);
 
@@ -231,7 +231,7 @@ test('joining as a custom role sits it on top of Viewer, on Scale', function () 
         ->and($workspace->customRoleOf($user)?->is($role))->toBeTrue();
 });
 
-test('the join role needs a plan, and is one of this workspace’s roles', function () {
+test('the join role needs a plan, and is one of this workspace’s roles', function (): void {
     config(['serveros.hard_paywall' => false]);
     $lapsed = Workspace::factory()->trialExpired()->create();
     $this->actingAs($lapsed->owner)
@@ -253,7 +253,7 @@ test('the join role needs a plan, and is one of this workspace’s roles', funct
         ->and(Activity::query()->where('workspace_id', $pro->id)->where('action', 'sign_in.domain_join')->exists())->toBeTrue();
 });
 
-test('a workspace with no plan stops letting people in by domain', function () {
+test('a workspace with no plan stops letting people in by domain', function (): void {
     $workspace = verifiedDomainFor();
     $workspace->forceFill(['plan' => null, 'trial_ends_at' => now()->subDay()])->save();
     googleReturns(googleAccount('ada@acme.com', 'acme.com'));
@@ -263,7 +263,7 @@ test('a workspace with no plan stops letting people in by domain', function () {
     expect($workspace->members()->count())->toBe(1);
 });
 
-test('asking to join: admins hear about it and decide', function () {
+test('asking to join: admins hear about it and decide', function (): void {
     Notification::fake();
     $workspace = verifiedDomainFor(join: 'request');
     $admin = User::factory()->create();
@@ -301,7 +301,7 @@ test('asking to join: admins hear about it and decide', function () {
         ->toMatchArray(['via' => 'google_domain_request', 'role' => 'Member']);
 });
 
-test('a request turned down stays down; members cannot decide', function () {
+test('a request turned down stays down; members cannot decide', function (): void {
     $workspace = verifiedDomainFor(join: 'request');
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -326,7 +326,7 @@ test('a request turned down stays down; members cannot decide', function () {
         ->and($workspace->members()->where('email', 'ada@acme.com')->exists())->toBeFalse();
 });
 
-test('someone removed does not come straight back through the domain', function () {
+test('someone removed does not come straight back through the domain', function (): void {
     $workspace = verifiedDomainFor();
     googleReturns(googleAccount('ada@acme.com', 'acme.com'));
     $this->get('/auth/google/callback');
@@ -341,7 +341,7 @@ test('someone removed does not come straight back through the domain', function 
     expect($workspace->hasMember($ada))->toBeFalse();
 });
 
-test('through the code prompt, the person still joins once the code is right', function () {
+test('through the code prompt, the person still joins once the code is right', function (): void {
     $codes = Mockery::mock(TwoFactorAuthenticationProvider::class);
     $codes->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $codes);
@@ -363,7 +363,7 @@ test('through the code prompt, the person still joins once the code is right', f
         ->and(session(GoogleTeamAccess::HD))->toBe('acme.com');
 });
 
-test('a password sign-in after a Google try at the code prompt carries no domain', function () {
+test('a password sign-in after a Google try at the code prompt carries no domain', function (): void {
     $workspace = verifiedDomainFor();
     $ada = User::factory()->withTwoFactor()->create(['email' => 'ada@acme.com']);
     googleReturns(googleAccount('ada@acme.com', 'acme.com'));
@@ -378,7 +378,7 @@ test('a password sign-in after a Google try at the code prompt carries no domain
         ->and($workspace->hasMember($ada))->toBeFalse();
 });
 
-test('when Google is required, a password session is sent through Google', function () {
+test('when Google is required, a password session is sent through Google', function (): void {
     $workspace = verifiedDomainFor(join: 'off', attributes: ['require_google_sign_in' => true]);
     $sam = User::factory()->create(['email' => 'sam@acme.com']);
     $workspace->members()->attach($sam, ['role' => 'admin']);
@@ -399,7 +399,7 @@ test('when Google is required, a password session is sent through Google', funct
         ->assertInertia(fn (Assert $page) => $page->component('workspace/settings/Members'));
 });
 
-test('the owner always gets in, however they signed in', function () {
+test('the owner always gets in, however they signed in', function (): void {
     $workspace = verifiedDomainFor(join: 'off', attributes: ['require_google_sign_in' => true]);
 
     $this->actingAs($workspace->owner)->withSession([GoogleTeamAccess::VIA => 'password', 'auth.password_confirmed_at' => time()])
@@ -414,7 +414,7 @@ test('the owner always gets in, however they signed in', function () {
     expect($workspace->fresh()->require_google_sign_in)->toBeFalse();
 });
 
-test('turning it on needs a verified domain, and a way in for whoever does it', function () {
+test('turning it on needs a verified domain, and a way in for whoever does it', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $sam = User::factory()->create();
     $workspace->members()->attach($sam, ['role' => 'admin']);
@@ -442,7 +442,7 @@ test('turning it on needs a verified domain, and a way in for whoever does it', 
         ->assertSessionHasErrors('domain');
 });
 
-test('turning it on needs a plan', function () {
+test('turning it on needs a plan', function (): void {
     config(['serveros.hard_paywall' => false]);
     $workspace = verifiedDomainFor(join: 'off');
     $workspace->forceFill(['plan' => null, 'trial_ends_at' => now()->subDay()])->save();
@@ -452,7 +452,7 @@ test('turning it on needs a plan', function () {
         ->assertSessionHasErrors('require');
 });
 
-test('sign in with Google from the page: signed out, then back to the workspace', function () {
+test('sign in with Google from the page: signed out, then back to the workspace', function (): void {
     $workspace = verifiedDomainFor(join: 'off', attributes: ['require_google_sign_in' => true]);
     $sam = User::factory()->create(['email' => 'sam@acme.com']);
     $workspace->members()->attach($sam, ['role' => 'member']);
@@ -471,7 +471,7 @@ test('sign in with Google from the page: signed out, then back to the workspace'
         ->assertInertia(fn (Assert $page) => $page->component('workspace/settings/Members'));
 });
 
-test('a GitHub sign-in clears the Google domain', function () {
+test('a GitHub sign-in clears the Google domain', function (): void {
     verifiedDomainFor();
     $ada = User::factory()->create(['email' => 'ada@acme.com']);
     $ada->socialAccounts()->create(['provider' => 'github', 'provider_id' => '42', 'email' => 'ada@acme.com']);

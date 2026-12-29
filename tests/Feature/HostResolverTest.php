@@ -15,7 +15,7 @@ function resolverWithDns(array $answers): HostResolver
     };
 }
 
-test('addresses inside private, shared, translated and special ranges are refused', function (string $ip) {
+test('addresses inside private, shared, translated and special ranges are refused', function (string $ip): void {
     expect((new HostResolver)->allowed($ip))->toBeFalse()
         ->and(resolverWithDns(['sneaky.example.com' => [$ip]])->resolve('sneaky.example.com'))->toBe([]);
 })->with([
@@ -45,17 +45,17 @@ test('addresses inside private, shared, translated and special ranges are refuse
     'compatible' => '::a9fe:a9fe',
 ]);
 
-test('public addresses resolve, IPv4 first', function () {
+test('public addresses resolve, IPv4 first', function (): void {
     expect(resolverWithDns(['shop.example.com' => ['2606:4700::1111', '93.184.215.14']])->resolve('shop.example.com'))->toBe(['93.184.215.14', '2606:4700::1111'])
         ->and((new HostResolver)->resolve('8.8.8.8'))->toBe(['8.8.8.8'])
         ->and((new HostResolver)->resolve('[2606:4700::1111]'))->toBe(['2606:4700::1111']);
 });
 
-test('one private answer among public ones refuses the whole name', function () {
+test('one private answer among public ones refuses the whole name', function (): void {
     expect(resolverWithDns(['mixed.example.com' => ['93.184.215.14', '100.101.5.7']])->resolve('mixed.example.com'))->toBe([]);
 });
 
-test('private targets are only ever allowed on a self-hosted install', function () {
+test('private targets are only ever allowed on a self-hosted install', function (): void {
     config()->set('monitors.allow_private', true);
     $dns = resolverWithDns(['minio.lan.example' => ['192.168.1.20']]);
 

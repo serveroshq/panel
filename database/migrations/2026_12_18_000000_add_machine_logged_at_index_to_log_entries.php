@@ -29,14 +29,14 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('log_entries', function (Blueprint $table) {
+        Schema::table('log_entries', function (Blueprint $table): void {
             $table->index(['machine_id', 'logged_at']);
         });
     }
 
     public function down(): void
     {
-        Schema::table('log_entries', function (Blueprint $table) {
+        Schema::table('log_entries', function (Blueprint $table): void {
             $table->dropIndex(self::INDEX);
         });
     }

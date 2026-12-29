@@ -5,7 +5,7 @@ use App\Models\DaemonEnrolment;
 use App\Models\Workspace;
 use Illuminate\Support\Facades\File;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.install_ready', true);
     $this->dir = sys_get_temp_dir().'/serveros-panel-ca-'.bin2hex(random_bytes(5));
     mkdir($this->dir, 0755);
@@ -27,7 +27,7 @@ function panelCaFile(string $contents): string
     return $path;
 }
 
-test('a panel on a public certificate gives the plain install command', function () {
+test('a panel on a public certificate gives the plain install command', function (): void {
     $workspace = Workspace::factory()->create();
 
     $command = $this->actingAs($workspace->owner)->postJson($workspace->url().'/machines/connect')->assertOk()->json('command');
@@ -37,7 +37,7 @@ test('a panel on a public certificate gives the plain install command', function
     $this->get('/panel-ca.crt')->assertNotFound();
 });
 
-test('a panel on its own certificate pins its CA in the install command, and serves the same CA', function () {
+test('a panel on its own certificate pins its CA in the install command, and serves the same CA', function (): void {
     panelCaFile($this->cert);
     $workspace = Workspace::factory()->create();
 
@@ -51,7 +51,7 @@ test('a panel on its own certificate pins its CA in the install command, and ser
         ->toEndWith(' && rm -f serveros-panel-ca.crt');
 });
 
-test('the install command waits while the panel’s CA isn’t written yet', function () {
+test('the install command waits while the panel’s CA isn’t written yet', function (): void {
     config()->set('daemon.panel_ca', $this->dir.'/not-yet.crt');
     $workspace = Workspace::factory()->create();
 
@@ -61,7 +61,7 @@ test('the install command waits while the panel’s CA isn’t written yet', fun
     expect(DaemonEnrolment::query()->count())->toBe(0);
 });
 
-test('only the certificates in the CA file are served, never a key next to them', function () {
+test('only the certificates in the CA file are served, never a key next to them', function (): void {
     panelCaFile($this->key.$this->cert);
 
     $body = $this->get('/panel-ca.crt')->assertOk()->getContent();
@@ -73,7 +73,7 @@ test('only the certificates in the CA file are served, never a key next to them'
     $this->get('/panel-ca.crt')->assertNotFound();
 });
 
-test('the MCP tool tells provisioning scripts the pinned command too', function () {
+test('the MCP tool tells provisioning scripts the pinned command too', function (): void {
     panelCaFile($this->cert);
 
     expect(app(AddMachine::class)->description())->toContain('--panel-ca-sha256='.hash('sha256', $this->cert))

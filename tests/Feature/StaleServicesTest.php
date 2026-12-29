@@ -58,7 +58,7 @@ function afterLibcUpdate(): array
     ];
 }
 
-test('a libc update asks for service restarts, not a reboot, when the daemon says which', function () {
+test('a libc update asks for service restarts, not a reboot, when the daemon says which', function (): void {
     [$workspace, $machine, $url] = staleMachine();
 
     PackageUpdates::ingest(finishedCheck($machine, afterLibcUpdate()));
@@ -82,7 +82,7 @@ test('a libc update asks for service restarts, not a reboot, when the daemon say
     // nginx, cron and systemd: Docker waits until it's asked for by name.
 });
 
-test('a newer kernel still needs a reboot, and an older daemon keeps its own answer', function () {
+test('a newer kernel still needs a reboot, and an older daemon keeps its own answer', function (): void {
     [, $machine] = staleMachine();
 
     PackageUpdates::ingest(finishedCheck($machine, [
@@ -97,7 +97,7 @@ test('a newer kernel still needs a reboot, and an older daemon keeps its own ans
     expect($old->needsReboot())->toBeTrue()->and($old->restarts)->toBeNull();
 });
 
-test('restarting sends the stale services, leaves Docker out unless named, and records it', function () {
+test('restarting sends the stale services, leaves Docker out unless named, and records it', function (): void {
     [$workspace, $machine, $url] = staleMachine();
     PackageUpdates::ingest(finishedCheck($machine, afterLibcUpdate()));
 
@@ -127,7 +127,7 @@ test('restarting sends the stale services, leaves Docker out unless named, and r
         ->and($machine->restarts['systemd'])->toBeFalse();
 });
 
-test('nothing to restart, an older daemon or a viewer gets no restart', function () {
+test('nothing to restart, an older daemon or a viewer gets no restart', function (): void {
     [$workspace, $machine, $url] = staleMachine();
 
     $this->actingAs($workspace->owner)->postJson("{$url}/updates/restart")->assertStatus(409);
@@ -144,7 +144,7 @@ test('nothing to restart, an older daemon or a viewer gets no restart', function
     Http::assertNotSent(fn ($r) => ($r['command']['job']['type'] ?? null) === 'restart_stale');
 });
 
-test('a report from an older daemon drops the kept list, so a reboot it asks for shows', function () {
+test('a report from an older daemon drops the kept list, so a reboot it asks for shows', function (): void {
     [, $machine] = staleMachine();
 
     PackageUpdates::ingest(finishedCheck($machine, afterLibcUpdate()));
@@ -160,7 +160,7 @@ test('a report from an older daemon drops the kept list, so a reboot it asks for
         ->and(StaleServices::count($machine))->toBe(0);
 });
 
-test('a restart that failed part way still keeps what the daemon found afterwards', function () {
+test('a restart that failed part way still keeps what the daemon found afterwards', function (): void {
     [$workspace, $machine, $url] = staleMachine();
     PackageUpdates::ingest(finishedCheck($machine, afterLibcUpdate()));
 
@@ -174,7 +174,7 @@ test('a restart that failed part way still keeps what the daemon found afterward
     expect(array_column($machine->refresh()->restarts['services'], 'unit'))->toBe(['cron.service']);
 });
 
-test('the MCP report of a check agrees with the machine: no reboot after a libc update', function () {
+test('the MCP report of a check agrees with the machine: no reboot after a libc update', function (): void {
     [, $machine] = staleMachine();
     $job = finishedCheck($machine, afterLibcUpdate());
 

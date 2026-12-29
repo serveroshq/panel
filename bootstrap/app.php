@@ -41,7 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
-        then: function () {
+        then: function (): void {
             Route::middleware('api')->group(base_path('routes/mcp.php'));
             // No session or sign-in: the restarting screen asks it while the panel comes back.
             Route::get(PanelHealthController::PATH, PanelHealthController::class)->name('panel.health');

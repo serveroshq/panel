@@ -41,10 +41,10 @@ class Project extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (Project $project) {
+        static::creating(function (Project $project): void {
             $project->uid ??= strtolower(Str::random(10));
         });
-        static::deleted(function (Project $project) {
+        static::deleted(function (Project $project): void {
             if ($project->icon_path !== null) {
                 ProjectIcons::disk()->delete($project->icon_path);
             }

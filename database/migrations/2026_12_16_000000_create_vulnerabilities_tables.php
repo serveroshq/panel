@@ -12,7 +12,7 @@ return new class extends Migration
         // reads: OSV (Ubuntu, Debian, AlmaLinux and Rocky's own trackers),
         // CISA's Known Exploited list, NVD and FIRST's EPSS. One row per CVE,
         // or per advisory when it has no CVE.
-        Schema::create('vulnerabilities', function (Blueprint $table) {
+        Schema::create('vulnerabilities', function (Blueprint $table): void {
             $table->id();
             $table->string('cve', 80)->unique();
             $table->string('title', 300)->nullable();
@@ -41,7 +41,7 @@ return new class extends Migration
 
         // A vulnerability on a machine that an update waiting on it fixes,
         // by source package (openssl covers libssl3t64 and openssl).
-        Schema::create('machine_vulnerabilities', function (Blueprint $table) {
+        Schema::create('machine_vulnerabilities', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->foreignId('vulnerability_id')->constrained()->cascadeOnDelete();
@@ -57,14 +57,14 @@ return new class extends Migration
             $table->index(['resolved_at', 'notified_at']);
         });
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->timestamp('vulns_scanned_at')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn('vulns_scanned_at');
         });
         Schema::dropIfExists('machine_vulnerabilities');

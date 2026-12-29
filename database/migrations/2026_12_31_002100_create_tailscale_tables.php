@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('tailscale_devices', function (Blueprint $table) {
+        Schema::create('tailscale_devices', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('integration_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->nullable()->constrained()->nullOnDelete();
@@ -33,7 +33,7 @@ return new class extends Migration
             $table->index('machine_id');
         });
 
-        Schema::create('tailscale_changes', function (Blueprint $table) {
+        Schema::create('tailscale_changes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('integration_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();

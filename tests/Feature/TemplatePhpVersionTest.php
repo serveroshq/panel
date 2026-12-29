@@ -7,7 +7,7 @@ use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use App\Support\ServiceTemplates\TemplateDeployment;
 use Illuminate\Support\Str;
 
-test('the PHP to build on comes from the project’s Laravel, else its php constraint', function (array $require, string $php) {
+test('the PHP to build on comes from the project’s Laravel, else its php constraint', function (array $require, string $php): void {
     expect(RepositoryDetector::phpFor(['require' => $require])[0])->toBe($php);
 })->with([
     'Laravel 8 pins libraries that break on 8.2' => [['php' => '^7.3|^8.0', 'laravel/framework' => '^8.65'], '8.1'],
@@ -30,7 +30,7 @@ test('the PHP to build on comes from the project’s Laravel, else its php const
     'a comma' => [['php' => '>=7.4,<8.0'], '7.4'],
 ]);
 
-test('an old Laravel app is detected with its PHP version and a health check it has', function () {
+test('an old Laravel app is detected with its PHP version and a health check it has', function (): void {
     $match = app(RepositoryDetector::class)->match(['composer.json', 'artisan'], [
         'composer.json' => json_encode(['require' => ['php' => '^7.3|^8.0', 'laravel/framework' => '^8.65']]),
     ]);
@@ -43,7 +43,7 @@ test('an old Laravel app is detected with its PHP version and a health check it 
     expect($new['php'])->toBe('8.4')->and($new)->not->toHaveKey('healthPath');
 });
 
-test('a PHP template builds on the PHP version asked for', function () {
+test('a PHP template builds on the PHP version asked for', function (): void {
     $template = app(ServiceTemplateCatalog::class)->find('laravel');
     $machine = Machine::factory()->create();
     $input = ['service' => 'shop', 'repo' => 'https://github.com/acme/shop.git', 'commit' => str_repeat('a', 40)];
@@ -58,7 +58,7 @@ test('a PHP template builds on the PHP version asked for', function () {
         ->and(TemplateDeployment::usesPhp(app(ServiceTemplateCatalog::class)->find('postgres')))->toBeFalse();
 });
 
-test('deploying a template again keeps the secrets it generated last time, unless new ones are given', function () {
+test('deploying a template again keeps the secrets it generated last time, unless new ones are given', function (): void {
     $template = app(ServiceTemplateCatalog::class)->find('postgres');
     $machine = Machine::factory()->create();
     $running = ['services' => [['key' => 'docker:pg', 'name' => 'serveros-db-postgres-1', 'status' => 'running', 'details' => ['compose_project' => 'serveros-db']]]];

@@ -131,7 +131,7 @@ function seedSamples(Machine $machine, array $keys, int $now, float $cpu, int $m
     ServiceSample::query()->insert($rows);
 }
 
-test('coordinated multi-node rollout stages all nodes before switching traffic together, and aborts safely on failure', function () {
+test('coordinated multi-node rollout stages all nodes before switching traffic together, and aborts safely on failure', function (): void {
     $env = roadmapSetup();
     $web = $env['web'];
     $b = $env['b'];
@@ -202,7 +202,7 @@ test('coordinated multi-node rollout stages all nodes before switching traffic t
         ->and(DaemonJob::query()->where('machine_id', $web->id)->where('kind', 'upstreams')->count())->toBe(1);
 });
 
-test('coordinated rollout aborts cleanly and keeps staged siblings on live release when one node fails', function () {
+test('coordinated rollout aborts cleanly and keeps staged siblings on live release when one node fails', function (): void {
     $env = roadmapSetup();
     $web = $env['web'];
     $b = $env['b'];
@@ -243,7 +243,7 @@ test('coordinated rollout aborts cleanly and keeps staged siblings on live relea
         ->and($retireJob->command['job']['rollback'] ?? false)->toBeTrue();
 });
 
-test('autoscaler scales up on memory %, RPS/copy, or p95 latency and only scales down when all enabled triggers are cool', function () {
+test('autoscaler scales up on memory %, RPS/copy, or p95 latency and only scales down when all enabled triggers are cool', function (): void {
     $env = roadmapSetup();
     $web = $env['web'];
     $now = now()->getTimestamp();
@@ -312,7 +312,7 @@ test('autoscaler scales up on memory %, RPS/copy, or p95 latency and only scales
     expect($decision['action'])->toBe('hold');
 });
 
-test('read-only volumes allow scaling automatically, while read-write volumes require explicit shared storage confirmation', function () {
+test('read-only volumes allow scaling automatically, while read-write volumes require explicit shared storage confirmation', function (): void {
     // Read-only volume -> allowed out of the box.
     $ro = roadmapSetup(['volumes' => [['name' => 'config', 'path' => '/etc/app', 'read_only' => true]]]);
     $this->actingAs($ro['workspace']->owner)->putJson($ro['url'], [
@@ -337,7 +337,7 @@ test('read-only volumes allow scaling automatically, while read-write volumes re
     expect($scaleJob->command['job']['shared_storage'] ?? null)->toBeTrue();
 });
 
-test('Compose apps allow scaling a chosen stateless service while refusing database services', function () {
+test('Compose apps allow scaling a chosen stateless service while refusing database services', function (): void {
     $env = roadmapSetup(['compose_file' => 'compose.yaml']);
 
     // Without compose_service -> refused with guidance.
@@ -364,7 +364,7 @@ test('Compose apps allow scaling a chosen stateless service while refusing datab
     expect($scaleJob->command['job']['compose_service'] ?? null)->toBe('web');
 });
 
-test('autoscaler at 1 copy with memory and RPS targets never throws DivisionByZeroError', function () {
+test('autoscaler at 1 copy with memory and RPS targets never throws DivisionByZeroError', function (): void {
     $env = roadmapSetup();
     $web = $env['web'];
     $now = now()->getTimestamp();
@@ -409,7 +409,7 @@ test('autoscaler at 1 copy with memory and RPS targets never throws DivisionByZe
         ->and($decision['from'])->toBe(1);
 });
 
-test('a Compose app’s copies are its scaled service’s containers, named by Compose', function () {
+test('a Compose app’s copies are its scaled service’s containers, named by Compose', function (): void {
     $env = roadmapSetup(['compose_file' => 'compose.yaml']);
     $web = $env['web'];
     $web->forceFill([
@@ -427,7 +427,7 @@ test('a Compose app’s copies are its scaled service’s containers, named by C
     expect(AppScaling::containers($web, 'shop'))->toBe(['docker:web-1', 'docker:web-2', 'docker:web-3']);
 });
 
-test('traffic counts requests the machines with copies serve directly behind Cloudflare, cloud or external load balancers', function () {
+test('traffic counts requests the machines with copies serve directly behind Cloudflare, cloud or external load balancers', function (): void {
     $env = roadmapSetup();
     $web = $env['web'];
     $now = now()->getTimestamp();
@@ -443,7 +443,7 @@ test('traffic counts requests the machines with copies serve directly behind Clo
     expect(Autoscaler::traffic($web, 'shop', 4, $now)['rps'])->toBe(10.0);
 });
 
-test('a scaling save keeps load balancer settings saved after it read the machine', function () {
+test('a scaling save keeps load balancer settings saved after it read the machine', function (): void {
     $env = roadmapSetup();
     $stale = $env['web']->fresh();
 
@@ -463,7 +463,7 @@ test('a scaling save keeps load balancer settings saved after it read the machin
         ->and($settings['limits'])->toBe(['cpus' => 1, 'memory_mb' => 512]);
 });
 
-test('turning scaling off keeps the load balancer and cloud worker settings when the scale job is refused', function () {
+test('turning scaling off keeps the load balancer and cloud worker settings when the scale job is refused', function (): void {
     $env = roadmapSetup();
     $lb = ['driver' => 'external', 'config' => ['address' => 'lb.example.com']];
     $elastic = ['enabled' => true, 'integration_id' => 7, 'max' => 3];
@@ -489,8 +489,8 @@ test('turning scaling off keeps the load balancer and cloud worker settings when
         ->and(AppLoadBalancer::query()->find($row->id))->not->toBeNull();
 });
 
-test('review 203-4: read-only volumes, shared storage and coordinated rollouts wait for a daemon release that has them', function () {
-    $gatesOff = function () {
+test('review 203-4: read-only volumes, shared storage and coordinated rollouts wait for a daemon release that has them', function (): void {
+    $gatesOff = function (): void {
         config()->set('daemon.read_only_volumes_since', null);
         config()->set('daemon.shared_storage_since', null);
         config()->set('daemon.coordinated_rollout_since', null);
@@ -537,7 +537,7 @@ test('review 203-4: read-only volumes, shared storage and coordinated rollouts w
     expect($queue->queue($web, $owner, 'retire', $refused['retire'], 'shop')->kind)->toBe('retire');
 });
 
-test('a coordinated rollout moves one machine at a time while a machine\'s daemon can\'t take a staged release back', function () {
+test('a coordinated rollout moves one machine at a time while a machine\'s daemon can\'t take a staged release back', function (): void {
     $env = roadmapSetup();
     config()->set('daemon.coordinated_rollout_since', '0.1.1-pre.99');
     $web = $env['web'];

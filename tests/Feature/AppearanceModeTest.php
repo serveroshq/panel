@@ -39,7 +39,7 @@ function appearanceTurn(string $content = '', array $calls = []): array
     ])]]];
 }
 
-test('set_appearance_mode saves each mode for the person calling it, and nobody else', function () {
+test('set_appearance_mode saves each mode for the person calling it, and nobody else', function (): void {
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1, 'theme_css' => 'html:root { --ds-accent: #1621d1; }']);
     $viewer = appearanceMember($workspace);
     $other = appearanceMember($workspace, 'admin');
@@ -69,7 +69,7 @@ test('set_appearance_mode saves each mode for the person calling it, and nobody 
         ->and($workspace->fresh()->theme_css)->toBe('html:root { --ds-accent: #1621d1; }');
 });
 
-test('set_appearance_mode refuses a mode that isn’t system, light or dark', function () {
+test('set_appearance_mode refuses a mode that isn’t system, light or dark', function (): void {
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
     $key = mcpKey($workspace);
 
@@ -82,7 +82,7 @@ test('set_appearance_mode refuses a mode that isn’t system, light or dark', fu
     expect($workspace->owner->fresh()->appearance)->toBeNull();
 });
 
-test('a read-only connection can read the mode but not change it', function () {
+test('a read-only connection can read the mode but not change it', function (): void {
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
     $workspace->owner->forceFill(['appearance' => 'light'])->save();
     $key = mcpKey($workspace, scopes: [Scopes::READ]);
@@ -97,7 +97,7 @@ test('a read-only connection can read the mode but not change it', function () {
         ->and(mcpCall($workspace, $key, 'get_appearance_mode')['data'])->toMatchArray(['mode' => 'light', 'saved' => true, 'forced' => null]);
 });
 
-test('get_appearance_mode says when the theme forces a mode, and set_appearance_mode still saves and says so', function () {
+test('get_appearance_mode says when the theme forces a mode, and set_appearance_mode still saves and says so', function (): void {
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
     $key = mcpKey($workspace);
 
@@ -118,7 +118,7 @@ test('get_appearance_mode says when the theme forces a mode, and set_appearance_
     expect(mcpCall($workspace, $key, 'get_appearance_mode')['data'])->toMatchArray(['forced' => 'light', 'forcedBy' => 'draft']);
 });
 
-test('with the theme turned off for the session (?theme=off), neither appearance tool says the theme forces a mode', function () {
+test('with the theme turned off for the session (?theme=off), neither appearance tool says the theme forces a mode', function (): void {
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1, 'theme_css' => "html:root {\n    --theme-appearance: dark;\n}"]);
     $member = $workspace->owner;
     $context = new McpContext($workspace, $member, via: 'assistant');
@@ -146,7 +146,7 @@ test('with the theme turned off for the session (?theme=off), neither appearance
     expect(app(GetAppearanceMode::class)->handle($context, [])['forced'])->toBe('dark');
 });
 
-test('the appearance switch saves the same value, and every page starts in the saved mode', function () {
+test('the appearance switch saves the same value, and every page starts in the saved mode', function (): void {
     $workspace = Workspace::factory()->create();
     $owner = $workspace->owner;
 
@@ -182,7 +182,7 @@ test('the appearance switch saves the same value, and every page starts in the s
     $this->actingAs($someone)->withUnencryptedCookie('appearance', 'nonsense')->get('/settings/appearance')->assertSee("const appearance = 'system'", false);
 });
 
-test('Ask AI asks before changing the appearance, and the open page reloads the saved mode', function () {
+test('Ask AI asks before changing the appearance, and the open page reloads the saved mode', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -214,7 +214,7 @@ test('Ask AI asks before changing the appearance, and the open page reloads the 
     Http::assertSent(fn (Request $request) => str_contains($request['messages'][0]['content'], 'For light, dark or system mode, use set_appearance_mode. For colours and fonts, use update_dashboard_theme.'));
 });
 
-test('staff viewing as someone can’t change their saved mode with the switch, and their mode isn’t copied into the staff browser', function () {
+test('staff viewing as someone can’t change their saved mode with the switch, and their mode isn’t copied into the staff browser', function (): void {
     $boss = User::factory()->admin()->create();
     $workspace = Workspace::factory()->create();
     $sam = $workspace->owner;
@@ -242,7 +242,7 @@ test('staff viewing as someone can’t change their saved mode with the switch, 
         ->assertSee("localStorage.setItem('appearance', appearance)", false);
 });
 
-test('Ask AI can’t change the saved mode while staff are viewing as someone', function () {
+test('Ask AI can’t change the saved mode while staff are viewing as someone', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -268,7 +268,7 @@ test('Ask AI can’t change the saved mode while staff are viewing as someone', 
         ->and($sam->fresh()->appearance)->toBe('dark');
 });
 
-test('set_appearance_mode refuses in a View as whichever way it is called, and API keys and MCP connections, which carry no session, still save', function () {
+test('set_appearance_mode refuses in a View as whichever way it is called, and API keys and MCP connections, which carry no session, still save', function (): void {
     $boss = User::factory()->admin()->create();
     $workspace = Workspace::factory()->create(['mcp_call_limit_override' => -1]);
     $sam = $workspace->owner;

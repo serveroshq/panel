@@ -5,7 +5,7 @@ use App\Models\Machine;
 use App\Models\Workspace;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('on Essential the workflows page is locked, with a real workflow to show behind it', function () {
+test('on Essential the workflows page is locked, with a real workflow to show behind it', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Essential)->create();
     Machine::factory()->for($workspace)->create(['name' => 'web-1']);
 
@@ -18,7 +18,7 @@ test('on Essential the workflows page is locked, with a real workflow to show be
             ->etc());
 });
 
-test('on Pro there is nothing to preview', function () {
+test('on Pro there is nothing to preview', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/workflows')

@@ -4,7 +4,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('members can open the new dashboard screens', function (string $route, string $component) {
+test('members can open the new dashboard screens', function (string $route, string $component): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -23,7 +23,7 @@ test('members can open the new dashboard screens', function (string $route, stri
     'help' => ['workspace.help', 'workspace/Help'],
 ]);
 
-test('people outside the workspace cannot open the new dashboard screens', function (string $route) {
+test('people outside the workspace cannot open the new dashboard screens', function (string $route): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
 
     $this->actingAs(User::factory()->create())

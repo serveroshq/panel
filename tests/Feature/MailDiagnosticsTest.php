@@ -17,7 +17,7 @@ use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
@@ -52,7 +52,7 @@ function mailSettingsUrl(Workspace $workspace, string $path): string
     return $workspace->url().'/settings/'.$path;
 }
 
-test('the install admin sees where email goes, when it last worked and what failed', function () {
+test('the install admin sees where email goes, when it last worked and what failed', function (): void {
     $workspace = Workspace::factory()->create();
     config()->set('mail.default', 'smtp');
     config()->set('mail.mailers.smtp.host', 'smtp.example.com');
@@ -70,7 +70,7 @@ test('the install admin sees where email goes, when it last worked and what fail
             ->has('mailHealth.failures', 1));
 });
 
-test('a failover mailer lists each mailer it tries', function () {
+test('a failover mailer lists each mailer it tries', function (): void {
     $workspace = Workspace::factory()->create();
     config()->set('mail.default', 'failover');
     config()->set('mail.mailers.failover.mailers', ['resend', 'brevo']);
@@ -83,7 +83,7 @@ test('a failover mailer lists each mailer it tries', function () {
             ->where('mailHealth.delivers', true));
 });
 
-test('the log mailer is reported as not sending', function () {
+test('the log mailer is reported as not sending', function (): void {
     $workspace = Workspace::factory()->create();
     config()->set('mail.default', 'log');
 
@@ -91,7 +91,7 @@ test('the log mailer is reported as not sending', function () {
         ->assertInertia(fn (Assert $page) => $page->where('mailHealth.delivers', false));
 });
 
-test('a test email goes to the admin who asked, and counts as the last send', function () {
+test('a test email goes to the admin who asked, and counts as the last send', function (): void {
     $workspace = Workspace::factory()->create();
     $transport = new ArrayTransport;
     Mail::extend('memory', fn () => $transport);
@@ -108,14 +108,14 @@ test('a test email goes to the admin who asked, and counts as the last send', fu
         ->and(Activity::query()->where('action', 'panel.mail_test')->sole()->meta)->toMatchArray(['failed' => false]);
 });
 
-test('a last send time cached as a string still counts as sent', function () {
+test('a last send time cached as a string still counts as sent', function (): void {
     config()->set('mail.default', 'smtp');
     Cache::put('mail-health:last-sent', (string) now()->timestamp, now()->addHour());
 
     expect(MailHealth::props()['lastSentAt'])->not->toBeNull();
 });
 
-test('a test email that fails shows the error and is kept in recent failures, without the password', function () {
+test('a test email that fails shows the error and is kept in recent failures, without the password', function (): void {
     $workspace = Workspace::factory()->create();
     brokenMailer('Failed to authenticate with password "hunter2-secret"');
 
@@ -128,7 +128,7 @@ test('a test email that fails shows the error and is kept in recent failures, wi
         ->and(Activity::query()->where('action', 'panel.mail_test')->sole()->meta)->toMatchArray(['failed' => true]);
 });
 
-test('an email that fails anywhere in the panel is kept in recent failures', function () {
+test('an email that fails anywhere in the panel is kept in recent failures', function (): void {
     brokenMailer();
 
     try {
@@ -140,7 +140,7 @@ test('an email that fails anywhere in the panel is kept in recent failures', fun
     expect(MailFailure::query()->sole()->error)->toContain('smtp.example.com:587');
 });
 
-test('only the newest failures are kept', function () {
+test('only the newest failures are kept', function (): void {
     foreach (range(1, MailHealth::KEEP + 5) as $i) {
         MailHealth::record(new TransportException("failure {$i}"));
     }
@@ -151,7 +151,7 @@ test('only the newest failures are kept', function () {
         ->and(MailHealth::props()['failures'][0]['error'])->toBe('failure '.(MailHealth::KEEP + 5));
 });
 
-test('people who don’t run the install can’t see email settings or send a test', function () {
+test('people who don’t run the install can’t see email settings or send a test', function (): void {
     $workspace = Workspace::factory()->create();
     $admin = User::factory()->create();
     $workspace->members()->attach($admin, ['role' => 'admin']);
@@ -164,7 +164,7 @@ test('people who don’t run the install can’t see email settings or send a te
     Mail::assertNothingSent();
 });
 
-test('ServerOS Cloud doesn’t show the panel’s email settings', function () {
+test('ServerOS Cloud doesn’t show the panel’s email settings', function (): void {
     config(['serveros.edition' => 'cloud']);
     $workspace = Workspace::factory()->create();
     Mail::fake();

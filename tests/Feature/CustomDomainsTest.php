@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('services.cloudflare.token', 'cf-token');
     config()->set('services.cloudflare.zone_id', 'zone-1');
     config()->set('services.cloudflare.cname_target', 'customers.serveros.com');
@@ -83,7 +83,7 @@ function liveDomain(Workspace $workspace, string $hostname = 'ops.acme.test', st
     return $domain->fresh();
 }
 
-test('connecting a domain asks Cloudflare and shows the records to add', function () {
+test('connecting a domain asks Cloudflare and shows the records to add', function (): void {
     [$workspace, $url] = domainWorkspace();
     $this->actingAs($workspace->owner)->post($url, ['purpose' => 'dashboard', 'hostname' => 'https://OPS.acme.test/'])->assertRedirect();
 
@@ -103,7 +103,7 @@ test('connecting a domain asks Cloudflare and shows the records to add', functio
         ->where('allowed', true));
 });
 
-test('only Scale workspaces, only subdomains, never ours', function () {
+test('only Scale workspaces, only subdomains, never ours', function (): void {
     [$pro, $proUrl] = domainWorkspace(Plan::Pro, 'acme-pro');
     $this->actingAs($pro->owner)->post($proUrl, ['purpose' => 'dashboard', 'hostname' => 'ops.acme.test'])->assertSessionHasErrors('hostname');
 
@@ -114,7 +114,7 @@ test('only Scale workspaces, only subdomains, never ours', function () {
     expect(WorkspaceDomain::query()->count())->toBe(0);
 });
 
-test('a live domain serves the dashboard, and links point at it, except MCP', function () {
+test('a live domain serves the dashboard, and links point at it, except MCP', function (): void {
     [$workspace] = domainWorkspace();
     $domain = liveDomain($workspace);
 
@@ -136,7 +136,7 @@ test('a live domain serves the dashboard, and links point at it, except MCP', fu
     $this->get('https://elsewhere.acme.test/machines')->assertNotFound();
 });
 
-test('a page reads the domain map once, however many workspaces the switcher lists', function () {
+test('a page reads the domain map once, however many workspaces the switcher lists', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     $member = User::factory()->create();
@@ -150,7 +150,7 @@ test('a page reads the domain map once, however many workspaces the switcher lis
     app()->forgetScopedInstances();
 
     $reads = 0;
-    Event::listen(RetrievingKey::class, function (RetrievingKey $event) use (&$reads) {
+    Event::listen(RetrievingKey::class, function (RetrievingKey $event) use (&$reads): void {
         if (str_starts_with($event->key, 'workspace-domains:')) {
             $reads++;
         }
@@ -163,7 +163,7 @@ test('a page reads the domain map once, however many workspaces the switcher lis
     expect($reads)->toBe(1);
 });
 
-test('a domain serves its own workspace at its root, and no other workspace', function () {
+test('a domain serves its own workspace at its root, and no other workspace', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     [$other] = domainWorkspace(Plan::Business, 'other');
@@ -187,7 +187,7 @@ test('a domain serves its own workspace at its root, and no other workspace', fu
     $this->actingAs($member)->get('https://ops.acme.test/login')->assertRedirect();
 });
 
-test('the dashboard host hands people over to the domain, signed in', function () {
+test('the dashboard host hands people over to the domain, signed in', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     $sub = Dashboard::url($workspace->slug);
@@ -207,7 +207,7 @@ test('the dashboard host hands people over to the domain, signed in', function (
     $this->assertGuest();
 });
 
-test('a hand-off works only for the browser it was made for', function () {
+test('a hand-off works only for the browser it was made for', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     $sub = Dashboard::url($workspace->slug);
@@ -230,7 +230,7 @@ test('a hand-off works only for the browser it was made for', function () {
     $this->assertAuthenticatedAs($workspace->owner);
 });
 
-test('a live domain that stops pointing here stops getting hand-offs', function () {
+test('a live domain that stops pointing here stops getting hand-offs', function (): void {
     [$workspace] = domainWorkspace();
     $domain = liveDomain($workspace);
     expect(CustomDomains::dashboardHostFor($workspace->slug))->toBe('ops.acme.test');
@@ -243,7 +243,7 @@ test('a live domain that stops pointing here stops getting hand-offs', function 
         ->and(CustomDomains::dashboardHostFor($workspace->slug))->toBeNull();
 });
 
-test('the hand-off carries what a package adds to it, and gives it back there', function () {
+test('the hand-off carries what a package adds to it, and gives it back there', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     $member = User::factory()->create(['email' => 'ada@acme.com']);
@@ -273,7 +273,7 @@ test('the hand-off carries what a package adds to it, and gives it back there', 
         ->and(session('ledger'))->toBe('kept for ada@acme.com');
 });
 
-test('a status page can have its own hostname, or a path on the dashboard’s domain', function () {
+test('a status page can have its own hostname, or a path on the dashboard’s domain', function (): void {
     [$workspace] = domainWorkspace();
     $fleet = new WorkspaceStatusPage(['slug' => 'acme-status', 'enabled' => true, 'public' => true, 'show_uptime' => true]);
     $fleet->workspace_id = $workspace->id;
@@ -294,7 +294,7 @@ test('a status page can have its own hostname, or a path on the dashboard’s do
     $this->get('https://ops.acme.test/uptime')->assertNotFound();
 });
 
-test('Caddy may get certificates for ours and for connected domains only', function () {
+test('Caddy may get certificates for ours and for connected domains only', function (): void {
     [$workspace] = domainWorkspace();
     app(CustomDomains::class)->connect($workspace, WorkspaceDomain::DASHBOARD, 'ops.acme.test');
     $ask = fn (string $domain, string $ip = '127.0.0.1') => $this->call('GET', '/api/internal/tls-check', ['domain' => $domain], [], [], ['REMOTE_ADDR' => $ip]);
@@ -305,7 +305,7 @@ test('Caddy may get certificates for ours and for connected domains only', funct
         ->and($ask('ops.acme.test', '203.0.113.9')->status())->toBe(404);
 });
 
-test('disconnecting removes the hostname from Cloudflare, and the subdomain is home again', function () {
+test('disconnecting removes the hostname from Cloudflare, and the subdomain is home again', function (): void {
     [$workspace, $url] = domainWorkspace();
     $domain = liveDomain($workspace);
 
@@ -318,7 +318,7 @@ test('disconnecting removes the hostname from Cloudflare, and the subdomain is h
         ->and($workspace->url())->toBe(Dashboard::url('acme'));
 });
 
-test('status.{our domain} serves our own status page, when one is set', function () {
+test('status.{our domain} serves our own status page, when one is set', function (): void {
     [$workspace] = domainWorkspace();
     $fleet = new WorkspaceStatusPage(['slug' => 'serveros-qbml', 'enabled' => true, 'public' => true, 'show_uptime' => true]);
     $fleet->workspace_id = $workspace->id;
@@ -337,7 +337,7 @@ test('status.{our domain} serves our own status page, when one is set', function
     $this->get("{$host}/status/serveros-qbml/badge.svg")->assertOk();
 });
 
-test('a private status page on its own hostname says so there, with a way to sign in on ours, and settings warn about it', function () {
+test('a private status page on its own hostname says so there, with a way to sign in on ours, and settings warn about it', function (): void {
     [$workspace, $url] = domainWorkspace();
     $fleet = new WorkspaceStatusPage(['slug' => 'acme-status', 'enabled' => true, 'public' => false, 'show_uptime' => true]);
     $fleet->workspace_id = $workspace->id;
@@ -367,7 +367,7 @@ function domainStatusPage(Workspace $workspace, string $slug): StatusPage
     return $page;
 }
 
-test('a session handed off to a domain works only there', function () {
+test('a session handed off to a domain works only there', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     [$other] = domainWorkspace(Plan::Business, 'other');
@@ -388,7 +388,7 @@ test('a session handed off to a domain works only there', function () {
     expect(session(BindCustomDomainSession::KEY))->toBeNull();
 });
 
-test('account settings on a domain open on ours, and the dashboard stays there', function () {
+test('account settings on a domain open on ours, and the dashboard stays there', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     $user = $workspace->owner;
@@ -413,7 +413,7 @@ test('account settings on a domain open on ours, and the dashboard stays there',
     $this->actingAs($user)->get("{$sub}/settings/api")->assertOk();
 });
 
-test('a package’s account routes on a domain open on ours too', function () {
+test('a package’s account routes on a domain open on ours too', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     Route::middleware('web')->get('/extension/account', fn () => 'here')->name('extension.account');
@@ -425,7 +425,7 @@ test('a package’s account routes on a domain open on ours too', function () {
     $this->actingAs($workspace->owner)->get('https://ops.acme.test/extension/account')->assertRedirect("{$main}/extension/account");
 });
 
-test('signing in on a domain doesn’t remember the browser', function () {
+test('signing in on a domain doesn’t remember the browser', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     $user = User::factory()->create();
@@ -438,7 +438,7 @@ test('signing in on a domain doesn’t remember the browser', function () {
         ->and(session(BindCustomDomainSession::KEY))->toBe('ops.acme.test');
 });
 
-test('a dashboard domain serves its own workspace’s status pages only', function () {
+test('a dashboard domain serves its own workspace’s status pages only', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     domainStatusPage($workspace, 'acme-web');
@@ -456,7 +456,7 @@ test('a dashboard domain serves its own workspace’s status pages only', functi
     $this->get('https://'.config('app.domain').'/status/account-notice')->assertOk();
 });
 
-test('a status domain follows its page when it’s renamed, and never serves a page someone else takes', function () {
+test('a status domain follows its page when it’s renamed, and never serves a page someone else takes', function (): void {
     [$workspace] = domainWorkspace();
     $page = domainStatusPage($workspace, 'acme-web');
     app(CustomDomains::class)->connect($workspace, WorkspaceDomain::STATUS, 'status.acme.test', page: 'acme-web');
@@ -475,7 +475,7 @@ test('a status domain follows its page when it’s renamed, and never serves a p
     $this->get('https://status.acme.test/')->assertNotFound();
 });
 
-test('a session on a domain can’t reach the member’s other workspaces', function () {
+test('a session on a domain can’t reach the member’s other workspaces', function (): void {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);
     [$other] = domainWorkspace(Plan::Business, 'other');
@@ -496,7 +496,7 @@ test('a session on a domain can’t reach the member’s other workspaces', func
         ->and(Workspace::query()->where('name', 'Taken')->exists())->toBeFalse();
 });
 
-test('a session from a domain ends once the domain is gone', function () {
+test('a session from a domain ends once the domain is gone', function (): void {
     [$workspace] = domainWorkspace();
     $domain = liveDomain($workspace);
     $member = User::factory()->create();

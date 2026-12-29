@@ -12,14 +12,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('workspace_scim_tokens', function (Blueprint $table) {
+        Schema::table('workspace_scim_tokens', function (Blueprint $table): void {
             $table->json('ceiling')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('workspace_scim_tokens', function (Blueprint $table) {
+        Schema::table('workspace_scim_tokens', function (Blueprint $table): void {
             $table->dropColumn('ceiling');
         });
     }

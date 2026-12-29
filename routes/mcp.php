@@ -12,10 +12,10 @@ use App\Support\Workspaces\Dashboard;
 use App\Support\WorkspaceSlugs;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(McpCors::class)->group(function () {
+Route::middleware(McpCors::class)->group(function (): void {
     app(Extensions::class)->loadRoutes(Extensions::MCP);
 
-    Route::domain(Dashboard::host())->where(['workspace' => WorkspaceSlugs::routePattern()])->group(function () {
+    Route::domain(Dashboard::host())->where(['workspace' => WorkspaceSlugs::routePattern()])->group(function (): void {
         Route::post('{workspace:slug}/mcp', McpController::class)->name('mcp');
         Route::get('{workspace:slug}/mcp', [McpController::class, 'stream']);
         Route::delete('{workspace:slug}/mcp', [McpController::class, 'close']);
@@ -23,7 +23,7 @@ Route::middleware(McpCors::class)->group(function () {
         Route::get('.well-known/oauth-protected-resource/{workspace:slug}/mcp', [OAuthMetadataController::class, 'resource'])->name('mcp.resource-metadata');
     });
 
-    Route::domain('{workspace:slug}.'.config('app.domain'))->group(function () {
+    Route::domain('{workspace:slug}.'.config('app.domain'))->group(function (): void {
         Route::post('mcp', [McpController::class, 'legacy'])->name('mcp.legacy');
         Route::get('mcp', [McpController::class, 'stream']);
         Route::delete('mcp', [McpController::class, 'close']);
@@ -34,7 +34,7 @@ Route::middleware(McpCors::class)->group(function () {
 
     // serveros.com/mcp: installs ServerOS on someone's own server, through
     // their AI app, with no account. Not on self-hosted panels.
-    Route::domain(config('app.domain'))->group(function () {
+    Route::domain(config('app.domain'))->group(function (): void {
         Route::post('mcp', InstallMcpController::class)->name('install.mcp');
         Route::match(['get', 'delete'], 'mcp', [InstallMcpController::class, 'stream']);
         Route::options('mcp', fn () => response('', 204));

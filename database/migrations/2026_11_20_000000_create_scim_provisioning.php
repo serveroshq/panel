@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('workspace_scim_tokens', function (Blueprint $table) {
+        Schema::create('workspace_scim_tokens', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('name', 80);
@@ -23,7 +23,7 @@ return new class extends Migration
             $table->index(['workspace_id', 'revoked_at']);
         });
 
-        Schema::create('scim_users', function (Blueprint $table) {
+        Schema::create('scim_users', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
@@ -41,7 +41,7 @@ return new class extends Migration
             $table->index(['workspace_id', 'external_id']);
         });
 
-        Schema::create('scim_groups', function (Blueprint $table) {
+        Schema::create('scim_groups', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
@@ -54,7 +54,7 @@ return new class extends Migration
             $table->index(['workspace_id', 'external_id']);
         });
 
-        Schema::create('scim_group_members', function (Blueprint $table) {
+        Schema::create('scim_group_members', function (Blueprint $table): void {
             $table->foreignId('scim_group_id')->constrained()->cascadeOnDelete();
             $table->foreignId('scim_user_id')->constrained()->cascadeOnDelete();
             $table->timestamp('created_at')->nullable();
@@ -63,7 +63,7 @@ return new class extends Migration
             $table->index('scim_user_id');
         });
 
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->string('scim_default_role', 16)->default('member');
             $table->foreignId('scim_default_custom_role_id')->nullable()
                 ->constrained('workspace_custom_roles')->nullOnDelete();
@@ -72,7 +72,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('scim_default_custom_role_id');
             $table->dropColumn('scim_default_role');
         });

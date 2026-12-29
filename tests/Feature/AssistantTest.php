@@ -45,7 +45,7 @@ function groqTurn(string $content = '', array $calls = []): array
     ])]]];
 }
 
-test('Ask AI answers from matching docs, with its tools, and streams what it does', function () {
+test('Ask AI answers from matching docs, with its tools, and streams what it does', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     assistantDocs();
@@ -85,7 +85,7 @@ test('Ask AI answers from matching docs, with its tools, and streams what it doe
     });
 });
 
-test('a change Ask AI wants to make waits for approval, then runs', function () {
+test('a change Ask AI wants to make waits for approval, then runs', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -117,7 +117,7 @@ test('a change Ask AI wants to make waits for approval, then runs', function () 
     $this->actingAs(User::factory()->create())->post("{$url}/decide", ['chat' => $chat, 'call' => $approval['id'], 'approve' => true])->assertStatus(403);
 });
 
-test('Approve all covers later changes in the chat, but never changes to the machine itself', function () {
+test('Approve all covers later changes in the chat, but never changes to the machine itself', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -144,7 +144,7 @@ test('Approve all covers later changes in the chat, but never changes to the mac
         ->and($asked[0]['alwaysAsk'])->toBeTrue();
 });
 
-test('Approve all never covers invites, role changes or deploys', function () {
+test('Approve all never covers invites, role changes or deploys', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -171,7 +171,7 @@ test('Approve all never covers invites, role changes or deploys', function () {
     expect($always)->toContain('post_status_incident', 'update_status_incident', 'mute_monitor', 'pause_monitor', 'adopt_service');
 });
 
-test('the approval card shows every argument in full, settings and nested values included', function () {
+test('the approval card shows every argument in full, settings and nested values included', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     $long = str_repeat('a', 400).'-the-end';
@@ -191,7 +191,7 @@ test('the approval card shows every argument in full, settings and nested values
         ->and($fields)->toHaveCount(13);
 });
 
-test('the approval card hides secret keys and shows only the end of an access key', function () {
+test('the approval card hides secret keys and shows only the end of an access key', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -215,7 +215,7 @@ test('the approval card hides secret keys and shows only the end of an access ke
         ->and($body)->not->toContain('not-a-real-secret-0123456789')->not->toContain('AKIAEXAMPLE0007XYZ');
 });
 
-test('a change waiting for approval keeps its secret arguments encrypted in the cache, and runs with them once approved', function () {
+test('a change waiting for approval keeps its secret arguments encrypted in the cache, and runs with them once approved', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake([
@@ -253,7 +253,7 @@ test('a change waiting for approval keeps its secret arguments encrypted in the 
         ->and($cached())->toContain('my-worlds')->not->toContain('not-a-real-secret-0123456789')->not->toContain('AKIAEXAMPLE0007XYZ');
 });
 
-test('a call to a tool it has not loaded yet runs anyway, instead of Groq’s 400', function () {
+test('a call to a tool it has not loaded yet runs anyway, instead of Groq’s 400', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -274,7 +274,7 @@ test('a call to a tool it has not loaded yet runs anyway, instead of Groq’s 40
     Http::assertSent(fn (Request $request) => in_array('list_tags', array_column(array_column($request['tools'] ?? [], 'function'), 'name'), true));
 });
 
-test('saying it started a change without making one gets it told once to make it', function () {
+test('saying it started a change without making one gets it told once to make it', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -288,7 +288,7 @@ test('saying it started a change without making one gets it told once to make it
     Http::assertSent(fn (Request $request) => str_contains((string) end($request->data()['messages'])['content'], 'you described a change but didn’t make it'));
 });
 
-test('a stray thought from the model instead of an answer is asked again, not shown as an error', function () {
+test('a stray thought from the model instead of an answer is asked again, not shown as an error', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -302,7 +302,7 @@ test('a stray thought from the model instead of an answer is asked again, not sh
     Http::assertSentCount(2);
 });
 
-test('a call Groq refuses over the letter of the schema still runs, so the tool can say what’s really wrong', function () {
+test('a call Groq refuses over the letter of the schema still runs, so the tool can say what’s really wrong', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -320,7 +320,7 @@ test('a call Groq refuses over the letter of the schema still runs, so the tool 
         ->and($events[1]['tool'])->toBe('list_machines');
 });
 
-test('naming a tool as the next step instead of calling it, or asking leave in words, gets it told once to go on', function () {
+test('naming a tool as the next step instead of calling it, or asking leave in words, gets it told once to go on', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     Http::fake(['api.groq.com/*' => Http::sequence()
@@ -337,7 +337,7 @@ test('naming a tool as the next step instead of calling it, or asking leave in w
     Http::assertSentCount(3);
 });
 
-test('with its own key a workspace picks the model in the chat, from the provider’s own list', function () {
+test('with its own key a workspace picks the model in the chat, from the provider’s own list', function (): void {
     $workspace = Workspace::factory()->create();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'anthropic', 'key' => 'sk-ant-theirs', 'hint' => '…eirs', 'model' => 'claude-sonnet-5-5']);
     Http::fake([
@@ -363,7 +363,7 @@ test('with its own key a workspace picks the model in the chat, from the provide
     $this->actingAs($workspace->owner)->postJson($url, ['message' => 'Hi', 'model' => 'groq:anything'])->assertUnprocessable();
 });
 
-test('without its own key there’s nothing to pick, and a failed model list falls back to the current models', function () {
+test('without its own key there’s nothing to pick, and a failed model list falls back to the current models', function (): void {
     $workspace = Workspace::factory()->create();
     $url = $workspace->url().'/assistant/models';
     expect($this->actingAs($workspace->owner)->getJson($url)->json('options'))->toBe([]);
@@ -375,7 +375,7 @@ test('without its own key there’s nothing to pick, and a failed model list fal
         ->and(array_column($options[0]['models'], 'id'))->toContain('gpt-5');
 });
 
-test('Ask AI reads and changes but never runs commands, and secrets in arguments are hidden at any depth', function () {
+test('Ask AI reads and changes but never runs commands, and secrets in arguments are hidden at any depth', function (): void {
     $workspace = Workspace::factory()->create();
     $context = new McpContext($workspace, $workspace->owner, via: 'assistant', grantedScopes: [Scopes::READ, Scopes::WRITE]);
 
@@ -387,7 +387,7 @@ test('Ask AI reads and changes but never runs commands, and secrets in arguments
         ->toBe(['app' => 'shop', 'set' => '[hidden]', 'vars' => ['DB_HOST' => 'h', 'DB_PASSWORD' => '[hidden]', 'GITHUB_TOKEN' => '[hidden]']]);
 });
 
-test('Ask AI says so when it is not set up, or is out of messages', function () {
+test('Ask AI says so when it is not set up, or is out of messages', function (): void {
     $workspace = Workspace::factory()->create();
     $url = $workspace->url().'/assistant';
 
@@ -405,7 +405,7 @@ test('Ask AI says so when it is not set up, or is out of messages', function () 
     $this->actingAs($workspace->owner)->postJson($url, ['message' => ''])->assertUnprocessable();
 });
 
-test('with no docs installed Ask AI still answers, and its prompt has no docs section', function () {
+test('with no docs installed Ask AI still answers, and its prompt has no docs section', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     app()->instance(DocsSource::class, new NoDocs);

@@ -10,7 +10,7 @@ return new class extends Migration
     {
         // Each container's image against its registry: whether the tag it
         // runs points at a newer image there now.
-        Schema::create('container_images', function (Blueprint $table) {
+        Schema::create('container_images', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->string('container', 255);
@@ -33,7 +33,7 @@ return new class extends Migration
         // Known vulnerabilities in the packages an image ships with, that
         // the image's own distribution has fixed: a newer image (or a
         // rebuild) takes them away.
-        Schema::create('image_vulnerabilities', function (Blueprint $table) {
+        Schema::create('image_vulnerabilities', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->foreignId('vulnerability_id')->constrained()->cascadeOnDelete();

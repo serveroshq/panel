@@ -13,7 +13,7 @@ function inviteUrl(Workspace $workspace): string
     return $workspace->url().'/settings/invitations';
 }
 
-test('admins can invite people by email with a role', function () {
+test('admins can invite people by email with a role', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->create(['name' => 'Northwind']);
 
@@ -36,7 +36,7 @@ test('admins can invite people by email with a role', function () {
     });
 });
 
-test('inviting the same email again refreshes the invitation', function () {
+test('inviting the same email again refreshes the invitation', function (): void {
     Notification::fake();
     $workspace = Workspace::factory()->create();
 
@@ -51,7 +51,7 @@ test('inviting the same email again refreshes the invitation', function () {
     Notification::assertSentOnDemandTimes(WorkspaceInvitationSent::class, 2);
 });
 
-test('existing members cannot be invited', function () {
+test('existing members cannot be invited', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
@@ -59,7 +59,7 @@ test('existing members cannot be invited', function () {
         ->assertSessionHasErrors('email');
 });
 
-test('a workspace with no plan can only invite admins', function () {
+test('a workspace with no plan can only invite admins', function (): void {
     config(['serveros.hard_paywall' => false]);
     Notification::fake();
     $workspace = Workspace::factory()->trialExpired()->create();
@@ -73,7 +73,7 @@ test('a workspace with no plan can only invite admins', function () {
         ->assertSessionHasNoErrors();
 });
 
-test('members cannot invite people', function () {
+test('members cannot invite people', function (): void {
     $workspace = Workspace::factory()->create();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -83,7 +83,7 @@ test('members cannot invite people', function () {
         ->assertForbidden();
 });
 
-test('invitations can be revoked, but only within their workspace', function () {
+test('invitations can be revoked, but only within their workspace', function (): void {
     $workspace = Workspace::factory()->create();
     $invitation = WorkspaceInvitation::factory()->for($workspace)->create();
     $elsewhere = WorkspaceInvitation::factory()->create();
@@ -98,7 +98,7 @@ test('invitations can be revoked, but only within their workspace', function () 
         ->and(WorkspaceInvitation::find($elsewhere->id))->not->toBeNull();
 });
 
-test('the invitee can accept and lands in the workspace', function () {
+test('the invitee can accept and lands in the workspace', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Northwind']);
     $invitee = User::factory()->create(['email' => 'sam@example.com']);
     WorkspaceInvitation::factory()->for($workspace)->withToken('secret-token')->create(['email' => 'sam@example.com', 'role' => 'viewer']);
@@ -119,7 +119,7 @@ test('the invitee can accept and lands in the workspace', function () {
         ->and($workspace->invitations()->count())->toBe(0);
 });
 
-test('invitations only work for the invited email', function () {
+test('invitations only work for the invited email', function (): void {
     $workspace = Workspace::factory()->create();
     WorkspaceInvitation::factory()->for($workspace)->withToken('secret-token')->create(['email' => 'sam@example.com']);
     $someoneElse = User::factory()->create();
@@ -135,7 +135,7 @@ test('invitations only work for the invited email', function () {
     expect($workspace->hasMember($someoneElse))->toBeFalse();
 });
 
-test('expired and unknown invitations cannot be accepted', function () {
+test('expired and unknown invitations cannot be accepted', function (): void {
     $invitee = User::factory()->create(['email' => 'sam@example.com']);
     WorkspaceInvitation::factory()->expired()->withToken('old-token')->create(['email' => 'sam@example.com']);
 
@@ -150,7 +150,7 @@ test('expired and unknown invitations cannot be accepted', function () {
         ->assertInertia(fn (Assert $page) => $page->where('status', 'invalid')->where('invitation', null));
 });
 
-test('guests are sent to sign in and come back to the invitation after registering', function () {
+test('guests are sent to sign in and come back to the invitation after registering', function (): void {
     WorkspaceInvitation::factory()->withToken('secret-token')->create(['email' => 'sam@example.com']);
 
     $this->get(route('invitations.show', 'secret-token'))

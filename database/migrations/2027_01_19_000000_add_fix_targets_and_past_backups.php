@@ -14,7 +14,7 @@ return new class extends Migration
     {
         Schema::table('workspaces', fn (Blueprint $table) => $table->json('fix_targets')->nullable());
 
-        Schema::create('past_backups', function (Blueprint $table) {
+        Schema::create('past_backups', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             // Which machine it was; there's no key, because the machine is gone.

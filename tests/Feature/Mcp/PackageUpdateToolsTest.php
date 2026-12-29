@@ -41,7 +41,7 @@ function packageToolsSetup(): array
     return [$workspace, $machines[0], $machines[1], mcpKey($workspace)];
 }
 
-test('list_package_updates lists updates by package, with versions by OS release', function () {
+test('list_package_updates lists updates by package, with versions by OS release', function (): void {
     [$workspace, $one, $two, $key] = packageToolsSetup();
 
     $data = mcpCall($workspace, $key, 'list_package_updates')['data'];
@@ -59,7 +59,7 @@ test('list_package_updates lists updates by package, with versions by OS release
     expect(mcpCall($workspace, $key, 'get_machine', ['machine' => 'web-2'])['data']['osUpdates'])->toMatchArray(['waiting' => 1, 'rebootRequired' => true]);
 });
 
-test('create_package_rollout shows its plan, needs the machine count to go ahead, and checks exact versions', function () {
+test('create_package_rollout shows its plan, needs the machine count to go ahead, and checks exact versions', function (): void {
     [$workspace, $one, $two, $key] = packageToolsSetup();
 
     $dry = mcpCall($workspace, $key, 'create_package_rollout', ['packages' => [['name' => 'openssl']], 'confirm' => '']);

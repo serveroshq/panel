@@ -96,7 +96,7 @@ class AssistantController extends Controller
     /** @param  callable(callable(array<string, mixed>): void): void  $work */
     private function stream(Lock $lock, Workspace $workspace, callable $work): StreamedResponse
     {
-        return response()->stream(function () use ($work, $lock, $workspace) {
+        return response()->stream(function () use ($work, $lock, $workspace): void {
             set_time_limit(AssistantAgent::BUDGET_SECONDS + 300);
             ignore_user_abort(true);
             $emit = function (array $event): void {

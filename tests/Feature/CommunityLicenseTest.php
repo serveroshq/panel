@@ -12,7 +12,7 @@ use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
 });
 
@@ -32,7 +32,7 @@ function communityLicenseInstall(string $edition, bool $packageLicensePage = fal
             group: 'workspace',
             component: 'workspace/settings/License',
         ));
-        $extensions->routes(Extensions::WORKSPACE, function () {
+        $extensions->routes(Extensions::WORKSPACE, function (): void {
             Route::get('settings/license', fn (Workspace $workspace) => 'the package’s page')->name('workspace.settings.license');
         });
     }
@@ -57,7 +57,7 @@ function communityLicenseSettingsKeys(Workspace $workspace, User $user): array
     return array_column(app(Extensions::class)->settingsFor($workspace, $user), 'key');
 }
 
-test('a self-hosted install built from source has its own License page, saying how to get the paid features', function () {
+test('a self-hosted install built from source has its own License page, saying how to get the paid features', function (): void {
     communityLicenseInstall('self-hosted');
     config(['serveros.install.docker' => true]);
     $workspace = Workspace::factory()->create();
@@ -95,7 +95,7 @@ test('a self-hosted install built from source has its own License page, saying h
     expect(communityLicenseSettingsKeys($workspace, $member))->toBe([]);
 });
 
-test('the license on offer comes from config: where to buy it and its prices, lowest first', function () {
+test('the license on offer comes from config: where to buy it and its prices, lowest first', function (): void {
     config([
         'serveros.license.url' => 'https://example.com/buy',
         'serveros.license.prices' => [
@@ -118,7 +118,7 @@ test('the license on offer comes from config: where to buy it and its prices, lo
     expect(LicenseOffer::from())->toBeNull();
 });
 
-test('serveros.com never shows it', function () {
+test('serveros.com never shows it', function (): void {
     communityLicenseInstall('cloud');
     $workspace = Workspace::factory()->create();
 
@@ -128,7 +128,7 @@ test('serveros.com never shows it', function () {
     $this->actingAs($workspace->owner)->get(communityLicenseUrl($workspace))->assertNotFound();
 });
 
-test('a package with its own License page takes its place', function () {
+test('a package with its own License page takes its place', function (): void {
     communityLicenseInstall('self-hosted', packageLicensePage: true);
     $workspace = Workspace::factory()->create();
 

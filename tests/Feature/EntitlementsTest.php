@@ -16,7 +16,7 @@ function useEdition(string $edition): void
     app()->singleton(Entitlements::class, fn () => $edition === 'self-hosted' ? new SelfHostedEntitlements : new PlanEntitlements);
 }
 
-test('serveros.com is the default edition, where the plan decides', function () {
+test('serveros.com is the default edition, where the plan decides', function (): void {
     expect(app(Entitlements::class))->not->toBeInstanceOf(SelfHostedEntitlements::class);
 
     $business = Workspace::factory()->onPlan(Plan::Business)->create();
@@ -35,7 +35,7 @@ test('serveros.com is the default edition, where the plan decides', function () 
         ->and($essential->limitOf(Limit::ApiRequestsPerMinute))->toBe((int) config('api.rate_limits.starter'));
 });
 
-test('on serveros.com every feature and limit matches the plan', function (Plan $plan) {
+test('on serveros.com every feature and limit matches the plan', function (Plan $plan): void {
     $workspace = Workspace::factory()->onPlan($plan)->create();
 
     expect($workspace->hasFeature(Feature::StaffRoles))->toBe($plan->hasStaffRoles())
@@ -57,7 +57,7 @@ test('on serveros.com every feature and limit matches the plan', function (Plan 
         ->and($workspace->limitOf(Limit::StatusSubscribers))->toBe($plan->statusSubscriberLimit());
 })->with([Plan::Essential, Plan::Pro, Plan::Business]);
 
-test('on serveros.com a trial workspace uses its trial plan for activity retention', function () {
+test('on serveros.com a trial workspace uses its trial plan for activity retention', function (): void {
     $trial = Workspace::factory()->create();
     $businessTrial = Workspace::factory()->create(['trial_plan' => Plan::Business]);
 
@@ -69,7 +69,7 @@ test('on serveros.com a trial workspace uses its trial plan for activity retenti
         ->and($businessTrial->activityRetentionDays())->toBe(Plan::Business->activityRetentionDays());
 });
 
-test('on serveros.com a workspace with no plan or trial is inactive and gets the no-plan values', function () {
+test('on serveros.com a workspace with no plan or trial is inactive and gets the no-plan values', function (): void {
     $lapsed = Workspace::factory()->create(['plan' => null, 'trial_ends_at' => now()->subDay()]);
 
     expect($lapsed->isActive())->toBeFalse()
@@ -83,14 +83,14 @@ test('on serveros.com a workspace with no plan or trial is inactive and gets the
         ->and($lapsed->minMonitorInterval())->toBe(300);
 });
 
-test('on serveros.com deals set from admin still replace the plan', function () {
+test('on serveros.com deals set from admin still replace the plan', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create(['machine_limit_override' => -1, 'mcp_call_limit_override' => 42]);
 
     expect($workspace->machineLimit())->toBeNull()
         ->and($workspace->mcpCallLimit())->toBe(42);
 });
 
-test('a self-hosted workspace is active without a plan, with the free features and no paid ones', function () {
+test('a self-hosted workspace is active without a plan, with the free features and no paid ones', function (): void {
     useEdition('self-hosted');
 
     $workspace = Workspace::factory()->create(['plan' => null, 'trial_ends_at' => now()->subYear()]);
@@ -112,7 +112,7 @@ test('a self-hosted workspace is active without a plan, with the free features a
         ->and($workspace->minMonitorInterval())->toBe(30);
 });
 
-test('a self-hosted install can set its own numbers', function () {
+test('a self-hosted install can set its own numbers', function (): void {
     useEdition('self-hosted');
     config(['serveros.self_hosted.log_retention_days' => 90, 'serveros.self_hosted.machines' => 3]);
 

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('workspace_ai_models', function (Blueprint $table) {
+        Schema::create('workspace_ai_models', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('feature', 20);
@@ -19,7 +19,7 @@ return new class extends Migration
             $table->unique(['workspace_id', 'feature']);
         });
 
-        Schema::create('workspace_ai_usage', function (Blueprint $table) {
+        Schema::create('workspace_ai_usage', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->date('day');

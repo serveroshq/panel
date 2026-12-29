@@ -26,7 +26,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 const README_COMMIT = '0123456789abcdef0123456789abcdef01234567';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('services.groq.key', '');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
 });
@@ -148,7 +148,7 @@ function goodReadmeAnswer(): array
     ];
 }
 
-test('the facts come from what the panel stores: wiring, services, data, risks and what looks good', function () {
+test('the facts come from what the panel stores: wiring, services, data, risks and what looks good', function (): void {
     [, $web] = readmeMachine();
 
     $facts = app(ReadmeFacts::class)->build($web);
@@ -190,7 +190,7 @@ test('the facts come from what the panel stores: wiring, services, data, risks a
         ->and($facts['good'][4]['text'])->toBe('HTTPS certificates renew on their own. The next one is due in 62 days.');
 });
 
-test('a risk or a good line only shows when a fact backs it', function () {
+test('a risk or a good line only shows when a fact backs it', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'bare-1']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'backup_schedule' => 'off', 'inventory' => [
@@ -207,7 +207,7 @@ test('a risk or a good line only shows when a fact backs it', function () {
         ->and(collect($facts['data'])->pluck('backup')->all())->toBe(['Not backed up, it’s a cache']);
 });
 
-test('the words come from the workspace’s model, checked against the facts, and are stored', function () {
+test('the words come from the workspace’s model, checked against the facts, and are stored', function (): void {
     [$workspace, $web] = readmeMachine();
     fakeReadmeModel(goodReadmeAnswer());
 
@@ -229,7 +229,7 @@ test('the words come from the workspace’s model, checked against the facts, an
         && ! str_contains((string) $request['messages'][1]['content'], '203.0.113.20'));
 });
 
-test('words that say something the facts don’t back are thrown away for the panel’s own', function (array $change) {
+test('words that say something the facts don’t back are thrown away for the panel’s own', function (array $change): void {
     [, $web] = readmeMachine();
     fakeReadmeModel(array_replace(goodReadmeAnswer(), $change));
 
@@ -248,7 +248,7 @@ test('words that say something the facts don’t back are thrown away for the pa
     'the wrong shape' => [['services' => 'nginx and shop']],
 ]);
 
-test('with no model, out of messages, or when the model fails, the panel writes the words itself and says why', function (string $reason) {
+test('with no model, out of messages, or when the model fails, the panel writes the words itself and says why', function (string $reason): void {
     [$workspace, $web] = readmeMachine();
     if ($reason === 'quota') {
         fakeReadmeModel(goodReadmeAnswer());
@@ -277,7 +277,7 @@ test('with no model, out of messages, or when the model fails, the panel writes 
         ->assertInertia(fn (Assert $page) => $page->where('readme.source', 'panel')->where('readme.reason', $reason)->where('readme.writing', false));
 })->with(['no_model', 'quota', 'error']);
 
-test('it is written right after the first scan, checked at most once an hour, and written again only when the facts change', function () {
+test('it is written right after the first scan, checked at most once an hour, and written again only when the facts change', function (): void {
     Queue::fake();
     [$workspace, $web] = readmeMachine();
     $inventory = $web->inventory;
@@ -313,7 +313,7 @@ test('it is written right after the first scan, checked at most once an hour, an
     Http::assertSentCount(2);
 });
 
-test('the page shows the facts at once and the words as Writing until they arrive', function () {
+test('the page shows the facts at once and the words as Writing until they arrive', function (): void {
     Queue::fake();
     [$workspace, $web] = readmeMachine();
 
@@ -339,7 +339,7 @@ test('the page shows the facts at once and the words as Writing until they arriv
             ->where('readme.generatedAt', fn (string $at) => abs(now()->diffInSeconds($at)) < 5));
 });
 
-test('the readme opens first the first time each person opens a newly imported machine', function () {
+test('the readme opens first the first time each person opens a newly imported machine', function (): void {
     Queue::fake();
     [$workspace, $web] = readmeMachine();
     MachineReadme::query()->forceCreate(['machine_id' => $web->id, 'state' => MachineReadme::READY, 'sections' => null]);
@@ -364,7 +364,7 @@ test('the readme opens first the first time each person opens a newly imported m
         ->assertInertia(fn (Assert $page) => $page->where('defaultTab', 'overview'));
 });
 
-test('anyone in the workspace can have it written again, a few times an hour', function () {
+test('anyone in the workspace can have it written again, a few times an hour', function (): void {
     Queue::fake();
     [$workspace, $web] = readmeMachine();
     $viewer = User::factory()->create();
@@ -388,7 +388,7 @@ test('anyone in the workspace can have it written again, a few times an hour', f
     expect(RateLimiter::attempts(MachineReadmes::writeKey($web)))->toBe(MachineReadmes::WRITES_PER_HOUR);
 });
 
-test('the readme copies as Markdown with every section', function () {
+test('the readme copies as Markdown with every section', function (): void {
     [$workspace, $web] = readmeMachine();
     fakeReadmeModel(goodReadmeAnswer());
     (new WriteMachineReadme($web->id))->handle(app(ReadmeFacts::class), app(ReadmeWords::class));
@@ -406,7 +406,7 @@ test('the readme copies as Markdown with every section', function () {
         ->not->toContain('!!');
 });
 
-test('add to the code repository commits the readme beside the machine’s file, in the workspace’s pull request', function () {
+test('add to the code repository commits the readme beside the machine’s file, in the workspace’s pull request', function (): void {
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config()->set('services.github_app', ['id' => '12345', 'slug' => 'serveros', 'client_id' => 'Iv1.abc', 'client_secret' => 'shh', 'private_key' => base64_encode($pem)]);
@@ -453,7 +453,7 @@ test('add to the code repository commits the readme beside the machine’s file,
     $this->actingAs($viewer)->post($url)->assertForbidden();
 });
 
-test('without a code repository, adding it says where to set one up', function () {
+test('without a code repository, adding it says where to set one up', function (): void {
     [$workspace, $web] = readmeMachine();
     Http::fake();
 
@@ -466,7 +466,7 @@ test('without a code repository, adding it says where to set one up', function (
     expect(Activity::query()->where('action', 'github.machine_readme')->exists())->toBeFalse();
 });
 
-test('another workspace can’t read the readme or have it written', function () {
+test('another workspace can’t read the readme or have it written', function (): void {
     Queue::fake();
     [$workspace, $web] = readmeMachine();
     $other = Workspace::factory()->create();

@@ -20,7 +20,7 @@ function tabMachine(): array
     return [$workspace, $machine, $workspace->url().'/machines/'.$machine->id];
 }
 
-test('a machine, its settings and its services open on any of their tabs', function () {
+test('a machine, its settings and its services open on any of their tabs', function (): void {
     [$workspace, $machine, $url] = tabMachine();
     $this->actingAs($workspace->owner);
 
@@ -40,7 +40,7 @@ test('a machine, its settings and its services open on any of their tabs', funct
     }
 });
 
-test('a tab a page does not have is not found', function () {
+test('a tab a page does not have is not found', function (): void {
     [$workspace, , $url] = tabMachine();
     $this->actingAs($workspace->owner);
 
@@ -49,7 +49,7 @@ test('a tab a page does not have is not found', function () {
     $this->get($url.'/services/systemd:nginx.service/nope')->assertNotFound();
 });
 
-test('backups open on any of their tabs', function () {
+test('backups open on any of their tabs', function (): void {
     [$workspace] = tabMachine();
     $base = $workspace->url();
 

@@ -10,7 +10,7 @@ return new class extends Migration
     {
         // Each site's traffic, counted by the daemon from the proxy's access
         // logs: a row a minute for two days, then a row an hour for 90 days.
-        Schema::create('traffic_rollups', function (Blueprint $table) {
+        Schema::create('traffic_rollups', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->string('site', 120);
@@ -35,7 +35,7 @@ return new class extends Migration
             $table->index(['seconds', 'bucket'], 'traffic_rollups_age_index');
         });
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             // Whether the daemon counts visits from the proxy's access logs,
             // and the job that last changed it.
             $table->json('traffic')->nullable();
@@ -44,7 +44,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn('traffic');
         });
         Schema::dropIfExists('traffic_rollups');

@@ -11,7 +11,7 @@ function machineDeleteUrl(Workspace $workspace, Machine $machine): string
     return $workspace->url().'/machines/'.$machine->id;
 }
 
-test('a machine manager can remove a machine and its jobs', function () {
+test('a machine manager can remove a machine and its jobs', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     DaemonJob::query()->forceCreate([
@@ -29,7 +29,7 @@ test('a machine manager can remove a machine and its jobs', function () {
         ->and(DaemonJob::query()->where('machine_id', $machine->id)->exists())->toBeFalse();
 });
 
-test('viewers cannot remove machines', function () {
+test('viewers cannot remove machines', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $viewer = User::factory()->create();
@@ -42,7 +42,7 @@ test('viewers cannot remove machines', function () {
     expect(Machine::query()->find($machine->id))->not->toBeNull();
 });
 
-test('a machine from another workspace cannot be removed', function () {
+test('a machine from another workspace cannot be removed', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Machine::factory()->create();
 

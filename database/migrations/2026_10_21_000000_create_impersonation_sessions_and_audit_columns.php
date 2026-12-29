@@ -11,7 +11,7 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::create('impersonation_sessions', function (Blueprint $table) {
+        Schema::create('impersonation_sessions', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('admin_id')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
@@ -31,7 +31,7 @@ return new class extends Migration
             $table->index('user_id');
         });
 
-        Schema::create('impersonation_views', function (Blueprint $table) {
+        Schema::create('impersonation_views', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('impersonation_session_id')->constrained()->cascadeOnDelete();
             $table->string('route', 120);
@@ -39,7 +39,7 @@ return new class extends Migration
             $table->timestamp('created_at')->useCurrent();
         });
 
-        Schema::table('activities', function (Blueprint $table) {
+        Schema::table('activities', function (Blueprint $table): void {
             $table->foreignId('impersonation_session_id')->nullable()->after('user_id')->constrained()->nullOnDelete();
             $table->string('actor_name')->nullable()->after('impersonation_session_id');
             $table->string('actor_email')->nullable()->after('actor_name');
@@ -57,14 +57,14 @@ return new class extends Migration
             ]);
         }
 
-        Schema::table('admin_actions', function (Blueprint $table) {
+        Schema::table('admin_actions', function (Blueprint $table): void {
             $table->foreignId('impersonation_session_id')->nullable()->after('admin_id')->constrained()->nullOnDelete();
             $table->string('ip', 45)->nullable()->after('meta');
             $table->string('user_agent')->nullable()->after('ip');
         });
 
         foreach (['daemon_jobs', 'workflow_runs'] as $name) {
-            Schema::table($name, function (Blueprint $table) {
+            Schema::table($name, function (Blueprint $table): void {
                 $table->foreignId('impersonation_session_id')->nullable()->after('user_id')->constrained()->nullOnDelete();
             });
         }
@@ -73,14 +73,14 @@ return new class extends Migration
     public function down(): void
     {
         foreach (['daemon_jobs', 'workflow_runs', 'admin_actions'] as $name) {
-            Schema::table($name, function (Blueprint $table) {
+            Schema::table($name, function (Blueprint $table): void {
                 $table->dropConstrainedForeignId('impersonation_session_id');
             });
         }
-        Schema::table('admin_actions', function (Blueprint $table) {
+        Schema::table('admin_actions', function (Blueprint $table): void {
             $table->dropColumn(['ip', 'user_agent']);
         });
-        Schema::table('activities', function (Blueprint $table) {
+        Schema::table('activities', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('impersonation_session_id');
             $table->dropColumn(['actor_name', 'actor_email', 'source', 'ip', 'user_agent', 'request_id']);
         });

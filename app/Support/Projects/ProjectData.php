@@ -54,7 +54,7 @@ class ProjectData
 
     public function start(ProjectNode $node, User $user): void
     {
-        DB::transaction(function () use ($node, $user) {
+        DB::transaction(function () use ($node, $user): void {
             $locked = ProjectNode::query()->lockForUpdate()->find($node->id);
             if ($locked === null || $locked->data_state === 'copying') {
                 return;

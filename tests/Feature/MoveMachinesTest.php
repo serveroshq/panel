@@ -10,7 +10,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceStatusPage;
 use App\Support\Auth\GoogleTeamAccess;
 
-test('creating a workspace can move machines in, with their monitors and backups', function () {
+test('creating a workspace can move machines in, with their monitors and backups', function (): void {
     $from = Workspace::factory()->create();
     $owner = $from->owner;
     $web = Machine::factory()->for($from)->create(['name' => 'web']);
@@ -38,7 +38,7 @@ test('creating a workspace can move machines in, with their monitors and backups
         ->and(Activity::query()->where('workspace_id', $to->id)->where('action', 'machine.move_in')->exists())->toBeTrue();
 });
 
-test('machines from a workspace you cannot manage machines in are refused', function () {
+test('machines from a workspace you cannot manage machines in are refused', function (): void {
     $theirs = Machine::factory()->for(Workspace::factory()->create())->create();
     $user = Workspace::factory()->create()->owner;
 
@@ -46,14 +46,14 @@ test('machines from a workspace you cannot manage machines in are refused', func
     expect(Workspace::query()->where('name', 'Mine')->exists())->toBeFalse();
 });
 
-test('a new workspace takes no more machines than its trial allows', function () {
+test('a new workspace takes no more machines than its trial allows', function (): void {
     $from = Workspace::factory()->create(['machine_limit_override' => -1]);
     $machines = Machine::factory()->for($from)->count(Workspace::TRIAL_PLAN->machineLimit() + 1)->create();
 
     $this->actingAs($from->owner)->post('/workspaces', ['name' => 'Too many', 'machines' => $machines->modelKeys()])->assertSessionHasErrors('machines');
 });
 
-test('only an owner can move a workspace’s machines out of it', function (WorkspaceRole $role) {
+test('only an owner can move a workspace’s machines out of it', function (WorkspaceRole $role): void {
     $from = Workspace::factory()->create();
     $machine = Machine::factory()->for($from)->create();
     $user = User::factory()->create();
@@ -66,7 +66,7 @@ test('only an owner can move a workspace’s machines out of it', function (Work
         ->and(Workspace::query()->where('name', 'Mine')->exists())->toBeFalse();
 })->with([WorkspaceRole::Admin, WorkspaceRole::Member, WorkspaceRole::Viewer]);
 
-test('moving machines out needs the workspace’s two-factor requirement met', function () {
+test('moving machines out needs the workspace’s two-factor requirement met', function (): void {
     $from = Workspace::factory()->create(['require_two_factor' => true]);
     $machine = Machine::factory()->for($from)->create();
 
@@ -79,7 +79,7 @@ test('moving machines out needs the workspace’s two-factor requirement met', f
     expect($machine->refresh()->workspace_id)->not->toBe($from->id);
 });
 
-test('a co-owner has to sign in with Google to move machines out of a workspace that requires it', function () {
+test('a co-owner has to sign in with Google to move machines out of a workspace that requires it', function (): void {
     $from = Workspace::factory()->create(['require_google_sign_in' => true]);
     $from->emailDomains()->create(['domain' => 'acme.com']);
     $machine = Machine::factory()->for($from)->create();

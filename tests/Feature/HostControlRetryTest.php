@@ -64,7 +64,7 @@ function hcrQueued(Machine $machine): int
     return DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('state', 'queued')->count();
 }
 
-test('a stack that mounts the Docker socket counts as controlling its machine, wherever the job came from', function () {
+test('a stack that mounts the Docker socket counts as controlling its machine, wherever the job came from', function (): void {
     [, , $portainer, $postgres] = hcrWorkspace();
 
     expect(HostControl::of($portainer->command['job']))->toBe(HostControl::DOCKER)
@@ -75,7 +75,7 @@ test('a stack that mounts the Docker socket counts as controlling its machine, w
         ->and(HostControl::of(['files' => ['compose.yaml' => "services:\n  a:\n    volumes:\n      - /run/containerd/containerd.sock:/c.sock\n"]]))->toBe(HostControl::DOCKER);
 });
 
-test('a key that can’t run commands can’t bring a removed Docker-socket stack back by retrying its deploy', function () {
+test('a key that can’t run commands can’t bring a removed Docker-socket stack back by retrying its deploy', function (): void {
     [$workspace, $machine, $portainer, , , $key] = hcrWorkspace();
 
     $removed = mcpCall($workspace, $key, 'remove_service', ['machine' => 'web-1', 'service' => HCR_CONTAINER['key'], 'confirm' => HCR_CONTAINER['name'], 'delete_data' => true]);
@@ -102,7 +102,7 @@ test('a key that can’t run commands can’t bring a removed Docker-socket stac
         ->and(hcrQueued($machine))->toBe(0);
 });
 
-test('the same key still retries a deploy that doesn’t control the machine', function () {
+test('the same key still retries a deploy that doesn’t control the machine', function (): void {
     [$workspace, $machine, , $postgres, , $key] = hcrWorkspace();
 
     $retried = mcpCall($workspace, $key, 'retry_job', ['job' => $postgres->id]);
@@ -110,7 +110,7 @@ test('the same key still retries a deploy that doesn’t control the machine', f
         ->and(hcrQueued($machine))->toBe(1);
 });
 
-test('a key allowed to run commands, and a member in the dashboard, still retry the stack', function () {
+test('a key allowed to run commands, and a member in the dashboard, still retry the stack', function (): void {
     [$workspace, $machine, $portainer, , $member] = hcrWorkspace();
 
     $retried = mcpCall($workspace, mcpKey($workspace), 'retry_job', ['job' => $portainer->id]);
@@ -124,7 +124,7 @@ test('a key allowed to run commands, and a member in the dashboard, still retry 
     expect(hcrQueued($machine))->toBe(1);
 });
 
-test('an older version that ran a repository’s own Compose file can’t be rolled back to without Run commands', function () {
+test('an older version that ran a repository’s own Compose file can’t be rolled back to without Run commands', function (): void {
     [$workspace, $machine, , , , $key] = hcrWorkspace();
     $deploy = fn (array $job, string $commit) => DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'shop',

@@ -31,7 +31,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeAiProviders;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     config()->set('app.url', 'https://panel.example.com');
     config()->set('app.name', 'ServerOS');
@@ -68,7 +68,7 @@ function aipRun(Workspace $workspace, string $kind = 'manual'): WorkflowRun
     return $workflow->runs()->create(['state' => 'running', 'user_id' => $workspace->owner_id, 'trigger' => ['kind' => $kind, 'summary' => 'x', 'data' => []], 'graph' => $graph, 'steps' => [], 'frontier' => [], 'logs' => [], 'started_at' => now()]);
 }
 
-test('Anthropic connects from the Integrations page into the same key Settings uses, with its organization', function () {
+test('Anthropic connects from the Integrations page into the same key Settings uses, with its organization', function (): void {
     $fake = FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -108,7 +108,7 @@ test('Anthropic connects from the Integrations page into the same key Settings u
                 ->where('account.usage.total.requests', 0)));
 });
 
-test('a refused key isn’t kept, and connecting AI keys needs the settings permission', function () {
+test('a refused key isn’t kept, and connecting AI keys needs the settings permission', function (): void {
     FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
 
@@ -130,7 +130,7 @@ test('a refused key isn’t kept, and connecting AI keys needs the settings perm
         ->assertSessionHasErrors(['credentials.key' => 'OpenAI is connected already. Disconnect it first to connect another account.']);
 });
 
-test('OpenRouter is checked with its key and models endpoints and always sends its app headers', function () {
+test('OpenRouter is checked with its key and models endpoints and always sends its app headers', function (): void {
     $fake = FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -163,7 +163,7 @@ test('OpenRouter is checked with its key and models endpoints and always sends i
             ->loadDeferredProps(fn (Assert $reload) => $reload->where('account.models.0.id', 'anthropic/claude-sonnet-5.5')));
 });
 
-test('Ollama takes an address and an optional token, lists its own models and keeps the first as the default', function () {
+test('Ollama takes an address and an optional token, lists its own models and keeps the first as the default', function (): void {
     $fake = FakeAiProviders::install();
     $fake->ollamaToken = true;
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -187,7 +187,7 @@ test('Ollama takes an address and an optional token, lists its own models and ke
     expect($ai)->toMatchArray(['provider' => 'ollama', 'model' => 'qwen3-coder:30b', 'url' => FakeAiProviders::OLLAMA.'/v1', 'own' => true]);
 });
 
-test('an Ollama without a token sends no Authorization header', function () {
+test('an Ollama without a token sends no Authorization header', function (): void {
     $fake = FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -197,7 +197,7 @@ test('an Ollama without a token sends no Authorization header', function () {
         ->and(collect($fake->callsTo('ollama'))->pluck('headers.Authorization')->filter()->all())->toBe([]);
 });
 
-test('Ollama on ServerOS cloud must be https and public, like GitLab and Proxmox', function (string $url, string $error) {
+test('Ollama on ServerOS cloud must be https and public, like GitLab and Proxmox', function (string $url, string $error): void {
     $fake = FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -212,7 +212,7 @@ test('Ollama on ServerOS cloud must be https and public, like GitLab and Proxmox
     'not an address' => ['ollama please', 'Ollama couldn’t use these details. Check them and try again.'],
 ]);
 
-test('a self-hosted panel can reach an Ollama on its own network once private addresses are allowed, but never link-local', function () {
+test('a self-hosted panel can reach an Ollama on its own network once private addresses are allowed, but never link-local', function (): void {
     config()->set(['serveros.edition' => 'self-hosted', 'monitors.allow_private' => false]);
     FakeAiProviders::install();
     $workspace = Workspace::factory()->create();
@@ -228,7 +228,7 @@ test('a self-hosted panel can reach an Ollama on its own network once private ad
     expect(WorkspaceAiKey::query()->sole()->base_url)->toBe('http://ollama.internal:11434');
 });
 
-test('model lists come live from the provider and are kept for an hour', function () {
+test('model lists come live from the provider and are kept for an hour', function (): void {
     $fake = FakeAiProviders::install();
     Cache::flush();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -249,7 +249,7 @@ function aipList(int $count, bool $named = true): array
     return array_map(fn (int $i) => ['id' => "vendor/model-{$i}", 'name' => "Vendor: Model {$i}", 'created' => 1790000000 - $i], range(0, $count - 1));
 }
 
-test('every model OpenRouter lists is kept up to a limit, so a search finds one past the first 200 and it can be picked', function () {
+test('every model OpenRouter lists is kept up to a limit, so a search finds one past the first 200 and it can be picked', function (): void {
     Cache::flush();
     Http::fake(['openrouter.ai/*' => Http::response(['data' => aipList(1200)])]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -264,7 +264,7 @@ test('every model OpenRouter lists is kept up to a limit, so a search finds one 
     expect(AiFeatures::choice($workspace, 'assistant'))->toBe(['provider' => 'openrouter', 'model' => 'vendor/model-480']);
 });
 
-test('an OpenAI-compatible gateway keeps more than 30 models, and Ollama more than 100', function () {
+test('an OpenAI-compatible gateway keeps more than 30 models, and Ollama more than 100', function (): void {
     Cache::flush();
     Http::fake([
         'gateway.example.com/*' => Http::response(['data' => aipList(250)]),
@@ -279,7 +279,7 @@ test('an OpenAI-compatible gateway keeps more than 30 models, and Ollama more th
     expect($options['custom']['models'])->toHaveCount(250)->and($options['ollama']['models'])->toHaveCount(150);
 });
 
-test('Ask AI runs a message on an OpenRouter or Ollama model picked in its chat', function () {
+test('Ask AI runs a message on an OpenRouter or Ollama model picked in its chat', function (): void {
     $fake = FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     aipKey($workspace, 'openrouter', FakeAiProviders::OPENROUTER);
@@ -292,7 +292,7 @@ test('Ask AI runs a message on an OpenRouter or Ollama model picked in its chat'
         ->and($fake->callsTo('ollama', '/v1/chat/completions')[0]['body']['model'])->toBe('qwen3-coder:30b');
 });
 
-test('each feature runs on the provider and model picked for it', function () {
+test('each feature runs on the provider and model picked for it', function (): void {
     $fake = FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     aipKey($workspace, 'anthropic', FakeAiProviders::ANTHROPIC);
@@ -339,7 +339,7 @@ test('each feature runs on the provider and model picked for it', function () {
     ]);
 });
 
-test('agents and workflow agent steps take the agent and model picked for them, and OpenCode gets the OpenRouter or Ollama account', function () {
+test('agents and workflow agent steps take the agent and model picked for them, and OpenCode gets the OpenRouter or Ollama account', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     aipKey($workspace, 'anthropic', FakeAiProviders::ANTHROPIC);
     aipKey($workspace, 'openrouter', FakeAiProviders::OPENROUTER);
@@ -365,7 +365,7 @@ test('agents and workflow agent steps take the agent and model picked for them, 
         ->and(AiFeatures::agentDefault($workspace, AiFeatures::AGENTS))->toBe(['agent' => 'opencode', 'model' => 'openrouter/qwen/qwen3-coder', 'provider' => 'openrouter']);
 });
 
-test('Test it sends a tiny prompt, shows the reply and how long it took, and counts like any message', function () {
+test('Test it sends a tiny prompt, shows the reply and how long it took, and counts like any message', function (): void {
     $fake = FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     aipKey($workspace, 'anthropic', FakeAiProviders::ANTHROPIC);
@@ -391,7 +391,7 @@ test('Test it sends a tiny prompt, shows the reply and how long it took, and cou
     $this->actingAs($viewer)->postJson($workspace->url('/settings/ai/anthropic/test'))->assertForbidden();
 });
 
-test('the account page shows the last 30 days of tokens by model', function () {
+test('the account page shows the last 30 days of tokens by model', function (): void {
     FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     aipKey($workspace, 'openai', FakeAiProviders::OPENAI);
@@ -410,7 +410,7 @@ test('the account page shows the last 30 days of tokens by model', function () {
             ->where('account.usage.models', [['model' => 'gpt-5', 'requests' => 4, 'input' => 2000, 'output' => 500, 'features' => ['Ask AI', 'Server fixes']]])));
 });
 
-test('disconnecting warns which features fall back, then forgets the key and every pick of it', function () {
+test('disconnecting warns which features fall back, then forgets the key and every pick of it', function (): void {
     FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     aipConnect($workspace, 'anthropic', ['key' => FakeAiProviders::ANTHROPIC])->assertSessionHasNoErrors();
@@ -438,7 +438,7 @@ test('disconnecting warns which features fall back, then forgets the key and eve
         ->and(app(AiProviders::class)->forFeature($workspace, AiFeatures::README)['own'])->toBeFalse();
 });
 
-test('with another key connected, disconnecting says where each feature moves', function () {
+test('with another key connected, disconnecting says where each feature moves', function (): void {
     FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     aipKey($workspace, 'anthropic', FakeAiProviders::ANTHROPIC);
@@ -451,7 +451,7 @@ test('with another key connected, disconnecting says where each feature moves', 
     ])->and(AiFeatures::fallbacks($workspace, 'openai'))->toBe([]);
 });
 
-test('a key connected in Settings gets its account page, and removing it there takes the page away', function () {
+test('a key connected in Settings gets its account page, and removing it there takes the page away', function (): void {
     FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -471,7 +471,7 @@ test('a key connected in Settings gets its account page, and removing it there t
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))->assertNotFound();
 });
 
-test('keys saved before integrations had accounts get one, keep their dates, and Check again reads the key', function () {
+test('keys saved before integrations had accounts get one, keep their dates, and Check again reads the key', function (): void {
     $fake = FakeAiProviders::install();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $key = aipKey($workspace, 'anthropic', FakeAiProviders::ANTHROPIC);

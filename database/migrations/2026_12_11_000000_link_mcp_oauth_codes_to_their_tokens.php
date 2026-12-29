@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('mcp_oauth_codes', function (Blueprint $table) {
+        Schema::table('mcp_oauth_codes', function (Blueprint $table): void {
             $table->boolean('redirect_uri_sent')->default(false);
             $table->foreignId('mcp_token_id')->nullable()->constrained('mcp_tokens')->nullOnDelete();
         });
@@ -16,7 +16,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('mcp_oauth_codes', function (Blueprint $table) {
+        Schema::table('mcp_oauth_codes', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('mcp_token_id');
             $table->dropColumn('redirect_uri_sent');
         });

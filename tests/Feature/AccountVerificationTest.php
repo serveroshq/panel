@@ -17,7 +17,7 @@ function selfHostedForVerifying(): void
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 }
 
-test('whoever installed a self-hosted panel sees accounts waiting on their email and can verify them', function () {
+test('whoever installed a self-hosted panel sees accounts waiting on their email and can verify them', function (): void {
     selfHostedForVerifying();
     $this->withoutVite();
     $admin = User::factory()->create();
@@ -34,7 +34,7 @@ test('whoever installed a self-hosted panel sees accounts waiting on their email
         ->and(Activity::query()->where('action', 'account.verify')->sole()->subject)->toBe('sam@example.com');
 });
 
-test('nobody else can verify accounts, and nobody can on the cloud', function () {
+test('nobody else can verify accounts, and nobody can on the cloud', function (): void {
     selfHostedForVerifying();
     User::factory()->create();
     $other = User::factory()->create();
@@ -49,7 +49,7 @@ test('nobody else can verify accounts, and nobody can on the cloud', function ()
     expect($waiting->fresh()->email_verified_at)->toBeNull();
 });
 
-test('an account can be verified from the command line', function () {
+test('an account can be verified from the command line', function (): void {
     $user = User::factory()->unverified()->create(['email' => 'Kai@Example.com']);
 
     $this->artisan('user:verify', ['email' => 'kai@example.com'])->assertSuccessful();

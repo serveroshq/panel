@@ -3,7 +3,7 @@
 use App\Models\Workspace;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('serveros.com sends What’s new to its own changelog and feed', function () {
+test('serveros.com sends What’s new to its own changelog and feed', function (): void {
     config(['serveros.edition' => 'cloud', 'app.url' => 'https://serveros.test/']);
     $workspace = Workspace::factory()->create();
 
@@ -15,7 +15,7 @@ test('serveros.com sends What’s new to its own changelog and feed', function (
             ->where('changelogLinks.feed', 'https://serveros.test/changelog/rss'));
 });
 
-test('a self-hosted install sends What’s new to the latest release and the releases feed on GitHub', function () {
+test('a self-hosted install sends What’s new to the latest release and the releases feed on GitHub', function (): void {
     config(['serveros.edition' => 'self-hosted', 'app.url' => 'https://panel.example.test']);
     $workspace = Workspace::factory()->create();
 

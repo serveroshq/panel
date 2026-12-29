@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('workflows', function (Blueprint $table) {
+        Schema::table('workflows', function (Blueprint $table): void {
             // off, ask (an agent's run waits for a person) or auto.
             $table->string('agent_access', 8)->default('off')->after('enabled');
         });
@@ -18,7 +18,7 @@ return new class extends Migration
         // they ask first now rather than refusing, so nothing breaks. New ones start off.
         DB::table('workflows')->update(['agent_access' => 'ask']);
 
-        Schema::table('workflow_runs', function (Blueprint $table) {
+        Schema::table('workflow_runs', function (Blueprint $table): void {
             // Which agent started the run, why, and who approved it.
             $table->json('agent')->nullable()->after('trigger');
         });
@@ -26,11 +26,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('workflow_runs', function (Blueprint $table) {
+        Schema::table('workflow_runs', function (Blueprint $table): void {
             $table->dropColumn('agent');
         });
 
-        Schema::table('workflows', function (Blueprint $table) {
+        Schema::table('workflows', function (Blueprint $table): void {
             $table->dropColumn('agent_access');
         });
     }

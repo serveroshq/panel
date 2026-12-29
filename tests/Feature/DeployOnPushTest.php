@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -87,7 +87,7 @@ function pushDeploys(Machine $machine): Collection
     return DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->where('state', '!=', 'succeeded')->get();
 }
 
-test('turning on deploy each push deploys the pushed commit with the app’s settings', function () {
+test('turning on deploy each push deploys the pushed commit with the app’s settings', function (): void {
     [$workspace, $machine, $base] = pushDeployApp();
 
     pushTo()->assertStatus(202)->assertJson(['deploys' => 0]);
@@ -109,7 +109,7 @@ test('turning on deploy each push deploys the pushed commit with the app’s set
     expect(pushDeploys($machine))->toHaveCount(1);
 });
 
-test('only the chosen branch of the app’s own repository deploys', function () {
+test('only the chosen branch of the app’s own repository deploys', function (): void {
     [$workspace, $machine, $base] = pushDeployApp();
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/settings", ['deploy_on_push' => true, 'push_branch' => 'release/v2'])->assertOk();
 
@@ -121,7 +121,7 @@ test('only the chosen branch of the app’s own repository deploys', function ()
     pushTo('release/v2', str_repeat('c', 40))->assertJson(['deploys' => 0]);
 });
 
-test('deploy each push needs a GitHub repository and a real branch name', function () {
+test('deploy each push needs a GitHub repository and a real branch name', function (): void {
     [$workspace, $machine, $base] = pushDeployApp('https://gitlab.com/acme/shop');
 
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/settings", ['deploy_on_push' => true])
@@ -134,7 +134,7 @@ test('deploy each push needs a GitHub repository and a real branch name', functi
     }
 });
 
-test('a push that can’t deploy says why in the activity', function () {
+test('a push that can’t deploy says why in the activity', function (): void {
     [$workspace, $machine, $base] = pushDeployApp();
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/settings", ['deploy_on_push' => true])->assertOk();
     config()->set('daemon.commands_enabled', false);
@@ -164,7 +164,7 @@ function finishDeploy(Machine $machine, DaemonJob $job): void
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('pushes that come in while the app deploys wait, and only the newest of them is built', function () {
+test('pushes that come in while the app deploys wait, and only the newest of them is built', function (): void {
     [$workspace, $machine, $base] = pushDeployApp();
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/settings", ['deploy_on_push' => true])->assertOk();
     [$a, $b, $c] = [str_repeat('a', 40), str_repeat('b', 40), str_repeat('c', 40)];
@@ -197,7 +197,7 @@ test('pushes that come in while the app deploys wait, and only the newest of the
         ->and(sentToMachine($third))->toBeTrue();
 });
 
-test('people, AI apps and rollbacks are never replaced, and a push waits for them too', function () {
+test('people, AI apps and rollbacks are never replaced, and a push waits for them too', function (): void {
     [$workspace, $machine, $base] = pushDeployApp();
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/settings", ['deploy_on_push' => true])->assertOk();
     $manual = app(DaemonJobQueue::class)->deploy($machine, $workspace->owner, ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('d', 40)]);
@@ -219,7 +219,7 @@ test('people, AI apps and rollbacks are never replaced, and a push waits for the
     expect(pushJob($machine, str_repeat('b', 40))->held)->toBeFalse();
 });
 
-test('with only the newest push off, every push deploys straight away', function () {
+test('with only the newest push off, every push deploys straight away', function (): void {
     [$workspace, $machine, $base] = pushDeployApp();
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/settings", ['deploy_on_push' => true, 'push_only_newest' => false])
         ->assertOk()->assertJsonPath('deployOnPush.onlyNewest', false);
@@ -231,7 +231,7 @@ test('with only the newest push off, every push deploys straight away', function
         ->and(pushDeploys($machine)->every(fn (DaemonJob $job) => ! $job->held && sentToMachine($job)))->toBeTrue();
 });
 
-test('a waiting push is sent once the deploy before it has been quiet past its timeout, or when someone stops waiting on it', function () {
+test('a waiting push is sent once the deploy before it has been quiet past its timeout, or when someone stops waiting on it', function (): void {
     [$workspace, $machine, $base] = pushDeployApp();
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/settings", ['deploy_on_push' => true])->assertOk();
 
@@ -258,7 +258,7 @@ test('a waiting push is sent once the deploy before it has been quiet past its t
     expect(pushJob($machine, str_repeat('c', 40))->held)->toBeFalse();
 });
 
-test('a waiting push can be cancelled before it’s sent', function () {
+test('a waiting push can be cancelled before it’s sent', function (): void {
     [$workspace, $machine, $base] = pushDeployApp();
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/settings", ['deploy_on_push' => true])->assertOk();
     pushTo(commit: str_repeat('a', 40));
@@ -273,7 +273,7 @@ test('a waiting push can be cancelled before it’s sent', function () {
     expect(app(DeployOnPush::class)->release($machine, 'shop'))->toBeNull();
 });
 
-test('MCP turns only the newest push off and on without deploying', function () {
+test('MCP turns only the newest push off and on without deploying', function (): void {
     config()->set('mcp.groups', [DeployTools::class]);
     [$workspace, $machine] = pushDeployApp();
     $key = mcpKey($workspace);

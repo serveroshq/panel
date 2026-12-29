@@ -3,7 +3,7 @@
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
-it('keeps file editor saves consistent when editing or navigating during a write', function () {
+it('keeps file editor saves consistent when editing or navigating during a write', function (): void {
     if ((new ExecutableFinder)->find('node') === null) {
         $this->markTestSkipped('Needs node.');
     }

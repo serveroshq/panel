@@ -53,7 +53,7 @@ function settingNamesSent(): array
         ->values()->all();
 }
 
-test('names every program reads are not settings, and a container runtime’s own are', function (string $name, bool $refused) {
+test('names every program reads are not settings, and a container runtime’s own are', function (string $name, bool $refused): void {
     expect(SettingNames::refused($name))->toBe($refused);
 })->with([
     ['LD_PRELOAD', true], ['LD_LIBRARY_PATH', true], ['LD_AUDIT', true], ['GCONV_PATH', true], ['GLIBC_TUNABLES', true],
@@ -63,7 +63,7 @@ test('names every program reads are not settings, and a container runtime’s ow
     ['MALLOC_ARENA_MAX', false], ['LDAP_URL', false], ['DATABASE_URL', false], ['ld_preload', false],
 ]);
 
-test('update_app_settings refuses a loader name and queues nothing', function () {
+test('update_app_settings refuses a loader name and queues nothing', function (): void {
     [$workspace, $machine, , $key] = settingNamesSetup();
     settingNamesApp($workspace, $machine);
 
@@ -80,7 +80,7 @@ test('update_app_settings refuses a loader name and queues nothing', function ()
         ->and((array) DaemonJob::query()->where('state', 'queued')->sole()->command['job']['env'])->toMatchArray(['NODE_OPTIONS' => '--max-old-space-size=512']);
 });
 
-test('the dashboard refuses a loader name too, typed or pasted', function () {
+test('the dashboard refuses a loader name too, typed or pasted', function (): void {
     [$workspace, $machine] = settingNamesSetup();
     settingNamesApp($workspace, $machine);
     $url = $workspace->url()."/machines/{$machine->id}/apps/shop/env";
@@ -93,7 +93,7 @@ test('the dashboard refuses a loader name too, typed or pasted', function () {
     expect(DaemonJob::query()->where('state', 'queued')->exists())->toBeFalse();
 });
 
-test('a deploy that already holds a loader name goes to the machine without it', function () {
+test('a deploy that already holds a loader name goes to the machine without it', function (): void {
     [$workspace, $machine, , $key] = settingNamesSetup();
     $old = settingNamesApp($workspace, $machine, ['LD_PRELOAD' => './marker.so', 'API_URL' => 'https://example.com'], 'failed');
 
@@ -106,7 +106,7 @@ test('a deploy that already holds a loader name goes to the machine without it',
         ->and($sent[0]['build']['args'])->toHaveKey('API_URL')->not->toHaveKey('LD_PRELOAD');
 });
 
-test('a setting that already holds a loader name can still be removed', function () {
+test('a setting that already holds a loader name can still be removed', function (): void {
     [$workspace, $machine, , $key] = settingNamesSetup();
     settingNamesApp($workspace, $machine, ['LD_PRELOAD' => './marker.so']);
 

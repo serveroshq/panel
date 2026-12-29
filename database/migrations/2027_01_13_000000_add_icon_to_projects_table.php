@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('projects', function (Blueprint $table) {
+        Schema::table('projects', function (Blueprint $table): void {
             $table->string('icon_path')->nullable();
             // The domain the icon came from.
             $table->string('icon_host')->nullable();
@@ -23,7 +23,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('projects', function (Blueprint $table) {
+        Schema::table('projects', function (Blueprint $table): void {
             $table->dropIndex(['icon_due_at']);
             $table->dropColumn(['icon_path', 'icon_host', 'icon_misses', 'icon_due_at']);
         });

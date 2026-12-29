@@ -12,7 +12,7 @@ function overviewWorkspace(): Workspace
     return Workspace::factory()->onPlan(Plan::Pro)->create();
 }
 
-test('the monitors list shows each monitor’s machine and the service it watches', function () {
+test('the monitors list shows each monitor’s machine and the service it watches', function (): void {
     $workspace = overviewWorkspace();
     $machine = Machine::factory()->for($workspace)->create([
         'name' => 'db-1',
@@ -42,7 +42,7 @@ test('the monitors list shows each monitor’s machine and the service it watche
             ->where('monitors.1.service.image', 'ghcr.io/acme/shop:1'));
 });
 
-test('the monitors list says who paused a monitor and the overall uptime', function () {
+test('the monitors list says who paused a monitor and the overall uptime', function (): void {
     $workspace = overviewWorkspace();
     $maya = User::factory()->create(['name' => 'Maya Patel']);
     $today = now()->toDateString();
@@ -67,7 +67,7 @@ test('the monitors list says who paused a monitor and the overall uptime', funct
             ->where('statusPage.shown', 0));
 });
 
-test('the status page card counts the monitors it shows', function () {
+test('the status page card counts the monitors it shows', function (): void {
     $workspace = overviewWorkspace();
     $shown = $workspace->monitors()->create([
         'name' => 'Shop', 'type' => 'http', 'url' => 'https://shop.example.com',

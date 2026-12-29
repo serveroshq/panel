@@ -5,7 +5,7 @@ use App\Support\Extensions\Extensions;
 use Illuminate\Http\Request;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('unknown pages get our 404, with the right way back', function () {
+test('unknown pages get our 404, with the right way back', function (): void {
     $this->get('/no-such-page')
         ->assertNotFound()
         ->assertInertia(fn (Assert $page) => $page
@@ -21,7 +21,7 @@ test('unknown pages get our 404, with the right way back', function () {
     $this->getJson('/no-such-page')->assertNotFound()->assertJsonStructure(['message']);
 });
 
-test('the error page and suspended accounts name this install’s support address', function () {
+test('the error page and suspended accounts name this install’s support address', function (): void {
     config()->set('mail.support.address', 'help@example.com');
 
     $this->get('/no-such-page')->assertInertia(fn (Assert $page) => $page->where('support', 'help@example.com'));
@@ -32,7 +32,7 @@ test('the error page and suspended accounts name this install’s support addres
         ->assertSessionHas('status', 'This account has been suspended. If you think that’s a mistake, email help@example.com.');
 });
 
-test('an error page an extension rendered is left as it is', function () {
+test('an error page an extension rendered is left as it is', function (): void {
     app(Extensions::class)->addExceptionRenderer(
         fn (Throwable $e, Request $request) => $request->is('made-by-an-extension') ? response('The extension’s own page.', 404) : null,
     );

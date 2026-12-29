@@ -21,7 +21,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeTelegram;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Notification::fake();
     config()->set('app.url', 'https://panel.serveros-test.com');
 });
@@ -78,7 +78,7 @@ function tgMonitor(Workspace $workspace, array $overrides = []): Monitor
     return $workspace->monitors()->create(['name' => 'Shop', 'type' => 'http', 'url' => 'https://shop.example.com/', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status' => 'up', 'alerts' => true, ...$overrides]);
 }
 
-test('saving the bot token sets its webhook with a secret and lists its commands, and the secret never reaches the page', function () {
+test('saving the bot token sets its webhook with a secret and lists its commands, and the secret never reaches the page', function (): void {
     $telegram = FakeTelegram::install();
     $workspace = tgWorkspace();
 
@@ -106,7 +106,7 @@ test('saving the bot token sets its webhook with a secret and lists its commands
     expect($telegram->methods())->toBe(['deleteWebhook'])->and(TelegramBot::query()->count())->toBe(0);
 });
 
-test('a panel Telegram can’t reach keeps plain alerts and says why, and a refused webhook is shown', function () {
+test('a panel Telegram can’t reach keeps plain alerts and says why, and a refused webhook is shown', function (): void {
     $telegram = FakeTelegram::install();
     config()->set('app.url', 'https://serveros.test');
     $workspace = tgWorkspace();
@@ -123,7 +123,7 @@ test('a panel Telegram can’t reach keeps plain alerts and says why, and a refu
         ->and(TelegramBot::query()->sole()->error)->toBe('Telegram can’t send updates to this panel’s address. It needs a public https address.');
 });
 
-test('the webhook turns away updates without the right secret, and reads each update once', function () {
+test('the webhook turns away updates without the right secret, and reads each update once', function (): void {
     $telegram = FakeTelegram::install();
     $workspace = tgBot($telegram);
     $bot = TelegramBot::query()->sole();
@@ -140,7 +140,7 @@ test('the webhook turns away updates without the right secret, and reads each up
         ->and($telegram->sent('sendMessage')[0]['text'])->toContain('/checknow <monitor>');
 });
 
-test('/status and /machine answer in the alert chat and to linked members, and nobody else', function () {
+test('/status and /machine answer in the alert chat and to linked members, and nobody else', function (): void {
     $telegram = FakeTelegram::install();
     $workspace = tgBot($telegram);
     tgMachine($workspace, [['key' => 'docker:web', 'name' => 'web', 'status' => 'running', 'details' => ['managed' => 'true']]]);
@@ -175,7 +175,7 @@ test('/status and /machine answer in the alert chat and to linked members, and n
     expect($telegram->sent('sendMessage')[0]['text'])->toContain('db-1 stopped reporting');
 });
 
-test('a one-time code from the profile links a Telegram account, once, and only in its workspace', function () {
+test('a one-time code from the profile links a Telegram account, once, and only in its workspace', function (): void {
     $telegram = FakeTelegram::install();
     $workspace = tgBot($telegram);
     $other = tgBot($telegram);
@@ -209,7 +209,7 @@ test('a one-time code from the profile links a Telegram account, once, and only 
         ->and(Activity::query()->where('action', 'alerts.chat_unlink')->exists())->toBeTrue();
 });
 
-test('alerts get buttons once the bot answers, and the alert that it’s back edits the same message', function () {
+test('alerts get buttons once the bot answers, and the alert that it’s back edits the same message', function (): void {
     $telegram = FakeTelegram::install();
     $workspace = tgBot($telegram);
     $monitor = tgMonitor($workspace);
@@ -245,7 +245,7 @@ test('alerts get buttons once the bot answers, and the alert that it’s back ed
     expect($telegram->sent('sendMessage'))->toHaveCount(3);
 });
 
-test('alert buttons refuse people who haven’t linked or whose role can’t, and run as the linked member', function () {
+test('alert buttons refuse people who haven’t linked or whose role can’t, and run as the linked member', function (): void {
     $telegram = FakeTelegram::install();
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -301,13 +301,13 @@ test('alert buttons refuse people who haven’t linked or whose role can’t, an
     expect($telegram->sent('answerCallbackQuery')[0]['text'])->toContain('doesn’t work any more');
 });
 
-test('/checknow and /mute find the monitor by name and run as the linked member', function () {
+test('/checknow and /mute find the monitor by name and run as the linked member', function (): void {
     $telegram = FakeTelegram::install();
     $workspace = tgBot($telegram);
     $monitor = tgMonitor($workspace);
     $ran = [];
     $runner = Mockery::mock(MonitorRunner::class);
-    $runner->shouldReceive('run')->andReturnUsing(function ($monitors) use (&$ran) {
+    $runner->shouldReceive('run')->andReturnUsing(function ($monitors) use (&$ran): void {
         foreach ($monitors as $m) {
             $ran[] = $m->id;
             $m->checks()->create(['checked_at' => now(), 'ok' => true, 'response_ms' => 87, 'status_code' => 200]);
@@ -334,7 +334,7 @@ test('/checknow and /mute find the monitor by name and run as the linked member'
     expect($telegram->sent('sendMessage')[0]['text'])->toBe('No monitor called “nope” in Acme.');
 });
 
-test('a link code is refused after too many wrong guesses', function () {
+test('a link code is refused after too many wrong guesses', function (): void {
     $workspace = tgWorkspace();
     foreach (range(1, 10) as $_) {
         expect(ChatLinks::redeem('telegram', $workspace, 'AAAAAAAA', '42', null))->toBeNull();

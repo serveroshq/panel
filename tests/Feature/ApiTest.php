@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -51,7 +51,7 @@ function api(string $method, string $path, string $key, array $body = []): TestR
     return test()->withHeader('Authorization', "Bearer {$key}")->json($method, "/api/v1/{$path}", $body);
 }
 
-test('every route runs a tool that exists, and every tool has a route', function () {
+test('every route runs a tool that exists, and every tool has a route', function (): void {
     $tools = array_keys(app(ToolRegistry::class)->all());
     $routed = collect(ApiRoutes::all())->pluck('tool')->unique()->values()->all();
 
@@ -59,7 +59,7 @@ test('every route runs a tool that exists, and every tool has a route', function
         ->and(array_values(array_diff($tools, $routed)))->toBe([]);
 });
 
-test('a key reads the workspace, with rate limit headers', function () {
+test('a key reads the workspace, with rate limit headers', function (): void {
     [$workspace, $machine, $key] = apiWorkspace();
 
     api('GET', '', $key)->assertOk()->assertJsonPath('data.workspace.id', $workspace->id)->assertJsonPath('data.key.name', 'CI');
@@ -74,7 +74,7 @@ test('a key reads the workspace, with rate limit headers', function () {
     expect(McpToolCall::query()->where('via', 'api')->where('status', 200)->count())->toBe(2);
 });
 
-test('changes go through the same checks as MCP, and are credited to the API', function () {
+test('changes go through the same checks as MCP, and are credited to the API', function (): void {
     [$workspace, $machine, $key] = apiWorkspace();
 
     $restart = api('POST', "machines/{$machine->id}/services/docker:aaa/restart", $key)->assertOk()->json('data');
@@ -88,7 +88,7 @@ test('changes go through the same checks as MCP, and are credited to the API', f
         ->and(Activity::query()->where('workspace_id', $workspace->id)->get()->pluck('meta.via')->filter()->unique()->values()->all())->toBe(['api']);
 });
 
-test('a read-only key can’t change anything, and a member’s role still applies', function () {
+test('a read-only key can’t change anything, and a member’s role still applies', function (): void {
     [$workspace, $machine, $key] = apiWorkspace([Scopes::READ]);
 
     api('PATCH', "machines/{$machine->id}", $key, ['name' => 'nope'])->assertForbidden()->assertJsonPath('error.type', 'forbidden');
@@ -101,7 +101,7 @@ test('a read-only key can’t change anything, and a member’s role still appli
     expect($machine->fresh()->name)->toBe('web-1');
 });
 
-test('keys only work for the API, for their own workspace, until revoked', function () {
+test('keys only work for the API, for their own workspace, until revoked', function (): void {
     [$workspace, $machine, $key] = apiWorkspace();
     [, $mcpKey] = McpToken::issueKey($workspace, $workspace->owner, 'MCP', Scopes::ALL);
 
@@ -116,7 +116,7 @@ test('keys only work for the API, for their own workspace, until revoked', funct
     api('GET', 'machines', $key)->assertUnauthorized();
 });
 
-test('without a plan the API is off, and keys are rate limited by plan', function () {
+test('without a plan the API is off, and keys are rate limited by plan', function (): void {
     [, , $key] = apiWorkspace(plan: null);
     api('GET', 'machines', $key)->assertStatus(402)->assertJsonPath('error.type', 'plan_required');
 
@@ -127,7 +127,7 @@ test('without a plan the API is off, and keys are rate limited by plan', functio
     api('GET', 'workspace', $limited)->assertStatus(429)->assertHeader('Retry-After')->assertJsonPath('error.type', 'rate_limited');
 });
 
-test('any tool runs by name, unknown routes answer in JSON, and bad bodies are refused', function () {
+test('any tool runs by name, unknown routes answer in JSON, and bad bodies are refused', function (): void {
     [, , $key] = apiWorkspace();
 
     api('POST', 'tools/list_machines', $key, ['limit' => 1])->assertOk()->assertJsonPath('data.count', 1);
@@ -141,7 +141,7 @@ test('any tool runs by name, unknown routes answer in JSON, and bad bodies are r
         ->assertStatus(400)->assertJsonPath('error.type', 'invalid_json');
 });
 
-test('the OpenAPI spec describes every route, and needs no key', function () {
+test('the OpenAPI spec describes every route, and needs no key', function (): void {
     $spec = $this->getJson('/api/v1/openapi.json')->assertOk()->json();
 
     $operations = collect($spec['paths'])->flatMap(fn (array $methods) => array_values($methods));
@@ -153,7 +153,7 @@ test('the OpenAPI spec describes every route, and needs no key', function () {
         ->and(collect($spec['paths']['/machines']['get']['parameters'])->pluck('name'))->toContain('limit');
 });
 
-test('settings make and revoke API keys, separately from MCP keys', function () {
+test('settings make and revoke API keys, separately from MCP keys', function (): void {
     [$workspace] = apiWorkspace();
     $owner = $workspace->owner;
     $url = fn (string $path = '') => $workspace->url().'/settings/api'.$path;
@@ -178,7 +178,7 @@ test('settings make and revoke API keys, separately from MCP keys', function () 
     $this->actingAs($viewer)->postJson($url('/keys'), ['name' => 'x', 'access' => 'read'])->assertCreated();
 });
 
-test('a key that runs commands needs a fresh two-factor code, like the console', function () {
+test('a key that runs commands needs a fresh two-factor code, like the console', function (): void {
     [$workspace] = apiWorkspace();
     $owner = $workspace->owner;
     $owner->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
@@ -201,7 +201,7 @@ test('a key that runs commands needs a fresh two-factor code, like the console',
     $this->actingAs($owner)->postJson($url, ['name' => 'Writer', 'access' => 'write'])->assertCreated();
 });
 
-test('a provisioning script gets a one-time token for each new server, for as long as it asks', function () {
+test('a provisioning script gets a one-time token for each new server, for as long as it asks', function (): void {
     config()->set('daemon.install_ready', true);
     config()->set('daemon.install_url', 'https://serveros.test/install.sh');
     config()->set('daemon.panel_url', 'https://serveros.test');

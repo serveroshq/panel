@@ -14,7 +14,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeNetbird;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     $this->withoutDefer();
     config()->set('serveros.edition', 'cloud');
@@ -62,7 +62,7 @@ function netbirdMachine(Workspace $workspace, string $name, array $attributes = 
     return Machine::factory()->for($workspace)->create(['name' => $name, 'ip_address' => '198.51.100.4', ...$attributes]);
 }
 
-test('connecting with a token lists the account’s peers, and the token never leaves the server', function () {
+test('connecting with a token lists the account’s peers, and the token never leaves the server', function (): void {
     $workspace = Workspace::factory()->create();
     $this->netbird->device('web-1', '100.64.0.9');
 
@@ -86,7 +86,7 @@ test('connecting with a token lists the account’s peers, and the token never l
     expect(json_encode($this->get($workspace->url('/integrations/'.$integration->id))->viewData('page')))->not->toContain(FakeNetbird::TOKEN);
 });
 
-test('a token NetBird turns down is never saved', function () {
+test('a token NetBird turns down is never saved', function (): void {
     $workspace = Workspace::factory()->create();
 
     netbirdConnect($workspace, 'not-the-right-token-at-all')
@@ -95,7 +95,7 @@ test('a token NetBird turns down is never saved', function () {
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('a private management URL is refused unless MONITORS_ALLOW_PRIVATE is set', function () {
+test('a private management URL is refused unless MONITORS_ALLOW_PRIVATE is set', function (): void {
     $workspace = Workspace::factory()->create();
 
     netbirdConnect($workspace, url: 'https://10.0.0.5')->assertSessionHasErrors('credentials.url');
@@ -109,7 +109,7 @@ test('a private management URL is refused unless MONITORS_ALLOW_PRIVATE is set',
         ->and($this->netbird->calls[0]['host'])->toBe('10.0.0.5');
 });
 
-test('a redirect from the management address is never followed', function () {
+test('a redirect from the management address is never followed', function (): void {
     $workspace = Workspace::factory()->create();
     $this->netbird->failNext('GET', 'peers', 302, [], ['Location' => 'https://elsewhere.example/api/peers']);
 
@@ -119,7 +119,7 @@ test('a redirect from the management address is never followed', function () {
         ->and($this->netbird->calls)->toHaveCount(1);
 });
 
-test('account page lists peers and matches machines by peer address, connection IP and hostname', function () {
+test('account page lists peers and matches machines by peer address, connection IP and hostname', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
 
@@ -145,7 +145,7 @@ test('account page lists peers and matches machines by peer address, connection 
         ->and($account->fresh()->meta['peers'])->toBe(3);
 });
 
-test('ambiguous peer matches do not link the wrong machine', function () {
+test('ambiguous peer matches do not link the wrong machine', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
 
@@ -165,7 +165,7 @@ test('ambiguous peer matches do not link the wrong machine', function () {
         ->and(NetbirdPeer::query()->where('machine_id', $dup->id)->exists())->toBeFalse();
 });
 
-test('a shared connection IP never takes the machine whose peer address is on it', function () {
+test('a shared connection IP never takes the machine whose peer address is on it', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
     $server = netbirdMachine($workspace, 'server', ['ip_address' => '203.0.113.9', 'facts' => ['hostname' => 'server', 'interfaces' => [['name' => 'eth0', 'addresses' => ['100.64.0.11/32']]]]]);
@@ -181,7 +181,7 @@ test('a shared connection IP never takes the machine whose peer address is on it
         ->and(NetbirdPeer::query()->where('hostname', 'laptop')->value('machine_id'))->toBeNull();
 });
 
-test('a shared connection-IP link is corrected when the peer the machine belongs to appears', function () {
+test('a shared connection-IP link is corrected when the peer the machine belongs to appears', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
     $server = netbirdMachine($workspace, 'server', ['ip_address' => '203.0.113.9', 'facts' => ['hostname' => 'server', 'interfaces' => [['name' => 'eth0', 'addresses' => ['100.64.0.11/32']]]]]);
@@ -200,7 +200,7 @@ test('a shared connection-IP link is corrected when the peer the machine belongs
         ->and(NetbirdPeer::query()->where('hostname', 'laptop')->value('linked_by'))->toBeNull();
 });
 
-test('a connection IP shared with an address-linked peer never links another machine', function () {
+test('a connection IP shared with an address-linked peer never links another machine', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
     $own = netbirdMachine($workspace, 'own', ['facts' => ['hostname' => 'own', 'interfaces' => [['name' => 'eth0', 'addresses' => ['100.64.0.11/32']]]]]);
@@ -220,7 +220,7 @@ test('a connection IP shared with an address-linked peer never links another mac
         ->and(NetbirdPeer::query()->where('machine_id', $other->id)->exists())->toBeFalse();
 });
 
-test('a refresh that finds the same links does not write them again', function () {
+test('a refresh that finds the same links does not write them again', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
     $machine = netbirdMachine($workspace, 'web-1', ['facts' => ['hostname' => 'web-1', 'interfaces' => [['name' => 'eth0', 'addresses' => ['100.64.0.11/32']]]]]);
@@ -244,7 +244,7 @@ test('a refresh that finds the same links does not write them again', function (
         ->and($dirty)->not->toContain('linked_by');
 });
 
-test('a reply that is not a JSON peer list is an error and keeps the peers already synced', function () {
+test('a reply that is not a JSON peer list is an error and keeps the peers already synced', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
     $peer = $this->netbird->device('web-1', '100.64.0.11');
@@ -271,7 +271,7 @@ test('a reply that is not a JSON peer list is an error and keeps the peers alrea
         ->and($account->fresh()->meta['peers'])->toBe(0);
 });
 
-test('a peer list with an entry that has no usable id is refused whole', function () {
+test('a peer list with an entry that has no usable id is refused whole', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
     $this->netbird->device('web-1', '100.64.0.11');
@@ -291,7 +291,7 @@ test('a peer list with an entry that has no usable id is refused whole', functio
         ->and(NetbirdPeer::query()->count())->toBe(1);
 });
 
-test('a management server answering HTML is not connected', function () {
+test('a management server answering HTML is not connected', function (): void {
     $workspace = Workspace::factory()->create();
     $this->netbird->failNext('GET', 'peers', 200, '<!doctype html><title>Sign in</title>');
 
@@ -300,7 +300,7 @@ test('a management server answering HTML is not connected', function () {
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('a peer another refresh inserted meanwhile is updated instead of failing the refresh', function () {
+test('a peer another refresh inserted meanwhile is updated instead of failing the refresh', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
     $peer = $this->netbird->device('web-1', '100.64.0.11');
@@ -330,7 +330,7 @@ test('a peer another refresh inserted meanwhile is updated instead of failing th
         ->and(NetbirdPeer::query()->sole()->name)->toBe('web-1');
 });
 
-test('vanished peers are removed and a linked peer keeps its machine', function () {
+test('vanished peers are removed and a linked peer keeps its machine', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
     $machine = netbirdMachine($workspace, 'web-1', ['facts' => ['hostname' => 'web-1', 'interfaces' => [['name' => 'eth0', 'addresses' => ['100.64.0.11/32']]]]]);
@@ -349,7 +349,7 @@ test('vanished peers are removed and a linked peer keeps its machine', function 
         ->and($rows->first()->machine_id)->toBe($machine->id);
 });
 
-test('integration page defers the NetBird peer list', function () {
+test('integration page defers the NetBird peer list', function (): void {
     $workspace = Workspace::factory()->create();
     $account = netbirdAccount($workspace);
     $this->netbird->device('web-1', '100.64.0.9');
@@ -357,8 +357,8 @@ test('integration page defers the NetBird peer list', function () {
     $props = null;
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$account->id))
         ->assertOk()
-        ->assertInertia(function (Assert $page) use (&$props) {
-            $page->loadDeferredProps(function (Assert $reload) use (&$props) {
+        ->assertInertia(function (Assert $page) use (&$props): void {
+            $page->loadDeferredProps(function (Assert $reload) use (&$props): void {
                 $props = $reload->toArray()['props']['netbird'];
             });
         });

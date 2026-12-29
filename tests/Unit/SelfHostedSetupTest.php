@@ -7,14 +7,14 @@ function selfHostedFile(string $path): string
     return (string) file_get_contents(dirname(__DIR__, 2).'/'.$path);
 }
 
-test('the gateway can’t read Caddy’s data, where its private keys are', function () {
+test('the gateway can’t read Caddy’s data, where its private keys are', function (): void {
     $compose = Yaml::parse(selfHostedFile('docker/self-hosted/compose.yaml'));
 
     expect(collect($compose['services']['gateway']['volumes'])->filter(fn (string $volume) => str_starts_with($volume, 'caddy-data:')))->toBeEmpty()
         ->and(selfHostedFile('docs/self-hosting.md'))->not->toContain('GATEWAY_PANEL_CA=/data/');
 });
 
-test('Redis asks for the password the install sets, and the panel sends it', function () {
+test('Redis asks for the password the install sets, and the panel sends it', function (): void {
     $compose = Yaml::parse(selfHostedFile('docker/self-hosted/compose.yaml'));
 
     expect(implode(' ', $compose['services']['redis']['command']))->toContain('--requirepass')
@@ -23,18 +23,18 @@ test('Redis asks for the password the install sets, and the panel sends it', fun
         ->and(selfHostedFile('docker/self-hosted/serveros-panel'))->toContain('set_env REDIS_PASSWORD');
 });
 
-test('the scheduler runs under an init, which collects its finished background tasks', function () {
+test('the scheduler runs under an init, which collects its finished background tasks', function (): void {
     $compose = Yaml::parse(selfHostedFile('docker/self-hosted/compose.yaml'));
 
     expect($compose['services']['scheduler'])->toHaveKey('init', true);
 });
 
-test('the gateway is built from the daemon commit the panel is tested with', function () {
+test('the gateway is built from the daemon commit the panel is tested with', function (): void {
     expect(selfHostedFile('docker/self-hosted/Dockerfile'))->toMatch('/ARG DAEMON_COMMIT=[0-9a-f]{40}\n/')
         ->toContain('rev-parse HEAD)" = "${DAEMON_COMMIT}"');
 });
 
-test('the plain-server steps keep the code out of the web server user’s hands', function () {
+test('the plain-server steps keep the code out of the web server user’s hands', function (): void {
     $docs = selfHostedFile('docs/self-hosting.md');
 
     expect($docs)->not->toContain("build it, as the web server's user")
@@ -44,7 +44,7 @@ test('the plain-server steps keep the code out of the web server user’s hands'
         ->toContain('sudo -u www-data php artisan package:discover');
 });
 
-test('a self-hosted panel needs one DNS record, and nothing asks for a wildcard', function () {
+test('a self-hosted panel needs one DNS record, and nothing asks for a wildcard', function (): void {
     $script = selfHostedFile('docker/self-hosted/install.sh');
 
     expect($script)->not->toContain('*.$DOMAIN')
@@ -54,7 +54,7 @@ test('a self-hosted panel needs one DNS record, and nothing asks for a wildcard'
         ->and(selfHostedFile('docs/self-hosting.md'))->toContain("there's no wildcard record to add");
 });
 
-test('without a domain the installer uses a name made from the server’s address', function () {
+test('without a domain the installer uses a name made from the server’s address', function (): void {
     $script = selfHostedFile('docker/self-hosted/install.sh');
     preg_match_all('/^(?:is_ipv4|ip_domain)\(\) .*$/m', $script, $functions);
     expect($functions[0])->toHaveCount(2);
@@ -69,7 +69,7 @@ test('without a domain the installer uses a name made from the server’s addres
         ->toContain('serveros-panel domain panel.example.com');
 });
 
-test('the docs only run commands in containers the compose file defines', function () {
+test('the docs only run commands in containers the compose file defines', function (): void {
     $compose = Yaml::parse(selfHostedFile('docker/self-hosted/compose.yaml'));
     preg_match_all('/docker compose exec ([a-z0-9-]+)/', selfHostedFile('docs/self-hosting.md'), $matches);
 
@@ -77,7 +77,7 @@ test('the docs only run commands in containers the compose file defines', functi
         ->and(array_values(array_unique(array_diff($matches[1], array_keys($compose['services'])))))->toBeEmpty();
 });
 
-test('the panel command moves an install to another domain', function () {
+test('the panel command moves an install to another domain', function (): void {
     $panel = selfHostedFile('docker/self-hosted/serveros-panel');
 
     expect($panel)->toContain('domain) domain "$@" ;;')
@@ -98,7 +98,7 @@ function installerFunctions(string ...$names): string
     }, $names));
 }
 
-test('with --bind the panel and the gateway listen on that one address, and every address without it', function () {
+test('with --bind the panel and the gateway listen on that one address, and every address without it', function (): void {
     $compose = Yaml::parse(selfHostedFile('docker/self-hosted/compose.yaml'));
     $script = selfHostedFile('docker/self-hosted/install.sh');
 
@@ -113,7 +113,7 @@ test('with --bind the panel and the gateway listen on that one address, and ever
         ->and(selfHostedFile('docs/self-hosting.md'))->toContain('--bind=203.0.113.10');
 });
 
-test('with --bind only a program on that address, or on all of them, has a port the panel needs', function () {
+test('with --bind only a program on that address, or on all of them, has a port the panel needs', function (): void {
     $run = fn (string $call): string => trim((string) shell_exec('bash -c '.escapeshellarg(installerFunctions('only_on', 'port_number')."\n".$call)));
     $listening = implode('\n', [
         'LISTEN 0 511 198.51.100.7:80 0.0.0.0:* users:(("nginx",pid=10,fd=6))',
@@ -132,7 +132,7 @@ test('with --bind only a program on that address, or on all of them, has a port 
         ->and($run('port_number "" 8443'))->toBe('8443');
 });
 
-test('--bind takes one of the server’s addresses, and refuses anything else', function (string $bind, string $error) {
+test('--bind takes one of the server’s addresses, and refuses anything else', function (string $bind, string $error): void {
     $script = dirname(__DIR__, 2).'/docker/self-hosted/install.sh';
     $output = (string) shell_exec('bash '.escapeshellarg($script).' --check '.escapeshellarg("--bind={$bind}").' 2>&1; echo "exit=$?"');
 

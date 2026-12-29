@@ -120,7 +120,7 @@ function elasticApp(string $service = 'api'): array
     return [$workspace, $entry, $project, $integration, $hetzner];
 }
 
-test('elastic scaling settings validate, save, list provider options, and preserve across AppScaling saves', function () {
+test('elastic scaling settings validate, save, list provider options, and preserve across AppScaling saves', function (): void {
     [$workspace, $entry, , $integration] = elasticApp();
 
     $options = $this->actingAs($workspace->owner)
@@ -171,7 +171,7 @@ test('elastic scaling settings validate, save, list provider options, and preser
         ->and(ElasticNodes::setting($entry->fresh(), 'api')['serverType'])->toBe('cx22');
 });
 
-test('autoscaler provisions a cloud worker when existing machines are out of memory, enrols it into WireGuard, and drains/deletes once idle', function () {
+test('autoscaler provisions a cloud worker when existing machines are out of memory, enrols it into WireGuard, and drains/deletes once idle', function (): void {
     [$workspace, $entry, $project, $integration, $hetzner] = elasticApp();
 
     $this->actingAs($workspace->owner)
@@ -258,7 +258,7 @@ test('autoscaler provisions a cloud worker when existing machines are out of mem
         ->and($hetzner->servers)->not->toHaveKey((int) $elasticRow->server_id);
 });
 
-test('elastic provisioning enforces max_nodes and hourly_cap, and never auto-deletes a worker hosting another app', function () {
+test('elastic provisioning enforces max_nodes and hourly_cap, and never auto-deletes a worker hosting another app', function (): void {
     [$workspace, $entry, $project, $integration] = elasticApp();
 
     // Set a tight hourly cap (0.001) smaller than cx22's hourly price (~0.007).
@@ -320,7 +320,7 @@ test('elastic provisioning enforces max_nodes and hourly_cap, and never auto-del
         ->and($row->fresh()->idle_since)->toBeNull();
 });
 
-test('terminating a busy elastic worker drains its copies before deleting the cloud server', function () {
+test('terminating a busy elastic worker drains its copies before deleting the cloud server', function (): void {
     [$workspace, $entry, $project, $integration] = elasticApp();
 
     $worker = Machine::factory()->for($workspace)->create([
@@ -373,7 +373,7 @@ test('terminating a busy elastic worker drains its copies before deleting the cl
         ->and(Machine::query()->find($worker->id))->toBeNull();
 });
 
-test('elastic scaling respects the workspace ElasticScaling feature entitlement', function () {
+test('elastic scaling respects the workspace ElasticScaling feature entitlement', function (): void {
     [$workspace, $entry, , $integration] = elasticApp();
 
     $inner = app(Entitlements::class);
@@ -407,7 +407,7 @@ test('elastic scaling respects the workspace ElasticScaling feature entitlement'
         ->assertJsonValidationErrors(['elastic']);
 });
 
-test('elastic warm standby min_nodes provisions automatically and supports DigitalOcean, Vultr, and AWS accounts', function () {
+test('elastic warm standby min_nodes provisions automatically and supports DigitalOcean, Vultr, and AWS accounts', function (): void {
     [$workspace, $entry] = elasticApp();
 
     // Install fakes for DigitalOcean, Vultr, and AWS.
@@ -457,7 +457,7 @@ test('elastic warm standby min_nodes provisions automatically and supports Digit
     }
 });
 
-test('elastic workers protect against cross-workspace transfers, shared workloads, and provisioning timeouts', function () {
+test('elastic workers protect against cross-workspace transfers, shared workloads, and provisioning timeouts', function (): void {
     [$workspace, $entry, $project, $integration] = elasticApp();
 
     // 1. Provisioning timeout moves worker to cleanup_pending, expires enrolment, and deletes server.
@@ -529,7 +529,7 @@ test('elastic workers protect against cross-workspace transfers, shared workload
         ->and($movedRow->fresh()->node_machine_id)->toBeNull();
 });
 
-test('deleting the app’s machine while a worker’s server can’t be deleted keeps the worker to delete later', function () {
+test('deleting the app’s machine while a worker’s server can’t be deleted keeps the worker to delete later', function (): void {
     [$workspace, $entry, $project, $integration, $hetzner] = elasticApp();
     $hetzner->server(42, 'sos-api-abc123', '203.0.113.42');
     $worker = Machine::factory()->for($workspace)->create(['name' => 'sos-api-abc123', 'last_seen_at' => now(), 'daemon_version' => '0.9.0']);
@@ -554,7 +554,7 @@ test('deleting the app’s machine while a worker’s server can’t be deleted 
         ->and(Machine::query()->find($worker->id))->toBeNull();
 });
 
-test('a pending worker cleanup keeps the server when another app was deployed there meanwhile', function () {
+test('a pending worker cleanup keeps the server when another app was deployed there meanwhile', function (): void {
     [$workspace, $entry, $project, $integration, $hetzner] = elasticApp();
     $hetzner->server(42, 'sos-api-abc123', '203.0.113.42');
     $worker = Machine::factory()->for($workspace)->create(['name' => 'sos-api-abc123', 'last_seen_at' => now(), 'daemon_version' => '0.9.0']);
@@ -588,7 +588,7 @@ function elasticServersCreated(FakeHetzner $hetzner): int
     return count(array_filter($hetzner->called('POST'), fn (string $c) => $c === 'POST servers'));
 }
 
-test('review 203-1: no cloud worker is made while cloud workers or the daemon gates are off, and one that never joins is still deleted', function () {
+test('review 203-1: no cloud worker is made while cloud workers or the daemon gates are off, and one that never joins is still deleted', function (): void {
     [$workspace, $entry, , $integration, $hetzner] = elasticApp();
     $provision = fn () => $this->actingAs($workspace->owner)
         ->postJson($workspace->url("/machines/{$entry->id}/apps/api/scaling/elastic/provision"));
@@ -648,7 +648,7 @@ test('review 203-1: no cloud worker is made while cloud workers or the daemon ga
         ->and($row->fresh()->failed_at)->not->toBeNull();
 });
 
-test('review 203-2: a worker that never comes up is counted, so the backoff pauses the replacements', function () {
+test('review 203-2: a worker that never comes up is counted, so the backoff pauses the replacements', function (): void {
     [$workspace, $entry, , $integration, $hetzner] = elasticApp();
 
     $this->actingAs($workspace->owner)
@@ -685,7 +685,7 @@ test('review 203-2: a worker that never comes up is counted, so the backoff paus
         ->and($paused['reason'])->toContain('the last 3 failed to come up');
 });
 
-test('review 203-3b: moving the app machine keeps deleting a worker server whose deletion was still pending', function () {
+test('review 203-3b: moving the app machine keeps deleting a worker server whose deletion was still pending', function (): void {
     [$workspace, $entry, , $integration, $hetzner] = elasticApp();
     $hetzner->server(4242, 'sos-api-pending', '198.51.100.42');
     $row = AppElasticNode::query()->create([
@@ -711,7 +711,7 @@ test('review 203-3b: moving the app machine keeps deleting a worker server whose
         ->and($hetzner->servers)->not->toHaveKey(4242);
 });
 
-test('moving the app machine deletes its workers that still ran its copies, even before the copies are stopped', function () {
+test('moving the app machine deletes its workers that still ran its copies, even before the copies are stopped', function (): void {
     [$workspace, $entry, , $integration, $hetzner] = elasticApp();
     $hetzner->server(43, 'sos-api-busy', '203.0.113.43');
     $worker = Machine::factory()->for($workspace)->create(['name' => 'sos-api-busy', 'last_seen_at' => now(), 'daemon_version' => '0.9.0']);
@@ -731,7 +731,7 @@ test('moving the app machine deletes its workers that still ran its copies, even
         ->and($hetzner->servers)->not->toHaveKey(43);
 });
 
-test('cloud worker settings are checked against the provider, and only people who manage machines list its options', function () {
+test('cloud worker settings are checked against the provider, and only people who manage machines list its options', function (): void {
     [$workspace, $entry, , $integration] = elasticApp();
     $save = fn (array $with) => $this->actingAs($workspace->owner)
         ->putJson($workspace->url("/machines/{$entry->id}/apps/api/scaling/elastic"), [
@@ -749,7 +749,7 @@ test('cloud worker settings are checked against the provider, and only people wh
         ->assertForbidden();
 });
 
-test('a cloud account that still runs an app\'s workers or load balancers can\'t be disconnected', function () {
+test('a cloud account that still runs an app\'s workers or load balancers can\'t be disconnected', function (): void {
     [$workspace, $entry, , $integration] = elasticApp();
     AppElasticNode::query()->create([
         'machine_id' => $entry->id, 'service' => 'api', 'integration_id' => $integration->id,
@@ -780,7 +780,7 @@ function elasticWarmOne(object $test, Workspace $workspace, Machine $entry, Inte
         ])->assertOk();
 }
 
-test('review 203-5: with real timeouts, workers that never come up pause after 3 in a row, and stay paused', function () {
+test('review 203-5: with real timeouts, workers that never come up pause after 3 in a row, and stay paused', function (): void {
     [$workspace, $entry, , $integration, $hetzner] = elasticApp();
     elasticWarmOne($this, $workspace, $entry, $integration);
 
@@ -799,10 +799,10 @@ test('review 203-5: with real timeouts, workers that never come up pause after 3
         ->and(app(ElasticNodes::class)->props($entry->fresh(), 'api')['failuresBeforePause'])->toBe(ElasticNodes::FAILURES_BEFORE_PAUSE);
 });
 
-test('a pause ends when someone adds a worker by hand or saves the settings again', function () {
+test('a pause ends when someone adds a worker by hand or saves the settings again', function (): void {
     [$workspace, $entry, , $integration, $hetzner] = elasticApp();
     elasticWarmOne($this, $workspace, $entry, $integration);
-    $failAll = function () use ($entry) {
+    $failAll = function () use ($entry): void {
         for ($i = 0; $i < 3; $i++) {
             $this->travel(46)->minutes();
             app(ElasticNodes::class)->reconcile($entry->fresh(), 'api');
@@ -832,7 +832,7 @@ test('a pause ends when someone adds a worker by hand or saves the settings agai
         ->and(elasticServersCreated($hetzner))->toBe($made + 1);
 });
 
-test('a worker that comes up breaks a run of failures', function () {
+test('a worker that comes up breaks a run of failures', function (): void {
     [$workspace, $entry, , $integration] = elasticApp();
     $worker = fn (?string $failed, ?string $ready) => AppElasticNode::query()->create([
         'machine_id' => $entry->id, 'service' => 'api', 'integration_id' => $integration->id,
@@ -861,10 +861,10 @@ test('a worker that comes up breaks a run of failures', function () {
     expect(ElasticNodes::paused($entry->fresh(), 'api'))->toBeTrue();
 });
 
-test('a click on add worker that makes no server leaves the pause on', function () {
+test('a click on add worker that makes no server leaves the pause on', function (): void {
     [$workspace, $entry, , $integration, $hetzner] = elasticApp();
     elasticWarmOne($this, $workspace, $entry, $integration);
-    $round = function () use ($entry) {
+    $round = function () use ($entry): void {
         $this->travel(46)->minutes();
         app(ElasticNodes::class)->reconcile($entry->fresh(), 'api');
         $this->travel(1)->minutes();

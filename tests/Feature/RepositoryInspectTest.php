@@ -23,7 +23,7 @@ function inspectMachine(string $version = '0.1.1-pre.51'): array
     return [$workspace, $machine];
 }
 
-test('detection reads the port a Dockerfile exposes and the settings a .env.example lists', function () {
+test('detection reads the port a Dockerfile exposes and the settings a .env.example lists', function (): void {
     $found = app(RepositoryDetector::class)->describe(['Dockerfile', '.env.example'], [
         'Dockerfile' => "FROM node:22\nEXPOSE 8080/tcp\nCMD [\"node\", \"server.js\"]",
         '.env.example' => "# Fill these in\nDATABASE_URL=postgres://localhost/app\nexport API_KEY=\"\"",
@@ -37,7 +37,7 @@ test('detection reads the port a Dockerfile exposes and the settings a .env.exam
         ]]);
 });
 
-test('code no template knows builds with Railpack, saying what it found, unless the daemon is too old', function (array $files, string $framework, array $hint) {
+test('code no template knows builds with Railpack, saying what it found, unless the daemon is too old', function (array $files, string $framework, array $hint): void {
     $detector = app(RepositoryDetector::class);
 
     $found = $detector->describe(array_keys($files), $files);
@@ -56,7 +56,7 @@ test('code no template knows builds with Railpack, saying what it found, unless 
     'nothing at all' => [['README.md' => '# hi'], 'Your own code', []],
 ]);
 
-test('a framework keeps its own template, and Railpack’s view comes along for the dialog', function () {
+test('a framework keeps its own template, and Railpack’s view comes along for the dialog', function (): void {
     $found = app(RepositoryDetector::class)->describe(['package.json', 'pnpm-lock.yaml', '.nvmrc'], [
         'package.json' => '{"dependencies":{"next":"15"}}', '.nvmrc' => "22\n",
     ]);
@@ -65,7 +65,7 @@ test('a framework keeps its own template, and Railpack’s view comes along for 
         ->and($found['railpack'])->toMatchArray(['language' => 'Node.js', 'framework' => 'Next.js', 'packageManager' => 'pnpm', 'version' => '22']);
 });
 
-test('a repository that isn’t on GitHub is read by the machine, and the dialog polls for what it is', function () {
+test('a repository that isn’t on GitHub is read by the machine, and the dialog polls for what it is', function (): void {
     [$workspace, $machine] = inspectMachine();
     $base = $workspace->url()."/machines/{$machine->id}/deploy";
 
@@ -101,7 +101,7 @@ test('a repository that isn’t on GitHub is read by the machine, and the dialog
     expect($job->fresh()->result)->not->toHaveKey('contents')->toHaveKey('detection');
 });
 
-test('an SSH repository is read with the app’s deploy key, and an older daemon is told to update', function () {
+test('an SSH repository is read with the app’s deploy key, and an older daemon is told to update', function (): void {
     [$workspace, $machine] = inspectMachine();
     $base = $workspace->url()."/machines/{$machine->id}/deploy";
 

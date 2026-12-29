@@ -6,7 +6,7 @@ use App\Support\Mcp\McpAnalytics;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config(['services.databuddy.api_key' => 'dbdy_test_key', 'services.databuddy.website_id' => null]);
     Http::fake([McpAnalytics::ENDPOINT => Http::response(['success' => true])]);
 });
@@ -27,7 +27,7 @@ function databuddyCalls(): array
     return collect(databuddyRequests())->flatMap(fn (Request $request) => $request->data())->values()->all();
 }
 
-test('each tool call goes to Databuddy with its tool, time and output size, never its arguments or result', function () {
+test('each tool call goes to Databuddy with its tool, time and output size, never its arguments or result', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Northwind Ops']);
     $key = mcpKey($workspace);
 
@@ -57,7 +57,7 @@ test('each tool call goes to Databuddy with its tool, time and output size, neve
         ->and($request->body())->not->toContain('argument-that-stays-home')->not->toContain('Northwind Ops');
 });
 
-test('a failed call says why, with a code to group it by', function () {
+test('a failed call says why, with a code to group it by', function (): void {
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace, scopes: [Scopes::READ]);
 
@@ -71,7 +71,7 @@ test('a failed call says why, with a code to group it by', function () {
         ->and($unknown)->toMatchArray(['tool' => 'no_such_tool', 'errorCode' => '-32602', 'error' => 'Unknown tool: no_such_tool', 'outputChars' => 0]);
 });
 
-test('the calls in one request go to Databuddy together', function () {
+test('the calls in one request go to Databuddy together', function (): void {
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
     $call = fn (int $id) => ['jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call', 'params' => ['name' => 'get_workspace', 'arguments' => (object) []]];
@@ -82,7 +82,7 @@ test('the calls in one request go to Databuddy together', function () {
         ->and(databuddyCalls())->toHaveCount(2);
 });
 
-test('the install server counts as a server of its own', function () {
+test('the install server counts as a server of its own', function (): void {
     $this->postJson('https://serveros.test/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'check_dns', 'arguments' => (object) []]])
         ->assertOk()->assertJsonPath('result.isError', true);
 
@@ -94,7 +94,7 @@ test('the install server counts as a server of its own', function () {
     ]);
 });
 
-test('nothing is sent without an API key', function () {
+test('nothing is sent without an API key', function (): void {
     config(['services.databuddy.api_key' => null]);
     $workspace = Workspace::factory()->create();
 

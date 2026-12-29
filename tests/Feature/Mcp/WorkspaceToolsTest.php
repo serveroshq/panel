@@ -62,7 +62,7 @@ function wsToolsHomeIssues(Workspace $workspace, ?User $user = null): array
     return test()->actingAs($user ?? $workspace->owner)->get($workspace->url().'/')->viewData('page')['props']['issues'];
 }
 
-test('the group offers its tools, the write one only to connections and roles that may change things', function () {
+test('the group offers its tools, the write one only to connections and roles that may change things', function (): void {
     [$workspace] = wsToolsWorkspace();
     $names = fn (string $key) => collect(mcpRequest($workspace, $key, 'tools/list')->assertOk()->json('result.tools'))->pluck('name')->all();
 
@@ -77,7 +77,7 @@ test('the group offers its tools, the write one only to connections and roles th
         ->and($tools['get_activity']['annotations']['readOnlyHint'])->toBeTrue();
 });
 
-test('get_workspace counts what needs attention as the Home badge does', function () {
+test('get_workspace counts what needs attention as the Home badge does', function (): void {
     [$workspace] = wsToolsWorkspace();
 
     $result = mcpCall($workspace, mcpKey($workspace), 'get_workspace');
@@ -89,7 +89,7 @@ test('get_workspace counts what needs attention as the Home badge does', functio
         ->and($result['data']['counts']['monitors'])->toBe(1);
 });
 
-test('search finds machines, services, monitors and workflows like ⌘K, with ids to act on', function () {
+test('search finds machines, services, monitors and workflows like ⌘K, with ids to act on', function (): void {
     [$workspace, $machine, $monitor] = wsToolsWorkspace();
     $key = mcpKey($workspace);
 
@@ -130,7 +130,7 @@ test('search finds machines, services, monitors and workflows like ⌘K, with id
     expect(array_keys($only))->toBe(['query', 'workflows', 'more', 'total']);
 });
 
-test('search limits each kind and says when there are more', function () {
+test('search limits each kind and says when there are more', function (): void {
     [$workspace] = wsToolsWorkspace();
     $workspace->forceFill(['plan' => Plan::Business, 'trial_ends_at' => null])->save();
     foreach (range(1, 7) as $i) {
@@ -147,7 +147,7 @@ test('search limits each kind and says when there are more', function () {
     expect($two['machines'])->toHaveCount(7)->and($two['more'])->toBe([]);
 });
 
-test('search checks its arguments and stays inside the workspace', function () {
+test('search checks its arguments and stays inside the workspace', function (): void {
     [$workspace] = wsToolsWorkspace();
     [$other] = wsToolsWorkspace();
     $key = mcpKey($workspace);
@@ -170,7 +170,7 @@ test('search checks its arguments and stays inside the workspace', function () {
         ->and(mcpCall($workspace, $key, 'search', ['query' => 'DB2.INTERNAL'])['data']['monitors'][0])->toMatchArray(['name' => 'myxshop', 'target' => 'db2.internal:5432', 'type' => 'tcp']);
 });
 
-test('list_issues gives what the Home shows, with what each is about and what to do', function () {
+test('list_issues gives what the Home shows, with what each is about and what to do', function (): void {
     [$workspace, $machine, $monitor] = wsToolsWorkspace();
     $machine->forceFill(['disks' => [['mount' => '/', 'used' => 76 << 30, 'total' => 80 << 30]], 'disk_percent' => 95])->save();
 
@@ -215,7 +215,7 @@ test('list_issues gives what the Home shows, with what each is about and what to
         ->and($byKind['machine.disk']['monitor'])->toBeNull();
 });
 
-test('list_issues filters by severity and machine', function () {
+test('list_issues filters by severity and machine', function (): void {
     [$workspace, $machine, $monitor] = wsToolsWorkspace();
     $quiet = Machine::factory()->for($workspace)->create(['name' => 'staging-1', 'environment' => 'staging', 'last_backup_at' => now()]);
     $quiet->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()->subMinutes(10)])->save();
@@ -247,7 +247,7 @@ test('list_issues filters by severity and machine', function () {
         ->and(mcpCall($workspace, $key, 'list_issues', ['machine' => ['web-1']])['error'])->toBeTrue();
 });
 
-test('maintenance and muted monitors show as notices, with nothing to fix', function () {
+test('maintenance and muted monitors show as notices, with nothing to fix', function (): void {
     [$workspace, $machine] = wsToolsWorkspace();
     $machine->forceFill(['maintenance_until' => now()->addHour(), 'maintenance_reason' => 'Kernel upgrade'])->save();
 
@@ -259,7 +259,7 @@ test('maintenance and muted monitors show as notices, with nothing to fix', func
         ->and(collect($data['issues'])->firstWhere('kind', 'monitor.down')['title'])->toBe('Shop is down (muted)');
 });
 
-test('backup problems name the machine and point at the backups page', function () {
+test('backup problems name the machine and point at the backups page', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'db-1', 'environment' => 'production', 'last_backup_at' => null]);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'backup_schedule' => 'off', 'inventory' => ['services' => [
@@ -278,7 +278,7 @@ test('backup problems name the machine and point at the backups page', function 
     ])->and($issue['detail'])->toContain('Destination refused the upload.');
 });
 
-test('dismiss_issues marks items as read for everyone, like the Home, and notes it in the activity', function () {
+test('dismiss_issues marks items as read for everyone, like the Home, and notes it in the activity', function (): void {
     [$workspace, $machine, $monitor] = wsToolsWorkspace();
     $member = wsToolsMember($workspace, WorkspaceRole::Member, ['name' => 'Grace']);
     $viewer = wsToolsMember($workspace);
@@ -310,7 +310,7 @@ test('dismiss_issues marks items as read for everyone, like the Home, and notes 
     expect(array_column(wsToolsHomeIssues($workspace), 'id'))->toContain($down);
 });
 
-test('dismiss_issues needs a role that manages machines and a connection that may change things', function () {
+test('dismiss_issues needs a role that manages machines and a connection that may change things', function (): void {
     [$workspace, , $monitor] = wsToolsWorkspace();
     $ids = ['ids' => ["monitor-{$monitor->id}-down"]];
     $viewer = wsToolsMember($workspace);
@@ -328,7 +328,7 @@ test('dismiss_issues needs a role that manages machines and a connection that ma
         ->post($workspace->url().'/issues/dismiss', $ids)->assertForbidden();
 });
 
-test('dismiss_issues checks its arguments as the dashboard does', function () {
+test('dismiss_issues checks its arguments as the dashboard does', function (): void {
     [$workspace] = wsToolsWorkspace();
     $key = mcpKey($workspace);
 
@@ -341,7 +341,7 @@ test('dismiss_issues checks its arguments as the dashboard does', function () {
         ->and(Activity::query()->count())->toBe(0);
 });
 
-test('one workspace can’t mark another’s items as read', function () {
+test('one workspace can’t mark another’s items as read', function (): void {
     [$workspace] = wsToolsWorkspace();
     [$other, , $theirs] = wsToolsWorkspace();
 
@@ -351,7 +351,7 @@ test('one workspace can’t mark another’s items as read', function () {
         ->and(array_column(wsToolsHomeIssues($other), 'id'))->toContain("monitor-{$theirs->id}-down");
 });
 
-test('get_activity reads like the Activity page, and says what came through MCP', function () {
+test('get_activity reads like the Activity page, and says what came through MCP', function (): void {
     [$workspace, $machine] = wsToolsWorkspace();
     $workspace->owner->forceFill(['name' => 'Ada Lovelace'])->save();
     Activity::record($workspace, 'service.restart', 'umami', $machine, $workspace->owner);
@@ -382,7 +382,7 @@ test('get_activity reads like the Activity page, and says what came through MCP'
             ->where('entries.2.leads', true));
 });
 
-test('get_activity filters by machine, who, person, action, MCP and time', function () {
+test('get_activity filters by machine, who, person, action, MCP and time', function (): void {
     [$workspace, $machine] = wsToolsWorkspace();
     $db = Machine::factory()->for($workspace)->create(['name' => 'db-1']);
     $grace = wsToolsMember($workspace, WorkspaceRole::Admin, ['name' => 'Grace Hopper', 'email' => 'grace@example.com']);
@@ -431,7 +431,7 @@ test('get_activity filters by machine, who, person, action, MCP and time', funct
         ->and(mcpCall($workspace, mcpKey($workspace, $viewer), 'get_activity', ['person' => 'Grace Hopper'])['data']['entries'])->toHaveCount(2);
 });
 
-test('get_activity pages through older entries with a cursor', function () {
+test('get_activity pages through older entries with a cursor', function (): void {
     [$workspace, $machine] = wsToolsWorkspace();
     foreach (range(1, 7) as $i) {
         Activity::record($workspace, 'service.restart', "app-{$i}", $machine, $workspace->owner);
@@ -457,7 +457,7 @@ test('get_activity pages through older entries with a cursor', function () {
     expect(mcpCall($workspace, $key, 'get_activity')['data']['entries'])->toHaveCount(50);
 });
 
-test('get_activity shows console commands only to people who can run them, and only this workspace', function () {
+test('get_activity shows console commands only to people who can run them, and only this workspace', function (): void {
     [$workspace, $machine] = wsToolsWorkspace();
     [$other, $theirs] = wsToolsWorkspace();
     Activity::record($workspace, 'console.command', 'umami', $machine, $workspace->owner, ['command' => 'redis-cli FLUSHALL']);
@@ -475,7 +475,7 @@ test('get_activity shows console commands only to people who can run them, and o
         ->and(mcpCall($workspace, mcpKey($workspace), 'get_activity', ['person' => $other->owner->email])['text'])->toContain('No one called');
 });
 
-test('get_activity checks its arguments', function () {
+test('get_activity checks its arguments', function (): void {
     [$workspace] = wsToolsWorkspace();
     $key = mcpKey($workspace);
     $error = fn (array $args) => mcpCall($workspace, $key, 'get_activity', $args);
@@ -494,7 +494,7 @@ test('get_activity checks its arguments', function () {
         ->and($error(['person' => 'Sam'])['text'])->toContain((string) $twins[0]->id);
 });
 
-test('the activity page and its export read the same after the wording moved', function () {
+test('the activity page and its export read the same after the wording moved', function (): void {
     [$workspace, $machine] = wsToolsWorkspace();
     Activity::record($workspace, 'machine.maintenance', 'web-1', $machine, $workspace->owner, ['minutes' => 90, 'reason' => 'Disk swap']);
 
@@ -508,7 +508,7 @@ test('the activity page and its export read the same after the wording moved', f
     expect($csv)->toContain('started maintenance on web-1 for 1 h 30 min: Disk swap');
 });
 
-test('issue ids parse into what they are about', function () {
+test('issue ids parse into what they are about', function (): void {
     $parse = Issues::parse(...);
 
     expect($parse('service-12-my-app.service-down'))->toBe(['kind' => 'service.down', 'machineId' => 12, 'monitorId' => null, 'serviceKey' => 'my-app.service'])
@@ -519,14 +519,14 @@ test('issue ids parse into what they are about', function () {
         ->and($parse('something-else')['kind'])->toBe('other');
 });
 
-test('the Home and the tools share one idea of what needs attention', function () {
+test('the Home and the tools share one idea of what needs attention', function (): void {
     [$workspace] = wsToolsWorkspace();
 
     expect(array_column(app(WorkspaceHealth::class)->issues($workspace), 'id'))
         ->toEqualCanonicalizing(array_column(mcpCall($workspace, mcpKey($workspace), 'list_issues')['data']['issues'], 'id'));
 });
 
-test('blank optional arguments count as left out, as some clients send them', function () {
+test('blank optional arguments count as left out, as some clients send them', function (): void {
     [$workspace, $machine] = wsToolsWorkspace();
     Activity::record($workspace, 'service.restart', 'umami', $machine, $workspace->owner);
     (new McpContext($workspace, $workspace->owner, McpToken::issueKey($workspace, $workspace->owner, 'Cursor', Scopes::ALL)[0]))->record('monitor.add', 'Shop');
@@ -551,7 +551,7 @@ test('blank optional arguments count as left out, as some clients send them', fu
         ->and(Activity::query()->where('action', 'issues.dismiss')->exists())->toBeFalse();
 });
 
-test('anyone in the workspace can search and read, even on a read-only key, but not into another workspace', function () {
+test('anyone in the workspace can search and read, even on a read-only key, but not into another workspace', function (): void {
     [$workspace, $machine] = wsToolsWorkspace();
     [$other, $theirs] = wsToolsWorkspace();
     $theirs->forceFill(['name' => 'their-box', 'service_labels' => ['nginx.service' => 'Their front door']])->save();
@@ -570,14 +570,14 @@ test('anyone in the workspace can search and read, even on a read-only key, but 
         ->and(mcpCall($workspace, $viewer, 'get_activity')['error'])->toBeFalse();
 });
 
-test('dismiss_issues with all and nothing listed marks nothing and records nothing', function () {
+test('dismiss_issues with all and nothing listed marks nothing and records nothing', function (): void {
     $workspace = Workspace::factory()->create();
 
     expect(mcpCall($workspace, mcpKey($workspace), 'dismiss_issues', ['all' => true])['data'])->toMatchArray(['marked' => 0, 'notListed' => [], 'left' => 0, 'needsAttention' => 0])
         ->and(Activity::query()->count())->toBe(0);
 });
 
-test('MCP keys made and revoked read as sentences, on the page and through get_activity', function () {
+test('MCP keys made and revoked read as sentences, on the page and through get_activity', function (): void {
     $workspace = Workspace::factory()->create();
     $workspace->owner->forceFill(['name' => 'Ada'])->save();
     Activity::record($workspace, 'mcp.key_create', 'Laptop', null, $workspace->owner, ['scopes' => Scopes::ALL]);
@@ -597,7 +597,7 @@ test('MCP keys made and revoked read as sentences, on the page and through get_a
             ->where('entries.2.verb', 'created the MCP key'));
 });
 
-test('a Pterodactyl container whose Wings files are gone needs repairing', function () {
+test('a Pterodactyl container whose Wings files are gone needs repairing', function (): void {
     [$workspace, $machine] = wsToolsWorkspace();
     $inventory = $machine->inventory;
     $inventory['services'][] = ['key' => 'docker:82cfe2569cd4', 'name' => '10279aa4-91dd', 'kind' => 'container', 'manager' => 'docker', 'status' => 'exited',

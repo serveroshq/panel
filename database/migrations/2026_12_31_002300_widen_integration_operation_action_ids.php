@@ -9,14 +9,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('integration_operations', function (Blueprint $table) {
+        Schema::table('integration_operations', function (Blueprint $table): void {
             $table->string('action_id', 255)->nullable()->change();
         });
     }
 
     public function down(): void
     {
-        Schema::table('integration_operations', function (Blueprint $table) {
+        Schema::table('integration_operations', function (Blueprint $table): void {
             $table->string('action_id', 64)->nullable()->change();
         });
     }

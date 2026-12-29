@@ -15,7 +15,7 @@ function usedCalls(Workspace $workspace, int $calls): void
     );
 }
 
-test('each plan comes with AI tool calls, and a trial gets Pro’s', function () {
+test('each plan comes with AI tool calls, and a trial gets Pro’s', function (): void {
     expect(Plan::Essential->mcpCallLimit())->toBe(500)
         ->and(Plan::Pro->mcpCallLimit())->toBe(2500)
         ->and(Plan::Business->mcpCallLimit())->toBe(10000);
@@ -25,7 +25,7 @@ test('each plan comes with AI tool calls, and a trial gets Pro’s', function ()
         ->and(Workspace::factory()->trialExpired()->create()->mcpCallLimit())->toBe(0);
 });
 
-test('a tool call that works counts once; failures, lists and pings don’t', function () {
+test('a tool call that works counts once; failures, lists and pings don’t', function (): void {
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
 
@@ -43,7 +43,7 @@ test('a tool call that works counts once; failures, lists and pings don’t', fu
     expect($result['data']['workspace']['aiToolCalls'])->toMatchArray(['used' => 2, 'limit' => 2500]);
 });
 
-test('claiming a call takes one only while there are some left, and a failed call gives it back', function () {
+test('claiming a call takes one only while there are some left, and a failed call gives it back', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Essential)->create();
     usedCalls($workspace, 499);
 
@@ -61,7 +61,7 @@ test('claiming a call takes one only while there are some left, and a failed cal
         ->and(mcpCall($workspace, $key, 'get_workspace')['data']['error'] ?? '')->toContain('used all 500');
 });
 
-test('calls claimed at the same time never go past the limit', function () {
+test('calls claimed at the same time never go past the limit', function (): void {
     $file = tempnam(sys_get_temp_dir(), 'mcp-race-');
     $pdo = new PDO("sqlite:{$file}");
     $pdo->exec('PRAGMA journal_mode = WAL');
@@ -96,7 +96,7 @@ test('calls claimed at the same time never go past the limit', function () {
         ->and($calls)->toBe(500);
 });
 
-test('once the month’s calls are used up, tools are refused with where to get more', function () {
+test('once the month’s calls are used up, tools are refused with where to get more', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Essential)->create();
     $key = mcpKey($workspace);
     usedCalls($workspace, 500);
@@ -114,7 +114,7 @@ test('once the month’s calls are used up, tools are refused with where to get 
     expect(mcpCall($workspace, $key, 'get_workspace')['error'])->toBeFalse();
 });
 
-test('a workspace with no plan can’t use AI tools', function () {
+test('a workspace with no plan can’t use AI tools', function (): void {
     $workspace = Workspace::factory()->trialExpired()->create();
     $key = mcpKey($workspace);
 

@@ -18,7 +18,7 @@ function joinAs(Workspace $workspace, string $role, array $attributes = []): Use
     return $user;
 }
 
-test('the members page lists members by role, then invitations', function () {
+test('the members page lists members by role, then invitations', function (): void {
     $workspace = Workspace::factory()->create();
     joinAs($workspace, 'viewer', ['name' => 'Vera']);
     joinAs($workspace, 'admin', ['name' => 'Ada']);
@@ -40,7 +40,7 @@ test('the members page lists members by role, then invitations', function () {
             ->where('invitations.0.email', 'new@example.com'));
 });
 
-test('admins can change a member role', function () {
+test('admins can change a member role', function (): void {
     $workspace = Workspace::factory()->create();
     $admin = joinAs($workspace, 'admin');
     $member = joinAs($workspace, 'member');
@@ -52,7 +52,7 @@ test('admins can change a member role', function () {
     expect($workspace->roleOf($member)->value)->toBe('viewer');
 });
 
-test('the owner role cannot be changed and nobody can change their own role', function () {
+test('the owner role cannot be changed and nobody can change their own role', function (): void {
     $workspace = Workspace::factory()->create();
     $admin = joinAs($workspace, 'admin');
 
@@ -65,7 +65,7 @@ test('the owner role cannot be changed and nobody can change their own role', fu
         ->assertSessionHasErrors(['role' => 'You can’t change your own role.']);
 });
 
-test('roles cannot be set to owner', function () {
+test('roles cannot be set to owner', function (): void {
     $workspace = Workspace::factory()->create();
     $member = joinAs($workspace, 'member');
 
@@ -74,7 +74,7 @@ test('roles cannot be set to owner', function () {
         ->assertSessionHasErrors('role');
 });
 
-test('members cannot manage other members', function () {
+test('members cannot manage other members', function (): void {
     $workspace = Workspace::factory()->create();
     $member = joinAs($workspace, 'member');
     $other = joinAs($workspace, 'viewer');
@@ -88,7 +88,7 @@ test('members cannot manage other members', function () {
         ->assertForbidden();
 });
 
-test('admins can remove members but not the owner', function () {
+test('admins can remove members but not the owner', function (): void {
     $workspace = Workspace::factory()->create();
     $admin = joinAs($workspace, 'admin');
     $member = joinAs($workspace, 'member');
@@ -101,7 +101,7 @@ test('admins can remove members but not the owner', function () {
         ->assertSessionHasErrors(['member' => 'The owner can’t be removed.']);
 });
 
-test('members can leave, owners cannot', function () {
+test('members can leave, owners cannot', function (): void {
     $workspace = Workspace::factory()->create();
     $viewer = joinAs($workspace, 'viewer');
 
@@ -115,7 +115,7 @@ test('members can leave, owners cannot', function () {
         ->assertSessionHasErrors('member');
 });
 
-test('people outside the workspace are not found', function () {
+test('people outside the workspace are not found', function (): void {
     $workspace = Workspace::factory()->create();
     $stranger = User::factory()->create();
 
@@ -124,7 +124,7 @@ test('people outside the workspace are not found', function () {
         ->assertNotFound();
 });
 
-test('a workspace with no plan cannot use staff roles', function () {
+test('a workspace with no plan cannot use staff roles', function (): void {
     config(['serveros.hard_paywall' => false]);
     $workspace = Workspace::factory()->trialExpired()->create();
     $admin = joinAs($workspace, 'admin');

@@ -31,7 +31,7 @@ function buildToolsSetup(string $version = '0.1.1-pre.51', array $fakes = []): a
     return [$workspace, $machine, mcpKey($workspace)];
 }
 
-test('deploy_template builds with Railpack or runs an image, with build settings', function () {
+test('deploy_template builds with Railpack or runs an image, with build settings', function (): void {
     [$workspace, , $key] = buildToolsSetup();
 
     $railpack = mcpCall($workspace, $key, 'deploy_template', [
@@ -52,14 +52,14 @@ test('deploy_template builds with Railpack or runs an image, with build settings
     expect($missing['error'])->toBeTrue()->and($missing['text'])->toContain('give image');
 });
 
-test('an older daemon is told to update for Railpack over MCP', function () {
+test('an older daemon is told to update for Railpack over MCP', function (): void {
     [$workspace, , $key] = buildToolsSetup('0.1.1-pre.49');
 
     $old = mcpCall($workspace, $key, 'deploy_template', ['machine' => 'web-1', 'template' => 'auto-build', 'repo' => 'https://github.com/acme/shop']);
     expect($old['error'])->toBeTrue()->and($old['text'])->toContain('too old to build an app without a Dockerfile');
 });
 
-test('update_app_settings fixes how a failed app builds, and get_app shows it', function () {
+test('update_app_settings fixes how a failed app builds, and get_app shows it', function (): void {
     [$workspace, $machine, $key] = buildToolsSetup();
     DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'failed',
@@ -79,7 +79,7 @@ test('update_app_settings fixes how a failed app builds, and get_app shows it', 
     expect($job)->port->toBe(8080)->commit->toBe(str_repeat('a', 40))->and($job['health']['expected_status'])->toBe(0);
 });
 
-test('redeploy_app builds from scratch on request, and deploy_new_version follows the app’s branch', function () {
+test('redeploy_app builds from scratch on request, and deploy_new_version follows the app’s branch', function (): void {
     [$workspace, $machine, $key] = buildToolsSetup();
     $machine->forceFill(['app_settings' => ['shop' => ['branch' => 'release']]])->save();
     DaemonJob::query()->create([
@@ -97,7 +97,7 @@ test('redeploy_app builds from scratch on request, and deploy_new_version follow
     Http::assertSent(fn ($request) => str_contains($request->url(), 'commits/release'));
 });
 
-test('detect_repository falls back to Railpack and says what Railpack sees', function () {
+test('detect_repository falls back to Railpack and says what Railpack sees', function (): void {
     $sha = str_repeat('a', 40);
     [$workspace, , $key] = buildToolsSetup(fakes: [
         'api.github.com/repos/acme/worker' => Http::response(['default_branch' => 'main']),

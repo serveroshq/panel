@@ -26,12 +26,12 @@ function whatsNewRelease(string $tag, array $more = []): array
     ];
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     config(['serveros.edition' => 'self-hosted']);
     $this->workspace = Workspace::factory()->create();
 });
 
-test('a self-hosted install lists its newest GitHub releases in What’s new, from the last update check', function () {
+test('a self-hosted install lists its newest GitHub releases in What’s new, from the last update check', function (): void {
     $releases = [whatsNewRelease('v1.2.0', ['name' => 'Backups to S3']), whatsNewRelease('v1.1.0', ['draft' => true]), whatsNewRelease('v1.0.0-beta', ['prerelease' => true])];
     foreach (range(11, 1) as $minor) {
         $releases[] = whatsNewRelease("v1.0.{$minor}");
@@ -62,7 +62,7 @@ test('a self-hosted install lists its newest GitHub releases in What’s new, fr
             ->where('changelog.latest.9.slug', '1.0.3'));
 });
 
-test('serveros.com’s changelog prop is left to the code outside this repo', function () {
+test('serveros.com’s changelog prop is left to the code outside this repo', function (): void {
     config(['serveros.edition' => 'cloud']);
     Http::fake([WHATS_NEW_FEED => Http::response([whatsNewRelease('v1.2.0')])]);
     PanelUpdates::check();
@@ -71,7 +71,7 @@ test('serveros.com’s changelog prop is left to the code outside this repo', fu
         ->assertInertia(fn (Assert $page) => $page->missing('changelog'));
 });
 
-test('a page request never calls GitHub, and the list is read from the cache after a check', function () {
+test('a page request never calls GitHub, and the list is read from the cache after a check', function (): void {
     Http::fake([WHATS_NEW_FEED => Http::response([whatsNewRelease('v1.2.0')])]);
 
     $this->actingAs($this->workspace->owner)->get($this->workspace->url())
@@ -86,7 +86,7 @@ test('a page request never calls GitHub, and the list is read from the cache aft
     Http::assertSentCount(1);
 });
 
-test('an unreachable or failing GitHub leaves What’s new on its empty state, with no error', function (Closure $response) {
+test('an unreachable or failing GitHub leaves What’s new on its empty state, with no error', function (Closure $response): void {
     Http::fake([WHATS_NEW_FEED => $response]);
     $this->artisan('panel:check-updates')->assertFailed();
 
@@ -98,7 +98,7 @@ test('an unreachable or failing GitHub leaves What’s new on its empty state, w
     'down' => fn () => Http::response('', 503),
 ]);
 
-test('a failed check keeps the releases from the last good one', function () {
+test('a failed check keeps the releases from the last good one', function (): void {
     Http::fake([WHATS_NEW_FEED => Http::response([whatsNewRelease('v1.2.0')])]);
     PanelUpdates::check();
 
@@ -109,7 +109,7 @@ test('a failed check keeps the releases from the last good one', function () {
         ->assertInertia(fn (Assert $page) => $page->where('changelog.latest.0.slug', '1.2.0'));
 });
 
-test('a release body can’t put markup in What’s new', function () {
+test('a release body can’t put markup in What’s new', function (): void {
     Http::fake([WHATS_NEW_FEED => Http::response([whatsNewRelease('v1.2.0', [
         'name' => 'Fixes',
         'body' => "<script>alert('x')</script><img src=x onerror=alert(1)>\n[Click me](javascript:alert(1))\n<a href=\"https://evil.example\">Update now</a> and ![pixel](https://evil.example/p.png)\n```\n<b>code</b>\n```",
@@ -122,14 +122,14 @@ test('a release body can’t put markup in What’s new', function () {
         ->not->toContain('<')->not->toContain('script')->not->toContain('evil.example');
 });
 
-test('a release excerpt is short plain text', function () {
+test('a release excerpt is short plain text', function (): void {
     expect(ReleaseNotes::excerpt(''))->toBe('')
         ->and(ReleaseNotes::excerpt("## Only a heading\n\n**Full Changelog**: https://github.com/a/b/compare/v1...v2"))->toBe('')
         ->and(ReleaseNotes::excerpt("Faster **deploys** and `php artisan` fixes.\n\n- one\n- two"))->toBe('Faster deploys and php artisan fixes. one. two.')
         ->and(mb_strlen(ReleaseNotes::excerpt(str_repeat('word ', 200))))->toBeLessThanOrEqual(240);
 });
 
-test('an excerpt of a release in this repo’s own format has no author handles or upgrade steps', function () {
+test('an excerpt of a release in this repo’s own format has no author handles or upgrade steps', function (): void {
     $body = "## Changes\n\n- Self-hosted image: PHP 8.4.29, by @someone\n\n## Upgrading\n\nClick Update in Settings › General.\n\nEverything in this release: https://github.com/serveroshq/panel/compare/v1...v2";
 
     expect(ReleaseNotes::excerpt($body))->toBe('Self-hosted image: PHP 8.4.29.')
@@ -137,7 +137,7 @@ test('an excerpt of a release in this repo’s own format has no author handles 
         ->toBe('Import from Coolify (#257). Save views (#262). Fix login.');
 });
 
-test('a package that shares its own changelog keeps it on a self-hosted install', function () {
+test('a package that shares its own changelog keeps it on a self-hosted install', function (): void {
     Http::fake([WHATS_NEW_FEED => Http::response([whatsNewRelease('v1.2.0')])]);
     PanelUpdates::check();
     app(Extensions::class)->addSharedProps(fn (HttpRequest $request) => ['changelog' => fn () => ['unread' => 2, 'latest' => []]]);
@@ -146,7 +146,7 @@ test('a package that shares its own changelog keeps it on a self-hosted install'
         ->assertInertia(fn (Assert $page) => $page->where('changelog', ['unread' => 2, 'latest' => []]));
 });
 
-test('What’s new only links to github.com, whatever a custom feed says', function () {
+test('What’s new only links to github.com, whatever a custom feed says', function (): void {
     Http::fake([WHATS_NEW_FEED => Http::response([
         whatsNewRelease('v1.3.0', ['html_url' => 'https://evil.example/releases/v1.3.0']),
         whatsNewRelease('v1.2.0', ['html_url' => 'https://github.com.evil.example/x']),
@@ -163,7 +163,7 @@ test('What’s new only links to github.com, whatever a custom feed says', funct
     ]);
 });
 
-test('the update check asks GitHub once for the feed it already reads', function () {
+test('the update check asks GitHub once for the feed it already reads', function (): void {
     Http::fake([WHATS_NEW_FEED => Http::response([whatsNewRelease('v1.2.0')])]);
     PanelUpdates::check();
 

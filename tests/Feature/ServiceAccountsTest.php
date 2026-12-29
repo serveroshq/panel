@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('a service account is a member that isn’t a person: no email to verify, its own keys, its own name', function () {
+test('a service account is a member that isn’t a person: no email to verify, its own keys, its own name', function (): void {
     $this->withoutVite();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create(['require_two_factor' => true]);
     $workspace->owner->forceFill(['two_factor_secret' => 'x', 'two_factor_confirmed_at' => now()])->save();
@@ -34,7 +34,7 @@ test('a service account is a member that isn’t a person: no email to verify, i
     expect($entry->actor_name)->toBe('GitHub Actions')->and($entry->actor_email)->toBeNull();
 });
 
-test('service account keys can’t run commands, and only managers make them', function () {
+test('service account keys can’t run commands, and only managers make them', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $this->actingAs($workspace->owner)->post($workspace->url('/settings/service-accounts'), ['name' => 'Bot', 'role' => 'viewer']);
     $account = User::query()->whereNotNull('service_for_workspace_id')->sole();
@@ -48,7 +48,7 @@ test('service account keys can’t run commands, and only managers make them', f
     $this->postJson($workspace->url("/settings/service-accounts/{$account->id}/keys"), ['name' => 'CI', 'access' => 'read'])->assertForbidden();
 });
 
-test('removing a service account revokes its keys, and another workspace’s can’t be touched', function () {
+test('removing a service account revokes its keys, and another workspace’s can’t be touched', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $this->actingAs($workspace->owner)->post($workspace->url('/settings/service-accounts'), ['name' => 'Deployer', 'role' => 'admin']);
     $account = User::query()->whereNotNull('service_for_workspace_id')->sole();
@@ -63,7 +63,7 @@ test('removing a service account revokes its keys, and another workspace’s can
     $this->withToken($secret)->getJson('/api/v1/tags')->assertUnauthorized();
 });
 
-test('a workspace’s service accounts go with it', function () {
+test('a workspace’s service accounts go with it', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $this->actingAs($workspace->owner)->post($workspace->url('/settings/service-accounts'), ['name' => 'Bot', 'role' => 'viewer']);
     expect(User::query()->whereNotNull('service_for_workspace_id')->count())->toBe(1);

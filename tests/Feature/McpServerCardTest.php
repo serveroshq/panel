@@ -2,7 +2,7 @@
 
 use App\Mcp\ToolRegistry;
 
-test('serveros.com has an MCP server card listing every tool of the workspace server', function () {
+test('serveros.com has an MCP server card listing every tool of the workspace server', function (): void {
     $count = count(app(ToolRegistry::class)->all());
 
     $this->getJson('https://'.config('app.domain').'/.well-known/mcp/server-card.json')

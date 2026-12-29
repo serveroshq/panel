@@ -5,7 +5,7 @@ use App\Support\Extensions\Extensions;
 use App\Support\Extensions\SignInHooks;
 use Illuminate\Http\Request;
 
-test('a json sign-in says where to go next', function () {
+test('a json sign-in says where to go next', function (): void {
     $user = User::factory()->create();
 
     $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'password'])
@@ -15,7 +15,7 @@ test('a json sign-in says where to go next', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-test('a json sign-in goes where the person was headed', function () {
+test('a json sign-in goes where the person was headed', function (): void {
     $user = User::factory()->create();
 
     $this->withSession(['url.intended' => route('dashboard', ['to' => '/billing'])])
@@ -26,7 +26,7 @@ test('a json sign-in goes where the person was headed', function () {
     expect(session()->has('url.intended'))->toBeFalse();
 });
 
-test('a wrong password still answers with errors, and says nothing about where to go', function () {
+test('a wrong password still answers with errors, and says nothing about where to go', function (): void {
     $user = User::factory()->create();
 
     $this->withSession(['url.intended' => route('dashboard', ['to' => '/billing'])])
@@ -39,7 +39,7 @@ test('a wrong password still answers with errors, and says nothing about where t
     expect(session('url.intended'))->toBe(route('dashboard', ['to' => '/billing']));
 });
 
-test('a json sign-in with two-factor asks for the code first, then says where to go', function () {
+test('a json sign-in with two-factor asks for the code first, then says where to go', function (): void {
     $user = User::factory()->withTwoFactor()->create(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP')]);
 
     $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'password'])
@@ -56,7 +56,7 @@ test('a json sign-in with two-factor asks for the code first, then says where to
     $this->assertAuthenticatedAs($user);
 });
 
-test('a json sign-up says where to go next, and still gets the trial welcome', function () {
+test('a json sign-up says where to go next, and still gets the trial welcome', function (): void {
     $this->withSession(['url.intended' => route('dashboard', ['to' => '/billing?choose=pro'])])
         ->postJson(route('register.store'), [
             'name' => 'Alex Rivera',
@@ -71,7 +71,7 @@ test('a json sign-up says where to go next, and still gets the trial welcome', f
     expect(session('celebrate_trial'))->toBeTrue();
 });
 
-test('a json sign-out answers with nothing, or with where single sign-on wants the person to go', function () {
+test('a json sign-out answers with nothing, or with where single sign-on wants the person to go', function (): void {
     $this->actingAs(User::factory()->create())->postJson(route('logout'))->assertNoContent();
     $this->assertGuest();
 
@@ -89,7 +89,7 @@ test('a json sign-out answers with nothing, or with where single sign-on wants t
     $this->assertGuest();
 });
 
-test('the panel\'s own sign-in pages still move on with an inertia visit', function () {
+test('the panel\'s own sign-in pages still move on with an inertia visit', function (): void {
     $user = User::factory()->create();
 
     $this->withSession(['url.intended' => route('dashboard', ['to' => '/billing'])])

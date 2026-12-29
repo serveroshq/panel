@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('panel_updates', function (Blueprint $table) {
+        Schema::create('panel_updates', function (Blueprint $table): void {
             $table->id();
             $table->string('version', 40);
             $table->string('from_version', 40);

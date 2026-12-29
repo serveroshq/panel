@@ -12,7 +12,7 @@ use App\Models\Workspace;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('the machine page gives the overview its day of usage, updates, backups and projects', function () {
+test('the machine page gives the overview its day of usage, updates, backups and projects', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['cpu_percent' => 34, 'memory_used_mb' => 5017]);
     $machine->forceFill([
@@ -57,7 +57,7 @@ test('the machine page gives the overview its day of usage, updates, backups and
             ->etc());
 });
 
-test('the machine page keeps another workspace’s backups and updates out', function () {
+test('the machine page keeps another workspace’s backups and updates out', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $other = Machine::factory()->create();
@@ -73,7 +73,7 @@ test('the machine page keeps another workspace’s backups and updates out', fun
             ->etc());
 });
 
-test('the machine page opens on its updates, backups, firewall and terminal tabs', function () {
+test('the machine page opens on its updates, backups, firewall and terminal tabs', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $url = $workspace->url().'/machines/'.$machine->id;
@@ -87,7 +87,7 @@ test('the machine page opens on its updates, backups, firewall and terminal tabs
     $this->get($url.'/elsewhere')->assertNotFound();
 });
 
-test('opening a machine leaves deploy logs for the dialog', function () {
+test('opening a machine leaves deploy logs for the dialog', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $viewer = User::factory()->create();
@@ -153,7 +153,7 @@ test('opening a machine leaves deploy logs for the dialog', function () {
     $this->actingAs($workspace->owner)->getJson($url.'/jobs/'.$other->id)->assertNotFound();
 });
 
-test('the machines list says when each machine was last backed up', function () {
+test('the machines list says when each machine was last backed up', function (): void {
     $workspace = Workspace::factory()->create();
     $at = now()->subDays(3)->startOfSecond();
     Machine::factory()->for($workspace)->create(['last_backup_at' => $at]);

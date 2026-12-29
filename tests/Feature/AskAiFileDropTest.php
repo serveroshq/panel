@@ -6,7 +6,7 @@ use Symfony\Component\Process\Process;
 // Dropping files on the page (Drop to deploy) and on the Ask AI panel (attach images) is front-end
 // only and the repo has no Vue or browser test setup, so the drag handlers and the attach rules
 // (createFileDropZone, createDeployDrop, attachImages) are tested in node with fake drag events.
-it('sends a drop to the Ask AI panel or to deploy, attaches images and refuses other files', function () {
+it('sends a drop to the Ask AI panel or to deploy, attaches images and refuses other files', function (): void {
     if ((new ExecutableFinder)->find('node') === null) {
         $this->markTestSkipped('Needs node.');
     }

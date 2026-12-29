@@ -14,7 +14,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('app_load_balancers', function (Blueprint $table) {
+        Schema::create('app_load_balancers', function (Blueprint $table): void {
             $table->id();
             // Kept (machine_id null) when its machine goes while a removal is
             // still failing, so billed resources are never forgotten.

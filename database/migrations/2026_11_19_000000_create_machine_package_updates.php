@@ -11,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('machine_package_updates', function (Blueprint $table) {
+        Schema::create('machine_package_updates', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->string('name', 200);
@@ -23,7 +23,7 @@ return new class extends Migration
             $table->index(['machine_id', 'name']);
         });
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->timestamp('updates_checked_at')->nullable();
             $table->unsignedInteger('updates_count')->default(0);
             $table->unsignedInteger('security_updates_count')->default(0);
@@ -33,7 +33,7 @@ return new class extends Migration
             $table->boolean('updates_complete')->default(true);
         });
 
-        Schema::create('package_rollouts', function (Blueprint $table) {
+        Schema::create('package_rollouts', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
@@ -53,7 +53,7 @@ return new class extends Migration
             $table->index('state');
         });
 
-        Schema::create('package_rollout_machines', function (Blueprint $table) {
+        Schema::create('package_rollout_machines', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('package_rollout_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
@@ -69,7 +69,7 @@ return new class extends Migration
             $table->index(['package_rollout_id', 'state']);
         });
 
-        Machine::query()->whereNotNull('uid')->select('id')->chunkById(200, function ($machines) {
+        Machine::query()->whereNotNull('uid')->select('id')->chunkById(200, function ($machines): void {
             foreach ($machines as $machine) {
                 $job = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'package_updates')
                     ->where('state', 'succeeded')->latest()->limit(5)->get()
@@ -85,7 +85,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('package_rollout_machines');
         Schema::dropIfExists('package_rollouts');
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn(['updates_checked_at', 'updates_count', 'security_updates_count', 'reboot_required', 'held_packages', 'os_release', 'updates_complete']);
         });
         Schema::dropIfExists('machine_package_updates');

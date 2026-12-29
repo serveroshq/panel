@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serverless.enabled', true);
 });
 
@@ -42,7 +42,7 @@ function fakeZones(array $byToken): void
         : Http::response(['success' => false], 404));
 }
 
-test('a Worker’s domains tab lists the live zones in its own Cloudflare account, only once asked', function () {
+test('a Worker’s domains tab lists the live zones in its own Cloudflare account, only once asked', function (): void {
     $workspace = Workspace::factory()->create();
     $own = zonesAccount($workspace, 'Acme', 'cf-token-acme-1234567890abcdef');
     zonesAccount($workspace, 'Other', 'cf-token-other-1234567890abcdef');
@@ -67,7 +67,7 @@ test('a Worker’s domains tab lists the live zones in its own Cloudflare accoun
     Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->header('Authorization')[0] ?? '', 'cf-token-other'));
 });
 
-test('an app on AWS lists the zones of every connected Cloudflare account, and none when there isn’t one', function () {
+test('an app on AWS lists the zones of every connected Cloudflare account, and none when there isn’t one', function (): void {
     $workspace = Workspace::factory()->create();
     $aws = Integration::query()->create([
         'workspace_id' => $workspace->id, 'provider' => 'aws', 'label' => 'AWS', 'fingerprint' => Str::random(32),
@@ -92,7 +92,7 @@ test('an app on AWS lists the zones of every connected Cloudflare account, and n
     ])));
 });
 
-test('a token that can’t list zones says why, so a domain can still be typed in', function () {
+test('a token that can’t list zones says why, so a domain can still be typed in', function (): void {
     $workspace = Workspace::factory()->create();
     $app = zonesApp($workspace, zonesAccount($workspace, 'Acme', 'cf-token-acme-1234567890abcdef'));
     Http::fake(['api.cloudflare.com/*' => Http::response(['success' => false, 'errors' => [['code' => 9109, 'message' => 'Unauthorized to access requested resource']]], 403)]);

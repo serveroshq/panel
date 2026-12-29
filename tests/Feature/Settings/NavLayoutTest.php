@@ -3,7 +3,7 @@
 use App\Models\User;
 use App\Models\Workspace;
 
-test('the sidebar is the default, and the navigation can move to a top bar and back', function () {
+test('the sidebar is the default, and the navigation can move to a top bar and back', function (): void {
     $user = User::factory()->create();
     expect($user->nav_layout)->toBeNull();
 
@@ -21,7 +21,7 @@ test('the sidebar is the default, and the navigation can move to a top bar and b
     expect($user->refresh()->nav_layout)->toBeNull();
 });
 
-test('only the known layouts are accepted', function () {
+test('only the known layouts are accepted', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -31,12 +31,12 @@ test('only the known layouts are accepted', function () {
     expect($user->refresh()->nav_layout)->toBeNull();
 });
 
-test('guests cannot change it', function () {
+test('guests cannot change it', function (): void {
     $this->put('/settings/appearance/navigation', ['layout' => 'sidebar'])
         ->assertRedirect();
 });
 
-test('the dashboard settings have an Appearance page', function () {
+test('the dashboard settings have an Appearance page', function (): void {
     $user = User::factory()->create();
     $workspace = Workspace::factory()->create();
     $workspace->members()->attach($user, ['role' => 'owner']);

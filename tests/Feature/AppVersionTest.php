@@ -43,7 +43,7 @@ function deployedApp(): array
     return [$workspace, $machine, $url, $last, $source];
 }
 
-test('a new version redeploys with the last settings and the new code', function () {
+test('a new version redeploys with the last settings and the new code', function (): void {
     [$workspace, $machine, $url, $last, $source] = deployedApp();
 
     $jobId = $this->actingAs($workspace->owner)
@@ -65,14 +65,14 @@ test('a new version redeploys with the last settings and the new code', function
         ->and($sent['command']['job']['files'])->toBe(['.env.production.local' => 'PUBLIC_URL=https://unemployment66.com']);
 });
 
-test('the service page knows which deploy is behind a container', function () {
+test('the service page knows which deploy is behind a container', function (): void {
     [, $machine, , $last] = deployedApp();
 
     expect(AppVersionController::lastDeploy($machine, '/serveros-tallyplate-'.str_repeat('a', 12))?->id)->toBe($last->id)
         ->and(AppVersionController::lastDeploy($machine, 'postgres'))->toBeNull();
 });
 
-test('expired uploads, other workspaces and viewers are refused', function () {
+test('expired uploads, other workspaces and viewers are refused', function (): void {
     [$workspace, $machine, $url, , $source] = deployedApp();
 
     $source->forceFill(['expires_at' => now()->subMinute()])->save();
@@ -117,7 +117,7 @@ function liveUpload(Workspace $workspace, DaemonJob $last): DeploySource
     return $source->fresh();
 }
 
-test('an app moves to a new domain with the same code, and its settings can move too', function () {
+test('an app moves to a new domain with the same code, and its settings can move too', function (): void {
     [$workspace, $machine, $url, $last] = deployedApp();
     $source = liveUpload($workspace, $last);
     $before = $source->commit;
@@ -144,7 +144,7 @@ test('an app moves to a new domain with the same code, and its settings can move
     File::deleteDirectory($source->directory());
 });
 
-test('a domain change needs the uploaded code to still be there', function () {
+test('a domain change needs the uploaded code to still be there', function (): void {
     [$workspace, , $url] = deployedApp();
 
     $this->actingAs($workspace->owner)
@@ -154,7 +154,7 @@ test('a domain change needs the uploaded code to still be there', function () {
     Http::assertNothingSent();
 });
 
-test('pruning keeps the upload a live app was built from', function () {
+test('pruning keeps the upload a live app was built from', function (): void {
     [$workspace, , , $last, $spare] = deployedApp();
     $live = liveUpload($workspace, $last);
     $live->forceFill(['expires_at' => now()->subHour()])->save();

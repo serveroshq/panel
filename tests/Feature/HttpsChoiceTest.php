@@ -5,7 +5,7 @@ use App\Models\Workspace;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -37,7 +37,7 @@ function lastDeployJob(): ?array
         ->last();
 }
 
-test('a deploy can serve its domain over plain HTTP, and says the address is http', function () {
+test('a deploy can serve its domain over plain HTTP, and says the address is http', function (): void {
     [$workspace, $url] = httpsMachine();
 
     $this->actingAs($workspace->owner)
@@ -48,7 +48,7 @@ test('a deploy can serve its domain over plain HTTP, and says the address is htt
     expect(lastDeployJob())->toMatchArray(['domains' => ['status.acme.io'], 'https' => false]);
 });
 
-test('HTTPS is sent when it is chosen, and left to the daemon when it is not said', function () {
+test('HTTPS is sent when it is chosen, and left to the daemon when it is not said', function (): void {
     [$workspace, $url] = httpsMachine();
 
     $this->actingAs($workspace->owner)
@@ -63,7 +63,7 @@ test('HTTPS is sent when it is chosen, and left to the daemon when it is not sai
     expect(lastDeployJob())->not->toHaveKey('https');
 });
 
-test('without a domain there is nothing to serve over HTTPS', function () {
+test('without a domain there is nothing to serve over HTTPS', function (): void {
     [$workspace, $url] = httpsMachine();
 
     $this->actingAs($workspace->owner)
@@ -73,7 +73,7 @@ test('without a domain there is nothing to serve over HTTPS', function () {
     expect(lastDeployJob())->not->toHaveKey('https');
 });
 
-test('an older daemon can’t turn HTTPS off, but asking for HTTPS is fine', function () {
+test('an older daemon can’t turn HTTPS off, but asking for HTTPS is fine', function (): void {
     [$workspace, $url] = httpsMachine('0.1.1-pre.40');
 
     $this->actingAs($workspace->owner)
@@ -88,7 +88,7 @@ test('an older daemon can’t turn HTTPS off, but asking for HTTPS is fine', fun
     expect(lastDeployJob())->not->toHaveKey('https');
 });
 
-test('the deploy dialog is told whether the machine can turn HTTPS off', function () {
+test('the deploy dialog is told whether the machine can turn HTTPS off', function (): void {
     [$workspace, $url] = httpsMachine();
     $this->actingAs($workspace->owner)->getJson($url.'/deploy/taken')->assertOk()->assertJson(['canChooseHttps' => true]);
 
@@ -96,7 +96,7 @@ test('the deploy dialog is told whether the machine can turn HTTPS off', functio
     $this->actingAs($workspace->owner)->getJson($url.'/deploy/taken')->assertOk()->assertJson(['canChooseHttps' => false]);
 });
 
-test('the deploy dialog offers a free sslip.io address only for a public IPv4 machine', function () {
+test('the deploy dialog offers a free sslip.io address only for a public IPv4 machine', function (): void {
     [$workspace, $url] = httpsMachine();
     $this->actingAs($workspace->owner)->getJson($url.'/deploy/taken')->assertOk()->assertJson(['freeAddress' => '203-0-113-7.sslip.io']);
 
@@ -107,7 +107,7 @@ test('the deploy dialog offers a free sslip.io address only for a public IPv4 ma
     }
 });
 
-test('an app can deploy on its free address', function () {
+test('an app can deploy on its free address', function (): void {
     [$workspace, $url] = httpsMachine();
     $this->actingAs($workspace->owner)
         ->postJson($url.'/deploy', ['template' => 'uptime-kuma', 'service' => 'status', 'domain' => 'status.203-0-113-7.sslip.io'])

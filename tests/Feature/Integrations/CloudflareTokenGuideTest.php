@@ -18,7 +18,7 @@ function cflareLink(string $url): array
     ];
 }
 
-test('the create-token link holds exactly the permissions of the base set, a name and nothing else', function () {
+test('the create-token link holds exactly the permissions of the base set, a name and nothing else', function (): void {
     $link = cflareLink(Guide::link([]));
 
     expect($link['origin'])->toBe('https://dash.cloudflare.com/profile/api-tokens')
@@ -34,7 +34,7 @@ test('the create-token link holds exactly the permissions of the base set, a nam
         ->and(Guide::byHand([]))->toBe([]);
 });
 
-test('the link is encoded the way Cloudflare documents it, and is never the account-owned link', function () {
+test('the link is encoded the way Cloudflare documents it, and is never the account-owned link', function (): void {
     $url = Guide::link([Guide::SERVERLESS]);
 
     expect($url)->toContain('permissionGroupKeys=%5B%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D')
@@ -44,7 +44,7 @@ test('the link is encoded the way Cloudflare documents it, and is never the acco
         ->and($url)->not->toContain(' ');
 });
 
-test('serverless apps add the Workers permissions to the link, and load balancers are left for the person to add by hand', function () {
+test('serverless apps add the Workers permissions to the link, and load balancers are left for the person to add by hand', function (): void {
     $serverless = cflareLink(Guide::link([Guide::SERVERLESS]));
     expect($serverless['keys'])->toBe([
         ['key' => 'zone', 'type' => 'read'],
@@ -63,7 +63,7 @@ test('serverless apps add the Workers permissions to the link, and load balancer
         ->and(Guide::byHand([Guide::LOAD_BALANCERS, Guide::SERVERLESS]))->toBe(Guide::byHand([Guide::LOAD_BALANCERS]));
 });
 
-test('serverless apps keep Workers Routes in the link, the prompt and the list to follow by hand, because custom domains need it', function () {
+test('serverless apps keep Workers Routes in the link, the prompt and the list to follow by hand, because custom domains need it', function (): void {
     // The wrangler config ServerOS writes only sets workers_dev, but CloudflareWorkers adds and removes
     // custom domains through accounts/{id}/workers/domains, and Cloudflare's docs say that needs
     // Zone > Workers Routes > Write on each zone (workers/authorization/workers/#routes-and-custom-domains).
@@ -89,7 +89,7 @@ test('serverless apps keep Workers Routes in the link, the prompt and the list t
     }
 });
 
-test('the hint says to add the by-hand permissions before the account and zones, and to create the token last', function () {
+test('the hint says to add the by-hand permissions before the account and zones, and to create the token last', function (): void {
     // The link has no account permission for load balancers, so the account scope only shows up in Cloudflare
     // once the person has added it by hand: the by-hand line has to come before the line about the scope.
     $hint = Guide::hint([Guide::LOAD_BALANCERS]);
@@ -128,7 +128,7 @@ test('the hint says to add the by-hand permissions before the account and zones,
         ->and($at($chinese, '所有账户和所有区域'))->toBeLessThan($at($chinese, '创建令牌'));
 });
 
-test('every key in a link has a documented source, and every permission without one is listed to add by hand', function () {
+test('every key in a link has a documented source, and every permission without one is listed to add by hand', function (): void {
     foreach (Guide::permissions() as $permission) {
         if ($permission['key'] !== null) {
             expect($permission['type'])->toBeIn(['edit', 'read', 'revoke', 'run', 'purge'])
@@ -141,7 +141,7 @@ test('every key in a link has a documented source, and every permission without 
     }
 });
 
-test('the prompt names the same permissions as the link, the by-hand list and the dialog, for every mix of extras', function () {
+test('the prompt names the same permissions as the link, the by-hand list and the dialog, for every mix of extras', function (): void {
     $guide = Guide::guide();
     expect(array_keys($guide['variants']))->toBe(['', Guide::LOAD_BALANCERS, Guide::SERVERLESS, Guide::LOAD_BALANCERS.','.Guide::SERVERLESS])
         ->and(array_column($guide['extras'], 'key'))->toBe([Guide::LOAD_BALANCERS, Guide::SERVERLESS]);
@@ -167,7 +167,7 @@ test('the prompt names the same permissions as the link, the by-hand list and th
     }
 });
 
-test('the link starts the form on all zones, and the dialog says so and where to narrow it, for every mix of extras', function () {
+test('the link starts the form on all zones, and the dialog says so and where to narrow it, for every mix of extras', function (): void {
     foreach (Guide::guide()['variants'] as $chosen => $variant) {
         $extras = $chosen === '' ? [] : explode(',', $chosen);
         $query = cflareLink($variant['link'])['query'];
@@ -195,7 +195,7 @@ test('the link starts the form on all zones, and the dialog says so and where to
         ->and(Guide::hint([Guide::SERVERLESS]))->toContain('alle Konten und alle Zonen')->toContain('Policies')->not->toContain('Account Resources');
 });
 
-test('the prompt asks for the right token and holds nothing private', function () {
+test('the prompt asks for the right token and holds nothing private', function (): void {
     $prompt = Guide::prompt([Guide::LOAD_BALANCERS, Guide::SERVERLESS]);
 
     expect($prompt)->toContain('user API token')
@@ -211,7 +211,7 @@ test('the prompt asks for the right token and holds nothing private', function (
         ->and($prompt)->not->toMatch('/[A-Za-z0-9_-]{32,}/');
 });
 
-test('with an extra the link asks for an account permission, so the prompt says which account too', function () {
+test('with an extra the link asks for an account permission, so the prompt says which account too', function (): void {
     expect(Guide::needsAccount([]))->toBeFalse()
         ->and(Guide::needsAccount([Guide::LOAD_BALANCERS]))->toBeTrue()
         ->and(Guide::needsAccount([Guide::SERVERLESS]))->toBeTrue();
@@ -222,7 +222,7 @@ test('with an extra the link asks for an account permission, so the prompt says 
         ->and(Guide::prompt([Guide::LOAD_BALANCERS]))->toContain('and to the account they are in');
 });
 
-test('the prompt is in the person’s language, with the permission names as Cloudflare writes them', function () {
+test('the prompt is in the person’s language, with the permission names as Cloudflare writes them', function (): void {
     app()->setLocale('de');
 
     $prompt = Guide::prompt([]);
@@ -231,7 +231,7 @@ test('the prompt is in the person’s language, with the permission names as Clo
         ->and($prompt)->toContain('- Zone › DNS › Edit');
 });
 
-test('the token field still wants a token of 20 to 200 characters with no spaces, and a bad one never reaches Cloudflare', function () {
+test('the token field still wants a token of 20 to 200 characters with no spaces, and a bad one never reaches Cloudflare', function (): void {
     Http::fake();
     $workspace = Workspace::factory()->create();
 
@@ -251,7 +251,7 @@ test('the token field still wants a token of 20 to 200 characters with no spaces
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('the Cloudflare connect form carries the guide next to a token field that is checked as before', function () {
+test('the Cloudflare connect form carries the guide next to a token field that is checked as before', function (): void {
     $workspace = Workspace::factory()->create();
 
     $props = $this->actingAs($workspace->owner)->get($workspace->url('/integrations'))->assertOk()->viewData('page')['props'];

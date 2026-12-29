@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machine_policies', function (Blueprint $table) {
+        Schema::table('machine_policies', function (Blueprint $table): void {
             $table->boolean('error_reports')->default(true)->after('security_watch');
         });
     }
 
     public function down(): void
     {
-        Schema::table('machine_policies', function (Blueprint $table) {
+        Schema::table('machine_policies', function (Blueprint $table): void {
             $table->dropColumn('error_reports');
         });
     }

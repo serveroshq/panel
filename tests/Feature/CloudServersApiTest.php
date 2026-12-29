@@ -30,7 +30,7 @@ use Tests\Support\FakeHetzner;
 
 const CLOUD_SERVER = ['name' => 'Host-1', 'location' => 'fsn1', 'type' => 'cx22', 'image' => 'ubuntu-24.04'];
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     Queue::fake([AdvanceIntegrationOperation::class]);
     config()->set('daemon.install_ready', true);
@@ -89,7 +89,7 @@ function cloudMachine(): Machine
     return $machine;
 }
 
-test('the accounts that can make servers are listed, with what each can make', function () {
+test('the accounts that can make servers are listed, with what each can make', function (): void {
     cloudAccount($this->workspace, 'proxmox', 'Home lab');
     cloudAccount($this->workspace, 'sentry', 'Errors');
     cloudAccount(Workspace::factory()->create(), label: 'Theirs');
@@ -110,7 +110,7 @@ test('the accounts that can make servers are listed, with what each can make', f
     cloudApi('GET', 'cloud-accounts/999/options')->assertUnprocessable()->assertJsonPath('error.type', 'unprocessable');
 });
 
-test('making a server sends the provider the same cloud-init as the dashboard, with its tags and policy waiting on the join', function () {
+test('making a server sends the provider the same cloud-init as the dashboard, with its tags and policy waiting on the join', function (): void {
     $policy = $this->workspace->machinePolicies()->create(['name' => 'Hosts', 'docker_cleanup' => false]);
 
     $made = cloudApi('POST', 'cloud-servers', [...CLOUD_SERVER, 'account' => $this->account->id, 'sshKeys' => ['7'], 'tags' => ['env:prod'], 'policy' => 'hosts'])->assertOk()->json('data');
@@ -132,7 +132,7 @@ test('making a server sends the provider the same cloud-init as the dashboard, w
     Queue::assertPushed(AdvanceIntegrationOperation::class);
 });
 
-test('an operation is followed until the machine joins, or says why it failed', function () {
+test('an operation is followed until the machine joins, or says why it failed', function (): void {
     $id = cloudApi('POST', 'cloud-servers', [...CLOUD_SERVER, 'account' => $this->account->id])->json('data.operation.id');
 
     cloudApi('GET', "cloud-servers/operations/{$id}")->assertOk()
@@ -165,7 +165,7 @@ test('an operation is followed until the machine joins, or says why it failed', 
     }
 });
 
-test('a server that can’t be made says why, and gives its join token back', function () {
+test('a server that can’t be made says why, and gives its join token back', function (): void {
     $make = fn (array $changes) => cloudApi('POST', 'cloud-servers', [...CLOUD_SERVER, 'account' => $this->account->id, 'tags' => ['new-tag'], ...$changes])->assertUnprocessable();
 
     $make(['name' => 'host 1'])->assertJsonPath('error', ['type' => 'invalid_arguments', 'message' => 'Invalid arguments: The name takes letters, numbers and dashes, like web-3.']);
@@ -187,7 +187,7 @@ test('a server that can’t be made says why, and gives its join token back', fu
         ->and(Activity::query()->where('action', 'machine.server_create')->count())->toBe(0);
 });
 
-test('a workspace at its machine limit can’t make one', function () {
+test('a workspace at its machine limit can’t make one', function (): void {
     $this->workspace->forceFill(['machine_limit_override' => 1])->save();
     Machine::factory()->for($this->workspace)->create();
 
@@ -196,7 +196,7 @@ test('a workspace at its machine limit can’t make one', function () {
     expect($this->hetzner->called('POST'))->toBe([]);
 });
 
-test('making and deleting need a key that makes changes, and every part needs a role that manages machines', function () {
+test('making and deleting need a key that makes changes, and every part needs a role that manages machines', function (): void {
     $machine = cloudMachine();
     $readOnly = cloudKey($this->workspace, [Scopes::READ]);
     cloudApi('GET', 'cloud-accounts', key: $readOnly)->assertOk();
@@ -212,7 +212,7 @@ test('making and deleting need a key that makes changes, and every part needs a 
     expect($this->hetzner->calls)->toBe([]);
 });
 
-test('setup profiles are listed with their fields, and the panel has none of its own', function () {
+test('setup profiles are listed with their fields, and the panel has none of its own', function (): void {
     $before = cloudApi('GET', 'setup-profiles')->assertOk()->json('data.profiles');
     agentProfile();
 
@@ -224,7 +224,7 @@ test('setup profiles are listed with their fields, and the panel has none of its
     ]]);
 });
 
-test('a setup profile runs after the ServerOS install with its values quoted, and they’re never kept', function () {
+test('a setup profile runs after the ServerOS install with its values quoted, and they’re never kept', function (): void {
     agentProfile();
     $secret = "it's $(reboot); \"hunter2\" é";
 
@@ -246,7 +246,7 @@ test('a setup profile runs after the ServerOS install with its values quoted, an
     }
 });
 
-test('a setup profile’s values are checked before anything is made', function (array $values, string $why) {
+test('a setup profile’s values are checked before anything is made', function (array $values, string $why): void {
     agentProfile();
 
     $answer = cloudApi('POST', 'cloud-servers', [...CLOUD_SERVER, 'account' => $this->account->id, 'setup' => ['profile' => 'my-agent', 'values' => $values]])
@@ -265,7 +265,7 @@ test('a setup profile’s values are checked before anything is made', function 
     'a field it doesn’t have' => [['password' => 'hunter2', 'hunter2' => 'x'], 'The setup profile my-agent only takes these values: password, note.'],
 ]);
 
-test('deleting a machine’s cloud server needs its name, deletes it at the provider and removes the machine', function () {
+test('deleting a machine’s cloud server needs its name, deletes it at the provider and removes the machine', function (): void {
     $machine = cloudMachine();
     $url = "machines/{$machine->id}/cloud-server";
     BackupDestination::query()->forceCreate(['workspace_id' => $this->workspace->id, 'machine_id' => $machine->id, 'name' => 'Vault', 'type' => 'sftp', 'status' => 'ok']);
@@ -288,7 +288,7 @@ test('deleting a machine’s cloud server needs its name, deletes it at the prov
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_delete')->sole()))->toBe($this->workspace->owner->name.' deleted the server of web-1 at Hetzner Cloud, and removed the machine');
 });
 
-test('a machine with no cloud server, or one being changed, isn’t deleted', function () {
+test('a machine with no cloud server, or one being changed, isn’t deleted', function (): void {
     $plain = Machine::factory()->for($this->workspace)->create(['name' => 'plain']);
     cloudApi('DELETE', "machines/{$plain->id}/cloud-server", ['confirm' => 'plain'])->assertUnprocessable()
         ->assertJsonPath('error.message', 'plain isn’t linked to a cloud server that can be deleted from here. remove_machine takes it off ServerOS and leaves its server running.');

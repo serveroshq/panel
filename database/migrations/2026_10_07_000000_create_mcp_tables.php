@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('mcp_oauth_clients', function (Blueprint $table) {
+        Schema::create('mcp_oauth_clients', function (Blueprint $table): void {
             $table->id();
             $table->string('client_id', 64)->unique();
             $table->string('name', 120);
@@ -19,7 +19,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('mcp_tokens', function (Blueprint $table) {
+        Schema::create('mcp_tokens', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -39,7 +39,7 @@ return new class extends Migration
             $table->index(['workspace_id', 'revoked_at']);
         });
 
-        Schema::create('mcp_oauth_codes', function (Blueprint $table) {
+        Schema::create('mcp_oauth_codes', function (Blueprint $table): void {
             $table->id();
             $table->char('code_hash', 64)->unique();
             $table->foreignId('mcp_oauth_client_id')->constrained('mcp_oauth_clients')->cascadeOnDelete();
@@ -54,7 +54,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('mcp_tool_calls', function (Blueprint $table) {
+        Schema::create('mcp_tool_calls', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();

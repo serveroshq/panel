@@ -10,7 +10,7 @@ use App\Models\McpToolCall;
 use App\Models\User;
 use App\Models\Workspace;
 
-test('without a token the server says how to sign in', function () {
+test('without a token the server says how to sign in', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->postJson($workspace->url().'/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize'])
@@ -26,7 +26,7 @@ test('without a token the server says how to sign in', function () {
         ->assertHeader('WWW-Authenticate');
 });
 
-test('it initializes and answers pings without a session', function () {
+test('it initializes and answers pings without a session', function (): void {
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
 
@@ -51,7 +51,7 @@ test('it initializes and answers pings without a session', function () {
     $this->withHeaders(['Authorization' => "Bearer {$key}"])->get($workspace->url().'/mcp')->assertStatus(405);
 });
 
-test('a key only works for its own workspace, and not once revoked', function () {
+test('a key only works for its own workspace, and not once revoked', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->create();
     $key = mcpKey($workspace);
@@ -63,7 +63,7 @@ test('a key only works for its own workspace, and not once revoked', function ()
     mcpRequest($workspace, $key, 'ping')->assertUnauthorized();
 });
 
-test('it acts as the person with their role as it is now', function () {
+test('it acts as the person with their role as it is now', function (): void {
     $workspace = Workspace::factory()->create();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => WorkspaceRole::Viewer->value]);
@@ -82,7 +82,7 @@ test('it acts as the person with their role as it is now', function () {
     mcpRequest($workspace, $key, 'ping')->assertForbidden();
 });
 
-test('read-only connections only see read tools, and calls are logged with secrets hidden', function () {
+test('read-only connections only see read tools, and calls are logged with secrets hidden', function (): void {
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace, scopes: [Scopes::READ]);
 
@@ -103,7 +103,7 @@ test('read-only connections only see read tools, and calls are logged with secre
         ->toBe(['repo' => 'https://[hidden]@github.com/you/app.git', 'url' => 'https://example.com/a@b']);
 });
 
-test('each connection is rate limited', function () {
+test('each connection is rate limited', function (): void {
     config()->set('mcp.rate_limit', 3);
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
@@ -114,14 +114,14 @@ test('each connection is rate limited', function () {
     mcpRequest($workspace, $key, 'ping')->assertStatus(429)->assertHeader('Retry-After');
 });
 
-test('workspaces that require two-factor need it for MCP too', function () {
+test('workspaces that require two-factor need it for MCP too', function (): void {
     $workspace = Workspace::factory()->create(['require_two_factor' => true]);
     $key = mcpKey($workspace);
 
     mcpRequest($workspace, $key, 'ping')->assertForbidden();
 });
 
-test('changes made through MCP are credited to the person, via MCP', function () {
+test('changes made through MCP are credited to the person, via MCP', function (): void {
     $workspace = Workspace::factory()->create();
     $context = new McpContext($workspace, $workspace->owner, McpToken::issueKey($workspace, $workspace->owner, 'Laptop', Scopes::ALL)[0]);
 
@@ -132,7 +132,7 @@ test('changes made through MCP are credited to the person, via MCP', function ()
         ->meta->toBe(['via' => 'mcp', 'client' => 'Laptop']);
 });
 
-test('browsers can reach it: CORS preflight', function () {
+test('browsers can reach it: CORS preflight', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->call('OPTIONS', $workspace->url().'/mcp')

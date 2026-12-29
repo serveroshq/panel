@@ -32,7 +32,7 @@ const SLACK_NEW = 'bbbbbbbbbbbb2222222222222222222222222222';
 const SLACK_NEWEST = 'cccccccccccc3333333333333333333333333333';
 const SLACK_RESPONSE_URL = 'https://hooks.slack.com/actions/T0FAKE001/1/fake-response';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     Notification::fake();
     // A test is one app for many requests, so jobs left for after the response
@@ -165,7 +165,7 @@ function slackDeploy(Machine $machine, string $commit, $at, string $state = 'suc
     return $job;
 }
 
-test('with no Slack app on the install, the Slack row keeps webhook alerts and says why, and Slack’s routes aren’t there', function () {
+test('with no Slack app on the install, the Slack row keeps webhook alerts and says why, and Slack’s routes aren’t there', function (): void {
     FakeSlack::install();
     config()->set('services.slack_app', ['client_id' => null, 'client_secret' => null, 'signing_secret' => null]);
     $workspace = Workspace::factory()->create();
@@ -178,7 +178,7 @@ test('with no Slack app on the install, the Slack row keeps webhook alerts and s
     slackCommand('status')->assertNotFound();
 });
 
-test('Slack connects through OAuth v2, keeps the bot token encrypted, and connecting again updates the same account', function () {
+test('Slack connects through OAuth v2, keeps the bot token encrypted, and connecting again updates the same account', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
 
@@ -226,7 +226,7 @@ test('Slack connects through OAuth v2, keeps the bot token encrypted, and connec
     expect($page->getContent())->not->toContain(FakeSlack::TOKEN);
 });
 
-test('the account page lists the channels the app can see, and saving picks one per purpose', function () {
+test('the account page lists the channels the app can see, and saving picks one per purpose', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     $integration = slackAccount($workspace, []);
@@ -259,7 +259,7 @@ test('the account page lists the channels the app can see, and saving picks one 
         ->and($slack->posted()[0]['text'])->toContain('Test from ServerOS');
 });
 
-test('a monitor going down posts Block Kit with Check now, Mute and Open, and coming back changes that message to fixed', function () {
+test('a monitor going down posts Block Kit with Check now, Mute and Open, and coming back changes that message to fixed', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     $integration = slackAccount($workspace);
@@ -289,7 +289,7 @@ test('a monitor going down posts Block Kit with Check now, Mute and Open, and co
         ->and($post->fresh()->state)->toBe(ChatPost::RESOLVED);
 });
 
-test('a deploy failing goes to the deploys channel, not alerts, and a channel the app isn’t in fails the post with how to fix it', function () {
+test('a deploy failing goes to the deploys channel, not alerts, and a channel the app isn’t in fails the post with how to fix it', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     slackAccount($workspace, ['alerts' => ['id' => 'C0RANDOM1', 'name' => 'random'], 'deploys' => ['id' => 'C0DEPLOY1', 'name' => 'deploys']]);
@@ -305,7 +305,7 @@ test('a deploy failing goes to the deploys channel, not alerts, and a channel th
         ->and($failed->error)->toContain('/invite @ServerOS');
 });
 
-test('a button press is checked against the signing secret and its time', function () {
+test('a button press is checked against the signing secret and its time', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     slackAccount($workspace);
@@ -323,7 +323,7 @@ test('a button press is checked against the signing secret and its time', functi
     expect($monitor->fresh()->muted_until?->isFuture())->toBeTrue();
 });
 
-test('Mute runs as the Slack user’s member, found by verified email, and the message says who did it', function () {
+test('Mute runs as the Slack user’s member, found by verified email, and the message says who did it', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     slackAccount($workspace);
@@ -346,7 +346,7 @@ test('Mute runs as the Slack user’s member, found by verified email, and the m
     expect(FakeSlack::text($updated))->toContain($workspace->owner->name.': Muted Shop’s alerts for 1 h');
 });
 
-test('an unlinked Slack user gets a one-time link, and the member who opens it is who the presses run as', function () {
+test('an unlinked Slack user gets a one-time link, and the member who opens it is who the presses run as', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     $integration = slackAccount($workspace);
@@ -380,7 +380,7 @@ test('an unlinked Slack user gets a one-time link, and the member who opens it i
         ->and(Activity::query()->where('action', 'monitor.mute')->sole()->user_id)->toBe($admin->id);
 });
 
-test('a member whose role can’t manage machines is told so and nothing changes', function () {
+test('a member whose role can’t manage machines is told so and nothing changes', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     slackAccount($workspace);
@@ -397,15 +397,15 @@ test('a member whose role can’t manage machines is told so and nothing changes
         ->and($slack->posted('chat.update'))->toBe([]);
 });
 
-test('Check now checks the monitor as the member and notes the result on the message', function () {
+test('Check now checks the monitor as the member and notes the result on the message', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     slackAccount($workspace);
     slackKnows($slack, 'U0SAM0001', $workspace->owner);
     $monitor = slackMonitor($workspace);
     slackDown($monitor);
-    $this->mock(MonitorRunner::class, function ($mock) use ($monitor) {
-        $mock->shouldReceive('run')->once()->andReturnUsing(function () use ($monitor) {
+    $this->mock(MonitorRunner::class, function ($mock) use ($monitor): void {
+        $mock->shouldReceive('run')->once()->andReturnUsing(function () use ($monitor): void {
             $monitor->checks()->create(['checked_at' => now(), 'ok' => false, 'response_ms' => null, 'status_code' => null, 'error' => 'Connection refused']);
             $monitor->forceFill(['last_error' => 'Connection refused'])->save();
         });
@@ -418,7 +418,7 @@ test('Check now checks the monitor as the member and notes the result on the mes
         ->and($text)->toContain('Shop is still down: Connection refused');
 });
 
-test('Restart on a service alert restarts it as the member, and the message says when it’s done', function () {
+test('Restart on a service alert restarts it as the member, and the message says when it’s done', function (): void {
     $slack = FakeSlack::install();
     slackGateway();
     $workspace = Workspace::factory()->create();
@@ -445,7 +445,7 @@ test('Restart on a service alert restarts it as the member, and the message says
         ->and(SlackMessage::query()->sole()->job_id)->toBeNull();
 });
 
-test('a deploy notice offers Roll back to the version before, which rolls back as the member and notes it', function () {
+test('a deploy notice offers Roll back to the version before, which rolls back as the member and notes it', function (): void {
     $slack = FakeSlack::install();
     slackGateway();
     $workspace = Workspace::factory()->create();
@@ -479,7 +479,7 @@ test('a deploy notice offers Roll back to the version before, which rolls back a
         ->and(FakeSlack::actionIds($after))->toBe(['serveros.open']);
 });
 
-test('/serveros answers help at once, and status and machine through response_url for linked members', function () {
+test('/serveros answers help at once, and status and machine through response_url for linked members', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     slackAccount($workspace);
@@ -502,7 +502,7 @@ test('/serveros answers help at once, and status and machine through response_ur
     expect(FakeSlack::text(collect($slack->responses)->last()['body']))->toContain('isn’t connected to a ServerOS workspace');
 });
 
-test('/serveros deploy finds the latest commit, asks first, and deploys it as the member when confirmed', function () {
+test('/serveros deploy finds the latest commit, asks first, and deploys it as the member when confirmed', function (): void {
     $slack = FakeSlack::install();
     slackGateway();
     Http::fake(['api.github.com/repos/acme/shop' => Http::response(['default_branch' => 'main', 'private' => false]), 'api.github.com/repos/acme/shop/commits/*' => Http::response(['sha' => SLACK_NEWEST])]);
@@ -539,7 +539,7 @@ test('/serveros deploy finds the latest commit, asks first, and deploys it as th
     expect(FakeSlack::text(collect($slack->responses)->last()['body']))->toContain('can’t do that');
 });
 
-test('a revoked token marks the account failing, and the posts and people show on the account page', function () {
+test('a revoked token marks the account failing, and the posts and people show on the account page', function (): void {
     $slack = FakeSlack::install();
     $workspace = Workspace::factory()->create();
     $integration = slackAccount($workspace);

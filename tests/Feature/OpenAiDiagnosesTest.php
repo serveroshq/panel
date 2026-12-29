@@ -11,7 +11,7 @@ use App\Support\Fixes\FixDiagnoser;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Http::preventStrayRequests();
     $this->ai = ['provider' => 'openai', 'key' => 'sk-test', 'model' => 'gpt-6.1-sol', 'own' => true];
     $this->answer = ['title' => 'The shop stopped', 'steps' => []];
@@ -27,7 +27,7 @@ beforeEach(function () {
     ];
 });
 
-test('OpenAI diagnoses use Responses JSON mode and read typed message output', function () {
+test('OpenAI diagnoses use Responses JSON mode and read typed message output', function (): void {
     Http::fake(['api.openai.com/v1/responses' => Http::response($this->response)]);
 
     expect(app(AiProviders::class)->json($this->ai, 'Return JSON from the evidence.', 'The shop exited.', 2000))
@@ -45,7 +45,7 @@ test('OpenAI diagnoses use Responses JSON mode and read typed message output', f
     Http::assertSentCount(1);
 });
 
-test('incomplete OpenAI diagnoses cannot propose actions even when their JSON is valid', function () {
+test('incomplete OpenAI diagnoses cannot propose actions even when their JSON is valid', function (): void {
     $workspace = Workspace::factory()->create();
     WorkspaceAiKey::query()->create(['workspace_id' => $workspace->id, 'provider' => 'openai', 'key' => 'sk-test', 'hint' => 'test', 'model' => 'gpt-6.1-sol']);
     $machine = Machine::factory()->for($workspace)->create(['inventory' => ['services' => [
@@ -66,7 +66,7 @@ test('incomplete OpenAI diagnoses cannot propose actions even when their JSON is
         ->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('OpenAI diagnoses require a completed response', function (?string $status) {
+test('OpenAI diagnoses require a completed response', function (?string $status): void {
     $response = $this->response;
     $response['status'] = $status;
     Http::fake(['api.openai.com/v1/responses' => Http::response($response)]);
@@ -75,7 +75,7 @@ test('OpenAI diagnoses require a completed response', function (?string $status)
         ->toThrow(RuntimeException::class, 'didn’t finish');
 })->with(['failed', 'in_progress', null]);
 
-test('OpenAI diagnoses reject refusals and unfinished messages', function (string $kind) {
+test('OpenAI diagnoses reject refusals and unfinished messages', function (string $kind): void {
     $response = $this->response;
     if ($kind === 'refusal') {
         $response['output'][1]['content'][] = ['type' => 'refusal', 'refusal' => 'Cannot help.'];
@@ -90,7 +90,7 @@ test('OpenAI diagnoses reject refusals and unfinished messages', function (strin
         ->toThrow(RuntimeException::class, $kind === 'refusal' ? 'declined to answer' : 'didn’t finish');
 })->with(['refusal', 'incomplete message', 'missing message status']);
 
-test('OpenAI diagnoses require a complete JSON object', function (string $text) {
+test('OpenAI diagnoses require a complete JSON object', function (string $text): void {
     $response = $this->response;
     $response['output'][1]['content'][0]['text'] = $text;
     Http::fake(['api.openai.com/v1/responses' => Http::response($response)]);
@@ -99,7 +99,7 @@ test('OpenAI diagnoses require a complete JSON object', function (string $text) 
         ->toThrow(RuntimeException::class, 'wasn’t in the shape');
 })->with(['empty' => '', 'truncated' => '{"steps": [', 'extra text' => 'Here is JSON: {"steps": []}', 'array' => '[{"steps": []}]']);
 
-test('OpenAI diagnosis HTTP failures keep their useful errors', function (int $status, string $message) {
+test('OpenAI diagnosis HTTP failures keep their useful errors', function (int $status, string $message): void {
     Http::fake(['api.openai.com/v1/responses' => Http::response(['error' => ['message' => 'Unsupported model.']], $status)]);
 
     expect(fn () => app(AiProviders::class)->json($this->ai, 'Return JSON.', 'Evidence'))
@@ -111,7 +111,7 @@ test('OpenAI diagnosis HTTP failures keep their useful errors', function (int $s
     [400, 'Your OpenAI key didn’t answer (400): Unsupported model.'],
 ]);
 
-test('diagnoses keep the Anthropic and Groq transports unchanged', function (string $provider) {
+test('diagnoses keep the Anthropic and Groq transports unchanged', function (string $provider): void {
     $ai = [...$this->ai, 'provider' => $provider, 'model' => 'existing-model'];
     $body = $provider === 'anthropic'
         ? ['content' => [['type' => 'text', 'text' => json_encode($this->answer)]]]
@@ -125,7 +125,7 @@ test('diagnoses keep the Anthropic and Groq transports unchanged', function (str
         && ! isset($request['store']) && ! isset($request['text']));
 })->with(['anthropic', 'groq']);
 
-test('Anthropic diagnoses send no temperature, which newer Claude models refuse', function () {
+test('Anthropic diagnoses send no temperature, which newer Claude models refuse', function (): void {
     $ai = [...$this->ai, 'provider' => 'anthropic', 'model' => 'claude-haiku-5-5'];
     Http::fake(['https://api.anthropic.com/v1/messages' => Http::response(['content' => [['type' => 'text', 'text' => json_encode($this->answer)]]])]);
 

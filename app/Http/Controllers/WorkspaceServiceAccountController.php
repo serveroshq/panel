@@ -116,7 +116,7 @@ class WorkspaceServiceAccountController extends Controller
         Gate::authorize('manageMembers', $workspace);
         $this->ensureOwn($workspace, $account);
 
-        DB::transaction(function () use ($workspace, $account) {
+        DB::transaction(function () use ($workspace, $account): void {
             McpToken::query()->where('user_id', $account->id)->whereNull('revoked_at')->get()->each->revoke();
             $workspace->members()->detach($account->id);
             $account->delete();

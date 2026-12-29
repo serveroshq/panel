@@ -2,7 +2,7 @@
 
 use App\Support\ScheduledTasks;
 
-test('cron schedules read as plain words, or not at all', function (string $schedule, ?string $words) {
+test('cron schedules read as plain words, or not at all', function (string $schedule, ?string $words): void {
     expect(ScheduledTasks::describeCron($schedule))->toBe($words);
 })->with([
     ['@daily', 'every day'],
@@ -23,7 +23,7 @@ test('cron schedules read as plain words, or not at all', function (string $sche
     ['not a schedule', null],
 ]);
 
-test('timer rules read as plain words, or not at all', function (string $schedule, ?string $words) {
+test('timer rules read as plain words, or not at all', function (string $schedule, ?string $words): void {
     expect(ScheduledTasks::describeTimer($schedule))->toBe($words);
 })->with([
     ['*-*-* 00:00:00', 'every day at 00:00'],

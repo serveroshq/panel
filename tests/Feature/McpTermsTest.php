@@ -2,7 +2,7 @@
 
 use App\Models\User;
 
-test('accepting the MCP terms records when, once', function () {
+test('accepting the MCP terms records when, once', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -19,7 +19,7 @@ test('accepting the MCP terms records when, once', function () {
     expect($user->fresh()->mcp_terms_accepted_at->equalTo($first))->toBeTrue();
 });
 
-test('the MCP terms must be explicitly accepted', function () {
+test('the MCP terms must be explicitly accepted', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -29,7 +29,7 @@ test('the MCP terms must be explicitly accepted', function () {
     expect($user->fresh()->mcp_terms_accepted_at)->toBeNull();
 });
 
-test('guests cannot accept the MCP terms', function () {
+test('guests cannot accept the MCP terms', function (): void {
     $this->post(route('mcp-terms.accept'), ['accepted' => true])
         ->assertRedirect(route('login'));
 });

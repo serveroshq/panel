@@ -20,7 +20,7 @@ function savedView(Workspace $workspace, User $user, string $name = 'Down on web
     ]);
 }
 
-test('anyone in the workspace can save a view of the projects list, and it opens', function () {
+test('anyone in the workspace can save a view of the projects list, and it opens', function (): void {
     $workspace = Workspace::factory()->create();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -39,7 +39,7 @@ test('anyone in the workspace can save a view of the projects list, and it opens
         ->and($view->filters)->toBe(['q' => 'shop', 'status' => ['down', 'pending'], 'machines' => ['web-1'], 'sort' => 'name', 'env' => 'Staging', 'tags' => ['team:web'], 'match' => 'all']);
 });
 
-test('a view saved with no filters keeps the defaults', function () {
+test('a view saved with no filters keeps the defaults', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post($workspace->url('/saved-views'), ['page' => 'projects', 'name' => 'New view', 'filters' => []])->assertRedirect();
@@ -47,7 +47,7 @@ test('a view saved with no filters keeps the defaults', function () {
     expect(SavedView::query()->sole()->filters)->toBe(['q' => null, 'status' => [], 'machines' => [], 'sort' => 'newest', 'env' => null, 'tags' => [], 'match' => 'any']);
 });
 
-test('the projects list shows only your own views, in order, and opens the one in the address', function () {
+test('the projects list shows only your own views, in order, and opens the one in the address', function (): void {
     $workspace = Workspace::factory()->create();
     $teammate = User::factory()->create();
     $workspace->members()->attach($teammate, ['role' => 'member']);
@@ -75,7 +75,7 @@ test('the projects list shows only your own views, in order, and opens the one i
         ->assertInertia(fn (Assert $page) => $page->has('savedViews', 1)->where('savedViews.0.name', 'Theirs'));
 });
 
-test('you can rename a view and update it with the current filters', function () {
+test('you can rename a view and update it with the current filters', function (): void {
     $workspace = Workspace::factory()->create();
     $view = savedView($workspace, $workspace->owner);
 
@@ -88,7 +88,7 @@ test('you can rename a view and update it with the current filters', function ()
         ->and($view->fresh()->filters)->toBe(['q' => null, 'status' => ['stopped'], 'machines' => [], 'sort' => 'status', 'env' => null, 'tags' => [], 'match' => 'any']);
 });
 
-test('duplicating a view puts the copy right after it and opens it', function () {
+test('duplicating a view puts the copy right after it and opens it', function (): void {
     $workspace = Workspace::factory()->create();
     $first = savedView($workspace, $workspace->owner, 'First', position: 1);
     $last = savedView($workspace, $workspace->owner, 'Last', ['q' => 'shop'], position: 2);
@@ -103,7 +103,7 @@ test('duplicating a view puts the copy right after it and opens it', function ()
         ->and($last->fresh()->position)->toBe(3);
 });
 
-test('you can delete a view', function () {
+test('you can delete a view', function (): void {
     $workspace = Workspace::factory()->create();
     $view = savedView($workspace, $workspace->owner);
 
@@ -112,7 +112,7 @@ test('you can delete a view', function () {
     expect(SavedView::query()->count())->toBe(0);
 });
 
-test('nobody else can change or delete your views, even the workspace owner', function () {
+test('nobody else can change or delete your views, even the workspace owner', function (): void {
     $workspace = Workspace::factory()->create();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -126,7 +126,7 @@ test('nobody else can change or delete your views, even the workspace owner', fu
         ->and(SavedView::query()->count())->toBe(1);
 });
 
-test('a view can’t be reached through another workspace, or by people outside it', function () {
+test('a view can’t be reached through another workspace, or by people outside it', function (): void {
     $workspace = Workspace::factory()->create();
     $view = savedView($workspace, $workspace->owner);
     $other = Workspace::factory()->create(['owner_id' => $workspace->owner_id]);
@@ -140,7 +140,7 @@ test('a view can’t be reached through another workspace, or by people outside 
     expect($view->fresh()->name)->toBe('Down on web-1');
 });
 
-test('views only take the filters the page understands', function (array $payload, string $error) {
+test('views only take the filters the page understands', function (array $payload, string $error): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post($workspace->url('/saved-views'), [
@@ -164,7 +164,7 @@ test('views only take the filters the page understands', function (array $payloa
     'no filters' => [['filters' => null], 'filters'],
 ]);
 
-test('updating a view checks its filters too', function () {
+test('updating a view checks its filters too', function (): void {
     $workspace = Workspace::factory()->create();
     $view = savedView($workspace, $workspace->owner);
 
@@ -175,7 +175,7 @@ test('updating a view checks its filters too', function () {
         ->and($view->fresh()->name)->toBe('Down on web-1');
 });
 
-test('each person keeps a limited number of views per list', function () {
+test('each person keeps a limited number of views per list', function (): void {
     $workspace = Workspace::factory()->create();
     foreach (range(1, SavedView::MAX_PER_PAGE) as $i) {
         savedView($workspace, $workspace->owner, "View {$i}", position: $i);
@@ -187,7 +187,7 @@ test('each person keeps a limited number of views per list', function () {
     expect(SavedView::query()->count())->toBe(SavedView::MAX_PER_PAGE);
 });
 
-test('a workspace’s views go with it', function () {
+test('a workspace’s views go with it', function (): void {
     $workspace = Workspace::factory()->create();
     savedView($workspace, $workspace->owner);
 
@@ -196,7 +196,7 @@ test('a workspace’s views go with it', function () {
     expect(SavedView::query()->count())->toBe(0);
 });
 
-test('a machine view opens with its filters and stays separate from project views', function () {
+test('a machine view opens with its filters and stays separate from project views', function (): void {
     $workspace = Workspace::factory()->create();
     $project = savedView($workspace, $workspace->owner);
     $team = (string) Tags::create($workspace, 'team:web')->id;
@@ -236,7 +236,7 @@ test('a machine view opens with its filters and stays separate from project view
     expect(SavedView::query()->sole()->is($project))->toBeTrue();
 });
 
-test('machine views are private to their user and workspace', function () {
+test('machine views are private to their user and workspace', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->create(['owner_id' => $workspace->owner_id]);
     $viewer = User::factory()->create();
@@ -257,7 +257,7 @@ test('machine views are private to their user and workspace', function () {
     expect($view->fresh())->not->toBeNull();
 });
 
-test('machine views only accept tags from this workspace on create and update', function () {
+test('machine views only accept tags from this workspace on create and update', function (): void {
     $workspace = Workspace::factory()->create();
     $local = Tags::create($workspace, 'web');
     $foreign = Tags::create(Workspace::factory()->create(), 'web');
@@ -281,7 +281,7 @@ test('machine views only accept tags from this workspace on create and update', 
     expect(SavedView::query()->sole()->filters)->toBe($view->filters);
 });
 
-test('machine views accept tags with ids past 20', function () {
+test('machine views accept tags with ids past 20', function (): void {
     $workspace = Workspace::factory()->create();
     $tag = Tags::create($workspace, 'web');
     DB::table('tags')->where('id', $tag->id)->update(['id' => 4821]);
@@ -293,7 +293,7 @@ test('machine views accept tags with ids past 20', function () {
     expect(SavedView::query()->sole()->filters['tags'])->toBe(['4821']);
 });
 
-test('machine views reject invalid filters', function (array $filters, string $error) {
+test('machine views reject invalid filters', function (array $filters, string $error): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post($workspace->url('/saved-views'), [

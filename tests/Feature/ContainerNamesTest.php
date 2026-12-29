@@ -10,7 +10,7 @@ function pteroContainer(string $image, string $kind = 'app', string $name = '102
     return ['key' => 'docker:'.substr(md5($name.$image), 0, 12), 'name' => $name, 'kind' => $kind, 'details' => ['image' => $image, 'mounts' => '/var/lib/serveros/volumes/x:/home/container']];
 }
 
-test('images say what a container runs', function () {
+test('images say what a container runs', function (): void {
     expect(ContainerNames::fromImage('5140/discord-egg:latest'))->toBe('Discord egg')
         ->and(ContainerNames::fromImage('ghcr.io/pterodactyl/yolks:java_17'))->toBe('Java 17')
         ->and(ContainerNames::fromImage('ghcr.io/pterodactyl/yolks:java_17', 'game_server'))->toBe('Minecraft')
@@ -21,7 +21,7 @@ test('images say what a container runs', function () {
         ->and(ContainerNames::fromImage(''))->toBeNull();
 });
 
-test('containers named by a UUID go by what they run, with the UUID’s first block', function () {
+test('containers named by a UUID go by what they run, with the UUID’s first block', function (): void {
     expect(ContainerNames::found(pteroContainer('5140/discord-egg:latest')))->toBe('Discord egg · 10279aa4')
         ->and(ContainerNames::found(pteroContainer('ghcr.io/pterodactyl/yolks:java_17', 'game_server', 'df37c8dd-ac9e-4ff9-bdec-24e559e4b81d')))->toBe('Minecraft · df37c8dd');
 
@@ -31,7 +31,7 @@ test('containers named by a UUID go by what they run, with the UUID’s first bl
         ->and(ContainerNames::found(['key' => 'systemd:nginx.service', 'name' => '10279aa4-91dd-4187-a5d6-3231719a725d', 'details' => []]))->toBeNull();
 });
 
-test('the panel shows the found name unless someone named it', function () {
+test('the panel shows the found name unless someone named it', function (): void {
     $machine = Machine::factory()->create();
     $bot = pteroContainer('5140/discord-egg:latest');
     $machine->forceFill(['inventory' => ['services' => [$bot]]])->save();

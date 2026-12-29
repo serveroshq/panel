@@ -14,7 +14,7 @@ function pipeInNewPassword(string $password): void
     app()->instance(PasswordInput::class, new PasswordInput($stream));
 }
 
-test('it sets the password of the account, whatever the case of the email', function () {
+test('it sets the password of the account, whatever the case of the email', function (): void {
     $user = User::factory()->create(['email' => 'Sam@Example.com', 'password' => 'the-old-password']);
     pipeInNewPassword('Correct-Horse-9-Battery');
 
@@ -29,7 +29,7 @@ test('it sets the password of the account, whatever the case of the email', func
         ->and(AccountEvent::query()->where('user_id', $user->id)->where('event', 'password.command')->exists())->toBeTrue();
 });
 
-test('the new password signs in and the old one doesn’t', function () {
+test('the new password signs in and the old one doesn’t', function (): void {
     User::factory()->create(['email' => 'sam@example.com', 'password' => 'the-old-password']);
     pipeInNewPassword('Correct-Horse-9-Battery');
     $this->artisan('user:password', ['email' => 'sam@example.com'])->assertExitCode(0);
@@ -41,7 +41,7 @@ test('the new password signs in and the old one doesn’t', function () {
     $this->assertAuthenticated();
 });
 
-test('whoever was signed in with the old password is signed out', function () {
+test('whoever was signed in with the old password is signed out', function (): void {
     $user = User::factory()->create(['email' => 'sam@example.com']);
     $token = $user->remember_token;
     pipeInNewPassword('Correct-Horse-9-Battery');
@@ -53,7 +53,7 @@ test('whoever was signed in with the old password is signed out', function () {
         ->and($user->remember_token)->not->toBe($token);
 });
 
-test('two-factor stays as it was', function () {
+test('two-factor stays as it was', function (): void {
     $user = User::factory()->withTwoFactor()->create(['email' => 'sam@example.com']);
     pipeInNewPassword('Correct-Horse-9-Battery');
 
@@ -62,7 +62,7 @@ test('two-factor stays as it was', function () {
     expect($user->fresh()->two_factor_confirmed_at)->not->toBeNull();
 });
 
-test('a password the panel would refuse exits 2 and the old one stays', function (string $password) {
+test('a password the panel would refuse exits 2 and the old one stays', function (string $password): void {
     Password::defaults(fn () => Password::min(12)->mixedCase()->numbers()->symbols());
     $user = User::factory()->create(['email' => 'sam@example.com', 'password' => 'the-old-password']);
     pipeInNewPassword($password);
@@ -77,7 +77,7 @@ test('a password the panel would refuse exits 2 and the old one stays', function
     'longer than 128' => [str_repeat('Aa1-', 40)],
 ]);
 
-test('an email with no account exits 1', function () {
+test('an email with no account exits 1', function (): void {
     pipeInNewPassword('Correct-Horse-9-Battery');
 
     $this->artisan('user:password', ['email' => 'nobody@example.com'])

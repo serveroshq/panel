@@ -72,7 +72,7 @@ function firewallJobsSent(): array
     return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r['command']['job'])->values()->all();
 }
 
-test('the machine page shows what the internet can reach', function () {
+test('the machine page shows what the internet can reach', function (): void {
     [$workspace, $machine, $url] = firewallMachine();
 
     $view = $this->actingAs($workspace->owner)->get("{$url}/ports")->assertOk()->viewData('page')['props']['machine']['firewall'];
@@ -88,7 +88,7 @@ test('the machine page shows what the internet can reach', function () {
         ->and($view['rules'][3]['opaque'])->toBeTrue();
 });
 
-test('a daemon that doesn’t read the firewall shows public ports as reachable', function () {
+test('a daemon that doesn’t read the firewall shows public ports as reachable', function (): void {
     [, $machine] = firewallMachine(false);
 
     $view = Firewall::view($machine);
@@ -99,7 +99,7 @@ test('a daemon that doesn’t read the firewall shows public ports as reachable'
         ->and(collect(Firewall::exposedDatabases($machine))->pluck('port')->all())->toBe([5432, 6379]);
 });
 
-test('closing a port sends the job, follows it and records who did it', function () {
+test('closing a port sends the job, follows it and records who did it', function (): void {
     [$workspace, $machine, $url] = firewallMachine();
 
     $jobId = $this->actingAs($workspace->owner)->postJson("{$url}/firewall", ['action' => 'close', 'port' => 5432])->assertAccepted()->json('jobId');
@@ -112,7 +112,7 @@ test('closing a port sends the job, follows it and records who did it', function
     $this->getJson("{$url}/firewall/{$jobId}")->assertOk()->assertJson(['state' => 'queued']);
 });
 
-test('the daemon’s fresh read of the firewall replaces the old one when the change is done', function () {
+test('the daemon’s fresh read of the firewall replaces the old one when the change is done', function (): void {
     [$workspace, $machine] = firewallMachine();
     $job = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'firewall_rule', 'command' => [], 'state' => 'running', 'log' => []]);
     $after = $machine->inventory['firewall'];
@@ -137,7 +137,7 @@ function firewallIngest(Machine $machine, array $envelope): void
         ->assertOk();
 }
 
-test('the firewall a scan reports is kept, so the machine page can open and close ports', function () {
+test('the firewall a scan reports is kept, so the machine page can open and close ports', function (): void {
     [, $reported] = firewallMachine();
     [$workspace, $machine, $url] = firewallMachine(false);
     $inventory = [...$reported->inventory, 'scanned_at' => now()->getTimestamp() + 1];
@@ -152,7 +152,7 @@ test('the firewall a scan reports is kept, so the machine page can open and clos
         ->and(collect($view['ports'])->firstWhere('port', 6379)['exposure'])->toBe('blocked');
 });
 
-test('a firewall report is kept in the shape the protocol says, from a scan or a change', function () {
+test('a firewall report is kept in the shape the protocol says, from a scan or a change', function (): void {
     [, $machine] = firewallMachine(false);
     $sent = [
         'backend' => 'ufw', 'installed' => 'yes', 'active' => true, 'default_incoming' => 'maybe',
@@ -190,7 +190,7 @@ test('a firewall report is kept in the shape the protocol says, from a scan or a
     expect($machine->refresh()->inventory)->not->toHaveKey('firewall');
 });
 
-test('SSH, Docker’s ports, and a firewall that’s off are refused before anything is sent', function () {
+test('SSH, Docker’s ports, and a firewall that’s off are refused before anything is sent', function (): void {
     [$workspace, , $url] = firewallMachine();
     $this->actingAs($workspace->owner);
 
@@ -206,7 +206,7 @@ test('SSH, Docker’s ports, and a firewall that’s off are refused before anyt
     expect(firewallJobsSent())->toBe([]);
 });
 
-test('only people who manage machines can change the firewall', function () {
+test('only people who manage machines can change the firewall', function (): void {
     [$workspace, , $url] = firewallMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -216,7 +216,7 @@ test('only people who manage machines can change the firewall', function () {
     expect(firewallJobsSent())->toBe([]);
 });
 
-test('a database open to the internet needs attention, and one the firewall closes doesn’t', function () {
+test('a database open to the internet needs attention, and one the firewall closes doesn’t', function (): void {
     [$workspace, $machine] = firewallMachine();
 
     $issue = collect(app(WorkspaceHealth::class)->issues($workspace))->firstWhere('id', "machine-{$machine->id}-exposed-5432");
@@ -231,7 +231,7 @@ test('a database open to the internet needs attention, and one the firewall clos
         ->and(collect($scan['items'])->pluck('text'))->not->toContain('6379/tcp is open to the internet: Redis should usually only listen locally');
 });
 
-test('marking a machine issue as read hides it on the machine page too', function () {
+test('marking a machine issue as read hides it on the machine page too', function (): void {
     [$workspace, $machine, $url] = firewallMachine();
     $id = "machine-{$machine->id}-exposed-5432";
     expect(collect(app(WorkspaceHealth::class)->forMachine($machine))->pluck('id'))->toContain($id);
@@ -242,7 +242,7 @@ test('marking a machine issue as read hides it on the machine page too', functio
         ->and(collect(app(WorkspaceHealth::class)->issues($workspace->fresh()))->pluck('id'))->not->toContain($id);
 });
 
-test('only addresses nothing outside can reach count as internal: loopback, link-local, Tailscale and Docker’s own bridges', function (string $address, bool $public) {
+test('only addresses nothing outside can reach count as internal: loopback, link-local, Tailscale and Docker’s own bridges', function (string $address, bool $public): void {
     expect(Firewall::isPublic($address, ['172.18.0.1', '172.19.0.1']))->toBe($public);
 })->with([
     ['0.0.0.0', true], ['::', true], ['[::]', true], ['203.0.113.10', true], ['2a01:4f8::1', true],
@@ -252,7 +252,7 @@ test('only addresses nothing outside can reach count as internal: loopback, link
     ['172.18.0.1', false], ['172.19.0.1', false],
 ]);
 
-test('a database Docker publishes only on its bridge isn’t raised as open to the internet', function () {
+test('a database Docker publishes only on its bridge isn’t raised as open to the internet', function (): void {
     [$workspace, $machine] = firewallMachine(false);
     $inventory = $machine->inventory;
     $inventory['listeners'] = [
@@ -267,7 +267,7 @@ test('a database Docker publishes only on its bridge isn’t raised as open to t
         ->and(collect(app(WorkspaceHealth::class)->issues($workspace))->pluck('id')->filter(fn ($id) => str_contains($id, 'exposed')))->toBeEmpty();
 });
 
-test('a database Docker publishes on another port is still recognised', function () {
+test('a database Docker publishes on another port is still recognised', function (): void {
     [$workspace, $machine] = firewallMachine(false);
     $inventory = $machine->inventory;
     $inventory['listeners'] = [['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 6380, 'pid' => 1, 'exe' => '/usr/bin/docker-proxy', 'user' => 'root',
@@ -277,7 +277,7 @@ test('a database Docker publishes on another port is still recognised', function
     expect(Firewall::exposedDatabases($machine))->toBe([['port' => 6380, 'proto' => 'tcp', 'what' => 'Redis', 'exposure' => null]]);
 });
 
-test('the assistant can see the firewall and close a port once the person agrees', function () {
+test('the assistant can see the firewall and close a port once the person agrees', function (): void {
     [$workspace, $machine] = firewallMachine();
     $key = mcpKey($workspace);
 
@@ -295,7 +295,7 @@ test('the assistant can see the firewall and close a port once the person agrees
         ->and(firewallJobsSent())->toBe([['type' => 'firewall_rule', 'action' => 'close', 'rule' => '5432/tcp']]);
 });
 
-test('a change that fails its check asks the machine for a fresh scan', function () {
+test('a change that fails its check asks the machine for a fresh scan', function (): void {
     [, $machine] = firewallMachine();
     $job = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'firewall_rule', 'command' => [], 'state' => 'running', 'log' => []]);
 

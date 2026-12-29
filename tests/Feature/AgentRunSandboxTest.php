@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.agents', true);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -96,7 +96,7 @@ function sandboxJobDone(Machine $machine, DaemonJob $job, array $log, int $exit 
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('on an up-to-date daemon an agent step runs in a fresh container, cloned outside it, with an allow list', function () {
+test('on an up-to-date daemon an agent step runs in a fresh container, cloned outside it, with an allow list', function (): void {
     [$workspace, $machine] = sandboxWorkspace();
     $workflow = sandboxFlow($workspace, $machine, ['allow_hosts' => 'api.example.com, *.cdn.example.com']);
 
@@ -134,7 +134,7 @@ test('on an up-to-date daemon an agent step runs in a fresh container, cloned ou
         && $r['permissions'] === ['contents' => 'read', 'metadata' => 'read']);
 });
 
-test('an older daemon keeps the shared container, and the step says so', function () {
+test('an older daemon keeps the shared container, and the step says so', function (): void {
     [$workspace, $machine] = sandboxWorkspace('0.1.1-pre.59');
     $workflow = sandboxFlow($workspace, $machine);
 
@@ -153,7 +153,7 @@ test('an older daemon keeps the shared container, and the step says so', functio
         ->assertInertia(fn (Assert $page) => $page->where('options.machines.0.isolates', false));
 });
 
-test('the hosts the proxy blocked land on the step, from the daemon’s line only', function () {
+test('the hosts the proxy blocked land on the step, from the daemon’s line only', function (): void {
     [$workspace, $machine] = sandboxWorkspace();
     $workflow = sandboxFlow($workspace, $machine, ['pull_request' => false]);
     $run = app(WorkflowEngine::class)->start($workflow, 'manual', 'Run by hand', [], $workspace->owner);
@@ -177,7 +177,7 @@ test('the hosts the proxy blocked land on the step, from the daemon’s line onl
     expect(AgentSpec::outcome($job)['blocked'])->toBe([]);
 });
 
-test('Also allow takes host names only, and each agent reaches its own model’s API', function () {
+test('Also allow takes host names only, and each agent reaches its own model’s API', function (): void {
     expect(AgentSpec::problem(['prompt' => 'x', 'allow_hosts' => 'api.example.com, *.example.org registry.local:5000']))->toBeNull()
         ->and(AgentSpec::problem(['prompt' => 'x', 'allow_hosts' => 'https://api.example.com']))->toContain('Also allow takes host names')
         ->and(AgentSpec::problem(['prompt' => 'x', 'allow_hosts' => 'a b/c']))->toContain('Also allow takes host names')
@@ -192,7 +192,7 @@ test('Also allow takes host names only, and each agent reaches its own model’s
         ->and(AgentSpec::allowHosts('claude', '', null, []))->not->toContain('registry-1.docker.io', 'ghcr.io');
 });
 
-test('the script works in the daemon’s checkout when it has one, and clones only when it doesn’t', function () {
+test('the script works in the daemon’s checkout when it has one, and clones only when it doesn’t', function (): void {
     $script = AgentSpec::script();
 
     expect($script)->toContain('work="$SERVEROS_AGENT_WORK"')
@@ -200,7 +200,7 @@ test('the script works in the daemon’s checkout when it has one, and clones on
         ->toContain('elif [ -n "${SERVEROS_AGENT_REPO:-}" ]; then');
 });
 
-test('an agent task takes Also allow, shows how each run was isolated, and stopping one cancels its job', function () {
+test('an agent task takes Also allow, shows how each run was isolated, and stopping one cancels its job', function (): void {
     [$workspace, $machine] = sandboxWorkspace();
 
     $this->actingAs($workspace->owner)->post($workspace->url().'/agents', [
@@ -240,7 +240,7 @@ test('an agent task takes Also allow, shows how each run was isolated, and stopp
     ])->assertSessionHasErrors('prompt');
 });
 
-test('an agent run’s output is a console’s: hidden from people who don’t see the console', function () {
+test('an agent run’s output is a console’s: hidden from people who don’t see the console', function (): void {
     [$workspace, $machine] = sandboxWorkspace();
     $job = DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'agent_run', 'state' => 'succeeded',

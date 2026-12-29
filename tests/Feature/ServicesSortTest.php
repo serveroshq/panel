@@ -11,7 +11,7 @@ use Symfony\Component\Process\Process;
 // Sorting the Services tables is front-end only: the order is computed from the
 // page props in the browser, so the rules are tested in node (tests/js/services-sort.test.mjs)
 // and the props the tables sort on are checked here.
-it('sorts services by name, status, usage, uptime and ports, with blank values last', function () {
+it('sorts services by name, status, usage, uptime and ports, with blank values last', function (): void {
     if ((new ExecutableFinder)->find('node') === null) {
         $this->markTestSkipped('Needs node.');
     }
@@ -23,7 +23,7 @@ it('sorts services by name, status, usage, uptime and ports, with blank values l
     expect($process->isSuccessful())->toBeTrue($process->getOutput().$process->getErrorOutput());
 });
 
-test('the services page sends the values its table sorts on: name, status, ports, usage and groups', function () {
+test('the services page sends the values its table sorts on: name, status, ports, usage and groups', function (): void {
     $workspace = Workspace::factory()->create();
     $online = Machine::factory()->for($workspace)->create(['name' => 'alpha']);
     $online->forceFill([
@@ -78,7 +78,7 @@ test('the services page sends the values its table sorts on: name, status, ports
             ->etc());
 });
 
-test('a machine’s services tab sends the values its table sorts on: shown names, stats and groups', function () {
+test('a machine’s services tab sends the values its table sorts on: shown names, stats and groups', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
     $machine->forceFill([

@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('install_identity', function (Blueprint $table) {
+        Schema::create('install_identity', function (Blueprint $table): void {
             $table->unsignedTinyInteger('id')->primary();
             $table->uuid('install_id')->unique();
             $table->timestamp('created_at')->nullable();

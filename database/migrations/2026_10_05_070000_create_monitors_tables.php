@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('monitors', function (Blueprint $table) {
+        Schema::create('monitors', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->nullable()->constrained()->nullOnDelete();
@@ -37,7 +37,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('monitor_checks', function (Blueprint $table) {
+        Schema::create('monitor_checks', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('monitor_id')->constrained()->cascadeOnDelete();
             $table->timestamp('checked_at');
@@ -49,7 +49,7 @@ return new class extends Migration
             $table->index(['monitor_id', 'checked_at']);
         });
 
-        Schema::create('monitor_incidents', function (Blueprint $table) {
+        Schema::create('monitor_incidents', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('monitor_id')->constrained()->cascadeOnDelete();
             $table->timestamp('started_at');
@@ -59,7 +59,7 @@ return new class extends Migration
             $table->index(['monitor_id', 'started_at']);
         });
 
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->boolean('alert_email')->default(true);
             $table->text('alert_webhook_url')->nullable();
         });
@@ -67,7 +67,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->dropColumn(['alert_email', 'alert_webhook_url']);
         });
         Schema::dropIfExists('monitor_incidents');

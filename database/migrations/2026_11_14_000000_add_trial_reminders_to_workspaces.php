@@ -11,7 +11,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->timestamp('trial_reminded_3d_at')->nullable();
             $table->timestamp('trial_reminded_1d_at')->nullable();
             $table->timestamp('trial_ended_emailed_at')->nullable();
@@ -22,7 +22,7 @@ return new class extends Migration
         DB::table('workspaces')->whereNotNull('trial_ends_at')->update(['trial_last_ends_at' => DB::raw('trial_ends_at')]);
 
         DB::table('workspaces')->whereNull('trial_ends_at')->whereNotNull('created_at')
-            ->chunkById(200, function ($rows) {
+            ->chunkById(200, function ($rows): void {
                 foreach ($rows as $row) {
                     DB::table('workspaces')->where('id', $row->id)->update([
                         'trial_last_ends_at' => Carbon::parse($row->created_at)->addDays(Workspace::TRIAL_DAYS),
@@ -33,7 +33,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->dropColumn(['trial_reminded_3d_at', 'trial_reminded_1d_at', 'trial_ended_emailed_at', 'trial_emails_off_at', 'trial_last_ends_at']);
         });
     }

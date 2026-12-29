@@ -125,7 +125,7 @@ class WorkspaceMachinePolicyController extends Controller
             return back();
         }
 
-        MachinePolicies::whileChanging($workspace, $workspace->machines()->pluck('id'), fn () => DB::transaction(function () use ($workspace, $order) {
+        MachinePolicies::whileChanging($workspace, $workspace->machines()->pluck('id'), fn () => DB::transaction(function () use ($workspace, $order): void {
             foreach ($order as $position => $id) {
                 $workspace->machinePolicies()->whereKey($id)->update(['position' => $position + 1]);
             }
@@ -146,7 +146,7 @@ class WorkspaceMachinePolicyController extends Controller
             return back();
         }
 
-        MachinePolicies::whileChanging($workspace, $workspace->machines()->pluck('id'), fn () => DB::transaction(function () use ($workspace, $policy) {
+        MachinePolicies::whileChanging($workspace, $workspace->machines()->pluck('id'), fn () => DB::transaction(function () use ($workspace, $policy): void {
             $workspace->machinePolicies()->where('is_default', true)->update(['is_default' => false]);
             $policy->forceFill(['is_default' => true, 'applies_to' => null])->save();
         }));

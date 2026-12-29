@@ -29,7 +29,7 @@ function auditJob(Machine $machine, string $kind, array $attributes = []): Daemo
     ]);
 }
 
-test('a deploy says how it ended, with how long it took', function () {
+test('a deploy says how it ended, with how long it took', function (): void {
     $machine = Machine::factory()->create(['name' => 'web-1']);
     $machine->forceFill(['inventory' => ['services' => [['key' => 'app:shop', 'name' => 'Shop']]]])->save();
 
@@ -53,7 +53,7 @@ test('a deploy says how it ended, with how long it took', function () {
         ->and($entries[1]->meta['error'])->toBe('Build failed at step 3');
 });
 
-test('installed updates name their packages, and a check for updates isn’t an install', function () {
+test('installed updates name their packages, and a check for updates isn’t an install', function (): void {
     $machine = Machine::factory()->create();
 
     JobOutcomes::record(auditJob($machine, 'package_updates', ['command' => ['job' => ['type' => 'package_updates', 'apply' => false]]]));
@@ -67,7 +67,7 @@ test('installed updates name their packages, and a check for updates isn’t an 
         ->and($entry->meta['count'])->toBe(2);
 });
 
-test('a restore that worked is in the record, from the backup it used', function () {
+test('a restore that worked is in the record, from the backup it used', function (): void {
     $machine = Machine::factory()->create();
     $job = auditJob($machine, 'restore', ['service' => 'db']);
     $backup = $machine->backups()->create(['service' => 'db', 'service_name' => 'Postgres', 'trigger' => 'manual', 'state' => 'succeeded']);
@@ -81,7 +81,7 @@ test('a restore that worked is in the record, from the backup it used', function
     expect(Backup::query()->count())->toBe(1);
 });
 
-test('fixed vulnerabilities go in the machine’s record with how long each was open', function () {
+test('fixed vulnerabilities go in the machine’s record with how long each was open', function (): void {
     Http::fake();
     $machine = Machine::factory()->create();
     $cve = Vulnerability::query()->create(['cve' => 'CVE-2026-1234', 'severity' => 'high', 'exploited' => true]);
@@ -101,7 +101,7 @@ test('fixed vulnerabilities go in the machine’s record with how long each was 
         ->and($entry->meta['cves'][0]['exploited'])->toBeTrue();
 });
 
-test('opening a workspace puts the sign-in in its record once, and only that workspace’s', function () {
+test('opening a workspace puts the sign-in in its record once, and only that workspace’s', function (): void {
     $user = User::factory()->create();
     $workspace = Workspace::factory()->for($user, 'owner')->create();
     $other = Workspace::factory()->create();
@@ -120,7 +120,7 @@ test('opening a workspace puts the sign-in in its record once, and only that wor
         ->and($entries[0]->meta['two_factor'])->toBeTrue();
 });
 
-test('a role change keeps the role before, and a custom role keeps what it gained and lost', function () {
+test('a role change keeps the role before, and a custom role keeps what it gained and lost', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $sam = User::factory()->create(['name' => 'Sam']);
     $workspace->members()->attach($sam, ['role' => 'viewer']);
@@ -135,7 +135,7 @@ test('a role change keeps the role before, and a custom role keeps what it gaine
     expect($update->meta['added'])->toBe(['manage-members'])->and($update->meta['removed'])->toBe(['manage-machines']);
 });
 
-test('the record keeps a removed machine’s name', function () {
+test('the record keeps a removed machine’s name', function (): void {
     $machine = Machine::factory()->create(['name' => 'old-box']);
     Activity::system($machine->workspace_id, 'machine.reboot', null, $machine);
 
@@ -145,7 +145,7 @@ test('the record keeps a removed machine’s name', function () {
     expect($entry->machine_id)->toBeNull()->and($entry->machine_name)->toBe('old-box');
 });
 
-test('a machine’s History tab lists its own record, filtered by kind', function () {
+test('a machine’s History tab lists its own record, filtered by kind', function (): void {
     $workspace = Workspace::factory()->create();
     $web = Machine::factory()->for($workspace)->create();
     $db = Machine::factory()->for($workspace)->create();
@@ -171,7 +171,7 @@ test('a machine’s History tab lists its own record, filtered by kind', functio
     $this->getJson($workspace->url("/machines/{$elsewhere->id}/history/entries"))->assertNotFound();
 });
 
-test('every workspace keeps a year of its record', function () {
+test('every workspace keeps a year of its record', function (): void {
     expect(Workspace::factory()->create()->activityRetentionDays())->toBe(365)
         ->and(Workspace::factory()->onPlan(Plan::Essential)->create()->activityRetentionDays())->toBe(365);
 });

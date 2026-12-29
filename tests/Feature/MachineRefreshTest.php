@@ -7,7 +7,7 @@ use App\Models\Workspace;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-test('refresh asks the machine to scan now, once, for anyone in the workspace', function () {
+test('refresh asks the machine to scan now, once, for anyone in the workspace', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');

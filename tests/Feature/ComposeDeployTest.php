@@ -49,7 +49,7 @@ services:
       - 5432:5432
 YAML;
 
-test('a repository whose Compose file builds it runs as a stack, on the port it publishes', function () {
+test('a repository whose Compose file builds it runs as a stack, on the port it publishes', function (): void {
     $match = app(RepositoryDetector::class)->match(['compose.yaml', 'Dockerfile', 'package.json'], [
         'compose.yaml' => COMPOSE_STACK,
         'package.json' => '{"dependencies":{"next":"15"}}',
@@ -58,7 +58,7 @@ test('a repository whose Compose file builds it runs as a stack, on the port it 
     expect($match)->toMatchArray(['template' => 'compose-file', 'framework' => 'Docker Compose', 'composeFile' => 'compose.yaml', 'composePort' => 8080]);
 });
 
-test('a Compose file that only starts a database leaves the framework in charge, and says it’s there', function () {
+test('a Compose file that only starts a database leaves the framework in charge, and says it’s there', function (): void {
     $dev = "services:\n  db:\n    image: postgres:17\n    ports:\n      - 5432:5432\n";
     $match = app(RepositoryDetector::class)->match(['docker-compose.yml', 'package.json'], [
         'docker-compose.yml' => $dev,
@@ -74,7 +74,7 @@ test('a Compose file that only starts a database leaves the framework in charge,
     expect($alone)->toMatchArray(['template' => 'compose-file', 'composeFile' => 'docker-compose.yml', 'composePort' => 2368]);
 });
 
-test('Laravel Sail’s Compose file is never the way to deploy', function () {
+test('Laravel Sail’s Compose file is never the way to deploy', function (): void {
     $sail = "services:\n  laravel.test:\n    build:\n      context: ./vendor/laravel/sail/runtimes/8.4\n    ports:\n      - '\${APP_PORT:-80}:80'\n";
     $match = app(RepositoryDetector::class)->match(['compose.yaml', 'composer.json', 'artisan'], [
         'compose.yaml' => $sail,
@@ -84,7 +84,7 @@ test('Laravel Sail’s Compose file is never the way to deploy', function () {
     expect($match['template'])->toBe('laravel')->and($match)->not->toHaveKey('composeFile');
 });
 
-test('the web port is the first one published that isn’t a database’s', function (string $compose, ?int $port) {
+test('the web port is the first one published that isn’t a database’s', function (string $compose, ?int $port): void {
     expect(RepositoryDetector::publishedPort($compose))->toBe($port);
 })->with([
     'short' => ["ports:\n  - \"8080:80\"\n", 8080],
@@ -95,7 +95,7 @@ test('the web port is the first one published that isn’t a database’s', func
     'database first' => ["db:\n  ports:\n    - 5432:5432/tcp # db\nweb:\n  ports:\n    - 80:80\n", 80],
 ]);
 
-test('deploying a repository’s Compose file sends it as the stack, with no Dockerfile and the settings for it', function () {
+test('deploying a repository’s Compose file sends it as the stack, with no Dockerfile and the settings for it', function (): void {
     [$workspace, , $url] = composeMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -127,7 +127,7 @@ test('deploying a repository’s Compose file sends it as the stack, with no Doc
     expect(sentComposeJob()['compose_file'])->toBe('compose.yaml');
 });
 
-test('the Compose file stays inside the repository, and only the Compose setup takes one', function (string $template, string $path) {
+test('the Compose file stays inside the repository, and only the Compose setup takes one', function (string $template, string $path): void {
     [$workspace, , $url] = composeMachine();
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -144,7 +144,7 @@ test('the Compose file stays inside the repository, and only the Compose setup t
     'a Dockerfile app' => ['custom-dockerfile', 'compose.yaml'],
 ]);
 
-test('a daemon from before stacks kept their folder is told to update first', function () {
+test('a daemon from before stacks kept their folder is told to update first', function (): void {
     [$workspace, , $url] = composeMachine('0.1.1-pre.37');
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -154,7 +154,7 @@ test('a daemon from before stacks kept their folder is told to update first', fu
     expect(sentComposeJob())->toBeNull();
 });
 
-test('detection hands the Compose file and its port to the dialog and to MCP', function () {
+test('detection hands the Compose file and its port to the dialog and to MCP', function (): void {
     $sha = str_repeat('a', 40);
     Http::fake([
         'api.github.com/repos/acme/app' => Http::response(['default_branch' => 'main', 'private' => false, 'visibility' => 'public']),
@@ -180,7 +180,7 @@ test('detection hands the Compose file and its port to the dialog and to MCP', f
         ->and(app(DetectRepository::class)->description())->toContain('compose-file');
 });
 
-test('an app builds from a folder of its repository on a daemon that can', function () {
+test('an app builds from a folder of its repository on a daemon that can', function (): void {
     [$workspace, , $url] = composeMachine('0.1.1-pre.45');
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -192,7 +192,7 @@ test('an app builds from a folder of its repository on a daemon that can', funct
     expect($job['base_dir'])->toBe('apps/web')->and($job['files'])->toHaveKey('.serveros/Dockerfile');
 });
 
-test('without a folder the job is as it was', function () {
+test('without a folder the job is as it was', function (): void {
     [$workspace, , $url] = composeMachine('0.1.1-pre.45');
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -202,7 +202,7 @@ test('without a folder the job is as it was', function () {
     expect(sentComposeJob())->not->toHaveKey('base_dir');
 });
 
-test('an older daemon is told to update before building from a folder', function () {
+test('an older daemon is told to update before building from a folder', function (): void {
     [$workspace, , $url] = composeMachine('0.1.1-pre.44');
 
     $this->actingAs($workspace->owner)->postJson($url, [
@@ -213,7 +213,7 @@ test('an older daemon is told to update before building from a folder', function
     expect(sentComposeJob())->toBeNull();
 });
 
-test('the folder stays inside the repository, and a Compose file takes a path instead', function (string $template, string $folder) {
+test('the folder stays inside the repository, and a Compose file takes a path instead', function (string $template, string $folder): void {
     [$workspace, , $url] = composeMachine('0.1.1-pre.45');
 
     $this->actingAs($workspace->owner)->postJson($url, [

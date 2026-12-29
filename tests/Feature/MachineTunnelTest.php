@@ -56,7 +56,7 @@ function finishTunnelJob(Machine $machine, DaemonJob $job, string $state, array 
         ->assertOk();
 }
 
-test('a tunnel token gives up its tunnel id, and anything else doesn’t', function () {
+test('a tunnel token gives up its tunnel id, and anything else doesn’t', function (): void {
     expect(CloudflareTunnel::tunnelId(tunnelToken()))->toBe(TUNNEL_ID)
         ->and(CloudflareTunnel::tunnelId(rtrim(strtr(tunnelToken(), '+/', '-_'), '=')))->toBe(TUNNEL_ID)
         ->and(CloudflareTunnel::tunnelId('not a token'))->toBeNull()
@@ -64,7 +64,7 @@ test('a tunnel token gives up its tunnel id, and anything else doesn’t', funct
         ->and(CloudflareTunnel::tunnelId(base64_encode('{"t":"'.TUNNEL_ID.'"}')))->toBeNull();
 });
 
-test('connecting a tunnel sends the token to the machine and records who did it', function () {
+test('connecting a tunnel sends the token to the machine and records who did it', function (): void {
     [$workspace, $machine, $url] = tunnelMachine();
     $token = tunnelToken();
 
@@ -77,7 +77,7 @@ test('connecting a tunnel sends the token to the machine and records who did it'
     $this->postJson("{$url}/tunnel", ['token' => $token])->assertStatus(409);
 });
 
-test('the whole install command works as well as the token', function () {
+test('the whole install command works as well as the token', function (): void {
     [$workspace, , $url] = tunnelMachine();
     $token = tunnelToken();
 
@@ -86,7 +86,7 @@ test('the whole install command works as well as the token', function () {
     expect(tunnelJobsSent()[0]['token'])->toBe($token);
 });
 
-test('a token that isn’t one, an old daemon and the cloud edition are turned away', function () {
+test('a token that isn’t one, an old daemon and the cloud edition are turned away', function (): void {
     [$workspace, , $url] = tunnelMachine();
     $this->actingAs($workspace->owner)->postJson("{$url}/tunnel", ['token' => 'hunter2'])->assertStatus(422)->assertJsonValidationErrors('token');
 
@@ -100,7 +100,7 @@ test('a token that isn’t one, an old daemon and the cloud edition are turned a
     expect(tunnelJobsSent())->toBe([]);
 });
 
-test('when the machine has it running, the panel keeps the tunnel and forgets the token', function () {
+test('when the machine has it running, the panel keeps the tunnel and forgets the token', function (): void {
     [$workspace, $machine, $url] = tunnelMachine();
     $jobId = $this->actingAs($workspace->owner)->postJson("{$url}/tunnel", ['token' => tunnelToken()])->json('jobId');
     $job = DaemonJob::query()->findOrFail($jobId);
@@ -115,7 +115,7 @@ test('when the machine has it running, the panel keeps the tunnel and forgets th
     expect($settings)->toMatchArray(['supported' => true, 'target' => TUNNEL_ID.'.cfargotunnel.com', 'changing' => null]);
 });
 
-test('a failed connection keeps no tunnel but still forgets the token', function () {
+test('a failed connection keeps no tunnel but still forgets the token', function (): void {
     [$workspace, $machine, $url] = tunnelMachine();
     $job = DaemonJob::query()->findOrFail($this->actingAs($workspace->owner)->postJson("{$url}/tunnel", ['token' => tunnelToken()])->json('jobId'));
 
@@ -125,7 +125,7 @@ test('a failed connection keeps no tunnel but still forgets the token', function
         ->and($job->fresh()->command['job'])->not->toHaveKey('token');
 });
 
-test('taking the tunnel off sends down and clears it once the machine is done', function () {
+test('taking the tunnel off sends down and clears it once the machine is done', function (): void {
     [$workspace, $machine, $url] = tunnelMachine();
     $machine->forceFill(['tunnel' => ['provider' => 'cloudflare', 'tunnel_id' => TUNNEL_ID, 'state' => 'connected', 'plain_http' => true, 'since' => now()->toIso8601String()]])->save();
 
@@ -137,7 +137,7 @@ test('taking the tunnel off sends down and clears it once the machine is done', 
     expect($machine->fresh()->tunnel)->toBeNull();
 });
 
-test('the settings page only offers a tunnel on self-hosted installs', function () {
+test('the settings page only offers a tunnel on self-hosted installs', function (): void {
     [$workspace, , $url] = tunnelMachine();
     expect($this->actingAs($workspace->owner)->get("{$url}/settings")->assertOk()->viewData('page')['props']['tunnel'])->not->toBeNull();
 
@@ -145,7 +145,7 @@ test('the settings page only offers a tunnel on self-hosted installs', function 
     expect($this->get("{$url}/settings")->assertOk()->viewData('page')['props']['tunnel'])->toBeNull();
 });
 
-test('behind a tunnel, an app’s domain on Cloudflare is ready, and the record to add is a CNAME to the tunnel', function () {
+test('behind a tunnel, an app’s domain on Cloudflare is ready, and the record to add is a CNAME to the tunnel', function (): void {
     [, $machine] = tunnelMachine();
     $machine->forceFill(['tunnel' => ['provider' => 'cloudflare', 'tunnel_id' => TUNNEL_ID, 'state' => 'connected', 'plain_http' => true, 'since' => now()->toIso8601String()]])->save();
     $resolver = new class extends DomainResolver
@@ -167,7 +167,7 @@ test('behind a tunnel, an app’s domain on Cloudflare is ready, and the record 
     expect($check->check($machine, 'shop.example.com')['status'])->toBe('proxied');
 });
 
-test('behind a tunnel, the panel believes cloudflared about who’s visiting, and only then', function () {
+test('behind a tunnel, the panel believes cloudflared about who’s visiting, and only then', function (): void {
     $request = function (): Request {
         $request = Request::create('http://panel.example.com/', 'GET', server: ['REMOTE_ADDR' => '172.18.0.9']);
         $request->headers->set('CF-Connecting-IP', '198.51.100.23');
@@ -183,14 +183,14 @@ test('behind a tunnel, the panel believes cloudflared about who’s visiting, an
     expect($seen($request()))->toBe('https 198.51.100.23');
 });
 
-test('the visitor’s address and HTTPS are settled before anything else runs, the installer’s redirect too', function () {
+test('the visitor’s address and HTTPS are settled before anything else runs, the installer’s redirect too', function (): void {
     $global = app(Kernel::class)->getGlobalMiddleware();
 
     expect(array_search(TrustCloudflare::class, $global, true))->toBeLessThan(array_search(SendToInstaller::class, $global, true))
         ->and(array_search(SendToInstaller::class, $global, true))->toBeLessThan(array_search(ResolveCustomDomain::class, $global, true));
 });
 
-test('the installer’s address step checks the tunnel and the gateway’s own name', function () {
+test('the installer’s address step checks the tunnel and the gateway’s own name', function (): void {
     config()->set('serveros.tunnel', 'cloudflare');
     config()->set('daemon.gateway_host', 'gateway.example.com:8443');
     $request = Request::create('https://example.com/install');

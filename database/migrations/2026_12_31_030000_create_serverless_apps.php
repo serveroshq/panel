@@ -14,7 +14,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('serverless_apps', function (Blueprint $table) {
+        Schema::create('serverless_apps', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('name', 60);
@@ -48,7 +48,7 @@ return new class extends Migration
             $table->index('integration_id', 'serverless_apps_integration_index');
         });
 
-        Schema::create('serverless_deployments', function (Blueprint $table) {
+        Schema::create('serverless_deployments', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('serverless_app_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('number');
@@ -77,7 +77,7 @@ return new class extends Migration
             $table->index('daemon_job_id', 'serverless_deployments_job_index');
         });
 
-        Schema::create('serverless_domains', function (Blueprint $table) {
+        Schema::create('serverless_domains', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('serverless_app_id')->constrained()->cascadeOnDelete();
             $table->string('hostname', 253);

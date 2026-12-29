@@ -19,7 +19,7 @@ function guideSteps(array $guide): array
     return collect($guide['groups'])->flatMap(fn (array $group) => collect($group['steps'])->pluck('done', 'key'))->all();
 }
 
-test('a new workspace gets the guide on every page, with no step to choose a plan', function () {
+test('a new workspace gets the guide on every page, with no step to choose a plan', function (): void {
     $workspace = Workspace::factory()->create();
     app(Extensions::class)->setUpgradeLink(new UpgradeLink(label: 'Billing', route: 'workspace.settings.general'));
 
@@ -31,7 +31,7 @@ test('a new workspace gets the guide on every page, with no step to choose a pla
             ->where('setupGuide.groups.0.locked', null));
 });
 
-test('steps tick off as the workspace fills in', function () {
+test('steps tick off as the workspace fills in', function (): void {
     $workspace = Workspace::factory()->create();
     app(Extensions::class)->setUpgradeLink(new UpgradeLink(label: 'Billing', route: 'workspace.settings.general'));
     Machine::factory()->for($workspace)->create(['services_count' => 2, 'last_backup_at' => null,
@@ -40,7 +40,7 @@ test('steps tick off as the workspace fills in', function () {
 
     $this->actingAs($workspace->owner)
         ->get(guideUrl($workspace))
-        ->assertInertia(function (Assert $page) {
+        ->assertInertia(function (Assert $page): void {
             $guide = $page->toArray()['props']['setupGuide'];
 
             expect(guideSteps($guide))->toMatchArray([
@@ -54,7 +54,7 @@ test('steps tick off as the workspace fills in', function () {
         });
 });
 
-test('hiding the guide puts it away for that person only', function () {
+test('hiding the guide puts it away for that person only', function (): void {
     $workspace = Workspace::factory()->create();
     $teammate = User::factory()->create();
     $workspace->members()->attach($teammate, ['role' => 'admin']);
@@ -69,7 +69,7 @@ test('hiding the guide puts it away for that person only', function () {
         ->assertInertia(fn (Assert $page) => $page->whereNot('setupGuide', null));
 });
 
-test('the sidebar keeps the guide while steps are left, even once it is hidden', function () {
+test('the sidebar keeps the guide while steps are left, even once it is hidden', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post(guideUrl($workspace, '/onboarding/dismiss'));
@@ -79,7 +79,7 @@ test('the sidebar keeps the guide while steps are left, even once it is hidden',
         ->assertInertia(fn (Assert $page) => $page->where('setupGuide', null)->where('setupStepsLeft', fn (int $left) => $left > 0));
 });
 
-test('the sidebar drops the guide once every step is done', function () {
+test('the sidebar drops the guide once every step is done', function (): void {
     $owner = User::factory()->withTwoFactor()->create();
     $workspace = Workspace::factory()->for($owner, 'owner')->create(['plan' => Plan::Pro]);
     Machine::factory()->for($workspace)->create(['last_backup_at' => now(),
@@ -92,13 +92,13 @@ test('the sidebar drops the guide once every step is done', function () {
         ->assertInertia(fn (Assert $page) => $page->where('setupGuide', null)->where('setupStepsLeft', 0));
 });
 
-test('pages outside a workspace have no guide', function () {
+test('pages outside a workspace have no guide', function (): void {
     $this->actingAs(User::factory()->create())
         ->get('/settings/profile')
         ->assertInertia(fn (Assert $page) => $page->where('setupGuide', null));
 });
 
-test('the setup guide page shows the same steps the sidebar counts', function () {
+test('the setup guide page shows the same steps the sidebar counts', function (): void {
     $workspace = Workspace::factory()->create();
     app(Extensions::class)->setUpgradeLink(new UpgradeLink(label: 'Billing', route: 'workspace.settings.general'));
     Machine::factory()->for($workspace)->create(['last_backup_at' => null]);
@@ -106,7 +106,7 @@ test('the setup guide page shows the same steps the sidebar counts', function ()
     $this->actingAs($workspace->owner)
         ->get(guideUrl($workspace, '/setup'))
         ->assertOk()
-        ->assertInertia(function (Assert $page) {
+        ->assertInertia(function (Assert $page): void {
             $props = $page->toArray()['props'];
 
             expect($props['guide'])->toBe($props['setupGuide'])
@@ -116,7 +116,7 @@ test('the setup guide page shows the same steps the sidebar counts', function ()
         });
 });
 
-test('the setup guide page keeps the steps after the guide is hidden', function () {
+test('the setup guide page keeps the steps after the guide is hidden', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post(guideUrl($workspace, '/onboarding/dismiss'));
@@ -131,12 +131,12 @@ test('the setup guide page keeps the steps after the guide is hidden', function 
             ->where('guide.groups.0.steps.0.key', 'machine'));
 });
 
-test('step links stay inside the workspace', function () {
+test('step links stay inside the workspace', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
         ->get(guideUrl($workspace, '/setup'))
-        ->assertInertia(function (Assert $page) use ($workspace) {
+        ->assertInertia(function (Assert $page) use ($workspace): void {
             $hrefs = collect($page->toArray()['props']['guide']['groups'])->flatMap(fn (array $group) => collect($group['steps'])->pluck('href', 'key'));
 
             expect($hrefs->all())->toMatchArray([
@@ -150,7 +150,7 @@ test('step links stay inside the workspace', function () {
         });
 });
 
-test('done steps say what got done', function () {
+test('done steps say what got done', function (): void {
     $workspace = Workspace::factory()->create();
     Machine::factory()->for($workspace)->count(2)->create(['provider' => 'Hetzner', 'last_backup_at' => now()->subHours(3)]);
     Machine::factory()->for($workspace)->create(['provider' => 'Vultr', 'last_backup_at' => null]);

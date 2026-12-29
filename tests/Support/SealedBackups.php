@@ -21,7 +21,7 @@ final class SealedBackups
     public static function lock(string $data, string $public): string
     {
         $locked = '';
-        PanelBackupCipher::encrypt(self::stream($data), function (string $piece) use (&$locked) {
+        PanelBackupCipher::encrypt(self::stream($data), function (string $piece) use (&$locked): void {
             $locked .= $piece;
         }, $public);
 
@@ -31,7 +31,7 @@ final class SealedBackups
     public static function open(string $locked, string $key): string
     {
         $out = '';
-        PanelBackupCipher::decrypt(self::stream($locked), function (string $piece) use (&$out) {
+        PanelBackupCipher::decrypt(self::stream($locked), function (string $piece) use (&$out): void {
             $out .= $piece;
         }, $key);
 

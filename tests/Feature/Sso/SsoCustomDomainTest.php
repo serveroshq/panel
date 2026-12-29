@@ -13,7 +13,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => CustomDomains::forget());
 
-test('the hand-off carries an SSO sign-in, so a workspace that requires SSO lets them in there', function () {
+test('the hand-off carries an SSO sign-in, so a workspace that requires SSO lets them in there', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create(['slug' => 'acme']);
     (new WorkspaceDomain)->forceFill([
         'workspace_id' => $workspace->id,

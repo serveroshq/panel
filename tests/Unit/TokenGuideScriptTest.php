@@ -3,7 +3,7 @@
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
-it('points the Cloudflare token buttons at the link and the prompt of the ticked extras', function () {
+it('points the Cloudflare token buttons at the link and the prompt of the ticked extras', function (): void {
     if ((new ExecutableFinder)->find('node') === null) {
         $this->markTestSkipped('Needs node.');
     }

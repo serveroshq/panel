@@ -40,7 +40,7 @@ function grafanaAccount(Workspace $workspace): Integration
     ]);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     app()->instance(HostResolver::class, new class extends HostResolver
     {
         protected function addresses(string $host): array
@@ -50,7 +50,7 @@ beforeEach(function () {
     });
 });
 
-test('a turned-down Grafana metrics form shows the panel’s words, not what the OTLP endpoint said', function () {
+test('a turned-down Grafana metrics form shows the panel’s words, not what the OTLP endpoint said', function (): void {
     $workspace = Workspace::factory()->create();
     $grafana = grafanaAccount($workspace);
     $token = 'glc_fake-otlp-token-for-tests-1111';
@@ -68,7 +68,7 @@ test('a turned-down Grafana metrics form shows the panel’s words, not what the
     expectSessionWithout($token);
 });
 
-test('a scheduled push keeps what the endpoint said, without the token as sent, URL-encoded or in the Basic auth value', function () {
+test('a scheduled push keeps what the endpoint said, without the token as sent, URL-encoded or in the Basic auth value', function (): void {
     $workspace = Workspace::factory()->create();
     $grafana = grafanaAccount($workspace);
     $token = 'glc_fake+otlp/token-for-tests=3333';
@@ -86,7 +86,7 @@ test('a scheduled push keeps what the endpoint said, without the token as sent, 
         ->and($error)->not->toContain('token-for-tests');
 });
 
-test('a turned-down monitor alerts form keeps the Telegram token and the webhook link out of the session', function () {
+test('a turned-down monitor alerts form keeps the Telegram token and the webhook link out of the session', function (): void {
     $workspace = Workspace::factory()->create();
     $token = '123456789:fake-telegram-token-for-tests-0000000';
     $webhook = 'https://hooks.example.com/services/fake-webhook-key-for-tests';
@@ -99,12 +99,12 @@ test('a turned-down monitor alerts form keeps the Telegram token and the webhook
     expectSessionWithout($token, 'fake-webhook-key-for-tests');
 });
 
-test('connecting shows one of the panel’s fixed messages, never what the provider says back with the credential in it', function (string $provider, string $field, string $host, array $answer, int $status, string $message) {
+test('connecting shows one of the panel’s fixed messages, never what the provider says back with the credential in it', function (string $provider, string $field, string $host, array $answer, int $status, string $message): void {
     $workspace = Workspace::factory()->create();
     $secret = 'fake-credential-for-tests-'.$provider.'-4444';
     Http::fake([$host.'/*' => Http::response(json_decode(str_replace(['SECRET', 'BASIC'], [$secret, base64_encode('id:'.$secret)], (string) json_encode($answer)), true), $status)]);
     $logged = [];
-    Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$logged) {
+    Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$logged): void {
         $logged[] = [$e->message, $e->context];
     });
 
@@ -123,7 +123,7 @@ test('connecting shows one of the panel’s fixed messages, never what the provi
     'DigitalOcean, in a plain HTTP error' => ['digitalocean', 'token', 'api.digitalocean.com', ['id' => 'bad_request', 'message' => 'token SECRET (Basic BASIC) is malformed'], 400, 'DigitalOcean turned the request down (HTTP 400).'],
 ]);
 
-test('a turned-down AI key form keeps the key out of the session', function () {
+test('a turned-down AI key form keeps the key out of the session', function (): void {
     Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Incorrect API key']], 401)]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $key = 'sk-proj-fake-'.str_repeat('c', 40);
@@ -137,7 +137,7 @@ test('a turned-down AI key form keeps the key out of the session', function () {
     expectSessionWithout($key);
 });
 
-test('a turned-down GitHub App form keeps the client secret, private key and webhook secret out of the session', function () {
+test('a turned-down GitHub App form keeps the client secret, private key and webhook secret out of the session', function (): void {
     config()->set('services.github_app', ['id' => null, 'slug' => null, 'client_id' => null, 'client_secret' => null, 'private_key' => null, 'webhook_secret' => null]);
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);

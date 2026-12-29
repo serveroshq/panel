@@ -26,7 +26,7 @@ function groqImageTurn(string $content = '', array $calls = []): array
     ])]]];
 }
 
-test('images sent to Ask AI reach a model that can see them, even on the free model', function () {
+test('images sent to Ask AI reach a model that can see them, even on the free model', function (): void {
     config()->set('services.groq.key', 'test-key');
     config()->set('services.groq.model', 'openai/gpt-oss-120b');
     config()->set('services.groq.vision_model', 'qwen/qwen3.8-27b');
@@ -59,7 +59,7 @@ test('images sent to Ask AI reach a model that can see them, even on the free mo
     expect($images)->toHaveCount(1)->and($images[0]['name'])->toStartWith('minions-')->toEndWith('.png');
 });
 
-test('Claude and OpenAI get images in their own formats, and models that can’t see them are told', function () {
+test('Claude and OpenAI get images in their own formats, and models that can’t see them are told', function (): void {
     Http::preventStrayRequests();
     Http::fake([
         'api.anthropic.com/*' => Http::response(['model' => 'claude-sonnet-5-5', 'content' => [['type' => 'text', 'text' => 'Red.']]]),
@@ -79,7 +79,7 @@ test('Claude and OpenAI get images in their own formats, and models that can’t
         && $r['input'][0]['content'][1] === ['type' => 'input_image', 'image_url' => "data:image/png;base64,{$data}"]);
 });
 
-test('Ask AI refuses files that aren’t images, and too many images', function () {
+test('Ask AI refuses files that aren’t images, and too many images', function (): void {
     config()->set('services.groq.key', 'test-key');
     Http::preventStrayRequests();
     $workspace = Workspace::factory()->create();

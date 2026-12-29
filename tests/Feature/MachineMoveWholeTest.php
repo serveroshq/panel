@@ -201,7 +201,7 @@ function wholeCloudflare(Workspace $workspace): FakeCloudflare
     return $cloudflare;
 }
 
-test('a fresh machine with the same OS and room to spare takes the whole machine, and the check says what that means', function () {
+test('a fresh machine with the same OS and room to spare takes the whole machine, and the check says what that means', function (): void {
     [$workspace, , $to, $url] = wholeSetup();
 
     $check = $this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->assertOk()->json();
@@ -219,7 +219,7 @@ test('a fresh machine with the same OS and room to spare takes the whole machine
     expect(DaemonJob::query()->where('kind', '!=', 'deploy')->exists())->toBeFalse();
 });
 
-test('a destination that isn’t fresh, has another OS or too little disk, or an old daemon keeps a move to the apps, and says why', function (Closure $change, string $reason) {
+test('a destination that isn’t fresh, has another OS or too little disk, or an old daemon keeps a move to the apps, and says why', function (Closure $change, string $reason): void {
     [$workspace, $from, $to, $url] = wholeSetup();
     $change($from, $to);
 
@@ -241,7 +241,7 @@ test('a destination that isn’t fresh, has another OS or too little disk, or an
         'move-test-b already runs worker.'],
     'an app ServerOS deployed' => [fn (Machine $from, Machine $to) => DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $to->id, 'kind' => 'deploy', 'service' => 'blog', 'state' => 'succeeded', 'command' => ['job' => []]]),
         'ServerOS has deployed apps on move-test-b.'],
-    'an app deployed since its last scan' => [function (Machine $from, Machine $to) {
+    'an app deployed since its last scan' => [function (Machine $from, Machine $to): void {
         $to->forceFill(['inventory_scanned_at' => now()->subHour()])->save();
         DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $to->id, 'kind' => 'deploy', 'service' => 'blog', 'state' => 'succeeded', 'command' => ['job' => []], 'finished_at' => now()->subMinutes(5)]);
     }, 'ServerOS has deployed apps on move-test-b.'],
@@ -266,7 +266,7 @@ test('a destination that isn’t fresh, has another OS or too little disk, or an
         'move-test-b is offline'],
 ]);
 
-test('a panel that turns whole-machine moves off keeps every move to the apps', function () {
+test('a panel that turns whole-machine moves off keeps every move to the apps', function (): void {
     [$workspace, , $to, $url] = wholeSetup();
     config()->set('daemon.machine_clone_since', '');
 
@@ -275,7 +275,7 @@ test('a panel that turns whole-machine moves off keeps every move to the apps', 
         ->and(DaemonJobQueue::canCloneMachine($to))->toBeFalse();
 });
 
-test('a whole machine is copied while it runs, then switched over: last copy, put in place, restarted, and the new machine takes over', function () {
+test('a whole machine is copied while it runs, then switched over: last copy, put in place, restarted, and the new machine takes over', function (): void {
     Event::fake([MachinesSwapped::class]);
     [$workspace, $from, $to, $url] = wholeSetup();
     $uids = ['a' => (string) $from->uid, 'b' => (string) $to->uid];
@@ -358,7 +358,7 @@ test('a whole machine is copied while it runs, then switched over: last copy, pu
         ->and(ActivityLine::describe(Activity::query()->where('action', 'machine.move_finish')->sole(), false)['verb'])->toBe('finished moving');
 });
 
-test('after the swap each daemon finds its own row: the source keeps its name, apps and settings on the new hardware', function () {
+test('after the swap each daemon finds its own row: the source keeps its name, apps and settings on the new hardware', function (): void {
     [$workspace, $from, $to, $url, $move] = wholeRestarting();
     $server = IntegrationServer::query()->create([
         'integration_id' => $workspace->integrations()->create([
@@ -409,9 +409,9 @@ test('after the swap each daemon finds its own row: the source keeps its name, a
     Http::assertSent(fn (Request $r) => str_contains($r->url(), '/machines/'.$uids['b']) && ($r->data()['command']['job']['type'] ?? null) === 'discover');
 });
 
-test('Cloudflare records of the source point at its new address after the swap, and back on a rollback', function () {
+test('Cloudflare records of the source point at its new address after the swap, and back on a rollback', function (): void {
     $cloudflare = null;
-    [$workspace, $from, $to, $url, $move] = wholeSwitched(function (Workspace $workspace, Machine $from) use (&$cloudflare) {
+    [$workspace, $from, $to, $url, $move] = wholeSwitched(function (Workspace $workspace, Machine $from) use (&$cloudflare): void {
         $cloudflare = wholeCloudflare($workspace);
         app(CloudflareDns::class)->point($from, 'shop', ['shop.example.com']);
     });
@@ -427,7 +427,7 @@ test('Cloudflare records of the source point at its new address after the swap, 
     expect($cloudflare->recordsNamed('shop.example.com')[0]['content'])->toBe('203.0.113.10');
 });
 
-test('a source with a Cloudflare Tunnel needs no DNS change', function () {
+test('a source with a Cloudflare Tunnel needs no DNS change', function (): void {
     [$workspace, , $to, $url] = wholeSetup();
     Machine::query()->where('name', 'move-test-a')->sole()->forceFill(['tunnel' => ['provider' => 'cloudflare', 'tunnel_id' => 'abc', 'state' => 'connected', 'plain_http' => true, 'since' => now()->toIso8601String()]])->save();
 
@@ -436,7 +436,7 @@ test('a source with a Cloudflare Tunnel needs no DNS change', function () {
         ->not->toContain('Point shop.example.com');
 });
 
-test('a last copy that fails stops the switch-over with nothing changed, and is sent again on a retry', function () {
+test('a last copy that fails stops the switch-over with nothing changed, and is sent again on a retry', function (): void {
     [$workspace, $from, $to, $url, $move] = wholeReady();
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk();
 
@@ -465,7 +465,7 @@ test('a last copy that fails stops the switch-over with nothing changed, and is 
     expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull();
 });
 
-test('a destination that doesn’t come back from its restart in time fails the move, which is waited for again on a retry', function () {
+test('a destination that doesn’t come back from its restart in time fails the move, which is waited for again on a retry', function (): void {
     [$workspace, $from, $to, $url, $move] = wholeRestarting();
 
     $this->travel(11)->minutes();
@@ -487,7 +487,7 @@ test('a destination that doesn’t come back from its restart in time fails the 
         ->and($to->refresh()->name)->toBe('move-test-a (old)');
 });
 
-test('rolling back before the swap starts what the last copy stopped and stops the new machine', function () {
+test('rolling back before the swap starts what the last copy stopped and stops the new machine', function (): void {
     [$workspace, $from, $to, $url, $move] = wholeRestarting();
     $uids = ['a' => (string) $from->uid, 'b' => (string) $to->uid];
 
@@ -518,7 +518,7 @@ test('rolling back before the swap starts what the last copy stopped and stops t
     expect($to->refresh()->uid)->toBe($uids['b']);
 });
 
-test('rolling back after the swap swaps back, starts the old machine and stops the new one', function () {
+test('rolling back after the swap swaps back, starts the old machine and stops the new one', function (): void {
     [$workspace, $from, $to, $url, $move, $uids] = wholeSwitched();
     expect($from->uid)->toBe($uids['b']);
     // The old machine's daemon kept reporting, to the row it has now.
@@ -540,7 +540,7 @@ test('rolling back after the swap swaps back, starts the old machine and stops t
         ->and($move->refresh())->state->toBe('rolled_back')->error->toBeNull();
 });
 
-test('a rollback while the new machine is offline ends once the old one is back up, and stops the new one when it returns', function () {
+test('a rollback while the new machine is offline ends once the old one is back up, and stops the new one when it returns', function (): void {
     [$workspace, $from, $to, $url, $move] = wholeRestarting();
     $to->forceFill(['disconnected_at' => now()])->save();
 
@@ -559,7 +559,7 @@ test('a rollback while the new machine is offline ends once the old one is back 
     expect($move->refresh())->state->toBe('rolled_back')->error->toBeNull();
 });
 
-test('cancelling stops a copy on its way and clears the copy off the destination', function () {
+test('cancelling stops a copy on its way and clears the copy off the destination', function (): void {
     [$workspace, $from, $to, $url] = wholeSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
     $move = MachineMove::query()->sole();
@@ -589,7 +589,7 @@ test('cancelling stops a copy on its way and clears the copy off the destination
         ->and(MachineMoves::active($from))->toBeNull();
 });
 
-test('a receiver on another OS release or with too little room stops the move before anything is copied', function () {
+test('a receiver on another OS release or with too little room stops the move before anything is copied', function (): void {
     [$workspace, $from, $to, $url] = wholeSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
     $move = MachineMove::query()->sole();
@@ -603,7 +603,7 @@ test('a receiver on another OS release or with too little room stops the move be
         ->and(wholeJobs($from, 'clone_send'))->toBe([]);
 });
 
-test('nothing deploys on the destination during the move, or on the source while it switches over', function () {
+test('nothing deploys on the destination during the move, or on the source while it switches over', function (): void {
     [$workspace, $from, $to, $url, $move] = wholeReady();
     $deploy = fn (Machine $machine) => app(DaemonJobQueue::class)->deploy($machine, $workspace->owner, ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('b', 40)]);
 
@@ -618,7 +618,7 @@ test('nothing deploys on the destination during the move, or on the source while
         ->and(MachineMoves::blocksRemoval($to))->not->toBeNull();
 });
 
-test('a move of only the apps is still there for a machine that could move whole', function () {
+test('a move of only the apps is still there for a machine that could move whole', function (): void {
     [$workspace, $from, $to, $url] = wholeSetup();
 
     $started = $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id, 'mode' => 'apps'])->assertAccepted()->json();
@@ -631,7 +631,7 @@ test('a move of only the apps is still there for a machine that could move whole
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id, 'mode' => 'whatever'])->assertJsonValidationErrors('mode');
 });
 
-test('a whole-machine move refuses to start when the destination doesn’t qualify', function () {
+test('a whole-machine move refuses to start when the destination doesn’t qualify', function (): void {
     [$workspace, , $to, $url] = wholeSetup();
     $to->forceFill(['facts' => wholeFacts('move-test-b', 1, ['os_version' => '22.04'])])->save();
 
@@ -640,7 +640,7 @@ test('a whole-machine move refuses to start when the destination doesn’t quali
     expect(MachineMove::query()->exists())->toBeFalse();
 });
 
-test('a long copy isn’t given up on while it’s quiet, only once its own time is up', function () {
+test('a long copy isn’t given up on while it’s quiet, only once its own time is up', function (): void {
     [$workspace, $from, $to, $url] = wholeSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
     $move = MachineMove::query()->sole();
@@ -667,7 +667,7 @@ test('a long copy isn’t given up on while it’s quiet, only once its own time
         ->and($move->error)->toContain('move-test-a stopped reporting on the job');
 });
 
-test('the copy is sent as the account the receiver names, and a receiver that names none stops the move', function () {
+test('the copy is sent as the account the receiver names, and a receiver that names none stops the move', function (): void {
     [$workspace, $from, $to, $url] = wholeSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
     $move = MachineMove::query()->sole();
@@ -686,7 +686,7 @@ test('the copy is sent as the account the receiver names, and a receiver that na
         ->and(wholeJobs($from, 'clone_send'))->toHaveCount(1);
 });
 
-test('what a whole-machine move says comes in the person’s language', function () {
+test('what a whole-machine move says comes in the person’s language', function (): void {
     $source = implode('', array_map(fn (string $file) => file_get_contents(app_path($file)), [
         'Support/Machines/MachineCloneCheck.php', 'Support/Machines/MachineClones.php', 'Support/Machines/MachineMoves.php',
     ]));
@@ -698,7 +698,7 @@ test('what a whole-machine move says comes in the person’s language', function
     }
 });
 
-test('apps deployed on the destination and removed before its last scan don’t stop a whole-machine move', function () {
+test('apps deployed on the destination and removed before its last scan don’t stop a whole-machine move', function (): void {
     [$workspace, $from, $to, $url] = wholeSetup();
     DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $to->id, 'kind' => 'deploy', 'service' => 'blog', 'state' => 'succeeded', 'command' => ['job' => []], 'finished_at' => now()->subDay()]);
     $to->forceFill(['inventory_scanned_at' => now()->subHour()])->save();
@@ -709,7 +709,7 @@ test('apps deployed on the destination and removed before its last scan don’t 
         ->and($check['machine']['ready'])->toBeTrue();
 });
 
-test('a stopped one-shot unit from the provider’s image doesn’t stop a whole-machine move', function () {
+test('a stopped one-shot unit from the provider’s image doesn’t stop a whole-machine move', function (): void {
     [$workspace, $from, $to, $url] = wholeSetup();
     $to->forceFill(['inventory' => ['services' => [
         ['key' => 'systemd:synteq-net-revision.service', 'name' => 'synteq-net-revision', 'kind' => 'other', 'status' => 'stopped', 'details' => ['origin' => 'user-created unit']],

@@ -45,7 +45,7 @@ class StatusPage extends Model
 
     protected static function booted(): void
     {
-        static::updated(function (StatusPage $page) {
+        static::updated(function (StatusPage $page): void {
             if ($page->wasChanged('slug')) {
                 WorkspaceDomain::query()
                     ->where('workspace_id', Machine::query()->whereKey($page->machine_id)->value('workspace_id'))

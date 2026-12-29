@@ -22,7 +22,7 @@ function comeBackWith(Cookie $cookie)
     return test()->withUnencryptedCookie($cookie->getName(), $cookie->getValue())->get('/settings/profile');
 }
 
-test('ticking Remember me keeps you signed in after the session ends', function () {
+test('ticking Remember me keeps you signed in after the session ends', function (): void {
     $user = User::factory()->create();
 
     $response = $this->post('/login', ['email' => $user->email, 'password' => 'password', 'remember' => 'on']);
@@ -35,7 +35,7 @@ test('ticking Remember me keeps you signed in after the session ends', function 
         ->and(Auth::viaRemember())->toBeTrue();
 });
 
-test('without Remember me there is no remember cookie', function () {
+test('without Remember me there is no remember cookie', function (): void {
     $user = User::factory()->create();
 
     $response = $this->post('/login', ['email' => $user->email, 'password' => 'password']);
@@ -44,7 +44,7 @@ test('without Remember me there is no remember cookie', function () {
     expect(rememberCookie($response))->toBeNull();
 });
 
-test('signing out on one device leaves your other remembered devices signed in', function () {
+test('signing out on one device leaves your other remembered devices signed in', function (): void {
     $user = User::factory()->create();
 
     $phone = rememberCookie($this->post('/login', ['email' => $user->email, 'password' => 'password', 'remember' => 'on']));
@@ -59,7 +59,7 @@ test('signing out on one device leaves your other remembered devices signed in',
     expect(Auth::id())->toBe($user->id);
 });
 
-test('signing someone out everywhere still ends their remembered devices', function () {
+test('signing someone out everywhere still ends their remembered devices', function (): void {
     $user = User::factory()->create();
     $phone = rememberCookie($this->post('/login', ['email' => $user->email, 'password' => 'password', 'remember' => 'on']));
 
@@ -69,7 +69,7 @@ test('signing someone out everywhere still ends their remembered devices', funct
     $this->assertGuest();
 });
 
-test('the sign-in page asks for passkey sign-ins to be remembered, and they are', function () {
+test('the sign-in page asks for passkey sign-ins to be remembered, and they are', function (): void {
     $user = User::factory()->create();
     $passkey = Passkey::query()->forceCreate(['user_id' => $user->id, 'name' => 'Laptop', 'credential_id' => 'abc', 'credential' => []]);
 

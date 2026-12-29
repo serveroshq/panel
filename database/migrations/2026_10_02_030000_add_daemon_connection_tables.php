@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->uuid('uid')->nullable()->unique();
             $table->string('certificate_serial')->nullable()->unique();
             $table->string('daemon_version')->nullable();
@@ -19,7 +19,7 @@ return new class extends Migration
             $table->timestamp('inventory_scanned_at')->nullable();
         });
 
-        Schema::create('daemon_enrolments', function (Blueprint $table) {
+        Schema::create('daemon_enrolments', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->nullable()->constrained()->nullOnDelete();
@@ -33,7 +33,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('daemon_enrolments');
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn(['uid', 'certificate_serial', 'daemon_version', 'last_seen_at', 'disconnected_at', 'facts', 'inventory', 'inventory_scanned_at']);
         });
     }

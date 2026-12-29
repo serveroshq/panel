@@ -149,7 +149,7 @@ final class WorkflowView
     public static function hints(array $graph, WorkflowWords $words): array
     {
         $hints = [];
-        $add = function (string $id, string $hint) use (&$hints) {
+        $add = function (string $id, string $hint) use (&$hints): void {
             $hints[] = ['step' => $id, 'hint' => $hint];
         };
         $reached = self::reached($graph);

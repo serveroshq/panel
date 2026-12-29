@@ -12,14 +12,14 @@ use Illuminate\Support\Str;
 
 const ONE_LINE_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID3ubrWIidC40h+ZxYSYIaudOGNpgpQmmMymSHis6Jzp';
 
-test('a key is sent as it is when it is one line, and as its type and body when it isn’t', function () {
+test('a key is sent as it is when it is one line, and as its type and body when it isn’t', function (): void {
     expect(SshAccess::oneLine(ONE_LINE_KEY.' sam@laptop'))->toBe(ONE_LINE_KEY.' sam@laptop')
         ->and(SshAccess::oneLine(ONE_LINE_KEY." sam\ncommand=\"id\" ssh-ed25519 AAAA other"))->toBe(ONE_LINE_KEY)
         ->and(SshAccess::oneLine(ONE_LINE_KEY."\tsam\r\nssh-rsa AAAA"))->toBe(ONE_LINE_KEY)
         ->and(fn () => SshAccess::oneLine("\nssh-ed25519 AAAA"))->toThrow(RuntimeException::class);
 });
 
-test('removing access whose stored key has a second line sends the machine one line', function () {
+test('removing access whose stored key has a second line sends the machine one line', function (): void {
     config()->set('serveros.coming_soon', false);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');

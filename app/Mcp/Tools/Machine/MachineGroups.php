@@ -55,7 +55,7 @@ final class MachineGroups
         $leaving = array_values(array_diff($members, $machineIds));
         $joining = array_values(array_diff($machineIds, $members));
 
-        MachinePolicies::whileChanging($workspace, [...$members, ...$machineIds], fn () => DB::transaction(function () use ($workspace, $tag, $leaving, $joining, $policyId) {
+        MachinePolicies::whileChanging($workspace, [...$members, ...$machineIds], fn () => DB::transaction(function () use ($workspace, $tag, $leaving, $joining, $policyId): void {
             if ($leaving !== []) {
                 Tags::change($workspace, 'machine', $leaving, remove: collect([$tag]));
             }

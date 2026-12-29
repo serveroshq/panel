@@ -3,7 +3,7 @@
 use App\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 
-test('the tags migration preserves distinct full legacy labels and their references', function () {
+test('the tags migration preserves distinct full legacy labels and their references', function (): void {
     $since = DB::table('migrations')->where('migration', '>=', '2027_01_01_000000_create_tags')->count();
     $this->artisan('migrate:rollback', ['--step' => $since])->assertSuccessful();
 
@@ -50,7 +50,7 @@ test('the tags migration preserves distinct full legacy labels and their referen
     $this->artisan('migrate')->assertSuccessful();
 });
 
-test('a migrated long tag can keep its name while changing color and description', function () {
+test('a migrated long tag can keep its name while changing color and description', function (): void {
     $workspace = Workspace::factory()->create();
     $name = str_repeat('k', 40).':'.str_repeat('v', 100);
     $tag = $workspace->tags()->create(['name' => $name, 'key' => $name, 'color' => 'gray']);

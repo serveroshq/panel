@@ -18,7 +18,7 @@ use RobRichards\XMLSecLibs\XMLSecurityKey;
 
 require_once __DIR__.'/../../SsoHelpers.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     ssoFakeDns();
 });
@@ -28,7 +28,7 @@ function encryptedWorkspace(array $connection = []): Workspace
     return ssoWorkspace('saml', ['require_encrypted_assertions' => true, ...$connection]);
 }
 
-test('an encrypted assertion is decrypted and signs in', function (string $dataAlg, string $keyAlg, ?string $digest, ?string $mgf = null) {
+test('an encrypted assertion is decrypted and signs in', function (string $dataAlg, string $keyAlg, ?string $digest, ?string $mgf = null): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -50,7 +50,7 @@ test('an encrypted assertion is decrypted and signs in', function (string $dataA
     'AES-256-GCM, RSA-OAEP with SHA-256 and MGF1-SHA-256' => [XMLSecurityKey::AES256_GCM, XMLSecurityKey::RSA_OAEP, 'http://www.w3.org/2001/04/xmlenc#sha256', 'http://www.w3.org/2009/xmlenc11#mgf1sha256'],
 ]);
 
-test('an unencrypted assertion is refused, with a message that says why, when encryption is required', function () {
+test('an unencrypted assertion is refused, with a message that says why, when encryption is required', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -61,7 +61,7 @@ test('an unencrypted assertion is refused, with a message that says why, when en
     $this->assertGuest();
 });
 
-test('with the requirement off, plain and encrypted assertions both sign in', function () {
+test('with the requirement off, plain and encrypted assertions both sign in', function (): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
 
@@ -75,7 +75,7 @@ test('with the requirement off, plain and encrypted assertions both sign in', fu
     $this->assertAuthenticated();
 });
 
-test('an assertion encrypted to another key is refused', function () {
+test('an assertion encrypted to another key is refused', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -86,7 +86,7 @@ test('an assertion encrypted to another key is refused', function () {
     $this->assertGuest();
 });
 
-test('RSA 1.5 key transport, AES-CBC and other content ciphers are refused', function (string $dataAlg, string $keyAlg) {
+test('RSA 1.5 key transport, AES-CBC and other content ciphers are refused', function (string $dataAlg, string $keyAlg): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -109,7 +109,7 @@ function encryptedResponseWith(WorkspaceSsoConnection $connection, string $reque
     return base64_encode((string) preg_replace('#<xenc:EncryptedData .*</xenc:EncryptedData>#s', $encryptedData(), $xml));
 }
 
-test('every way an encrypted assertion fails to open or read says the same thing, here and in a test sign-in', function () {
+test('every way an encrypted assertion fails to open or read says the same thing, here and in a test sign-in', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     $cert = ssoSpEncryptionKeys()['cert'];
@@ -143,7 +143,7 @@ test('every way an encrypted assertion fails to open or read says the same thing
     expect(Activity::query()->where('action', 'sso.connection_test')->pluck('meta')->unique()->values()->all())->toBe([['ok' => false]]);
 });
 
-test('signatures and digests weaker than SHA-256 are refused', function (string $signature, string $digest) {
+test('signatures and digests weaker than SHA-256 are refused', function (string $signature, string $digest): void {
     $workspace = ssoWorkspace('saml');
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -168,7 +168,7 @@ test('signatures and digests weaker than SHA-256 are refused', function (string 
     'SHA-1 digest' => [XMLSecurityKey::RSA_SHA256, XMLSecurityDSig::SHA1],
 ]);
 
-test('a decrypted assertion is checked against the schema, and InResponseTo is read from it', function () {
+test('a decrypted assertion is checked against the schema, and InResponseTo is read from it', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -179,7 +179,7 @@ test('a decrypted assertion is checked against the schema, and InResponseTo is r
     $this->assertAuthenticated();
 });
 
-test('a tampered encrypted assertion is refused', function () {
+test('a tampered encrypted assertion is refused', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -196,7 +196,7 @@ test('a tampered encrypted assertion is refused', function () {
     $this->assertGuest();
 });
 
-test('an encrypted assertion still needs its signature', function () {
+test('an encrypted assertion still needs its signature', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     [$requestId, $relay] = ssoSamlStart($this, $workspace);
@@ -206,7 +206,7 @@ test('an encrypted assertion still needs its signature', function () {
     $this->assertGuest();
 });
 
-test('rotation: the next certificate works alongside the old one, and once finished only it does', function () {
+test('rotation: the next certificate works alongside the old one, and once finished only it does', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     $old = $connection->sp_encryption_certificate;
@@ -244,7 +244,7 @@ test('rotation: the next certificate works alongside the old one, and once finis
         ->toContain('sso.encryption_rotation_start', 'sso.encryption_rotation_finish');
 });
 
-test('finishing a rotation that wasn’t started says so', function () {
+test('finishing a rotation that wasn’t started says so', function (): void {
     $workspace = encryptedWorkspace();
 
     $this->actingAs($workspace->owner)
@@ -252,7 +252,7 @@ test('finishing a rotation that wasn’t started says so', function () {
         ->assertSessionHasErrors('rotation');
 });
 
-test('a new SAML connection gets its own 3072-bit encryption key, kept encrypted, and requires encrypted assertions', function () {
+test('a new SAML connection gets its own 3072-bit encryption key, kept encrypted, and requires encrypted assertions', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
 
     $this->actingAs($workspace->owner)->post(ssoHost($workspace, '/settings/sso'), ['type' => 'saml', 'name' => 'Okta'])->assertSessionHasNoErrors();
@@ -271,7 +271,7 @@ test('a new SAML connection gets its own 3072-bit encryption key, kept encrypted
         ->not->toContain('PRIVATE KEY');
 });
 
-test('the metadata keeps the signing and encryption certificates apart, with the algorithms we take', function () {
+test('the metadata keeps the signing and encryption certificates apart, with the algorithms we take', function (): void {
     $workspace = encryptedWorkspace();
     $this->actingAs($workspace->owner)->put(ssoHost($workspace, '/settings/sso/'.ssoConnection($workspace)->uid), ['sign_requests' => true])->assertSessionHasNoErrors();
     $connection = ssoConnection($workspace);
@@ -302,7 +302,7 @@ test('the metadata keeps the signing and encryption certificates apart, with the
         ->toContain('AuthnRequestsSigned="true"');
 });
 
-test('the encryption certificate downloads as PEM, for managers only', function () {
+test('the encryption certificate downloads as PEM, for managers only', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     $member = User::factory()->create();
@@ -318,7 +318,7 @@ test('the encryption certificate downloads as PEM, for managers only', function 
     $this->actingAs($member)->get(ssoHost($workspace, "/settings/sso/{$connection->uid}/certificate"))->assertForbidden();
 });
 
-test('the settings page shows each encryption certificate’s fingerprints and expiry', function () {
+test('the settings page shows each encryption certificate’s fingerprints and expiry', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
     $der = base64_decode((string) SamlClient::normalizeCertificate((string) $connection->sp_encryption_certificate));
@@ -332,7 +332,7 @@ test('the settings page shows each encryption certificate’s fingerprints and e
             ->where('sso.connections.0.nextEncryptionCertificate', null));
 });
 
-test('turning the requirement off is a change that needs a new test sign-in', function () {
+test('turning the requirement off is a change that needs a new test sign-in', function (): void {
     $workspace = encryptedWorkspace();
     $connection = ssoConnection($workspace);
 
@@ -342,7 +342,7 @@ test('turning the requirement off is a change that needs a new test sign-in', fu
         ->and($connection->fresh()->tested_at)->toBeNull();
 });
 
-test('a SAML test sign-in says whether the assertion was encrypted', function () {
+test('a SAML test sign-in says whether the assertion was encrypted', function (): void {
     $workspace = encryptedWorkspace(['tested_at' => null]);
     $connection = ssoConnection($workspace);
     $this->actingAs($workspace->owner);
@@ -354,7 +354,7 @@ test('a SAML test sign-in says whether the assertion was encrypted', function ()
         ->assertInertia(fn (Assert $page) => $page->where('sso.test.ok', true)->where('sso.test.encrypted', true)->where('sso.test.connection', $connection->uid));
 });
 
-test('a connection made before keys existed gets them the first time it needs them', function () {
+test('a connection made before keys existed gets them the first time it needs them', function (): void {
     $workspace = ssoWorkspace('saml', ['sp_encryption_certificate' => null, 'sp_encryption_private_key' => null]);
     $connection = ssoConnection($workspace);
 
@@ -362,7 +362,7 @@ test('a connection made before keys existed gets them the first time it needs th
     expect($connection->fresh()->sp_encryption_certificate)->toContain('BEGIN CERTIFICATE');
 });
 
-test('rotation and its activity lines read as sentences under Security', function () {
+test('rotation and its activity lines read as sentences under Security', function (): void {
     foreach (['sso.encryption_rotation_start', 'sso.encryption_rotation_finish'] as $action) {
         expect(ActivityLine::describe(new Activity(['action' => $action, 'subject' => 'Okta']), true)['verb'])->not->toBe($action)
             ->and(ActivityGroups::of($action))->toBe('security');
@@ -370,13 +370,13 @@ test('rotation and its activity lines read as sentences under Security', functio
     expect(WorkspaceSsoConnection::describePem(ssoSpEncryptionKeys()['cert'])['sha256'])->toMatch('/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/');
 });
 
-test('finishing a rotation with nothing next throws', function () {
+test('finishing a rotation with nothing next throws', function (): void {
     $workspace = encryptedWorkspace();
 
     app(SamlClient::class)->finishRotation(ssoConnection($workspace));
 })->throws(SsoException::class);
 
-test('keys made by another request in the meantime are used, not made again', function () {
+test('keys made by another request in the meantime are used, not made again', function (): void {
     $workspace = ssoWorkspace('saml', ['sp_encryption_certificate' => null, 'sp_encryption_private_key' => null]);
     $stale = ssoConnection($workspace);
     expect($stale->sp_encryption_certificate)->toBeNull();
@@ -390,7 +390,7 @@ test('keys made by another request in the meantime are used, not made again', fu
         ->and(ssoConnection($workspace)->sp_encryption_certificate)->toBe($saved);
 });
 
-test('connections made before encryption existed don’t require it; new ones do', function () {
+test('connections made before encryption existed don’t require it; new ones do', function (): void {
     $workspace = Workspace::factory()->create();
     $id = DB::table('workspace_sso_connections')->insertGetId([
         'workspace_id' => $workspace->id, 'uid' => str_repeat('a', 24), 'type' => 'saml', 'name' => 'Okta', 'created_at' => now(), 'updated_at' => now(),

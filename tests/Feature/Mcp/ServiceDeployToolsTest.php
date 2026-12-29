@@ -40,7 +40,7 @@ function serviceToolsSetup(): array
     return [$workspace, $machine, mcpKey($workspace)];
 }
 
-test('every tool group loads together: unique names, valid schemas, honest annotations', function () {
+test('every tool group loads together: unique names, valid schemas, honest annotations', function (): void {
     config()->set('mcp.groups', (require config_path('mcp.php'))['groups']);
 
     $tools = app(ToolRegistry::class)->all();
@@ -59,7 +59,7 @@ test('every tool group loads together: unique names, valid schemas, honest annot
     }
 });
 
-test('services are listed, renamed and restarted as the dashboard does, inside the workspace only', function () {
+test('services are listed, renamed and restarted as the dashboard does, inside the workspace only', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
 
     $list = mcpCall($workspace, $key, 'list_services', ['machine' => 'web-1']);
@@ -85,7 +85,7 @@ test('services are listed, renamed and restarted as the dashboard does, inside t
         ->and(mcpCall($other, $otherKey, 'get_job', ['job' => $job->id])['error'])->toBeTrue();
 });
 
-test('stopping needs the name typed back, commands need two-factor, viewers only look', function () {
+test('stopping needs the name typed back, commands need two-factor, viewers only look', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
 
     expect(mcpCall($workspace, $key, 'stop_service', ['machine' => 'web-1', 'service' => 'docker:aaa', 'confirm' => 'nope'])['error'])->toBeTrue()
@@ -101,7 +101,7 @@ test('stopping needs the name typed back, commands need two-factor, viewers only
         ->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('the deploy catalog and history read without changing anything', function () {
+test('the deploy catalog and history read without changing anything', function (): void {
     [$workspace, , $key] = serviceToolsSetup();
 
     expect(mcpCall($workspace, $key, 'list_templates', ['limit' => 5])['error'])->toBeFalse()
@@ -110,7 +110,7 @@ test('the deploy catalog and history read without changing anything', function (
         ->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('removing an adopted container keeps its data unless both delete flags are set', function () {
+test('removing an adopted container keeps its data unless both delete flags are set', function (): void {
     [$workspace, , $key] = serviceToolsSetup();
     $remove = fn (array $extra) => mcpCall($workspace, $key, 'remove_service', ['machine' => 'web-1', 'service' => 'docker:aaa', 'confirm' => 'shop', ...$extra]);
     $sent = fn () => json_decode(collect(Http::recorded())->last()[0]->body(), true)['command']['job'];
@@ -132,7 +132,7 @@ test('removing an adopted container keeps its data unless both delete flags are 
         ->toBe(['type' => 'service_remove', 'service' => 'systemd:nginx.service', 'delete_data' => false, 'delete_adopted_volumes' => false]);
 });
 
-test('every tool that changes a service, group, job or deploy records it', function () {
+test('every tool that changes a service, group, job or deploy records it', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
     $deploy = fn (string $state) => DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => $state, 'log' => [],
@@ -169,7 +169,7 @@ test('every tool that changes a service, group, job or deploy records it', funct
     }
 });
 
-test('repair_service queues the repair for an adopted container', function () {
+test('repair_service queues the repair for an adopted container', function (): void {
     [$workspace, , $key] = serviceToolsSetup();
 
     $repair = mcpCall($workspace, $key, 'repair_service', ['machine' => 'web-1', 'service' => 'docker:aaa']);
@@ -180,7 +180,7 @@ test('repair_service queues the repair for an adopted container', function () {
     expect(mcpCall($workspace, $key, 'repair_service', ['machine' => 'web-1', 'service' => 'nginx'])['text'])->toContain('Adopt');
 });
 
-test('services are hidden from list_services and shown again over MCP', function () {
+test('services are hidden from list_services and shown again over MCP', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
 
     $hide = mcpCall($workspace, $key, 'hide_service', ['machine' => 'web-1', 'services' => ['nginx', 'shop']]);
@@ -196,7 +196,7 @@ test('services are hidden from list_services and shown again over MCP', function
         ->and(mcpCall($workspace, $key, 'list_services', ['machine' => 'web-1'])['data']['services'][0]['key'])->toBe('docker:aaa');
 });
 
-test('a redeploy sends empty files and settings as maps, which the daemon can read', function () {
+test('a redeploy sends empty files and settings as maps, which the daemon can read', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
     DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'succeeded', 'log' => [],
@@ -212,7 +212,7 @@ test('a redeploy sends empty files and settings as maps, which the daemon can re
         && str_contains($r->body(), '"domains":[]'));
 });
 
-test('an app built from Git moves to a new domain by deploying its live commit again', function () {
+test('an app built from Git moves to a new domain by deploying its live commit again', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
     DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'succeeded', 'log' => [],
@@ -232,7 +232,7 @@ test('an app built from Git moves to a new domain by deploying its live commit a
     ]);
 });
 
-test('update_app_settings changes only the named settings and deploys the live commit again', function () {
+test('update_app_settings changes only the named settings and deploys the live commit again', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
     DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'succeeded', 'log' => [],
@@ -266,7 +266,7 @@ test('update_app_settings changes only the named settings and deploys the live c
     }
 });
 
-test('deploy_template builds a PHP app on the version asked for, and only PHP templates take one', function () {
+test('deploy_template builds a PHP app on the version asked for, and only PHP templates take one', function (): void {
     [$workspace, , $key] = serviceToolsSetup();
     $app = ['machine' => 'web-1', 'template' => 'laravel', 'name' => 'old-app', 'repo' => 'https://github.com/acme/old-app.git', 'ref' => str_repeat('a', 40), 'health_path' => '/'];
 
@@ -280,7 +280,7 @@ test('deploy_template builds a PHP app on the version asked for, and only PHP te
         ->and(mcpCall($workspace, $key, 'deploy_template', ['machine' => 'web-1', 'template' => 'postgres', 'name' => 'db', 'php' => '8.1'])['text'])->toContain('doesn’t run on PHP');
 });
 
-test('get_connection gives an app the database’s settings at the Docker bridge, only to people who manage machines', function () {
+test('get_connection gives an app the database’s settings at the Docker bridge, only to people who manage machines', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
     $machine->forceFill(['facts' => ['interfaces' => [['name' => 'docker0', 'addresses' => ['172.18.0.1/16']]]]])->save();
     $template = app(ServiceTemplateCatalog::class)->find('postgres');
@@ -297,7 +297,7 @@ test('get_connection gives an app the database’s settings at the Docker bridge
         ->and(mcpCall($workspace, mcpKey($workspace, scopes: [Scopes::READ]), 'get_connection', ['machine' => 'web-1', 'service' => 'postgres'])['error'])->toBeTrue();
 });
 
-test('get_connection passes a setting that points at a secret in OpenBao on as it is, says so, and leaves out the URL built from it', function () {
+test('get_connection passes a setting that points at a secret in OpenBao on as it is, says so, and leaves out the URL built from it', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
     $machine->forceFill(['facts' => ['interfaces' => [['name' => 'docker0', 'addresses' => ['172.18.0.1/16']]]]])->save();
     $template = app(ServiceTemplateCatalog::class)->find('postgres');
@@ -316,7 +316,7 @@ test('get_connection passes a setting that points at a secret in OpenBao on as i
         ->and($result['data']['secretReferences']['note'])->toContain('Give them to the app as they are');
 });
 
-test('get_connection refuses a MongoDB whose login is in OpenBao, saying why, instead of giving no settings', function () {
+test('get_connection refuses a MongoDB whose login is in OpenBao, saying why, instead of giving no settings', function (): void {
     [$workspace, $machine, $key] = serviceToolsSetup();
     $template = app(ServiceTemplateCatalog::class)->find('mongodb');
     DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'mongo', 'state' => 'succeeded', 'log' => [],
@@ -332,7 +332,7 @@ test('get_connection refuses a MongoDB whose login is in OpenBao, saying why, in
         ->and($result['text'])->toContain('The database’s login (MONGO_USER, MONGO_PASSWORD) is kept in OpenBao, which ServerOS never reads, so it can’t build MONGODB_URI for the app.');
 });
 
-test('templates that control Docker on the machine need a connection allowed to run commands', function () {
+test('templates that control Docker on the machine need a connection allowed to run commands', function (): void {
     [$workspace] = serviceToolsSetup();
     $writeOnly = mcpKey($workspace, scopes: [Scopes::READ, Scopes::WRITE]);
 
@@ -353,7 +353,7 @@ test('templates that control Docker on the machine need a connection allowed to 
         ->and(DaemonJob::query()->where('service', 'portainer')->exists())->toBeTrue();
 });
 
-test('an app built from its repository’s own Compose file only changes over a connection allowed to run commands', function () {
+test('an app built from its repository’s own Compose file only changes over a connection allowed to run commands', function (): void {
     [$workspace, $machine] = serviceToolsSetup();
     $live = str_repeat('a', 40);
     DaemonJob::query()->create([
@@ -393,7 +393,7 @@ test('an app built from its repository’s own Compose file only changes over a 
     expect(DaemonJob::query()->where('state', 'queued')->get()->pluck('command.job.commit')->all())->toContain($theirs);
 });
 
-test('a failed console command’s output stays hidden from viewers over MCP too', function () {
+test('a failed console command’s output stays hidden from viewers over MCP too', function (): void {
     [$workspace, $machine] = serviceToolsSetup();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);

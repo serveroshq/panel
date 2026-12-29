@@ -113,7 +113,7 @@ function backupLogCommands(): array
     return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn ($r) => str_ends_with($r->url(), '/commands'))->map(fn ($r) => $r->data())->values()->all();
 }
 
-test('tools are listed by what the connection and role allow', function () {
+test('tools are listed by what the connection and role allow', function (): void {
     [$workspace] = backupLogSetup();
 
     $all = collect(mcpRequest($workspace, mcpKey($workspace), 'tools/list')->json('result.tools'))->keyBy('name');
@@ -131,7 +131,7 @@ test('tools are listed by what the connection and role allow', function () {
         ->and(collect(mcpRequest($workspace, backupLogViewer($workspace), 'tools/list')->json('result.tools'))->pluck('name')->all())->toEqualCanonicalizing($reading);
 });
 
-test('update_backup_settings sets how many backups the machine keeps, once its daemon can', function () {
+test('update_backup_settings sets how many backups the machine keeps, once its daemon can', function (): void {
     config()->set('daemon.backup_keep_since', null);
     [$workspace, $machine, $key] = backupLogSetup();
     $machine->forceFill(['backup_destination_id' => backupLogS3($workspace)->id, 'backup_schedule' => 'daily', 'daemon_version' => '0.1.1-pre.53'])->save();
@@ -170,7 +170,7 @@ test('update_backup_settings sets how many backups the machine keeps, once its d
         ->and($machine->fresh()->backup_keep)->toBe(30);
 });
 
-test('update_backup_settings won’t keep fewer until each service has backed up since the daemon update', function () {
+test('update_backup_settings won’t keep fewer until each service has backed up since the daemon update', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine, $key] = backupLogSetup();
     $machine->forceFill(['backup_destination_id' => backupLogS3($workspace)->id, 'backup_schedule' => 'daily', 'daemon_version' => '0.1.1-pre.60'])->save();
@@ -189,7 +189,7 @@ test('update_backup_settings won’t keep fewer until each service has backed up
         ->and(mcpCall($workspace, $key, 'update_backup_settings', ['machine' => 'game-box', 'keep' => 30])['data']['changed'])->toBeTrue();
 });
 
-test('list_backup_destinations shows where backups go, never the keys', function () {
+test('list_backup_destinations shows where backups go, never the keys', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     $r2 = backupLogS3($workspace);
     $vault = backupLogMachine($workspace, 'vault', []);
@@ -223,7 +223,7 @@ test('list_backup_destinations shows where backups go, never the keys', function
     }
 });
 
-test('update_backup_settings picks a destination and schedule as the Backups page does', function () {
+test('update_backup_settings picks a destination and schedule as the Backups page does', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     $r2 = backupLogS3($workspace);
     $b2 = backupLogS3($workspace, 'B2');
@@ -273,7 +273,7 @@ test('update_backup_settings picks a destination and schedule as the Backups pag
         ->and($machine->fresh()->backup_destination_id)->toBe($pending->id);
 });
 
-test('update_backup_settings needs a role that manages machines and a connection that may change things', function () {
+test('update_backup_settings needs a role that manages machines and a connection that may change things', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     backupLogS3($workspace);
     $theirs = backupLogMachine(Workspace::factory()->create(), 'theirs');
@@ -286,7 +286,7 @@ test('update_backup_settings needs a role that manages machines and a connection
         ->and(Activity::query()->count())->toBe(0);
 });
 
-test('run_backup backs up the managed services like Back up now', function () {
+test('run_backup backs up the managed services like Back up now', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
 
     expect(mcpCall($workspace, $key, 'run_backup', ['machine' => 'game-box'])['text'])->toContain('Couldn’t back up game-box: Choose where its backups go first.')
@@ -335,7 +335,7 @@ test('run_backup backs up the managed services like Back up now', function () {
         ->and(Backup::query()->count())->toBe(1);
 });
 
-test('run_backup waits for the backups when asked', function () {
+test('run_backup waits for the backups when asked', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     $machine->forceFill(['backup_destination_id' => backupLogS3($workspace)->id])->save();
 
@@ -347,7 +347,7 @@ test('run_backup waits for the backups when asked', function () {
         ->and(mcpCall($workspace, $key, 'run_backup', ['machine' => 'game-box', 'wait' => 60])['text'])->toContain('Invalid arguments');
 });
 
-test('run_backup reports backups the server couldn’t be sent, as failed', function () {
+test('run_backup reports backups the server couldn’t be sent, as failed', function (): void {
     Http::fake(['127.0.0.1:8090/*' => Http::response('', 404)]);
     [$workspace, $machine, $key] = backupLogSetup();
     $machine->forceFill(['backup_destination_id' => backupLogS3($workspace)->id])->save();
@@ -361,7 +361,7 @@ test('run_backup reports backups the server couldn’t be sent, as failed', func
         ->and(Activity::query()->where('action', 'backup.run')->sole()->meta)->toMatchArray(['services' => 0, 'via' => 'mcp']);
 });
 
-test('run_backup with @all backs up every machine that can be and says why others were skipped', function () {
+test('run_backup with @all backs up every machine that can be and says why others were skipped', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     $r2 = backupLogS3($workspace);
     $machine->forceFill(['backup_destination_id' => $r2->id])->save();
@@ -404,7 +404,7 @@ test('run_backup with @all backs up every machine that can be and says why other
     expect(mcpCall($empty, mcpKey($empty), 'run_backup', ['machine' => '@all'])['text'])->toContain('Connect a machine first.');
 });
 
-test('list_backups shows the history newest first with filters and a cursor', function () {
+test('list_backups shows the history newest first with filters and a cursor', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     $r2 = backupLogS3($workspace);
     $b2 = backupLogS3($workspace, 'B2');
@@ -463,7 +463,7 @@ test('list_backups shows the history newest first with filters and a cursor', fu
         ->and(mcpCall($workspace, backupLogViewer($workspace), 'list_backups')['data']['count'])->toBe(3);
 });
 
-test('search_logs returns the newest lines that match, in order, like the Logs page', function () {
+test('search_logs returns the newest lines that match, in order, like the Logs page', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     $web = backupLogMachine($workspace, 'web-1', [
         ['key' => 'docker:aaa', 'name' => 'umami-umami-1', 'kind' => 'app', 'manager' => 'docker', 'status' => 'running', 'ports' => []],
@@ -521,7 +521,7 @@ test('search_logs returns the newest lines that match, in order, like the Logs p
         ->and(mcpCall($workspace, mcpKey($workspace, scopes: [Scopes::READ]), 'search_logs')['data']['count'])->toBe(5);
 });
 
-test('search_logs filters by time, given as ISO 8601 or how long ago', function () {
+test('search_logs filters by time, given as ISO 8601 or how long ago', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     backupLogLine($machine, 'two days ago', ['logged_at' => now()->subDays(2)->getTimestampMs()]);
     backupLogLine($machine, 'two hours ago', ['logged_at' => now()->subHours(2)->getTimestampMs()]);
@@ -537,7 +537,7 @@ test('search_logs filters by time, given as ISO 8601 or how long ago', function 
         ->and(mcpCall($workspace, $key, 'search_logs', ['since' => '1h', 'until' => '2h'])['text'])->toContain('since is after until');
 });
 
-test('search_logs reads JSON lines by their message and cuts long ones', function () {
+test('search_logs reads JSON lines by their message and cuts long ones', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     backupLogLine($machine, '{"level":"error","ts":1730000000,"logger":"http.log.access","msg":"handled request","status":502,"request":{"uri":"/api"}}', ['service' => 'caddy', 'service_key' => 'docker:caddy']);
     backupLogLine($machine, '{"msg": 42, "note": "not a message"}');
@@ -558,7 +558,7 @@ test('search_logs reads JSON lines by their message and cuts long ones', functio
         ->and($long)->not->toHaveKey('truncated');
 });
 
-test('search_logs pages back, follows forward and opens a line in context', function () {
+test('search_logs pages back, follows forward and opens a line in context', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     foreach (range(1, 7) as $i) {
         backupLogLine($machine, "line {$i}");
@@ -592,7 +592,7 @@ test('search_logs pages back, follows forward and opens a line in context', func
     expect(mcpCall($workspace, $key, 'search_logs', ['around' => $theirs->id])['text'])->toContain("No log line #{$theirs->id}");
 });
 
-test('search_logs says why nothing came back', function () {
+test('search_logs says why nothing came back', function (): void {
     $empty = Workspace::factory()->create();
     expect(mcpCall($empty, mcpKey($empty), 'search_logs')['data']['note'])->toContain('connect a machine');
 
@@ -605,7 +605,7 @@ test('search_logs says why nothing came back', function () {
     expect(mcpCall($workspace, $key, 'search_logs', ['q' => 'goodbye'])['data']['note'])->toContain('No lines match');
 });
 
-test('get_log_stats counts lines by level, service and time', function () {
+test('get_log_stats counts lines by level, service and time', function (): void {
     [$workspace, $machine, $key] = backupLogSetup();
     $web = backupLogMachine($workspace, 'web-1', []);
     backupLogLine($web, 'ERROR one');

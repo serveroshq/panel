@@ -9,7 +9,7 @@ function infraService(string $key, string $status, array $extra = []): array
     return ['key' => $key, 'name' => $key, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => [], ...$extra];
 }
 
-test('on the new dashboard, Home lists every machine with the services on it, problems first, and what is failing', function () {
+test('on the new dashboard, Home lists every machine with the services on it, problems first, and what is failing', function (): void {
     $workspace = Workspace::factory()->create();
     $workspace->owner->forceFill(['dashboard_design' => 'new'])->save();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'provider' => 'Hetzner', 'region' => 'Falkenstein']);
@@ -36,7 +36,7 @@ test('on the new dashboard, Home lists every machine with the services on it, pr
         ->count('infra.machines', 2));
 });
 
-test('the classic dashboard doesn’t load the machines and services for Home', function () {
+test('the classic dashboard doesn’t load the machines and services for Home', function (): void {
     $workspace = Workspace::factory()->create();
     Machine::factory()->for($workspace)->create();
 

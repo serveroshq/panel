@@ -63,7 +63,7 @@ function lastSentJob(): array
     return json_decode($request->body(), true)['command']['job'];
 }
 
-test('a service page shows the service, its stats and its history', function () {
+test('a service page shows the service, its stats and its history', function (): void {
     [$workspace, $machine, $url] = serviceMachine();
     $now = now()->getTimestamp();
     foreach ([[$now - 120, 1.0, 1000], [$now - 60, 3.0, 3000], [$now - 7200, 50.0, 9]] as [$ts, $cpu, $rx]) {
@@ -93,7 +93,7 @@ test('a service page shows the service, its stats and its history', function () 
     $this->actingAs($workspace->owner)->get($url.'docker:nope')->assertNotFound();
 });
 
-test('actions queue the matching daemon job for the service', function () {
+test('actions queue the matching daemon job for the service', function (): void {
     [$workspace, $machine, $url] = serviceMachine();
     $actions = $url.'docker:abc123def456/actions';
 
@@ -107,7 +107,7 @@ test('actions queue the matching daemon job for the service', function () {
         ->toBe(['service_action', 'service_logs']);
 });
 
-test('removing needs the name typed, and only works on containers', function () {
+test('removing needs the name typed, and only works on containers', function (): void {
     [$workspace, , $url] = serviceMachine();
     $actions = $url.'docker:abc123def456/actions';
 
@@ -120,7 +120,7 @@ test('removing needs the name typed, and only works on containers', function () 
     expect(lastSentJob())->toBe(['type' => 'service_remove', 'service' => 'docker:abc123def456', 'delete_data' => true, 'delete_adopted_volumes' => false]);
 });
 
-test('an adopted container can be removed, and deleting its volumes needs a second yes', function () {
+test('an adopted container can be removed, and deleting its volumes needs a second yes', function (): void {
     [$workspace, $machine, $url] = serviceMachine();
     $inventory = $machine->inventory;
     $inventory['services'][] = ['key' => 'docker:9f8e7d6c5b4a', 'name' => '8f2c1d0e-wings', 'kind' => 'other', 'manager' => 'docker',
@@ -142,7 +142,7 @@ test('an adopted container can be removed, and deleting its volumes needs a seco
     expect(lastSentJob())->toBe(['type' => 'service_remove', 'service' => 'docker:9f8e7d6c5b4a', 'delete_data' => true, 'delete_adopted_volumes' => true]);
 });
 
-test('unmanaged services can only be adopted', function () {
+test('unmanaged services can only be adopted', function (): void {
     [$workspace, , $url] = serviceMachine();
     $actions = $url.'systemd:nginx.service/actions';
 
@@ -153,7 +153,7 @@ test('unmanaged services can only be adopted', function () {
     expect(lastSentJob())->toBe(['type' => 'adopt', 'service' => 'systemd:nginx.service', 'dry_run' => false]);
 });
 
-test('viewers can look but not act', function () {
+test('viewers can look but not act', function (): void {
     [$workspace, , $url] = serviceMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -171,7 +171,7 @@ function withTwoFactor(User $user): void
     app()->instance(TwoFactorAuthenticationProvider::class, $provider);
 }
 
-test('the console needs two-factor on the account and a fresh code to unlock', function () {
+test('the console needs two-factor on the account and a fresh code to unlock', function (): void {
     [$workspace, , $url] = serviceMachine();
     $owner = $workspace->owner;
     $exec = fn () => $this->actingAs($owner)->postJson($url.'docker:abc123def456/actions', ['action' => 'exec', 'command' => 'redis-cli ping']);
@@ -243,7 +243,7 @@ function signedAssertion(OpenSSLAsymmetricKey $key, string $rawId, string $chall
     ]];
 }
 
-test('a passkey unlocks the console for someone without an authenticator app', function () {
+test('a passkey unlocks the console for someone without an authenticator app', function (): void {
     [$workspace, , $url] = serviceMachine();
     $owner = $workspace->owner;
     $exec = fn () => $this->actingAs($owner)->postJson($url.'docker:abc123def456/actions', ['action' => 'exec', 'command' => 'redis-cli ping']);
@@ -276,7 +276,7 @@ test('a passkey unlocks the console for someone without an authenticator app', f
     $exec()->assertStatus(423);
 });
 
-test('someone else’s passkey doesn’t unlock your console', function () {
+test('someone else’s passkey doesn’t unlock your console', function (): void {
     [$workspace, , $url] = serviceMachine();
     $owner = $workspace->owner;
     $origin = 'https://'.$workspace->host();
@@ -289,7 +289,7 @@ test('someone else’s passkey doesn’t unlock your console', function () {
     $this->actingAs($owner)->postJson($url.'docker:abc123def456/actions', ['action' => 'exec', 'command' => 'id'])->assertStatus(423);
 });
 
-test('on a workspace’s own domain a passkey can’t unlock the console, so two-factor setup is still asked for', function () {
+test('on a workspace’s own domain a passkey can’t unlock the console, so two-factor setup is still asked for', function (): void {
     [$workspace, $machine] = serviceMachine();
     $owner = $workspace->owner;
     [, $key] = realPasskey($owner, 'owner-laptop');
@@ -308,7 +308,7 @@ test('on a workspace’s own domain a passkey can’t unlock the console, so two
         ->assertForbidden()->assertJson(['code' => 'passkey_unavailable']);
 });
 
-test('only people who manage machines can unlock the console with a passkey', function () {
+test('only people who manage machines can unlock the console with a passkey', function (): void {
     [$workspace] = serviceMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -319,7 +319,7 @@ test('only people who manage machines can unlock the console with a passkey', fu
     $this->actingAs($viewer)->postJson($workspace->url().'/console/unlock/passkey', signedAssertion($key, 'viewer-laptop', $challenge, $origin))->assertForbidden();
 });
 
-test('repairing queues the job for adopted containers only, and goes in the activity', function () {
+test('repairing queues the job for adopted containers only, and goes in the activity', function (): void {
     [$workspace, , $url] = serviceMachine();
 
     $this->actingAs($workspace->owner)->postJson($url.'docker:abc123def456/actions', ['action' => 'repair'])->assertAccepted();
@@ -329,7 +329,7 @@ test('repairing queues the job for adopted containers only, and goes in the acti
     $this->actingAs($workspace->owner)->postJson($url.'systemd:nginx.service/actions', ['action' => 'repair'])->assertStatus(409);
 });
 
-test('any container can show its docker inspect, adopted or not, once the daemon is new enough', function () {
+test('any container can show its docker inspect, adopted or not, once the daemon is new enough', function (): void {
     [$workspace, $machine, $url] = serviceMachine();
     $inventory = $machine->inventory;
     $inventory['services'][] = ['key' => 'docker:20953b51701d', 'name' => 'shop-backend.1.q7o4n0hvag3okusmwldss5cel', 'kind' => 'app', 'manager' => 'docker',
@@ -355,7 +355,7 @@ test('any container can show its docker inspect, adopted or not, once the daemon
         ->assertInertia(fn (Assert $page) => $page->where('inspect', null));
 });
 
-test('removing a container ServerOS only found adopts it first, then removes it once that’s done', function () {
+test('removing a container ServerOS only found adopts it first, then removes it once that’s done', function (): void {
     [$workspace, $machine, $url] = serviceMachine();
     $inventory = $machine->inventory;
     $inventory['services'][] = ['key' => 'docker:1a2b3c4d5e6f', 'name' => 'old-app', 'kind' => 'app', 'manager' => 'docker',
@@ -377,7 +377,7 @@ test('removing a container ServerOS only found adopts it first, then removes it 
         ->and($adopt->fresh()->then)->toBeNull();
 });
 
-test('a systemd service can be removed once the daemon knows how, and its data never goes', function () {
+test('a systemd service can be removed once the daemon knows how, and its data never goes', function (): void {
     [$workspace, $machine, $url] = serviceMachine();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.16'])->save();
 
@@ -397,7 +397,7 @@ test('a systemd service can be removed once the daemon knows how, and its data n
         ->toBe(['type' => 'service_remove', 'service' => 'systemd:nginx.service', 'delete_data' => false, 'delete_adopted_volumes' => false]);
 });
 
-test('a job an MCP call queues carries the call, to the daemon and back to the call log', function () {
+test('a job an MCP call queues carries the call, to the daemon and back to the call log', function (): void {
     [$workspace, $machine] = serviceMachine();
 
     expect(mcpCall($workspace, mcpKey($workspace), 'restart_service', ['machine' => $machine->name, 'service' => 'docker:abc123def456'])['error'])->toBeFalse();
@@ -412,7 +412,7 @@ test('a job an MCP call queues carries the call, to the daemon and back to the c
         ->and($sent)->toMatchArray(['kind' => 'user', 'via' => 'mcp', 'tool' => 'restart_service', 'call' => $call->call_id]);
 });
 
-test('a failed console command’s output stays hidden too', function () {
+test('a failed console command’s output stays hidden too', function (): void {
     [$workspace, $machine, $url] = serviceMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => WorkspaceRole::Viewer->value]);
@@ -436,7 +436,7 @@ test('a failed console command’s output stays hidden too', function () {
         ->assertInertia(fn (Assert $p) => $p->where('jobs.0.explanation', null));
 });
 
-test('console commands and their output reach only people who manage machines', function () {
+test('console commands and their output reach only people who manage machines', function (): void {
     [$workspace, $machine, $url] = serviceMachine();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => WorkspaceRole::Viewer->value]);

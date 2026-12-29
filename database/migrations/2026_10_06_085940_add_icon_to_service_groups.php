@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('service_groups', function (Blueprint $table) {
+        Schema::table('service_groups', function (Blueprint $table): void {
             $table->string('icon_path')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('service_groups', function (Blueprint $table) {
+        Schema::table('service_groups', function (Blueprint $table): void {
             $table->dropColumn('icon_path');
         });
     }

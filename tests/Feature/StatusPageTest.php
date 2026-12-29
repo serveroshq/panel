@@ -56,7 +56,7 @@ function statusPayload(array $overrides = []): array
     ];
 }
 
-test('the machine can be renamed and moved to another environment', function () {
+test('the machine can be renamed and moved to another environment', function (): void {
     [$workspace, $machine] = statusMachine();
 
     $this->actingAs($workspace->owner)
@@ -67,7 +67,7 @@ test('the machine can be renamed and moved to another environment', function () 
         ->and($machine->fresh()->environment->value)->toBe('staging');
 });
 
-test('the settings page offers a free address and every service', function () {
+test('the settings page offers a free address and every service', function (): void {
     [$workspace, $machine] = statusMachine();
 
     $this->actingAs($workspace->owner)->get(statusSettings($workspace, $machine).'/settings')
@@ -82,7 +82,7 @@ test('the settings page offers a free address and every service', function () {
             ->where('statusPage.services.2.suggested', 'Nginx'));
 });
 
-test('numbered nodes keep their number when it is all that tells them apart', function () {
+test('numbered nodes keep their number when it is all that tells them apart', function (): void {
     expect(StatusReport::friendlyNames([
         'docker:n1' => 'eu-west-node-1',
         'docker:n2' => 'eu-west-node-2',
@@ -112,7 +112,7 @@ test('numbered nodes keep their number when it is all that tells them apart', fu
             ->where('statusPage.services.3.suggested', 'Umami 2'));
 });
 
-test('a status page lists the chosen services, labelled, with live status', function () {
+test('a status page lists the chosen services, labelled, with live status', function (): void {
     [$workspace, $machine] = statusMachine();
     ServiceGroup::query()->forceCreate(['machine_id' => $machine->id, 'name' => 'Web', 'services' => ['docker:aaa']]);
 
@@ -158,7 +158,7 @@ test('a status page lists the chosen services, labelled, with live status', func
         ->assertInertia(fn (Assert $page) => $page->where('view', 'card')->where('theme', 'light'));
 });
 
-test('private pages are for the workspace only', function () {
+test('private pages are for the workspace only', function (): void {
     [$workspace, $machine] = statusMachine();
     $this->actingAs($workspace->owner)->put(statusSettings($workspace, $machine).'/status-page', statusPayload(['public' => false]));
     auth()->logout();
@@ -170,7 +170,7 @@ test('private pages are for the workspace only', function () {
     $this->actingAs($workspace->owner)->get('/status/web-one')->assertOk();
 });
 
-test('status pages are a Pro feature', function () {
+test('status pages are a Pro feature', function (): void {
     [$workspace, $machine] = statusMachine(Plan::Essential);
 
     $this->actingAs($workspace->owner)->put(statusSettings($workspace, $machine).'/status-page', statusPayload())
@@ -184,7 +184,7 @@ test('status pages are a Pro feature', function () {
     $this->get('/status/pro-page')->assertNotFound();
 });
 
-test('addresses are unique and must be tidy', function () {
+test('addresses are unique and must be tidy', function (): void {
     [$workspace, $machine] = statusMachine();
     [, $other] = statusMachine();
     StatusPage::query()->forceCreate(['machine_id' => $other->id, 'slug' => 'taken', 'include_new' => true]);
@@ -195,7 +195,7 @@ test('addresses are unique and must be tidy', function () {
         ->assertSessionHasErrors('slug');
 });
 
-test('uptime counts the snapshots each service was running in', function () {
+test('uptime counts the snapshots each service was running in', function (): void {
     [, $machine] = statusMachine();
     $page = StatusPage::query()->forceCreate(['machine_id' => $machine->id, 'slug' => 'up', 'enabled' => true, 'include_new' => true]);
     $yesterday = now()->subDay();
@@ -217,14 +217,14 @@ test('uptime counts the snapshots each service was running in', function () {
         ->and($components['docker:bbb']['uptime']['days'][0])->toBeNull();
 });
 
-test('a page that is not turned on is not served', function () {
+test('a page that is not turned on is not served', function (): void {
     [, $machine] = statusMachine();
     StatusPage::query()->forceCreate(['machine_id' => $machine->id, 'slug' => 'off', 'enabled' => false, 'include_new' => true]);
 
     $this->get('/status/off')->assertNotFound();
 });
 
-test('monitors on the machine lead the page, with their own uptime and incidents', function () {
+test('monitors on the machine lead the page, with their own uptime and incidents', function (): void {
     [$workspace, $machine] = statusMachine();
     $make = fn (array $attrs) => $workspace->monitors()->create([
         'machine_id' => $machine->id, 'type' => 'http', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'alerts' => true, ...$attrs,
@@ -290,7 +290,7 @@ function fleetPayload(array $overrides = []): array
     ];
 }
 
-test('a Scale workspace gets one status page with a section for each machine', function () {
+test('a Scale workspace gets one status page with a section for each machine', function (): void {
     [$workspace, $web] = statusMachine(Plan::Business);
     $db = Machine::factory()->for($workspace)->create(['name' => 'Database']);
     $db->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'inventory' => ['scanned_at' => now()->getTimestamp(), 'services' => [
@@ -326,7 +326,7 @@ test('a Scale workspace gets one status page with a section for each machine', f
         ->where('status.overall.label', 'All systems operational'));
 });
 
-test('the fleet page is Scale only, and shares addresses with machine pages', function () {
+test('the fleet page is Scale only, and shares addresses with machine pages', function (): void {
     [$workspace, $machine] = statusMachine(Plan::Pro);
     $settings = $workspace->url().'/settings/status-page';
 
@@ -340,7 +340,7 @@ test('the fleet page is Scale only, and shares addresses with machine pages', fu
     $this->get('/status/fleet')->assertNotFound();
 });
 
-test('machines on a live fleet page have their uptime counted', function () {
+test('machines on a live fleet page have their uptime counted', function (): void {
     [$workspace, $machine] = statusMachine(Plan::Business);
     expect(StatusPage::recordingFor($machine))->toBeNull();
 
@@ -354,7 +354,7 @@ test('machines on a live fleet page have their uptime counted', function () {
         ->and($page->enabled)->toBeFalse();
 });
 
-test('the fleet headline counts services, not machines', function () {
+test('the fleet headline counts services, not machines', function (): void {
     $machine = fn (string $status, array $components) => ['status' => $status, 'label' => '', 'components' => $components];
 
     expect(FleetStatusReport::overall([$machine('down', ['operational', 'operational', 'down'])])['label'])->toBe('Partial outage')
@@ -363,7 +363,7 @@ test('the fleet headline counts services, not machines', function () {
         ->and(FleetStatusReport::overall([$machine('unknown', [])])['status'])->toBe('unknown');
 });
 
-test('the monitors page points to the fleet status page', function () {
+test('the monitors page points to the fleet status page', function (): void {
     [$workspace] = statusMachine(Plan::Business);
     $fleet = new WorkspaceStatusPage(['slug' => 'acme', 'enabled' => true, 'public' => true, 'show_uptime' => true]);
     $fleet->workspace_id = $workspace->id;
@@ -375,7 +375,7 @@ test('the monitors page points to the fleet status page', function () {
             ->where('statusPage.url', rtrim((string) config('app.url'), '/').'/status/acme'));
 });
 
-test('a public page has a link preview with a picture of its status; a private one has none', function () {
+test('a public page has a link preview with a picture of its status; a private one has none', function (): void {
     [$workspace, $machine] = statusMachine();
     $this->actingAs($workspace->owner)->put(statusSettings($workspace, $machine).'/status-page', statusPayload());
     auth()->logout();
@@ -395,7 +395,7 @@ test('a public page has a link preview with a picture of its status; a private o
     $this->get('/status/web-one/og.png')->assertNotFound();
 });
 
-test('a public page gives Discord a component embed with each service; a private one gives none', function () {
+test('a public page gives Discord a component embed with each service; a private one gives none', function (): void {
     [$workspace, $machine] = statusMachine();
     $this->actingAs($workspace->owner)->put(statusSettings($workspace, $machine).'/status-page', statusPayload());
     auth()->logout();
@@ -416,7 +416,7 @@ test('a public page gives Discord a component embed with each service; a private
     expect($this->get('/status/web-one')->getContent())->not->toContain('discord:component-embed');
 });
 
-test('the Discord embed stays under its size limit however many services there are, and says how many it left out', function () {
+test('the Discord embed stays under its size limit however many services there are, and says how many it left out', function (): void {
     $component = fn (int $i) => ['key' => "docker:{$i}", 'label' => "A long service name number {$i} [beta] *", 'status' => 'operational', 'group' => null, 'uptime' => ['percent' => 99.95]];
     $report = [
         'title' => 'Acme </script> status', 'overall' => ['status' => 'operational', 'label' => 'All systems operational'],
@@ -432,7 +432,7 @@ test('the Discord embed stays under its size limit however many services there a
         ->and($json)->toContain('\\\\[beta\\\\] \\\\*');
 });
 
-test('a service missing from one snapshot, as in a planned restart, doesn’t lose uptime; missing from two does', function () {
+test('a service missing from one snapshot, as in a planned restart, doesn’t lose uptime; missing from two does', function (): void {
     [, $machine] = statusMachine();
     $page = StatusPage::query()->forceCreate(['machine_id' => $machine->id, 'slug' => 'blip', 'enabled' => true, 'include_new' => true]);
 
@@ -448,7 +448,7 @@ test('a service missing from one snapshot, as in a planned restart, doesn’t lo
         ->and($components['docker:bbb']['uptime']['percent'])->toBe(60.0);
 });
 
-test('a service the last scan caught restarting shows as operational when it has reported running since, unless it keeps crashing', function () {
+test('a service the last scan caught restarting shows as operational when it has reported running since, unless it keeps crashing', function (): void {
     [, $machine] = statusMachine();
     $inventory = $machine->inventory;
     $inventory['services'][0]['status'] = 'restarting';
@@ -466,7 +466,7 @@ test('a service the last scan caught restarting shows as operational when it has
     expect($status())->toBe(StatusReport::DEGRADED);
 });
 
-test('a workspace with no machines can show a site hosted elsewhere on its status page', function () {
+test('a workspace with no machines can show a site hosted elsewhere on its status page', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $make = fn (array $attrs) => $workspace->monitors()->create([
         'type' => 'http', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'alerts' => true, 'status' => 'up', ...$attrs,
@@ -498,7 +498,7 @@ test('a workspace with no machines can show a site hosted elsewhere on its statu
     $this->getJson('/status/acme/status.json')->assertJsonPath('status.label', 'Major outage');
 });
 
-test('only the workspace’s own monitors on no machine can go on its status page', function () {
+test('only the workspace’s own monitors on no machine can go on its status page', function (): void {
     [$workspace, $machine] = statusMachine(Plan::Business);
     $onMachine = $workspace->monitors()->create(['machine_id' => $machine->id, 'name' => 'API', 'type' => 'http', 'url' => 'https://api.example.com/', 'interval_seconds' => 60, 'timeout_seconds' => 10]);
     $elsewhere = Workspace::factory()->create()->monitors()->create(['name' => 'Theirs', 'type' => 'http', 'url' => 'https://theirs.example.com/', 'interval_seconds' => 60, 'timeout_seconds' => 10]);
@@ -508,7 +508,7 @@ test('only the workspace’s own monitors on no machine can go on its status pag
     $this->actingAs($workspace->owner)->put($settings, fleetPayload(['monitors' => [$elsewhere->id]]))->assertSessionHasErrors('monitors.0');
 });
 
-test('a new status page starts empty, and machines on the fleet page show as themselves until services are picked', function () {
+test('a new status page starts empty, and machines on the fleet page show as themselves until services are picked', function (): void {
     [$workspace, $web] = statusMachine(Plan::Business);
     $draft = StatusPage::draftFor($web);
     expect($draft->include_new)->toBeFalse()
@@ -529,7 +529,7 @@ test('a new status page starts empty, and machines on the fleet page show as the
     expect($sections)->toBe([['Database', ['Server']], ['Web One', ['Server']]]);
 });
 
-test('services nobody picked that are switched off stay off the page, but a crash still shows', function () {
+test('services nobody picked that are switched off stay off the page, but a crash still shows', function (): void {
     [, $machine] = statusMachine();
     $inventory = $machine->inventory;
     $inventory['services'][] = ['key' => 'docker:old', 'name' => 'old-worker', 'kind' => 'app', 'manager' => 'docker', 'status' => 'stopped', 'ports' => [], 'confidence' => 90];
@@ -565,7 +565,7 @@ function fleetSections(WorkspaceStatusPage $page): array
         ->map(fn ($s) => [$s['name'], array_column($s['components'], 'label')])->all();
 }
 
-test('a service can show on the page only while there’s a problem', function () {
+test('a service can show on the page only while there’s a problem', function (): void {
     [$workspace, $machine] = statusMachine();
 
     $this->actingAs($workspace->owner)->put(statusSettings($workspace, $machine).'/status-page', statusPayload(['include_new' => false, 'services' => [
@@ -584,7 +584,7 @@ test('a service can show on the page only while there’s a problem', function (
         ->assertInertia(fn (Assert $p) => $p->where('statusPage.services.0.quiet', true)->where('statusPage.services.1.quiet', false));
 });
 
-test('the fleet page follows tags, shows new machines as chosen, and takes a layout of its own', function () {
+test('the fleet page follows tags, shows new machines as chosen, and takes a layout of its own', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     $london = Tag::query()->forceCreate(['name' => 'London', 'key' => 'london', 'workspace_id' => $workspace->id]);
     $a = statusFleetMachine($workspace, 'lon-1', ['docker:game' => 'game-1', 'docker:web' => 'web']);
@@ -628,7 +628,7 @@ test('the fleet page follows tags, shows new machines as chosen, and takes a lay
         ->has('tags', 1));
 });
 
-test('a machine page takes a page title, an icon and a favicon of its own', function () {
+test('a machine page takes a page title, an icon and a favicon of its own', function (): void {
     Storage::fake('public');
     [$workspace, $machine] = statusMachine();
     $settings = statusSettings($workspace, $machine);
@@ -672,7 +672,7 @@ test('a machine page takes a page title, an icon and a favicon of its own', func
         ->where('favicon', null));
 });
 
-test('the fleet page takes a page title, an icon and a favicon, for people who can manage machines', function () {
+test('the fleet page takes a page title, an icon and a favicon, for people who can manage machines', function (): void {
     Storage::fake('public');
     [$workspace] = statusMachine(Plan::Business);
     $settings = $workspace->url().'/settings/status-page';

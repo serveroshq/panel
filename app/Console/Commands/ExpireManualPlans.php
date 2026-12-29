@@ -21,7 +21,7 @@ class ExpireManualPlans extends Command
             ->whereNotNull('plan')
             ->whereNotNull('manual_plan_until')
             ->where('manual_plan_until', '<=', now())
-            ->each(function (Workspace $workspace) use (&$ended) {
+            ->each(function (Workspace $workspace) use (&$ended): void {
                 $plan = $workspace->plan?->label();
 
                 $workspace->forceFill([

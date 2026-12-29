@@ -23,7 +23,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeProxmox;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     app()->instance(HostResolver::class, new class extends HostResolver
     {
@@ -94,8 +94,8 @@ function pveUrl(Machine $machine, string $path): string
 function pveDeferred(TestResponse $response): array
 {
     $deferred = [];
-    $response->assertInertia(function (Assert $page) use (&$deferred) {
-        $page->loadDeferredProps(function (Assert $reload) use (&$deferred) {
+    $response->assertInertia(function (Assert $page) use (&$deferred): void {
+        $page->loadDeferredProps(function (Assert $reload) use (&$deferred): void {
             $deferred = $reload->toArray()['props'];
         });
     });
@@ -103,7 +103,7 @@ function pveDeferred(TestResponse $response): array
     return $deferred;
 }
 
-test('connecting Proxmox tidies the address and token, names it after the cluster and links VMs and containers by address', function () {
+test('connecting Proxmox tidies the address and token, names it after the cluster and links VMs and containers by address', function (): void {
     $pve = FakeProxmox::install()
         ->vm(100, 'web-1', 'pve1')->withAgentAddresses(100, ['198.51.100.7/24', '2001:db8:aa::7/64'])
         ->vm(101, 'db-1', 'pve2', ['agent' => '0', 'ipconfig0' => 'ip=10.0.0.4/24,gw=10.0.0.1'])
@@ -178,7 +178,7 @@ test('connecting Proxmox tidies the address and token, names it after the cluste
     $this->actingAs($workspace->owner)->postJson(pveUrl($pihole, '/snapshots'), ['name' => 'x'])->assertNotFound();
 });
 
-test('a pinned certificate fingerprint is checked in the handshake, against the address that was checked', function () {
+test('a pinned certificate fingerprint is checked in the handshake, against the address that was checked', function (): void {
     $pve = FakeProxmox::install()->vm(100, 'web-1');
     $pve->certificate = FakeProxmox::FINGERPRINT;
     $workspace = Workspace::factory()->create();
@@ -213,7 +213,7 @@ test('a pinned certificate fingerprint is checked in the handshake, against the 
     expect($integration->fresh()->last_error)->toBe('The certificate at pve.example.com doesn’t match the fingerprint you pinned. If you renewed it, connect again with the new fingerprint.');
 });
 
-test('a Proxmox address in a private network is refused on the hosted panel before anything is sent', function (string $url) {
+test('a Proxmox address in a private network is refused on the hosted panel before anything is sent', function (string $url): void {
     FakeProxmox::install();
     $workspace = Workspace::factory()->create();
 
@@ -231,7 +231,7 @@ test('a Proxmox address in a private network is refused on the hosted panel befo
     'a password in it' => ['https://root:secret@pve.example.com'],
 ]);
 
-test('a self-hosted panel reaches Proxmox on its own network once private addresses are allowed, but never link-local', function () {
+test('a self-hosted panel reaches Proxmox on its own network once private addresses are allowed, but never link-local', function (): void {
     $pve = FakeProxmox::install()->vm(100, 'web-1');
     config()->set(['serveros.edition' => 'self-hosted', 'monitors.allow_private' => false]);
     $workspace = Workspace::factory()->create();
@@ -248,7 +248,7 @@ test('a self-hosted panel reaches Proxmox on its own network once private addres
         ->and(collect($pve->calls)->pluck('resolve')->unique()->values()->all())->toBe([['pve.lan:8006:192.168.1.10']]);
 });
 
-test('a token Proxmox turns down, or one that can’t see VMs, is never saved, and missing privileges are shown', function () {
+test('a token Proxmox turns down, or one that can’t see VMs, is never saved, and missing privileges are shown', function (): void {
     $pve = FakeProxmox::install()->vm(100, 'web-1');
     $workspace = Workspace::factory()->create();
 
@@ -273,7 +273,7 @@ test('a token Proxmox turns down, or one that can’t see VMs, is never saved, a
             && collect($facts)->contains(['label' => 'Missing privileges', 'value' => 'VM.Snapshot, VM.Monitor'])));
 });
 
-test('a new VM is cloned from the template, sized, given cloud-init, started, and ServerOS goes in through the guest agent', function () {
+test('a new VM is cloned from the template, sized, given cloud-init, started, and ServerOS goes in through the guest agent', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $pve = FakeProxmox::install()
@@ -350,7 +350,7 @@ test('a new VM is cloned from the template, sized, given cloud-init, started, an
         ->and($operation->fresh()->state)->toBe('done');
 });
 
-test('a template without the guest agent shows the one-line command to run, and a silent agent falls back to it', function () {
+test('a template without the guest agent shows the one-line command to run, and a silent agent falls back to it', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $pve = FakeProxmox::install()
@@ -396,7 +396,7 @@ test('a template without the guest agent shows the one-line command to run, and 
     expect(ServerOperations::props($silent->fresh())['command'])->toBeNull();
 });
 
-test('an install the guest agent ran that failed fails the change with its output, without the token', function () {
+test('an install the guest agent ran that failed fails the change with its output, without the token', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $pve = FakeProxmox::install()->vm(9000, 'ubuntu-24-04', 'pve1', [], ['template' => 1, 'status' => 'stopped']);
@@ -424,7 +424,7 @@ test('an install the guest agent ran that failed fails the change with its outpu
         ->and($token->fresh()->expires_at->isPast())->toBeTrue();
 });
 
-test('cores and memory change live where Proxmox can, restart it where it can’t, and the disk only grows', function () {
+test('cores and memory change live where Proxmox can, restart it where it can’t, and the disk only grows', function (): void {
     [$workspace, $machine, $integration, $pve] = pveLinkedMachine();
     $pve->guests[100]['config'] = [...$pve->guests[100]['config'], 'hotplug' => 'network,disk,usb,memory', 'numa' => 1];
 
@@ -468,7 +468,7 @@ test('cores and memory change live where Proxmox can, restart it where it can’
         ->and(ServerOperations::props($later)['note'])->toBe('Saved. The new size applies the next time it restarts.');
 });
 
-test('a restart Proxmox couldn’t do after a resize says the size is saved for the next one', function () {
+test('a restart Proxmox couldn’t do after a resize says the size is saved for the next one', function (): void {
     [$workspace, $machine, $integration, $pve] = pveLinkedMachine();
     Queue::fake([AdvanceIntegrationOperation::class]);
 
@@ -484,7 +484,7 @@ test('a restart Proxmox couldn’t do after a resize says the size is saved for 
         ->and($operation->fresh()->error)->toBe('The new size is saved, but it didn’t restart: VM quit/powerdown failed - got timeout. It applies the next time it restarts.');
 });
 
-test('restart reboots the VM, power cycle stops it and starts it once the stop is done, and both need permission', function () {
+test('restart reboots the VM, power cycle stops it and starts it once the stop is done, and both need permission', function (): void {
     [$workspace, $machine, $integration, $pve] = pveLinkedMachine();
 
     $this->actingAs($workspace->owner)->postJson(pveUrl($machine, '/reboot'))->assertOk()
@@ -510,7 +510,7 @@ test('restart reboots the VM, power cycle stops it and starts it once the stop i
     expect(collect($pve->called('POST'))->filter(fn (string $c) => str_ends_with($c, '/reboot'))->count())->toBe(3);
 });
 
-test('snapshots are the VM’s own, newest first, named from what was typed, and deleted by VM and name', function () {
+test('snapshots are the VM’s own, newest first, named from what was typed, and deleted by VM and name', function (): void {
     [$workspace, $machine, $integration, $pve] = pveLinkedMachine();
     $pve->snapshotOf(100, 'before-upgrade', 'before upgrade', 1763000000)->snapshotOf(100, 'nightly', '', 1763900000);
     $pve->taskPolls = 10;
@@ -537,7 +537,7 @@ test('snapshots are the VM’s own, newest first, named from what was typed, and
         ->and(Activity::query()->orderBy('id')->pluck('action')->all())->toBe(['machine.snapshot_create', 'machine.snapshot_create', 'machine.snapshot_delete']);
 });
 
-test('deleting the server stops the VM first, then destroys it with its disks and backup jobs', function () {
+test('deleting the server stops the VM first, then destroys it with its disks and backup jobs', function (): void {
     [$workspace, $machine, $integration, $pve] = pveLinkedMachine();
 
     $this->actingAs($workspace->owner)->delete(pveUrl($machine, ''), ['confirm' => 'web-2'])->assertSessionHasErrors('confirm');
@@ -552,7 +552,7 @@ test('deleting the server stops the VM first, then destroys it with its disks an
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_delete')->sole()))->toBe($workspace->owner->name.' deleted the server of web-1 at Proxmox, and removed the machine');
 });
 
-test('Proxmox’s own errors on reads aren’t tried again, but a node it can’t reach is', function () {
+test('Proxmox’s own errors on reads aren’t tried again, but a node it can’t reach is', function (): void {
     [$workspace, $machine, $integration, $pve] = pveLinkedMachine();
 
     $pve->failNext('GET', 'cluster/resources', 596, ['message' => "Connection timed out\n"]);

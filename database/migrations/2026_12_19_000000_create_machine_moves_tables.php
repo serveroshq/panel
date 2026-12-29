@@ -11,7 +11,7 @@ return new class extends Migration
         // Moving a machine's apps onto another machine: each app deployed
         // there again, its data sent over and restored, then a switch-over.
         // The source is never changed until the switch, and never deleted.
-        Schema::create('machine_moves', function (Blueprint $table) {
+        Schema::create('machine_moves', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('from_machine_id')->constrained('machines')->cascadeOnDelete();
@@ -58,7 +58,7 @@ return new class extends Migration
             $table->index(['from_machine_id', 'state']);
         });
 
-        Schema::create('machine_move_apps', function (Blueprint $table) {
+        Schema::create('machine_move_apps', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_move_id')->constrained()->cascadeOnDelete();
             $table->string('name', 63);
@@ -75,7 +75,7 @@ return new class extends Migration
             $table->unique(['machine_move_id', 'name']);
         });
 
-        Schema::create('machine_move_copies', function (Blueprint $table) {
+        Schema::create('machine_move_copies', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_move_app_id')->constrained()->cascadeOnDelete();
             // The source container's inventory key and name

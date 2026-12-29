@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('daemon_enrolments', function (Blueprint $table) {
+        Schema::table('daemon_enrolments', function (Blueprint $table): void {
             $table->foreignId('user_id')->nullable()->after('machine_id')->constrained()->nullOnDelete();
             $table->foreignId('impersonation_session_id')->nullable()->after('user_id')->constrained()->nullOnDelete();
         });
@@ -16,7 +16,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('daemon_enrolments', function (Blueprint $table) {
+        Schema::table('daemon_enrolments', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('impersonation_session_id');
             $table->dropConstrainedForeignId('user_id');
         });

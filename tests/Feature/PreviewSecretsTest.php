@@ -159,7 +159,7 @@ function pvwSaveSettings(Workspace $workspace, Machine $web, string $base): void
     auth()->logout();
 }
 
-test('a preview’s build gets none of Production’s secrets, as its running app gets none', function () {
+test('a preview’s build gets none of Production’s secrets, as its running app gets none', function (): void {
     [$workspace, , $web, $stage, $base] = pvwPreviewProject(['release_command' => 'curl -fsS https://deploy:s3cret@hooks.example.com/released', 'post_deploy_command' => 'php artisan optimize']);
     pvwSaveSettings($workspace, $web, $base);
 
@@ -189,7 +189,7 @@ test('a preview’s build gets none of Production’s secrets, as its running ap
     }
 });
 
-test('a later push to the pull request builds without them too, even for a preview opened before this was fixed', function () {
+test('a later push to the pull request builds without them too, even for a preview opened before this was fixed', function (): void {
     [$workspace, , $web, $stage, $base] = pvwPreviewProject();
     pvwSaveSettings($workspace, $web, $base);
 
@@ -211,7 +211,7 @@ test('a later push to the pull request builds without them too, even for a previ
         ->and(json_encode($again))->not->toContain(PVW_STRIPE)->not->toContain('hunter2')->not->toContain('AIza');
 });
 
-test('a preview whose build settings were all secrets is given no build arguments', function () {
+test('a preview whose build settings were all secrets is given no build arguments', function (): void {
     $spec = Previews::withoutSecrets([
         'env' => ['API_TOKEN' => 'abc', 'PORT' => '3000'],
         'build' => ['method' => 'dockerfile', 'args' => ['API_TOKEN' => 'abc'], 'build_command' => 'npm run build'],
@@ -222,7 +222,7 @@ test('a preview whose build settings were all secrets is given no build argument
         ->and($spec['build'])->toBe(['method' => 'dockerfile', 'build_command' => 'npm run build']);
 });
 
-test('a setting that points at a secret in OpenBao never reaches a preview, whatever its name', function () {
+test('a setting that points at a secret in OpenBao never reaches a preview, whatever its name', function (): void {
     // An OpenBao the preview's machine could fetch from, and names that look like neither a secret nor a connection, so only the bao:// value can keep them out.
     app()->instance(HostResolver::class, new class extends HostResolver
     {

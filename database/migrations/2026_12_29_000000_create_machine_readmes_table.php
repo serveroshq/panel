@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('machine_readmes', function (Blueprint $table) {
+        Schema::create('machine_readmes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('machine_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('state', 16)->default('writing');

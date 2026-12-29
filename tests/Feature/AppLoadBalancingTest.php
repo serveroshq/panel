@@ -146,7 +146,7 @@ function lbIntegration(Workspace $workspace, string $provider, array $credential
     ]);
 }
 
-test('Cloudflare load balancing creates monitor, weighted pool, and zone load balancer, and cleans up on removal', function () {
+test('Cloudflare load balancing creates monitor, weighted pool, and zone load balancer, and cleans up on removal', function (): void {
     $env = lbSetup(fakeGateway: false);
     $cf = new FakeCloudflare;
     $zoneId = $cf->zone('example.com');
@@ -199,7 +199,7 @@ test('Cloudflare load balancing creates monitor, weighted pool, and zone load ba
         ->and(AppLoadBalancer::query()->where('machine_id', $env['web']->id)->exists())->toBeFalse();
 });
 
-test('Cloudflare automatically falls back to free proxied multi-origin DNS when load balancing is not enabled', function () {
+test('Cloudflare automatically falls back to free proxied multi-origin DNS when load balancing is not enabled', function (): void {
     $env = lbSetup(fakeGateway: false);
     $cf = new FakeCloudflare;
     $cf->loadBalancingEnabled = false;
@@ -225,7 +225,7 @@ test('Cloudflare automatically falls back to free proxied multi-origin DNS when 
         ->and(collect($records)->every(fn (array $r) => $r['proxied'] === true))->toBeTrue();
 });
 
-test('Origin CA cert and key are stored encrypted, hidden from props, and passed transiently to secondary nodes', function () {
+test('Origin CA cert and key are stored encrypted, hidden from props, and passed transiently to secondary nodes', function (): void {
     $env = lbSetup(fakeGateway: false);
     $cf = new FakeCloudflare;
     $cf->zone('example.com');
@@ -257,7 +257,7 @@ test('Origin CA cert and key are stored encrypted, hidden from props, and passed
         ->and($payload['command']['job']['env']['SERVEROS_ORIGIN_KEY'] ?? null)->toBe($key);
 });
 
-test('Dedicated edge proxy driver pushes WireGuard upstreams to chosen edge machines and clears them on removal', function () {
+test('Dedicated edge proxy driver pushes WireGuard upstreams to chosen edge machines and clears them on removal', function (): void {
     $env = lbSetup();
 
     $res = $this->actingAs($env['workspace']->owner)->putJson($env['lbUrl'], [
@@ -288,7 +288,7 @@ test('Dedicated edge proxy driver pushes WireGuard upstreams to chosen edge mach
         ->and($clearJob->command['job']['domains'])->toBe([]);
 });
 
-test('External load balancer driver exposes live origins, DNS records, HAProxy and nginx snippets', function () {
+test('External load balancer driver exposes live origins, DNS records, HAProxy and nginx snippets', function (): void {
     $env = lbSetup();
 
     $res = $this->actingAs($env['workspace']->owner)->putJson($env['lbUrl'], [
@@ -303,7 +303,7 @@ test('External load balancer driver exposes live origins, DNS records, HAProxy a
         ->and($res->json('loadBalancer.details.nginx'))->toContain('upstream serveros_shop', 'weight=2');
 });
 
-test('Cloud load balancer driver works with Hetzner, DigitalOcean, Vultr, and AWS', function () {
+test('Cloud load balancer driver works with Hetzner, DigitalOcean, Vultr, and AWS', function (): void {
     // 1. Hetzner
     $env = lbSetup(fakeGateway: false);
     $hetzner = new FakeHetzner;
@@ -386,7 +386,7 @@ test('Cloud load balancer driver works with Hetzner, DigitalOcean, Vultr, and AW
         ->and($aws->targetGroups['us-east-1'])->toBeEmpty();
 });
 
-test('Extensions can register a custom load balancer driver (for partner providers) and workspace feature gate is enforced', function () {
+test('Extensions can register a custom load balancer driver (for partner providers) and workspace feature gate is enforced', function (): void {
     $env = lbSetup();
 
     $custom = new class extends LoadBalancerDriver
@@ -516,7 +516,7 @@ function lbHetzner(array $env, Closure $fake): array
     return [$hetzner, $integration];
 }
 
-test('an entry deploy with every copy on the entry sends its new ports to the edge proxies', function () {
+test('an entry deploy with every copy on the entry sends its new ports to the edge proxies', function (): void {
     $env = lbSetup();
     AppRemote::query()->delete();
     $this->actingAs($env['workspace']->owner)->putJson($env['lbUrl'], ['driver' => 'edge_proxy', 'edge_nodes' => [$env['edge']->id]])->assertOk();
@@ -531,7 +531,7 @@ test('an entry deploy with every copy on the entry sends its new ports to the ed
     expect(lbEdgeJob($env['edge'])->command['job']['remote'])->toBe(["{$prefix}.2:22000"]);
 });
 
-test('the entry ports load balancers send to include a scale finished after the live deploy', function () {
+test('the entry ports load balancers send to include a scale finished after the live deploy', function (): void {
     $env = lbSetup();
     expect(AppLoadBalancing::entryPorts($env['web'], 'shop'))->toBe([21000]);
 
@@ -545,7 +545,7 @@ test('the entry ports load balancers send to include a scale finished after the 
     expect(AppLoadBalancing::entryPorts($env['web'], 'shop'))->toBe([21000, 21005, 21006]);
 });
 
-test('a machine switching versions keeps its old copies until every edge proxy has moved to the new ones', function () {
+test('a machine switching versions keeps its old copies until every edge proxy has moved to the new ones', function (): void {
     $env = lbSetup();
     $this->actingAs($env['workspace']->owner)->putJson($env['lbUrl'], ['driver' => 'edge_proxy', 'edge_nodes' => [$env['edge']->id]])->assertOk();
     DaemonJob::query()->where('kind', 'upstreams')->update(['state' => 'succeeded']);
@@ -570,7 +570,7 @@ test('a machine switching versions keeps its old copies until every edge proxy h
         ->and(DaemonJob::query()->where('machine_id', $env['b']->id)->where('kind', 'retire')->exists())->toBeTrue();
 });
 
-test('a version switch waits only for its own app’s proxies, not another workspace’s app of the same name', function () {
+test('a version switch waits only for its own app’s proxies, not another workspace’s app of the same name', function (): void {
     $env = lbSetup();
     $this->actingAs($env['workspace']->owner)->putJson($env['lbUrl'], ['driver' => 'edge_proxy', 'edge_nodes' => [$env['edge']->id]])->assertOk();
     DaemonJob::query()->where('kind', 'upstreams')->update(['state' => 'succeeded']);
@@ -594,7 +594,7 @@ test('a version switch waits only for its own app’s proxies, not another works
         ->and(DaemonJob::query()->where('machine_id', $stranger->id)->where('state', 'queued')->exists())->toBeTrue();
 });
 
-test('a failed cloud load balancer sync keeps the IDs of the load balancer it bills for', function () {
+test('a failed cloud load balancer sync keeps the IDs of the load balancer it bills for', function (): void {
     $env = lbSetup(fakeGateway: false);
     [$hetzner] = lbHetzner($env, fn ($user) => $this->actingAs($user));
     $before = AppLoadBalancer::query()->firstOrFail();
@@ -611,7 +611,7 @@ test('a failed cloud load balancer sync keeps the IDs of the load balancer it bi
         ->and($hetzner->loadBalancers)->toHaveCount(1);
 });
 
-test('switching drivers stops when the old cloud load balancer cannot be deleted', function () {
+test('switching drivers stops when the old cloud load balancer cannot be deleted', function (): void {
     $env = lbSetup(fakeGateway: false);
     [$hetzner] = lbHetzner($env, fn ($user) => $this->actingAs($user));
     $row = AppLoadBalancer::query()->firstOrFail();
@@ -630,7 +630,7 @@ test('switching drivers stops when the old cloud load balancer cannot be deleted
     expect($hetzner->loadBalancers)->toBeEmpty();
 });
 
-test('an AWS load balancer that fails part way is undone, or kept to delete later when undoing fails', function () {
+test('an AWS load balancer that fails part way is undone, or kept to delete later when undoing fails', function (): void {
     $env = lbSetup(fakeGateway: false);
     $aws = new FakeAws;
     Http::preventStrayRequests();
@@ -665,7 +665,7 @@ test('an AWS load balancer that fails part way is undone, or kept to delete late
         ->and($row->fresh()->config['partial'] ?? null)->toBeNull();
 });
 
-test('Cloudflare saves each monitor and pool as it makes them, so a later failure keeps them', function () {
+test('Cloudflare saves each monitor and pool as it makes them, so a later failure keeps them', function (): void {
     $env = lbSetup(fakeGateway: false);
     $cf = new FakeCloudflare;
     $zoneId = $cf->zone('example.com');
@@ -691,7 +691,7 @@ test('Cloudflare saves each monitor and pool as it makes them, so a later failur
     expect($cf->lbMonitors)->toHaveCount(1)->and($cf->lbPools)->toHaveCount(1);
 });
 
-test('a load balancer whose machine is deleted while its removal fails is kept and removed later', function () {
+test('a load balancer whose machine is deleted while its removal fails is kept and removed later', function (): void {
     $env = lbSetup(fakeGateway: false);
     [$hetzner] = lbHetzner($env, fn ($user) => $this->actingAs($user));
     $row = AppLoadBalancer::query()->firstOrFail();
@@ -711,7 +711,7 @@ test('a load balancer whose machine is deleted while its removal fails is kept a
         ->and(AppLoadBalancer::query()->find($row->id))->toBeNull();
 });
 
-test('a failed removal carries on at the next sync instead of handing its resources to the default driver', function () {
+test('a failed removal carries on at the next sync instead of handing its resources to the default driver', function (): void {
     $env = lbSetup(fakeGateway: false);
     [$hetzner] = lbHetzner($env, fn ($user) => $this->actingAs($user));
     $row = AppLoadBalancer::query()->firstOrFail();
@@ -733,7 +733,7 @@ test('a failed removal carries on at the next sync instead of handing its resour
         ->and(AppLoadBalancer::query()->find($row->id))->toBeNull();
 });
 
-test('Cloudflare cleanup keeps IDs when Cloudflare refuses a delete, and only ignores not found', function () {
+test('Cloudflare cleanup keeps IDs when Cloudflare refuses a delete, and only ignores not found', function (): void {
     $env = lbSetup(fakeGateway: false);
     $cf = new FakeCloudflare;
     $cf->zone('example.com');
@@ -763,7 +763,7 @@ test('Cloudflare cleanup keeps IDs when Cloudflare refuses a delete, and only ig
         ->and($cf->lbMonitors)->toBeEmpty();
 });
 
-test('a Cloudflare rate limit or outage while checking for load balancing keeps the zone load balancer', function () {
+test('a Cloudflare rate limit or outage while checking for load balancing keeps the zone load balancer', function (): void {
     Sleep::fake();
     $env = lbSetup(fakeGateway: false);
     $cf = new FakeCloudflare;
@@ -793,7 +793,7 @@ test('a Cloudflare rate limit or outage while checking for load balancing keeps 
         ->and($row->fresh()->external_id)->toBe($row->external_id);
 });
 
-test('cloud load balancers follow protocol and health check changes', function () {
+test('cloud load balancers follow protocol and health check changes', function (): void {
     $env = lbSetup(fakeGateway: false);
     [$hetzner, $integration] = lbHetzner($env, fn ($user) => $this->actingAs($user));
     $first = (int) AppLoadBalancer::query()->firstOrFail()->external_id;
@@ -829,7 +829,7 @@ test('cloud load balancers follow protocol and health check changes', function (
     expect(array_values($aws->targetGroups['us-east-1'])[0]['HealthCheckPath'])->toBe('/ready');
 });
 
-test('removing edge proxies clears only edges this app was sent to', function () {
+test('removing edge proxies clears only edges this app was sent to', function (): void {
     $env = lbSetup();
     // The entry itself is picked too: refused, so nothing of the app's was sent there.
     $this->actingAs($env['workspace']->owner)->putJson($env['lbUrl'], ['driver' => 'edge_proxy', 'edge_nodes' => [$env['web']->id, $env['edge']->id]])
@@ -843,7 +843,7 @@ test('removing edge proxies clears only edges this app was sent to', function ()
         ->and($cleared($env['edge']))->toHaveCount(1);
 });
 
-test('an edge proxy is never given an app name another machine’s app holds there', function () {
+test('an edge proxy is never given an app name another machine’s app holds there', function (): void {
     $env = lbSetup();
     $other = Machine::factory()->for($env['workspace'])->create(['name' => 'other-entry']);
     AppLoadBalancer::query()->create([
@@ -879,7 +879,7 @@ function lbTurnOffWithRacingSync(array $env, bool $refuse): void
     $real = app(DaemonJobQueue::class);
     $raced = false;
     $racing = false;
-    test()->partialMock(DaemonJobQueue::class, function ($mock) use (&$raced, &$racing, $real, $env, $owner, $refuse) {
+    test()->partialMock(DaemonJobQueue::class, function ($mock) use (&$raced, &$racing, $real, $env, $owner, $refuse): void {
         $mock->shouldReceive('queue')->andReturnUsing(function (...$args) use (&$raced, &$racing, $real, $env, $owner, $refuse) {
             if ($racing) {
                 return $real->queue(...$args);
@@ -910,7 +910,7 @@ function lbTurnOffWithRacingSync(array $env, bool $refuse): void
     expect($raced)->toBeTrue();
 }
 
-test('a sync during a refused turn-off of scaling leaves the cloud load balancer and its row alone', function () {
+test('a sync during a refused turn-off of scaling leaves the cloud load balancer and its row alone', function (): void {
     $env = lbSetup(fakeGateway: false);
     [$hetzner] = lbHetzner($env, fn ($user) => $this->actingAs($user));
     $row = AppLoadBalancer::query()->firstOrFail();
@@ -923,7 +923,7 @@ test('a sync during a refused turn-off of scaling leaves the cloud load balancer
         ->and(AppLoadBalancing::setting($env['web']->fresh(), 'shop')['driver'])->toBe('cloud_lb');
 });
 
-test('a sync during an accepted turn-off of scaling can’t hide the cloud load balancer from its removal', function () {
+test('a sync during an accepted turn-off of scaling can’t hide the cloud load balancer from its removal', function (): void {
     $env = lbSetup(fakeGateway: false);
     [$hetzner] = lbHetzner($env, fn ($user) => $this->actingAs($user));
 
@@ -933,7 +933,7 @@ test('a sync during an accepted turn-off of scaling can’t hide the cloud load 
         ->and(AppLoadBalancer::query()->exists())->toBeFalse();
 });
 
-test('a sync after the load balancer setting was cleared elsewhere takes the old cloud load balancer down first', function () {
+test('a sync after the load balancer setting was cleared elsewhere takes the old cloud load balancer down first', function (): void {
     $env = lbSetup(fakeGateway: false);
     [$hetzner] = lbHetzner($env, fn ($user) => $this->actingAs($user));
     $row = AppLoadBalancer::query()->firstOrFail();
@@ -955,7 +955,7 @@ test('a sync after the load balancer setting was cleared elsewhere takes the old
     expect($hetzner->loadBalancers)->toBeEmpty();
 });
 
-test('a sync that waited on the lock uses the load balancer saved meanwhile, not the one its machine copy knew', function () {
+test('a sync that waited on the lock uses the load balancer saved meanwhile, not the one its machine copy knew', function (): void {
     $env = lbSetup(fakeGateway: false);
     $stale = $env['web']->fresh();
     expect(AppLoadBalancing::setting($stale, 'shop')['driver'])->toBe('entry_proxy');
@@ -971,7 +971,7 @@ test('a sync that waited on the lock uses the load balancer saved meanwhile, not
         ->and($row->fresh()->external_id)->toBe($row->external_id);
 });
 
-test('a version switch waits for an edge taken off the list until its jobs land', function () {
+test('a version switch waits for an edge taken off the list until its jobs land', function (): void {
     $env = lbSetup();
     $edge2 = Machine::factory()->for($env['workspace'])->create(['name' => 'edge-2', 'ip_address' => '203.0.113.21']);
     $edge2->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'daemon_version' => '0.1.1-pre.56', 'proxy' => 'caddy'])->save();
@@ -1006,7 +1006,7 @@ test('a version switch waits for an edge taken off the list until its jobs land'
     expect($row->fresh()->state)->toBe('retiring');
 });
 
-test('review 203-3: moving the app machine to another workspace keeps its billed cloud load balancer to take down', function () {
+test('review 203-3: moving the app machine to another workspace keeps its billed cloud load balancer to take down', function (): void {
     $env = lbSetup(fakeGateway: false);
     [$hetzner] = lbHetzner($env, fn ($user) => $this->actingAs($user));
     $row = AppLoadBalancer::query()->firstOrFail();
@@ -1030,7 +1030,7 @@ test('review 203-3: moving the app machine to another workspace keeps its billed
         ->and(array_filter($hetzner->called('DELETE'), fn (string $c) => str_starts_with($c, 'DELETE load_balancers')))->not->toBeEmpty();
 });
 
-test('paths to other apps and a load balancer are never on the same app', function () {
+test('paths to other apps and a load balancer are never on the same app', function (): void {
     config()->set('daemon.site_paths_since', '0.1.1-pre.56');
     $env = lbSetup();
     $settings = $env['web']->app_settings ?? [];

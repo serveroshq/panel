@@ -13,7 +13,7 @@ function machineUrl(Workspace $workspace, Machine $machine): string
     return $workspace->url().'/machines/'.$machine->id;
 }
 
-test('a member can open only a machine in their workspace and inspect its inventory', function () {
+test('a member can open only a machine in their workspace and inspect its inventory', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $machine->forceFill([
@@ -35,7 +35,7 @@ test('a member can open only a machine in their workspace and inspect its invent
     $this->actingAs($workspace->owner)->get(machineUrl($workspace, $other))->assertNotFound();
 });
 
-test('deploy is permission checked, queued through the gateway, and updated by daemon events', function () {
+test('deploy is permission checked, queued through the gateway, and updated by daemon events', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -76,7 +76,7 @@ test('deploy is permission checked, queued through the gateway, and updated by d
         ->and($job->fresh()->log)->toBe(['Health check passed']);
 });
 
-test('offline machines cannot deploy and bad repository or commit values are rejected', function () {
+test('offline machines cannot deploy and bad repository or commit values are rejected', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -93,7 +93,7 @@ test('offline machines cannot deploy and bad repository or commit values are rej
     Http::assertNothingSent();
 });
 
-test('a deploy without a commit takes the default branch’s latest, and a branch takes its own', function () {
+test('a deploy without a commit takes the default branch’s latest, and a branch takes its own', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -127,7 +127,7 @@ test('a deploy without a commit takes the default branch’s latest, and a branc
     expect(Http::recorded())->toHaveCount($sent);
 });
 
-test('a removed service leaves the inventory at once, with the rest of its Compose project', function () {
+test('a removed service leaves the inventory at once, with the rest of its Compose project', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
@@ -154,7 +154,7 @@ test('a removed service leaves the inventory at once, with the rest of its Compo
         ->and($machine->services_count)->toBe(2);
 });
 
-test('an adopted service is managed at once, not after the rescan', function () {
+test('an adopted service is managed at once, not after the rescan', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
@@ -176,7 +176,7 @@ test('an adopted service is managed at once, not after the rescan', function () 
         ->and($services['systemd:redis.service']['details'])->toBe([]);
 });
 
-test('a finished deploy asks the daemon to rescan, so the services list catches up', function () {
+test('a finished deploy asks the daemon to rescan, so the services list catches up', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -218,7 +218,7 @@ function rescanMachine(): array
     return [$workspace, $machine];
 }
 
-test('a job with no person behind it, from a workflow say, still gets its rescan', function () {
+test('a job with no person behind it, from a workflow say, still gets its rescan', function (): void {
     [$workspace, $machine] = rescanMachine();
     $job = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => null, 'kind' => 'service_action', 'service' => 'docker:web', 'state' => 'running', 'command' => []]);
 
@@ -228,7 +228,7 @@ test('a job with no person behind it, from a workflow say, still gets its rescan
         ->and($machine->fresh()->rescan_wanted_at)->toBeNull();
 });
 
-test('a rescan that can’t be sent now goes out when the machine next reports in', function () {
+test('a rescan that can’t be sent now goes out when the machine next reports in', function (): void {
     [$workspace, $machine] = rescanMachine();
     $job = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'running', 'command' => []]);
 
@@ -246,7 +246,7 @@ test('a rescan that can’t be sent now goes out when the machine next reports i
         ->and($machine->fresh()->rescan_wanted_at)->toBeNull();
 });
 
-test('a scan that comes in meanwhile, or an hour passing, settles a wanted rescan', function () {
+test('a scan that comes in meanwhile, or an hour passing, settles a wanted rescan', function (): void {
     [, $machine] = rescanMachine();
     $machine->forceFill(['rescan_wanted_at' => now()])->save();
 

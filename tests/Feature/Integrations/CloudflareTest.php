@@ -121,11 +121,11 @@ function cflareMember(Workspace $workspace, string $role): User
     return $user;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
 });
 
-test('connecting Cloudflare checks the token, lists its zones and keeps the token encrypted', function () {
+test('connecting Cloudflare checks the token, lists its zones and keeps the token encrypted', function (): void {
     [$workspace, , $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     $cloudflare->zone('acme.dev');
@@ -150,7 +150,7 @@ test('connecting Cloudflare checks the token, lists its zones and keeps the toke
     expect($page->getContent())->not->toContain(FakeCloudflare::TOKEN);
 });
 
-test('a token Cloudflare turns down, or one that has expired, is never saved', function () {
+test('a token Cloudflare turns down, or one that has expired, is never saved', function (): void {
     [$workspace, , $cloudflare] = cflareSetup();
 
     cflareConnect($workspace, 'wrong-token-0123456789abcdef')
@@ -162,7 +162,7 @@ test('a token Cloudflare turns down, or one that has expired, is never saved', f
     expect(Integration::query()->count())->toBe(0);
 });
 
-test('more than one Cloudflare account can be connected', function () {
+test('more than one Cloudflare account can be connected', function (): void {
     [$workspace, , $cloudflare] = cflareSetup();
     cflareAccount($workspace, 'Agency');
 
@@ -173,7 +173,7 @@ test('more than one Cloudflare account can be connected', function () {
     expect(Integration::query()->where('provider', 'cloudflare')->pluck('label')->all())->toBe(['Agency', 'Acme']);
 });
 
-test('a domain matches the longest connected zone, for the apex, subdomains and wildcards', function () {
+test('a domain matches the longest connected zone, for the apex, subdomains and wildcards', function (): void {
     [$workspace, , $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     $cloudflare->zone('shop.example.com');
@@ -191,7 +191,7 @@ test('a domain matches the longest connected zone, for the apex, subdomains and 
         ->and($cloudflare->called())->toBe(['GET zones']);
 });
 
-test('a deploy with a domain in a connected zone adds an A record pointing at the machine, unproxied', function () {
+test('a deploy with a domain in a connected zone adds an A record pointing at the machine, unproxied', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -215,7 +215,7 @@ test('a deploy with a domain in a connected zone adds an A record pointing at th
     expect(count($cloudflare->calls))->toBe($before);
 });
 
-test('a deploy with no connected Cloudflare account never calls Cloudflare', function () {
+test('a deploy with no connected Cloudflare account never calls Cloudflare', function (): void {
     [, $machine, $cloudflare] = cflareSetup();
 
     cflareDeploy($machine, ['shop.example.com']);
@@ -224,7 +224,7 @@ test('a deploy with no connected Cloudflare account never calls Cloudflare', fun
         ->and(IntegrationDnsRecord::query()->count())->toBe(0);
 });
 
-test('a record pointing somewhere else is taken over but never deleted, and one already pointing here is left as it is', function () {
+test('a record pointing somewhere else is taken over but never deleted, and one already pointing here is left as it is', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     $old = $cloudflare->record('example.com', 'A', 'shop.example.com', '198.51.100.9', true);
@@ -249,7 +249,7 @@ test('a record pointing somewhere else is taken over but never deleted, and one 
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'app.dns_remove')->first()))->toBe('ServerOS stopped managing the Cloudflare record for api.example.com of shop on web-1');
 });
 
-test('a CNAME in the way, or several A records, is reported next to the domain instead of being changed', function () {
+test('a CNAME in the way, or several A records, is reported next to the domain instead of being changed', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     $cloudflare->record('example.com', 'CNAME', 'shop.example.com', 'shops.myshopify.com');
@@ -265,7 +265,7 @@ test('a CNAME in the way, or several A records, is reported next to the domain i
         ->and(IntegrationDnsRecord::query()->where('hostname', 'www.example.com')->value('error'))->toBe('There are 2 A records for www.example.com at Cloudflare. Keep one there, then try again.');
 });
 
-test('a new domain moves the record over once the deploy works, deleting only the record ServerOS made', function () {
+test('a new domain moves the record over once the deploy works, deleting only the record ServerOS made', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -285,7 +285,7 @@ test('a new domain moves the record over once the deploy works, deleting only th
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'app.dns_remove')->sole()))->toBe('ServerOS removed the Cloudflare record for shop.example.com from shop on web-1');
 });
 
-test('a deploy that fails gives back the domain it was adding, and keeps the live one', function () {
+test('a deploy that fails gives back the domain it was adding, and keeps the live one', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -300,7 +300,7 @@ test('a deploy that fails gives back the domain it was adding, and keeps the liv
         ->and($cloudflare->recordsNamed('shop.example.com'))->toHaveCount(1);
 });
 
-test('removing the app deletes the records ServerOS made for it, and nothing else in the zone', function () {
+test('removing the app deletes the records ServerOS made for it, and nothing else in the zone', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     $mail = $cloudflare->record('example.com', 'A', 'mail.example.com', '198.51.100.30');
@@ -321,7 +321,7 @@ test('removing the app deletes the records ServerOS made for it, and nothing els
         ->and(IntegrationDnsRecord::query()->orderBy('hostname')->pluck('hostname')->all())->toBe(['blog.example.com', 'preview.example.com']);
 });
 
-test('the domain check knows a zone is in a connected account, and Point it here adds the record now', function () {
+test('the domain check knows a zone is in a connected account, and Point it here adds the record now', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -351,7 +351,7 @@ test('the domain check knows a zone is in a connected account, and Point it here
         ->assertUnprocessable()->assertJsonValidationErrors(['domain' => 'shop.other.org isn’t in a connected Cloudflare account.']);
 });
 
-test('the proxied choice can be changed per domain, but a tunnel’s record stays proxied', function () {
+test('the proxied choice can be changed per domain, but a tunnel’s record stays proxied', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -380,7 +380,7 @@ test('the proxied choice can be changed per domain, but a tunnel’s record stay
         ->assertUnprocessable()->assertJson(['error' => 'Records for a Cloudflare Tunnel have to be proxied.']);
 });
 
-test('an app can purge Cloudflare’s cache after each deploy, and by hand from its page', function () {
+test('an app can purge Cloudflare’s cache after each deploy, and by hand from its page', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -413,7 +413,7 @@ test('an app can purge Cloudflare’s cache after each deploy, and by hand from 
         ->assertUnprocessable()->assertJson(['error' => 'None of blog’s domains are in a connected Cloudflare account.']);
 });
 
-test('a purge Cloudflare refuses says why', function () {
+test('a purge Cloudflare refuses says why', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -426,7 +426,7 @@ test('a purge Cloudflare refuses says why', function () {
     expect(Integration::query()->sole()->status)->toBe('connected');
 });
 
-test('a failing call leaves the record failed with why, and a refused token marks the account', function () {
+test('a failing call leaves the record failed with why, and a refused token marks the account', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $zone = $cloudflare->zone('example.com');
     $integration = cflareAccount($workspace);
@@ -445,7 +445,7 @@ test('a failing call leaves the record failed with why, and a refused token mark
     expect($integration->fresh()->status)->toBe('failing');
 });
 
-test('a machine with no public address can’t be pointed at, and says so', function () {
+test('a machine with no public address can’t be pointed at, and says so', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup('10.0.0.5');
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -456,7 +456,7 @@ test('a machine with no public address can’t be pointed at, and says so', func
         ->and(IntegrationDnsRecord::query()->sole()->error)->toBe('ServerOS doesn’t know a public address for web-1 to point shop.example.com at.');
 });
 
-test('the service page shows each domain’s record and the purge setting', function () {
+test('the service page shows each domain’s record and the purge setting', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -467,8 +467,8 @@ test('the service page shows each domain’s record and the purge setting', func
     $props = null;
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$machine->id.'/services/app:shop')
         ->assertOk()
-        ->assertInertia(function (Assert $page) use (&$props) {
-            $page->loadDeferredProps(function (Assert $reload) use (&$props) {
+        ->assertInertia(function (Assert $page) use (&$props): void {
+            $page->loadDeferredProps(function (Assert $reload) use (&$props): void {
                 $props = $reload->toArray()['props']['cloudflare'] ?? null;
             });
         });
@@ -480,7 +480,7 @@ test('the service page shows each domain’s record and the purge setting', func
         ->and($props['purgeAfterDeploy'])->toBeFalse();
 });
 
-test('only the Compose container that publishes the last successful deploy’s port shows its domain and Cloudflare controls', function () {
+test('only the Compose container that publishes the last successful deploy’s port shows its domain and Cloudflare controls', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -526,7 +526,7 @@ test('only the Compose container that publishes the last successful deploy’s p
     }
 });
 
-test('the service page needs a successful Compose deploy with a domain and port', function (string $state, array $changes) {
+test('the service page needs a successful Compose deploy with a domain and port', function (string $state, array $changes): void {
     [$workspace, $machine] = cflareSetup();
     cflareAccount($workspace);
     $job = cflareLive($machine, ['demo.example.com'], 'demo');
@@ -549,7 +549,7 @@ test('the service page needs a successful Compose deploy with a domain and port'
     'no port' => ['succeeded', ['port' => null]],
 ]);
 
-test('the account page lists its zones with the records ServerOS keeps in each', function () {
+test('the account page lists its zones with the records ServerOS keeps in each', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     $cloudflare->zone('acme.dev');
@@ -559,9 +559,9 @@ test('the account page lists its zones with the records ServerOS keeps in each',
     $props = null;
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
         ->assertOk()
-        ->assertInertia(function (Assert $page) use (&$props) {
+        ->assertInertia(function (Assert $page) use (&$props): void {
             $page->where('integration.facts.2', ['label' => 'Records ServerOS manages', 'value' => '2'])
-                ->loadDeferredProps(function (Assert $reload) use (&$props) {
+                ->loadDeferredProps(function (Assert $reload) use (&$props): void {
                     $props = $reload->toArray()['props']['cloudflare'];
                 });
         });
@@ -574,7 +574,7 @@ test('the account page lists its zones with the records ServerOS keeps in each',
         ->and($props['error'])->toBeNull();
 });
 
-test('disconnecting says which records stop being managed, and leaves them at Cloudflare', function () {
+test('disconnecting says which records stop being managed, and leaves them at Cloudflare', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     $integration = cflareAccount($workspace);
@@ -590,7 +590,7 @@ test('disconnecting says which records stop being managed, and leaves them at Cl
         ->and($cloudflare->recordsNamed('shop.example.com'))->toHaveCount(1);
 });
 
-test('only people who manage machines can point, proxy and purge, and only in their own workspace', function () {
+test('only people who manage machines can point, proxy and purge, and only in their own workspace', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);
@@ -611,7 +611,7 @@ test('only people who manage machines can point, proxy and purge, and only in th
         ->and($cloudflare->purges)->toBe([]);
 });
 
-test('the Integrations page offers Cloudflare to connect, and keeps tunnels in the Connected list', function () {
+test('the Integrations page offers Cloudflare to connect, and keeps tunnels in the Connected list', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     $machine->forceFill(['tunnel' => ['provider' => 'cloudflare', 'tunnel_id' => 'x', 'state' => 'connected', 'plain_http' => true, 'since' => now()->toIso8601String()]])->save();
@@ -631,7 +631,7 @@ test('the Integrations page offers Cloudflare to connect, and keeps tunnels in t
         ->and(collect($props['connections'])->firstWhere('key', 'cloudflare'))->toMatchArray(['detail' => 'Tunnel on web-1']);
 });
 
-test('over MCP, check_domain says Cloudflare handles it and set_app_domain points the new domain', function () {
+test('over MCP, check_domain says Cloudflare handles it and set_app_domain points the new domain', function (): void {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');
     cflareAccount($workspace);

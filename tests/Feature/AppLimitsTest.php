@@ -51,7 +51,7 @@ function sentDeploys(): array
         ->all();
 }
 
-test('limits are saved from the app page and the app deploys again with them', function () {
+test('limits are saved from the app page and the app deploys again with them', function (): void {
     [$workspace, $machine, $url] = limitedApp();
 
     $jobId = $this->actingAs($workspace->owner)->putJson($url, ['cpus' => 0.5, 'memory_mb' => 512])
@@ -76,7 +76,7 @@ test('limits are saved from the app page and the app deploys again with them', f
         ->and($machine->fresh()->app_settings['shop'] ?? [])->not->toHaveKey('limits');
 });
 
-test('limits are checked against what the machine has', function () {
+test('limits are checked against what the machine has', function (): void {
     [$workspace, , $url] = limitedApp();
 
     $this->actingAs($workspace->owner)->putJson($url, ['cpus' => 6, 'memory_mb' => null])->assertUnprocessable()
@@ -89,7 +89,7 @@ test('limits are checked against what the machine has', function () {
     expect(sentDeploys())->toBe([]);
 });
 
-test('an older daemon, or a Compose app, can’t take limits, and none are sent to it', function () {
+test('an older daemon, or a Compose app, can’t take limits, and none are sent to it', function (): void {
     [$workspace, $machine, $url] = limitedApp('0.1.1-pre.45');
     $this->actingAs($workspace->owner)->putJson($url, ['cpus' => 1, 'memory_mb' => null])->assertUnprocessable()
         ->assertJsonValidationErrors(['limits' => 'web-1’s daemon is too old to limit an app’s CPU and memory. It updates itself, or run “sudo serverosd update” on the server.']);
@@ -103,7 +103,7 @@ test('an older daemon, or a Compose app, can’t take limits, and none are sent 
     $this->actingAs($workspace->owner)->putJson($url, ['cpus' => 1, 'memory_mb' => null])->assertUnprocessable()->assertJsonValidationErrors('limits');
 });
 
-test('people who can’t manage machines can’t change limits', function () {
+test('people who can’t manage machines can’t change limits', function (): void {
     [$workspace, , $url] = limitedApp();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -111,7 +111,7 @@ test('people who can’t manage machines can’t change limits', function () {
     $this->actingAs($viewer)->putJson($url, ['cpus' => 1, 'memory_mb' => null])->assertForbidden();
 });
 
-test('MCP sets limits, and get_app shows them as set and as applied', function () {
+test('MCP sets limits, and get_app shows them as set and as applied', function (): void {
     config()->set('mcp.groups', [DeployTools::class]);
     [$workspace, $machine, , $live] = limitedApp();
     $key = mcpKey($workspace);
@@ -139,7 +139,7 @@ test('MCP sets limits, and get_app shows them as set and as applied', function (
     ]);
 });
 
-test('the app page shows the limits the container runs with beside its usage', function () {
+test('the app page shows the limits the container runs with beside its usage', function (): void {
     $this->withoutVite();
     [$workspace, $machine, , $live] = limitedApp();
     $machine->forceFill(['inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [

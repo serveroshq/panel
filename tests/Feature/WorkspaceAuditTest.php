@@ -34,7 +34,7 @@ function viewAsOwner(Workspace $workspace): User
     return $boss;
 }
 
-test('renaming the workspace, its logo, and deleting it are recorded', function () {
+test('renaming the workspace, its logo, and deleting it are recorded', function (): void {
     Storage::fake('public');
     $workspace = Workspace::factory()->create(['name' => 'Acme']);
     $workspace->owner->forceFill(['name' => 'Sam'])->save();
@@ -53,7 +53,7 @@ test('renaming the workspace, its logo, and deleting it are recorded', function 
     ]);
 });
 
-test('a workspace deleted while viewing as its owner stays in the admin log', function () {
+test('a workspace deleted while viewing as its owner stays in the admin log', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Acme', 'slug' => 'acme']);
     viewAsOwner($workspace);
 
@@ -66,7 +66,7 @@ test('a workspace deleted while viewing as its owner stays in the admin log', fu
         ->and($staff->target_label)->toBe('Acme');
 });
 
-test('tags and service groups say who made, changed and removed them', function () {
+test('tags and service groups say who made, changed and removed them', function (): void {
     $workspace = Workspace::factory()->create();
     $workspace->owner->forceFill(['name' => 'Sam'])->save();
     $owner = $workspace->owner;
@@ -99,7 +99,7 @@ test('tags and service groups say who made, changed and removed them', function 
     ]);
 });
 
-test('accepting an invitation says who joined, and as what', function () {
+test('accepting an invitation says who joined, and as what', function (): void {
     $workspace = Workspace::factory()->create();
     $invitee = User::factory()->create(['name' => 'Priya', 'email' => 'priya@example.com']);
     WorkspaceInvitation::factory()->for($workspace)->withToken('join-token')->create(['email' => 'priya@example.com', 'role' => 'admin']);
@@ -111,7 +111,7 @@ test('accepting an invitation says who joined, and as what', function () {
         ->and(ActivityLine::sentence($entry))->toBe('Priya joined the workspace as Admin');
 });
 
-test('editing a backup destination is recorded only when something changed', function () {
+test('editing a backup destination is recorded only when something changed', function (): void {
     $workspace = Workspace::factory()->create();
     $workspace->owner->forceFill(['name' => 'Sam'])->save();
     $machine = Machine::factory()->for($workspace)->create();
@@ -126,7 +126,7 @@ test('editing a backup destination is recorded only when something changed', fun
     expect(activitySentences($workspace))->toBe(['Sam changed the backup destination Big vault (was Vault)']);
 });
 
-test('what staff change while viewing as someone that records nothing itself is still noted, for us only', function () {
+test('what staff change while viewing as someone that records nothing itself is still noted, for us only', function (): void {
     $workspace = Workspace::factory()->create();
     viewAsOwner($workspace);
 
@@ -139,7 +139,7 @@ test('what staff change while viewing as someone that records nothing itself is 
         ->and($staff->impersonation_session_id)->not->toBeNull();
 });
 
-test('a write that records itself is not noted twice, and a refused one not at all', function () {
+test('a write that records itself is not noted twice, and a refused one not at all', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Acme']);
     viewAsOwner($workspace);
 
@@ -149,7 +149,7 @@ test('a write that records itself is not noted twice, and a refused one not at a
     expect(AdminAction::query()->where('action', 'viewas.write')->pluck('meta')->pluck('action')->all())->toBe(['workspace.rename']);
 });
 
-test('MCP keys and the MCP terms are off limits while viewing as someone', function () {
+test('MCP keys and the MCP terms are off limits while viewing as someone', function (): void {
     $workspace = Workspace::factory()->create();
     viewAsOwner($workspace);
 
@@ -160,7 +160,7 @@ test('MCP keys and the MCP terms are off limits while viewing as someone', funct
         ->and($workspace->owner->fresh()->mcp_terms_accepted_at)->toBeNull();
 });
 
-test('an API key, or a hand-off to their own domain, is off limits while viewing as someone', function () {
+test('an API key, or a hand-off to their own domain, is off limits while viewing as someone', function (): void {
     $workspace = Workspace::factory()->create();
     viewAsOwner($workspace);
 
@@ -171,7 +171,7 @@ test('an API key, or a hand-off to their own domain, is off limits while viewing
     expect(McpToken::query()->count())->toBe(0);
 });
 
-test('a Google or GitHub connect the admin started for themselves never lands on the person', function () {
+test('a Google or GitHub connect the admin started for themselves never lands on the person', function (): void {
     $workspace = Workspace::factory()->create();
     $boss = User::factory()->admin()->create(['name' => 'Boss']);
 
@@ -185,7 +185,7 @@ test('a Google or GitHub connect the admin started for themselves never lands on
     expect($workspace->owner->socialAccounts()->count())->toBe(0);
 });
 
-test('the workspace’s GitHub connection is off limits while viewing as someone', function () {
+test('the workspace’s GitHub connection is off limits while viewing as someone', function (): void {
     $workspace = Workspace::factory()->create();
     $installation = $workspace->githubInstallations()->create(['installation_id' => 1, 'account_login' => 'acme', 'connected_by' => $workspace->owner->id]);
     viewAsOwner($workspace);
@@ -198,7 +198,7 @@ test('the workspace’s GitHub connection is off limits while viewing as someone
     expect($workspace->githubInstallations()->count())->toBe(1);
 });
 
-test('what staff add or remove while viewing as someone reads as added or removed', function () {
+test('what staff add or remove while viewing as someone reads as added or removed', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->for($workspace->owner, 'owner')->create();
     viewAsOwner($workspace);
@@ -210,7 +210,7 @@ test('what staff add or remove while viewing as someone reads as added or remove
         ->toBe(['added Pins', 'removed Pins']);
 });
 
-test('creating a workspace is the first line of its activity', function () {
+test('creating a workspace is the first line of its activity', function (): void {
     $owner = User::factory()->create(['name' => 'Sam']);
     Workspace::factory()->for($owner, 'owner')->create();
 

@@ -20,7 +20,7 @@ function addMember(Workspace $workspace, string $role): User
     return $user;
 }
 
-test('settings redirects to the general tab', function () {
+test('settings redirects to the general tab', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
@@ -28,7 +28,7 @@ test('settings redirects to the general tab', function () {
         ->assertRedirect(settingsUrl($workspace));
 });
 
-test('admins can rename the workspace', function () {
+test('admins can rename the workspace', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Old']);
     $admin = addMember($workspace, 'admin');
 
@@ -46,7 +46,7 @@ test('admins can rename the workspace', function () {
     expect($workspace->refresh()->name)->toBe('Northwind');
 });
 
-test('members cannot rename the workspace', function () {
+test('members cannot rename the workspace', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Old']);
     $member = addMember($workspace, 'member');
 
@@ -61,7 +61,7 @@ test('members cannot rename the workspace', function () {
         ->assertForbidden();
 });
 
-test('owners can upload and remove a workspace logo', function () {
+test('owners can upload and remove a workspace logo', function (): void {
     Storage::fake('public');
     $workspace = Workspace::factory()->create();
 
@@ -79,7 +79,7 @@ test('owners can upload and remove a workspace logo', function () {
     expect($workspace->refresh()->logo_path)->toBeNull();
 });
 
-test('logos must be images', function () {
+test('logos must be images', function (): void {
     Storage::fake('public');
     $workspace = Workspace::factory()->create();
 
@@ -88,7 +88,7 @@ test('logos must be images', function () {
         ->assertSessionHasErrors('logo');
 });
 
-test('viewers cannot change the logo', function () {
+test('viewers cannot change the logo', function (): void {
     Storage::fake('public');
     $workspace = Workspace::factory()->create();
 
@@ -97,7 +97,7 @@ test('viewers cannot change the logo', function () {
         ->assertForbidden();
 });
 
-test('the profile tab renders inside the workspace', function () {
+test('the profile tab renders inside the workspace', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)
@@ -106,7 +106,7 @@ test('the profile tab renders inside the workspace', function () {
         ->assertInertia(fn (Assert $page) => $page->component('workspace/settings/Profile'));
 });
 
-test('owners can delete a workspace by typing its address', function () {
+test('owners can delete a workspace by typing its address', function (): void {
     Storage::fake('public');
     $workspace = Workspace::factory()->create(['name' => 'Acme', 'slug' => 'acme', 'logo_path' => 'workspace-logos/acme.png']);
     Storage::disk('public')->put('workspace-logos/acme.png', 'logo');
@@ -129,7 +129,7 @@ test('owners can delete a workspace by typing its address', function () {
     Storage::disk('public')->assertMissing('workspace-logos/acme.png');
 });
 
-test('deleting needs the exact address', function () {
+test('deleting needs the exact address', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'acme']);
 
     $this->actingAs($workspace->owner)
@@ -139,7 +139,7 @@ test('deleting needs the exact address', function () {
     expect(Workspace::find($workspace->id))->not->toBeNull();
 });
 
-test('only the owner can delete a workspace', function () {
+test('only the owner can delete a workspace', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'acme']);
     $admin = addMember($workspace, 'admin');
 

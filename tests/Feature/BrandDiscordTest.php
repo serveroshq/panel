@@ -3,7 +3,7 @@
 use App\Models\Workspace;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('every page knows the Discord to link to, and none when an install leaves it out', function () {
+test('every page knows the Discord to link to, and none when an install leaves it out', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/settings/appearance')

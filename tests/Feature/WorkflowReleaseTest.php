@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -87,7 +87,7 @@ function push(array $overrides = [], string $secret = 'hook-secret'): TestRespon
     ], $body);
 }
 
-test('a push releases the pushed commit where the app runs', function () {
+test('a push releases the pushed commit where the app runs', function (): void {
     [$workspace, $machine] = releaseFlow();
 
     push()->assertStatus(202)->assertJson(['started' => 1]);
@@ -116,7 +116,7 @@ test('a push releases the pushed commit where the app runs', function () {
         ->and($run->steps['r']['message'])->toBe('Released aaaaaaa');
 });
 
-test('a link limited to some repositories only hears pushes to those', function () {
+test('a link limited to some repositories only hears pushes to those', function (): void {
     [$workspace] = releaseFlow();
     $workspace->githubInstallations()->update(['repository_ids' => json_encode([5])]);
 
@@ -124,7 +124,7 @@ test('a link limited to some repositories only hears pushes to those', function 
     push(['repository' => ['id' => 5]])->assertJson(['started' => 1]);
 });
 
-test('pushes need a good signature and only start workflows on that repository and branch', function () {
+test('pushes need a good signature and only start workflows on that repository and branch', function (): void {
     releaseFlow();
 
     push([], 'wrong')->assertUnauthorized();
@@ -136,7 +136,7 @@ test('pushes need a good signature and only start workflows on that repository a
     expect(DaemonJob::query()->count())->toBe(0);
 });
 
-test('a push that arrives after a newer one is skipped, and the owner can see why', function () {
+test('a push that arrives after a newer one is skipped, and the owner can see why', function (): void {
     [$workspace] = releaseFlow();
 
     push(['after' => str_repeat('b', 40), 'repository' => ['pushed_at' => 1_700_000_100]])->assertJson(['started' => 1]);
@@ -155,7 +155,7 @@ test('a push that arrives after a newer one is skipped, and the owner can see wh
         ->and($line['after'])->toBe('aaaaaaa to main, a newer push already ran');
 });
 
-test('the same push delivered twice releases once', function () {
+test('the same push delivered twice releases once', function (): void {
     releaseFlow();
 
     push(['repository' => ['pushed_at' => '2026-11-09T10:00:00Z']])->assertJson(['started' => 1]);
@@ -166,7 +166,7 @@ test('the same push delivered twice releases once', function () {
         ->and(Activity::query()->where('action', 'workflow.skipped')->pluck('meta')->pluck('reason')->all())->toBe(['repeat', 'repeat']);
 });
 
-test('pushes that arrive in order all release, even back to an earlier commit', function () {
+test('pushes that arrive in order all release, even back to an earlier commit', function (): void {
     releaseFlow();
 
     push(['after' => str_repeat('a', 40), 'repository' => ['pushed_at' => 1_700_000_000]])->assertJson(['started' => 1]);
@@ -178,7 +178,7 @@ test('pushes that arrive in order all release, even back to an earlier commit', 
         ->and(Activity::query()->where('action', 'workflow.skipped')->exists())->toBeFalse();
 });
 
-test('a newer push to another branch does not hold back this one', function () {
+test('a newer push to another branch does not hold back this one', function (): void {
     [, , $workflow] = releaseFlow();
     $workflow->runs()->create([
         'state' => 'succeeded', 'graph' => $workflow->graph, 'steps' => [], 'frontier' => [], 'logs' => [], 'started_at' => now(),
@@ -188,7 +188,7 @@ test('a newer push to another branch does not hold back this one', function () {
     push(['repository' => ['pushed_at' => 1_700_000_000]])->assertJson(['started' => 1, 'skipped' => 0]);
 });
 
-test('run by hand, a release takes the branch’s latest commit', function () {
+test('run by hand, a release takes the branch’s latest commit', function (): void {
     [$workspace, , $workflow] = releaseFlow();
 
     $this->actingAs($workspace->owner)->post($workspace->url()."/workflows/{$workflow->id}/run")->assertRedirect();
@@ -196,7 +196,7 @@ test('run by hand, a release takes the branch’s latest commit', function () {
     expect(DaemonJob::query()->sole()->command['job']['commit'])->toBe(str_repeat('b', 40));
 });
 
-test('a release needs a managed service, a folder, a non-root user and two-factor', function () {
+test('a release needs a managed service, a folder, a non-root user and two-factor', function (): void {
     [$workspace, $machine, $workflow] = releaseFlow(['user' => 'root', 'path' => 'relative']);
     $problems = WorkflowSteps::problems($workflow->graph, $workspace);
     expect($problems['r'])->toBe('Enter the app’s folder, like /var/www/app.');
@@ -216,7 +216,7 @@ test('a release needs a managed service, a folder, a non-root user and two-facto
         ->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('the Laravel template releases on push', function () {
+test('the Laravel template releases on push', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
     $this->actingAs($workspace->owner)->post($workspace->url().'/workflows', ['template' => 'laravel-push'])->assertRedirect();
@@ -226,7 +226,7 @@ test('the Laravel template releases on push', function () {
         ->and(collect($workflow->graph['nodes'])->pluck('kind')->all())->toBe(['trigger', 'release', 'alert', 'alert']);
 });
 
-test('atomic releases share .env and storage, restart what runs the app, and can be rolled back', function () {
+test('atomic releases share .env and storage, restart what runs the app, and can be rolled back', function (): void {
     [$workspace, $machine, $workflow] = releaseFlow([
         'mode' => 'atomic', 'shared' => ".env\nstorage", 'trim' => 'node_modules', 'keep' => 4,
         'restart' => 'systemd:php8.4-fpm.service',
@@ -266,7 +266,7 @@ test('atomic releases share .env and storage, restart what runs the app, and can
     $this->actingAs($workspace->owner)->post($url)->assertNotFound();
 });
 
-test('atomic settings must stay inside the app', function () {
+test('atomic settings must stay inside the app', function (): void {
     [$workspace, , $workflow] = releaseFlow(['mode' => 'atomic', 'shared' => "../etc\nstorage"]);
     expect(WorkflowSteps::problems($workflow->graph, $workspace)['r'])->toContain('inside the app');
 
@@ -274,7 +274,7 @@ test('atomic settings must stay inside the app', function () {
     expect(WorkflowSteps::problems($workflow->graph, $workspace)['r'])->toContain('inside the app');
 });
 
-test('a push redeploys an app built from that repository at the pushed commit', function () {
+test('a push redeploys an app built from that repository at the pushed commit', function (): void {
     [$workspace, $machine] = releaseFlow();
     $workspace->workflows()->delete();
     DaemonJob::query()->create([
@@ -299,7 +299,7 @@ test('a push redeploys an app built from that repository at the pushed commit', 
     ])->and(WorkflowRun::query()->sole()->steps['d']['message'])->toBe('Deploying aaaaaaa of shop on web-1');
 });
 
-test('only a push to the app’s own repository changes what a redeploy builds', function () {
+test('only a push to the app’s own repository changes what a redeploy builds', function (): void {
     $spec = ['repo' => 'https://github.com/Acme/Shop.git', 'commit' => str_repeat('c', 40)];
 
     expect(WorkflowEngine::pushedCommit($spec, ['repo' => 'acme/shop', 'commit' => str_repeat('A', 40)]))->toBe(str_repeat('a', 40))
@@ -317,7 +317,7 @@ function turnedAway(DaemonJob $job, string $path = '/var/www/shop'): void
     app(WorkflowEngine::class)->jobFinished($job->fresh());
 }
 
-test('a release that arrives while another is running waits and then goes out', function () {
+test('a release that arrives while another is running waits and then goes out', function (): void {
     [, , $workflow] = releaseFlow();
     $graph = $workflow->graph;
     $graph['nodes'][] = ['id' => 'a', 'kind' => 'alert', 'x' => 0, 'y' => 400, 'title' => 'Release failed', 'description' => '', 'rules' => ['message' => 'It failed']];
@@ -352,7 +352,7 @@ test('a release that arrives while another is running waits and then goes out', 
         ->and($run->fresh()->steps['r']['port'])->toBe('out');
 });
 
-test('a waiting release steps aside when a newer push comes in', function () {
+test('a waiting release steps aside when a newer push comes in', function (): void {
     releaseFlow();
 
     push(['after' => str_repeat('a', 40), 'repository' => ['pushed_at' => 1_700_000_000]])->assertJson(['started' => 1]);
@@ -375,7 +375,7 @@ test('a waiting release steps aside when a newer push comes in', function () {
         ->and(DaemonJob::query()->where('workflow_run_id', $newer->id)->count())->toBe(2);
 });
 
-test('a release stops waiting when the other one never finishes, and other failures still fail', function () {
+test('a release stops waiting when the other one never finishes, and other failures still fail', function (): void {
     releaseFlow();
 
     push(['repository' => ['pushed_at' => 1_700_000_000]])->assertJson(['started' => 1]);

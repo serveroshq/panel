@@ -13,39 +13,39 @@ use Inertia\Testing\AssertableInertia as Assert;
 // The restarting screen asks /_health, on whatever host the page is open on, with
 // no session, and treats anything but a plain 200 as the panel still being away.
 
-test('the health route answers without signing in, and never from a cache', function () {
+test('the health route answers without signing in, and never from a cache', function (): void {
     $response = $this->get('/_health')->assertOk()->assertJson(['ok' => true]);
 
     expect($response->headers->get('Cache-Control'))->toContain('no-store');
 });
 
-test('the health route answers on the panel address and on a workspace subdomain', function () {
+test('the health route answers on the panel address and on a workspace subdomain', function (): void {
     $workspace = Workspace::factory()->create();
     $this->get('https://'.Dashboard::host().'/_health')->assertOk();
 
     $this->get('http://'.$workspace->slug.'.'.config('app.domain').'/_health')->assertOk();
 });
 
-test('the health route answers for someone who is signed in, without starting a session', function () {
+test('the health route answers for someone who is signed in, without starting a session', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get('/_health')->assertOk()->assertCookieMissing(config('session.cookie'));
 });
 
-test('the health route answers on a self-hosted panel and on serveros.com', function (string $edition) {
+test('the health route answers on a self-hosted panel and on serveros.com', function (string $edition): void {
     config(['serveros.edition' => $edition]);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
 
     $this->get('/_health')->assertOk()->assertExactJson(['ok' => true]);
 })->with(['self-hosted', 'cloud']);
 
-test('the health route says 503 when the database is not answering', function () {
+test('the health route says 503 when the database is not answering', function (): void {
     DB::shouldReceive('select')->once()->andThrow(new RuntimeException('gone'));
 
     $this->get('/_health')->assertStatus(503)->assertJson(['ok' => false]);
 });
 
-test('a custom dashboard domain whose status page is saved at /health still answers the probe', function () {
+test('a custom dashboard domain whose status page is saved at /health still answers the probe', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create(['slug' => 'acme']);
     $fleet = new WorkspaceStatusPage(['slug' => 'acme-status', 'enabled' => true, 'public' => true, 'show_uptime' => true]);
     $fleet->workspace_id = $workspace->id;
@@ -63,7 +63,7 @@ test('a custom dashboard domain whose status page is saved at /health still answ
     $this->get('https://ops.acme.test/_health')->assertOk()->assertExactJson(['ok' => true]);
 });
 
-test('a status page on its own hostname answers the probe too', function () {
+test('a status page on its own hostname answers the probe too', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create(['slug' => 'acme']);
     $fleet = new WorkspaceStatusPage(['slug' => 'acme-status', 'enabled' => true, 'public' => true, 'show_uptime' => true]);
     $fleet->workspace_id = $workspace->id;
@@ -76,7 +76,7 @@ test('a status page on its own hostname answers the probe too', function () {
     $this->get('https://status.acme.test/_health')->assertOk()->assertExactJson(['ok' => true]);
 });
 
-test('a HEAD probe is answered on custom hostnames too, for uptime checks', function () {
+test('a HEAD probe is answered on custom hostnames too, for uptime checks', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create(['slug' => 'acme']);
     $fleet = new WorkspaceStatusPage(['slug' => 'acme-status', 'enabled' => true, 'public' => true, 'show_uptime' => true]);
     $fleet->workspace_id = $workspace->id;
@@ -92,7 +92,7 @@ test('a HEAD probe is answered on custom hostnames too, for uptime checks', func
     }
 });
 
-test('the probe path cannot be saved as a status page path', function () {
+test('the probe path cannot be saved as a status page path', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create(['slug' => 'acme']);
 
     $this->actingAs($workspace->owner)

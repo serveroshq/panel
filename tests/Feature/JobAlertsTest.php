@@ -50,7 +50,7 @@ function alertSubjects(Workspace $workspace): array
     return Notification::sent($workspace->owner, MonitorAlert::class)->map(fn (MonitorAlert $n) => $n->subject)->all();
 }
 
-test('a failing backup alerts once, not for every failure in a row, and again when it works', function () {
+test('a failing backup alerts once, not for every failure in a row, and again when it works', function (): void {
     [$workspace, $machine] = alertingMachine();
 
     backupFinishing($machine, 'succeeded');
@@ -66,7 +66,7 @@ test('a failing backup alerts once, not for every failure in a row, and again wh
     Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => in_array('The bucket said 403 Forbidden.', $n->lines, true));
 });
 
-test('a failing deploy alerts once with why, and again when one works', function () {
+test('a failing deploy alerts once with why, and again when one works', function (): void {
     [$workspace, $machine] = alertingMachine();
 
     deployFinishing($machine, 'succeeded');
@@ -82,7 +82,7 @@ test('a failing deploy alerts once with why, and again when one works', function
     Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => in_array('npm run build exited with 1', $n->lines, true));
 });
 
-test('the first deploy failing alerts, and a first success says nothing', function () {
+test('the first deploy failing alerts, and a first success says nothing', function (): void {
     [$workspace, $machine] = alertingMachine();
 
     deployFinishing($machine, 'succeeded');
@@ -93,7 +93,7 @@ test('the first deploy failing alerts, and a first success says nothing', functi
     expect(alertSubjects($other))->toBe(['api on web-1 failed to deploy']);
 });
 
-test('machines under planned work stay quiet', function () {
+test('machines under planned work stay quiet', function (): void {
     [$workspace, $machine] = alertingMachine();
     $machine->forceFill(['maintenance_until' => now()->addHour()])->save();
 
@@ -103,7 +103,7 @@ test('machines under planned work stay quiet', function () {
     expect(alertSubjects($workspace))->toBe([]);
 });
 
-test('memory alerts once it stays high, not for a spike, and again when it’s back to normal', function () {
+test('memory alerts once it stays high, not for a spike, and again when it’s back to normal', function (): void {
     [$workspace, $machine] = alertingMachine();
     $machine->forceFill(['facts' => ['memory_bytes' => 4000 * 1048576]])->save();
     $watch = fn () => app(MachineWatcher::class)->run();
@@ -134,7 +134,7 @@ test('memory alerts once it stays high, not for a spike, and again when it’s b
     ]);
 });
 
-test('a deploy the daemon reports as failed alerts, through the gateway', function () {
+test('a deploy the daemon reports as failed alerts, through the gateway', function (): void {
     [$workspace, $machine] = alertingMachine();
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $job = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'api', 'state' => 'running']);
@@ -146,7 +146,7 @@ test('a deploy the daemon reports as failed alerts, through the gateway', functi
     expect(alertSubjects($workspace))->toBe(['api on web-1 failed to deploy']);
 });
 
-test('CPU alerts once after ten continuous minutes at 90% and recovers only below 80%', function () {
+test('CPU alerts once after ten continuous minutes at 90% and recovers only below 80%', function (): void {
     [$workspace, $machine] = alertingMachine();
     $watch = function (int $percent) use ($machine): int {
         $machine->forceFill(['cpu_percent' => $percent, 'last_seen_at' => now()])->save();
@@ -177,7 +177,7 @@ test('CPU alerts once after ten continuous minutes at 90% and recovers only belo
     ]);
 });
 
-test('maintenance interrupts the high CPU window', function () {
+test('maintenance interrupts the high CPU window', function (): void {
     [$workspace, $machine] = alertingMachine();
     $machine->update(['cpu_percent' => 95]);
     $watch = fn () => app(MachineWatcher::class)->run();
@@ -196,7 +196,7 @@ test('maintenance interrupts the high CPU window', function () {
     expect($watch())->toBe(1);
 });
 
-test('a CPU dip between watcher runs restarts the high CPU window', function () {
+test('a CPU dip between watcher runs restarts the high CPU window', function (): void {
     [$workspace, $machine] = alertingMachine();
     $watch = function () use ($machine): int {
         $machine->forceFill(['cpu_percent' => 95, 'last_seen_at' => now()])->save();
@@ -217,7 +217,7 @@ test('a CPU dip between watcher runs restarts the high CPU window', function () 
     expect($watch())->toBe(1);
 });
 
-test('a CPU dip later in the minute the window began restarts it', function () {
+test('a CPU dip later in the minute the window began restarts it', function (): void {
     [$workspace, $machine] = alertingMachine();
     $this->travelTo(now()->startOfMinute());
     $machine->forceFill(['cpu_percent' => 95, 'last_seen_at' => now()])->save();

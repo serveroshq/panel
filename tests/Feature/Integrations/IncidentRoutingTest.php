@@ -24,7 +24,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeLinear;
 use Tests\Support\FakePagerDuty;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     Notification::fake();
 });
@@ -108,7 +108,7 @@ function irMember(Workspace $workspace, string $role): User
     return $user;
 }
 
-test('PagerDuty connects with an integration key it only checks the shape of, kept encrypted', function () {
+test('PagerDuty connects with an integration key it only checks the shape of, kept encrypted', function (): void {
     $pagerduty = FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
 
@@ -135,7 +135,7 @@ test('PagerDuty connects with an integration key it only checks the shape of, ke
     expect($show->getContent())->not->toContain(FakePagerDuty::KEY);
 });
 
-test('a test event opens a PagerDuty alert and resolves it at once, and says when the key is wrong', function () {
+test('a test event opens a PagerDuty alert and resolves it at once, and says when the key is wrong', function (): void {
     $pagerduty = FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'pagerduty');
@@ -163,7 +163,7 @@ test('a test event opens a PagerDuty alert and resolves it at once, and says whe
     expect($integration->fresh()->status)->toBe(Integration::FAILING);
 });
 
-test('a monitor going down pages once with a stable dedup key and a link back, and resolves when it’s up', function () {
+test('a monitor going down pages once with a stable dedup key and a link back, and resolves when it’s up', function (): void {
     $pagerduty = FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'pagerduty');
@@ -206,7 +206,7 @@ test('a monitor going down pages once with a stable dedup key and a link back, a
             ->where('incidents.0.title', 'Shop is down'));
 });
 
-test('PagerDuty only pages for what was picked, and never for muted monitors', function () {
+test('PagerDuty only pages for what was picked, and never for muted monitors', function (): void {
     $pagerduty = FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'pagerduty');
@@ -237,7 +237,7 @@ test('PagerDuty only pages for what was picked, and never for muted monitors', f
     expect(Activity::query()->where('action', 'integration.routing')->count())->toBe(1);
 });
 
-test('a machine that stops reporting pages, and resolves when it reports again', function () {
+test('a machine that stops reporting pages, and resolves when it reports again', function (): void {
     $pagerduty = FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
     irAccount($workspace, 'pagerduty');
@@ -256,7 +256,7 @@ test('a machine that stops reporting pages, and resolves when it reports again',
     expect($pagerduty->sent())->toBe(["trigger {$dedup}", "resolve {$dedup}"]);
 });
 
-test('PagerDuty pages for critical CVEs being exploited, not other ones, and resolves when they’re fixed', function () {
+test('PagerDuty pages for critical CVEs being exploited, not other ones, and resolves when they’re fixed', function (): void {
     $pagerduty = FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
     irAccount($workspace, 'pagerduty');
@@ -287,7 +287,7 @@ test('PagerDuty pages for critical CVEs being exploited, not other ones, and res
     expect($pagerduty->sent())->toBe(["trigger {$dedup}", "trigger {$dedup}", "trigger {$dedup}", "resolve {$dedup}"]);
 });
 
-test('a page PagerDuty can’t take is tried again later, and the resolve waits for it', function () {
+test('a page PagerDuty can’t take is tried again later, and the resolve waits for it', function (): void {
     $pagerduty = FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'pagerduty');
@@ -326,7 +326,7 @@ test('a page PagerDuty can’t take is tried again later, and the resolve waits 
         ->and(Activity::query()->where('action', 'integration.retry')->count())->toBe(1);
 });
 
-test('only people who manage machines change what pages, send tests or retry, and only in their workspace', function () {
+test('only people who manage machines change what pages, send tests or retry, and only in their workspace', function (): void {
     FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'pagerduty');
@@ -345,7 +345,7 @@ test('only people who manage machines change what pages, send tests or retry, an
         ->and(Activity::query()->where('action', 'like', 'integration.%')->count())->toBe(0);
 });
 
-test('disconnecting PagerDuty resolves the alerts ServerOS left open', function () {
+test('disconnecting PagerDuty resolves the alerts ServerOS left open', function (): void {
     $pagerduty = FakePagerDuty::install();
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'pagerduty');
@@ -356,7 +356,7 @@ test('disconnecting PagerDuty resolves the alerts ServerOS left open', function 
     expect($pagerduty->open)->toBe([])->and(Integration::query()->count())->toBe(0);
 });
 
-test('Linear connects with a personal API key it checks with Linear', function () {
+test('Linear connects with a personal API key it checks with Linear', function (): void {
     $linear = FakeLinear::install();
     $workspace = Workspace::factory()->create();
 
@@ -396,7 +396,7 @@ test('Linear connects with a personal API key it checks with Linear', function (
         ->assertInertia(fn (Assert $page) => $page->where('connections', fn ($rows) => collect($rows)->contains(fn ($row) => $row['detail'] === 'Issues in Engineering')));
 });
 
-test('a monitor that stays down opens one Linear issue, and its recovery comments and closes it', function () {
+test('a monitor that stays down opens one Linear issue, and its recovery comments and closes it', function (): void {
     $linear = FakeLinear::install();
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'linear', irLinearSettings(['label' => ['id' => 'label-1', 'name' => 'Incident']]));
@@ -441,7 +441,7 @@ test('a monitor that stays down opens one Linear issue, and its recovery comment
             ->where('incidents', []));
 });
 
-test('a monitor back up before the wait opens no Linear issue at all', function () {
+test('a monitor back up before the wait opens no Linear issue at all', function (): void {
     $linear = FakeLinear::install();
     $workspace = Workspace::factory()->create();
     irAccount($workspace, 'linear', irLinearSettings());
@@ -457,7 +457,7 @@ test('a monitor back up before the wait opens no Linear issue at all', function 
     expect($linear->calls)->toBe([])->and(IntegrationIncident::query()->count())->toBe(0);
 });
 
-test('when Linear’s reply to a new issue is lost, trying again finds it instead of opening another', function () {
+test('when Linear’s reply to a new issue is lost, trying again finds it instead of opening another', function (): void {
     $linear = FakeLinear::install();
     $workspace = Workspace::factory()->create();
     irAccount($workspace, 'linear', irLinearSettings(['minutes' => 0]));
@@ -475,7 +475,7 @@ test('when Linear’s reply to a new issue is lost, trying again finds it instea
         ->and($linear->ops())->toBe(['issueCreate', 'issue']);
 });
 
-test('a critical CVE opens a Linear issue, comments when more machines have it and closes when it’s fixed', function () {
+test('a critical CVE opens a Linear issue, comments when more machines have it and closes when it’s fixed', function (): void {
     $linear = FakeLinear::install();
     $workspace = Workspace::factory()->create();
     irAccount($workspace, 'linear', irLinearSettings());
@@ -502,7 +502,7 @@ test('a critical CVE opens a Linear issue, comments when more machines have it a
         ->and(end($issue['comments']))->toStartWith('Fixed: no machine has it any more.');
 });
 
-test('a revoked Linear key fails the issue without trying again, and marks the account', function () {
+test('a revoked Linear key fails the issue without trying again, and marks the account', function (): void {
     $linear = FakeLinear::install();
     $workspace = Workspace::factory()->create();
     $integration = irAccount($workspace, 'linear', irLinearSettings(['minutes' => 0]));

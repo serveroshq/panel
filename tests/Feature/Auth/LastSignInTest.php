@@ -10,7 +10,7 @@ use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as ProviderUser;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     foreach (['google', 'github'] as $provider) {
         config()->set("services.{$provider}.client_id", 'id');
@@ -35,7 +35,7 @@ function signsInWith(string $provider): void
     Socialite::swap($socialite);
 }
 
-test('a password sign-in is remembered, and stays after signing out', function () {
+test('a password sign-in is remembered, and stays after signing out', function (): void {
     $user = User::factory()->create();
 
     $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
@@ -45,7 +45,7 @@ test('a password sign-in is remembered, and stays after signing out', function (
     expect(lastSignInCookie($this->post(route('logout'))))->toBeNull();
 });
 
-test('a wrong password leaves nothing', function () {
+test('a wrong password leaves nothing', function (): void {
     $user = User::factory()->create();
 
     $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'wrong']);
@@ -53,7 +53,7 @@ test('a wrong password leaves nothing', function () {
     expect(lastSignInCookie($response))->toBeNull();
 });
 
-test('Google and GitHub sign-ins are remembered by name', function (string $provider) {
+test('Google and GitHub sign-ins are remembered by name', function (string $provider): void {
     signsInWith($provider);
 
     $response = $this->get("/auth/{$provider}/callback");
@@ -62,7 +62,7 @@ test('Google and GitHub sign-ins are remembered by name', function (string $prov
     expect(lastSignInCookie($response))->toContain($provider);
 })->with(['google', 'github']);
 
-test('through the code prompt, Google still counts as Google and a recovery code as the password', function () {
+test('through the code prompt, Google still counts as Google and a recovery code as the password', function (): void {
     $codes = Mockery::mock(TwoFactorAuthenticationProvider::class);
     $codes->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
     app()->instance(TwoFactorAuthenticationProvider::class, $codes);
@@ -77,7 +77,7 @@ test('through the code prompt, Google still counts as Google and a recovery code
     expect(lastSignInCookie($this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1'])))->toContain('password');
 });
 
-test('signing in outside the sign-in routes, as View as does, leaves it alone', function () {
+test('signing in outside the sign-in routes, as View as does, leaves it alone', function (): void {
     $user = User::factory()->create();
 
     $response = $this->get(route('login'));
@@ -87,12 +87,12 @@ test('signing in outside the sign-in routes, as View as does, leaves it alone', 
         ->and(Cookie::getQueuedCookies())->toBeEmpty();
 });
 
-test('the sign-in page marks the remembered method', function (string $method) {
+test('the sign-in page marks the remembered method', function (string $method): void {
     $this->withCookie(LastSignIn::COOKIE, $method)->get(route('login'))
         ->assertInertia(fn ($page) => $page->where('lastUsed', $method));
 })->with(['password', 'passkey', 'google', 'github']);
 
-test('the sign-in page ignores a method it no longer offers, or one it never knew', function () {
+test('the sign-in page ignores a method it no longer offers, or one it never knew', function (): void {
     config()->set('services.github.client_id', null);
 
     $this->withCookie(LastSignIn::COOKIE, 'github')->get(route('login'))

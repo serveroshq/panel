@@ -13,7 +13,7 @@ function cloudUrl(string $path = ''): string
     return 'https://cloud.'.config('app.domain').$path;
 }
 
-test('workspaces live under their slug on the dashboard host', function () {
+test('workspaces live under their slug on the dashboard host', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
 
     expect(Dashboard::host())->toBe('cloud.'.config('app.domain'))
@@ -23,7 +23,7 @@ test('workspaces live under their slug on the dashboard host', function () {
         ->and(route('workspace.projects.index', $workspace))->toBe(cloudUrl('/northwind/projects'));
 });
 
-test('members can view their workspace home on the dashboard host', function () {
+test('members can view their workspace home on the dashboard host', function (): void {
     $workspace = Workspace::factory()->create(['name' => 'Northwind', 'slug' => 'northwind']);
 
     $this->actingAs($workspace->owner)
@@ -37,7 +37,7 @@ test('members can view their workspace home on the dashboard host', function () 
             ->where('appUrl', rtrim(config('app.url'), '/')));
 });
 
-test('users cannot view a workspace they do not belong to', function () {
+test('users cannot view a workspace they do not belong to', function (): void {
     Workspace::factory()->create(['slug' => 'northwind']);
 
     $this->actingAs(User::factory()->create())
@@ -45,7 +45,7 @@ test('users cannot view a workspace they do not belong to', function () {
         ->assertForbidden();
 });
 
-test('invited members can view the workspace', function () {
+test('invited members can view the workspace', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
@@ -55,20 +55,20 @@ test('invited members can view the workspace', function () {
         ->assertOk();
 });
 
-test('unknown workspaces return not found', function () {
+test('unknown workspaces return not found', function (): void {
     $this->actingAs(User::factory()->create())
         ->get(cloudUrl('/nope'))
         ->assertNotFound();
 });
 
-test('guests are sent to the login page on the root domain', function () {
+test('guests are sent to the login page on the root domain', function (): void {
     Workspace::factory()->create(['slug' => 'northwind']);
 
     $this->get(cloudUrl('/northwind'))
         ->assertRedirect(rtrim(config('app.url'), '/').'/login');
 });
 
-test('account pages keep working on the dashboard host', function () {
+test('account pages keep working on the dashboard host', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
 
     $this->actingAs($workspace->owner)->get(cloudUrl('/settings/profile'))
@@ -77,7 +77,7 @@ test('account pages keep working on the dashboard host', function () {
     $this->actingAs($workspace->owner)->get(cloudUrl('/workspaces'))->assertOk();
 });
 
-test('the front page sends people where the edition says', function () {
+test('the front page sends people where the edition says', function (): void {
     $this->get(route('home'));
     expect(request()->route()?->getName())->toBe('home');
 
@@ -87,7 +87,7 @@ test('the front page sends people where the edition says', function () {
     $this->actingAs($workspace->owner)->get(cloudUrl('/'))->assertRedirect(route('dashboard'));
 });
 
-test('the dashboard link opens the default workspace on the dashboard host', function () {
+test('the dashboard link opens the default workspace on the dashboard host', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
 
     $this->actingAs($workspace->owner)->get(route('dashboard'))->assertRedirect(cloudUrl('/northwind'));
@@ -95,7 +95,7 @@ test('the dashboard link opens the default workspace on the dashboard host', fun
     $this->actingAs($workspace->owner)->get(cloudUrl('/dashboard'))->assertRedirect(cloudUrl('/northwind'));
 });
 
-test('signing in sends inertia requests to the workspace with a full page visit', function () {
+test('signing in sends inertia requests to the workspace with a full page visit', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
     $this->withSession(['url.intended' => $workspace->url()]);
 
@@ -108,7 +108,7 @@ test('signing in sends inertia requests to the workspace with a full page visit'
         ->assertHeader('X-Inertia-Location', cloudUrl('/northwind'));
 });
 
-test('old workspace subdomains redirect to the dashboard host for good, keeping the path and query', function () {
+test('old workspace subdomains redirect to the dashboard host for good, keeping the path and query', function (): void {
     Workspace::factory()->create(['slug' => 'northwind']);
     $old = 'https://northwind.'.config('app.domain');
 
@@ -117,7 +117,7 @@ test('old workspace subdomains redirect to the dashboard host for good, keeping 
     $this->get($old.'/machines/7/services')->assertStatus(301)->assertRedirect(cloudUrl('/northwind/machines/7/services'));
 });
 
-test('old workspace subdomains redirect other methods with a 308, so the method and body survive', function () {
+test('old workspace subdomains redirect other methods with a 308, so the method and body survive', function (): void {
     Workspace::factory()->create(['slug' => 'northwind']);
     $old = 'https://northwind.'.config('app.domain');
 
@@ -125,12 +125,12 @@ test('old workspace subdomains redirect other methods with a 308, so the method 
     $this->delete($old.'/settings/logo')->assertStatus(308)->assertRedirect(cloudUrl('/northwind/settings/logo'));
 });
 
-test('old subdomains of workspaces that do not exist are not found', function () {
+test('old subdomains of workspaces that do not exist are not found', function (): void {
     $this->get('https://nope.'.config('app.domain').'/')->assertNotFound();
     $this->get('https://nope.'.config('app.domain').'/machines')->assertNotFound();
 });
 
-test('old subdomains still answer the account pages and the API without a redirect', function () {
+test('old subdomains still answer the account pages and the API without a redirect', function (): void {
     Workspace::factory()->create(['slug' => 'northwind']);
     $old = 'https://northwind.'.config('app.domain');
 
@@ -138,7 +138,7 @@ test('old subdomains still answer the account pages and the API without a redire
     $this->getJson($old.'/api/v1/machines')->assertUnauthorized();
 });
 
-test('other subdomains of ours are left alone', function () {
+test('other subdomains of ours are left alone', function (): void {
     foreach (['docs', 'feedback', 'www', 'status'] as $name) {
         $response = $this->get('https://'.$name.'.'.config('app.domain').'/');
         expect($response->getStatusCode())->not->toBe(301)
@@ -146,7 +146,7 @@ test('other subdomains of ours are left alone', function () {
     }
 });
 
-test('the dashboard host is cloud on ServerOS Cloud, the domain itself when self-hosted, or what DASHBOARD_DOMAIN says', function () {
+test('the dashboard host is cloud on ServerOS Cloud, the domain itself when self-hosted, or what DASHBOARD_DOMAIN says', function (): void {
     config(['serveros.edition' => 'self-hosted', 'serveros.dashboard_domain' => null]);
     expect(Dashboard::host())->toBe(config('app.domain'));
 
@@ -157,7 +157,7 @@ test('the dashboard host is cloud on ServerOS Cloud, the domain itself when self
     expect(Dashboard::host())->toBe('panel.example.com');
 });
 
-test('a bare workspace path from a workspace page resolves inside that workspace', function () {
+test('a bare workspace path from a workspace page resolves inside that workspace', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
     $from = ['Referer' => cloudUrl('/northwind/machines')];
 
@@ -172,7 +172,7 @@ test('a bare workspace path from a workspace page resolves inside that workspace
     $this->actingAs($workspace->owner)->withHeaders($from)->getJson(cloudUrl('/panel-version'))->assertOk();
 });
 
-test('bare paths leave account pages and pages from outside a workspace alone', function () {
+test('bare paths leave account pages and pages from outside a workspace alone', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
 
     $this->actingAs($workspace->owner)->withHeaders(['Referer' => cloudUrl('/northwind')])->get(cloudUrl('/workspaces'))
@@ -182,7 +182,7 @@ test('bare paths leave account pages and pages from outside a workspace alone', 
     $this->actingAs($workspace->owner)->withHeaders(['Referer' => 'https://evil.example/northwind'])->get(cloudUrl('/projects'))->assertNotFound();
 });
 
-test('a pasted bare workspace link opens in the workspace this browser used last', function () {
+test('a pasted bare workspace link opens in the workspace this browser used last', function (): void {
     $workspace = Workspace::factory()->create(['slug' => 'northwind']);
 
     $cookie = collect($this->actingAs($workspace->owner)->get(cloudUrl('/northwind/machines'))->assertOk()->headers->getCookies())
@@ -196,7 +196,7 @@ test('a pasted bare workspace link opens in the workspace this browser used last
     $this->actingAs($workspace->owner)->get(cloudUrl('/nope'))->assertNotFound();
 });
 
-test('a self-hosted panel opens workspaces at a path on its own domain, so it needs no wildcard DNS', function () {
+test('a self-hosted panel opens workspaces at a path on its own domain, so it needs no wildcard DNS', function (): void {
     config(['serveros.edition' => 'self-hosted', 'serveros.dashboard_domain' => null]);
     $router = app('router');
     $router->setRoutes(new RouteCollection);

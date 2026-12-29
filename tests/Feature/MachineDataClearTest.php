@@ -81,7 +81,7 @@ function clearDataConnection(Machine $machine): array
     return $machine->fresh()->only(['uid', 'certificate_serial', 'daemon_version', 'connected_at', 'disconnected_at', 'last_seen_at']);
 }
 
-test('clearing logs deletes only that machine’s lines and counts, and records it', function () {
+test('clearing logs deletes only that machine’s lines and counts, and records it', function (): void {
     $workspace = Workspace::factory()->create();
     $web = clearDataMachine($workspace, 'web-1');
     $db = clearDataMachine($workspace, 'db-1');
@@ -106,7 +106,7 @@ test('clearing logs deletes only that machine’s lines and counts, and records 
     expect(MachineDataEraser::status($web))->toMatchArray(['state' => 'done', 'kinds' => ['logs'], 'counts' => ['logs' => 5]]);
 });
 
-test('clearing usage history deletes that machine’s machine and service samples only', function () {
+test('clearing usage history deletes that machine’s machine and service samples only', function (): void {
     $workspace = Workspace::factory()->create();
     $web = clearDataMachine($workspace, 'web-1');
     $db = clearDataMachine($workspace, 'db-1');
@@ -123,7 +123,7 @@ test('clearing usage history deletes that machine’s machine and service sample
         ->and(Activity::query()->where('action', 'machine.data_clear')->sole()->meta)->toBe(['metrics' => 3]);
 });
 
-test('clearing services forgets what discovery found but keeps what people set up', function () {
+test('clearing services forgets what discovery found but keeps what people set up', function (): void {
     $workspace = Workspace::factory()->create();
     $web = clearDataMachine($workspace, 'web-1');
     $db = clearDataMachine($workspace, 'db-1');
@@ -157,7 +157,7 @@ test('clearing services forgets what discovery found but keeps what people set u
         ->and(Activity::query()->where('action', 'machine.data_clear')->sole()->meta)->toBe(['services' => 2]);
 });
 
-test('a version of an app ServerOS deployed counts as set up, even without the managed label', function () {
+test('a version of an app ServerOS deployed counts as set up, even without the managed label', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = clearDataMachine($workspace);
     DaemonJob::query()->forceCreate([
@@ -174,7 +174,7 @@ test('a version of an app ServerOS deployed counts as set up, even without the m
     expect(array_column($machine->fresh()->inventory['services'], 'key'))->toBe(['docker:aaa', 'docker:ccc']);
 });
 
-test('the machine stays connected: no disconnect and only a rescan is sent', function () {
+test('the machine stays connected: no disconnect and only a rescan is sent', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -194,7 +194,7 @@ test('the machine stays connected: no disconnect and only a rescan is sent', fun
     Http::assertNotSent(fn ($request) => str_contains($request->url(), 'disconnect') || str_contains($request->url(), 'certificate'));
 });
 
-test('a workspace with its own log store is cleared there, buffered lines too', function () {
+test('a workspace with its own log store is cleared there, buffered lines too', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     ownLogStore($workspace);
     $web = clearDataMachine($workspace, 'web-1');
@@ -217,7 +217,7 @@ test('a workspace with its own log store is cleared there, buffered lines too', 
         ->and(Activity::query()->where('action', 'machine.data_clear')->sole()->meta)->toBe(['logs' => 7]);
 });
 
-test('logs are deleted in chunks, a few thousand lines at a time', function () {
+test('logs are deleted in chunks, a few thousand lines at a time', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = clearDataMachine($workspace, 'web-1', 4500);
     $other = clearDataMachine($workspace, 'db-1', 10);
@@ -235,7 +235,7 @@ test('logs are deleted in chunks, a few thousand lines at a time', function () {
         ->and(LogStore::entries($workspace)->where('machine_id', $other->id)->count())->toBe(10);
 });
 
-test('a clear past the limit runs in the background and is recorded as going', function () {
+test('a clear past the limit runs in the background and is recorded as going', function (): void {
     Queue::fake();
     $workspace = Workspace::factory()->create();
     $machine = clearDataMachine($workspace, 'web-1', MachineDataEraser::SYNC_LIMIT + 100);
@@ -250,7 +250,7 @@ test('a clear past the limit runs in the background and is recorded as going', f
         ->and(LogStore::entries($workspace)->where('machine_id', $machine->id)->count())->toBe(MachineDataEraser::SYNC_LIMIT + 100);
 });
 
-test('the job clears, reports its state, and is safe to run again', function () {
+test('the job clears, reports its state, and is safe to run again', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = clearDataMachine($workspace, 'web-1', 2500);
 
@@ -262,7 +262,7 @@ test('the job clears, reports its state, and is safe to run again', function () 
     expect(MachineDataEraser::status($machine))->toMatchArray(['state' => 'done', 'counts' => ['logs' => 0]]);
 });
 
-test('clearing everything needs the machine’s name typed', function () {
+test('clearing everything needs the machine’s name typed', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = clearDataMachine($workspace);
 
@@ -280,7 +280,7 @@ test('clearing everything needs the machine’s name typed', function () {
     expect(Activity::query()->where('action', 'machine.data_clear')->sole()->meta)->toBe(['logs' => 5, 'metrics' => 3, 'services' => 2]);
 });
 
-test('viewers can’t clear, and nobody can clear another workspace’s machine', function () {
+test('viewers can’t clear, and nobody can clear another workspace’s machine', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = clearDataMachine($workspace);
     $viewer = User::factory()->create();
@@ -296,7 +296,7 @@ test('viewers can’t clear, and nobody can clear another workspace’s machine'
         ->and(LogStore::entries($other->workspace_id)->where('machine_id', $other->id)->count())->toBe(5);
 });
 
-test('machines picked on the Machines page are cleared together, one activity entry each', function () {
+test('machines picked on the Machines page are cleared together, one activity entry each', function (): void {
     $workspace = Workspace::factory()->create();
     $web = clearDataMachine($workspace, 'web-1');
     $db = clearDataMachine($workspace, 'db-1');
@@ -317,7 +317,7 @@ test('machines picked on the Machines page are cleared together, one activity en
         ->and(Activity::query()->where('action', 'machine.data_clear')->orderBy('subject')->pluck('subject')->all())->toBe(['db-1', 'web-1']);
 });
 
-test('the settings page counts what the machine has sent once asked', function () {
+test('the settings page counts what the machine has sent once asked', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = clearDataMachine($workspace);
 
@@ -335,7 +335,7 @@ test('the settings page counts what the machine has sent once asked', function (
         ->assertJsonPath('props.collectedData.services.kept', 1);
 });
 
-test('the activity line says what went', function () {
+test('the activity line says what went', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = clearDataMachine($workspace);
     $this->actingAs($workspace->owner)->post(clearDataUrl($workspace, $machine), ['kinds' => ['logs']]);
@@ -347,7 +347,7 @@ test('the activity line says what went', function () {
         ->and(ActivityLine::compact(14_200))->toBe('14,200');
 });
 
-test('a future “turn off” switch can ask what a feature collected', function () {
+test('a future “turn off” switch can ask what a feature collected', function (): void {
     expect(MachineDataEraser::forFeature('logs'))->toBe(['logs'])
         ->and(MachineDataEraser::forFeature('discovery'))->toBe(['services'])
         ->and(MachineDataEraser::forFeature('metrics'))->toBe(['metrics']);
@@ -360,7 +360,7 @@ test('a future “turn off” switch can ask what a feature collected', function
         ->and($machine->fresh()->inventory['services'])->toHaveCount(1);
 });
 
-test('clear_machine_data needs the machine’s name to confirm, then clears', function () {
+test('clear_machine_data needs the machine’s name to confirm, then clears', function (): void {
     config()->set('mcp.groups', [MachineTools::class]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create(['name' => 'Acme']);
     $machine = clearDataMachine($workspace);

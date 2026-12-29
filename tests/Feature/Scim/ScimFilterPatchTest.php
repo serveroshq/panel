@@ -29,7 +29,7 @@ function scimMatches(string $filter): bool
     return ScimFilter::matches(ScimFilter::parse($filter), scimSampleUser());
 }
 
-test('filters match the way SCIM says', function (string $filter, bool $expected) {
+test('filters match the way SCIM says', function (string $filter, bool $expected): void {
     expect(scimMatches($filter))->toBe($expected);
 })->with([
     ['userName eq "ada@acme.com"', true],
@@ -59,7 +59,7 @@ test('filters match the way SCIM says', function (string $filter, bool $expected
     ['userName eq "with \\"quotes\\""', false],
 ]);
 
-test('bad filters say so', function (string $filter) {
+test('bad filters say so', function (string $filter): void {
     expect(fn () => ScimFilter::parse($filter))->toThrow(fn (ScimException $e) => expect($e->scimType)->toBe('invalidFilter'));
 })->with([
     '',
@@ -72,13 +72,13 @@ test('bad filters say so', function (string $filter) {
     'userName eq "never closed',
 ]);
 
-test('the equalities a filter insists on are found, for narrowing queries', function () {
+test('the equalities a filter insists on are found, for narrowing queries', function (): void {
     expect(ScimFilter::equalityOn(ScimFilter::parse('userName eq "a" and externalId eq "b"'), 'externalid'))->toBe('b')
         ->and(ScimFilter::equalityOn(ScimFilter::parse('userName eq "a" or externalId eq "b"'), 'externalId'))->toBeNull()
         ->and(ScimFilter::equalityOn(ScimFilter::parse('not (userName eq "a")'), 'userName'))->toBeNull();
 });
 
-test('paths parse, with schemas, sub-attributes and filters', function () {
+test('paths parse, with schemas, sub-attributes and filters', function (): void {
     $plain = ScimPath::parse('name.givenName');
     $filtered = ScimPath::parse('emails[type eq "work"].value');
     $extension = ScimPath::parse('urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager.value');
@@ -98,7 +98,7 @@ function scimApply(array $resource, array ...$operations): array
     return ScimPatch::apply($resource, ['schemas' => [Scim::PATCH], 'Operations' => $operations]);
 }
 
-test('patch operations change what they should', function () {
+test('patch operations change what they should', function (): void {
     $user = scimSampleUser();
 
     expect(scimApply($user, ['op' => 'replace', 'path' => 'name.givenName', 'value' => 'Augusta'])['name'])
@@ -121,7 +121,7 @@ test('patch operations change what they should', function () {
         ->not->toHaveKey(Scim::ENTERPRISE_USER);
 });
 
-test('patch value objects work without a path, in every shape providers send', function () {
+test('patch value objects work without a path, in every shape providers send', function (): void {
     $user = scimSampleUser();
 
     $patched = scimApply($user, ['op' => 'replace', 'value' => [
@@ -142,13 +142,13 @@ test('patch value objects work without a path, in every shape providers send', f
         ->and($patched[Scim::ENTERPRISE_USER])->toBe(['department' => 'Engines', 'costCenter' => '7', 'division' => 'R&D']);
 });
 
-test('a replace through a filter that matches nothing makes the element', function () {
+test('a replace through a filter that matches nothing makes the element', function (): void {
     $patched = scimApply(['userName' => 'x'], ['op' => 'replace', 'path' => 'emails[type eq "work"].value', 'value' => 'x@acme.com']);
 
     expect($patched['emails'])->toBe([['type' => 'work', 'value' => 'x@acme.com']]);
 });
 
-test('group members are added and removed by value', function () {
+test('group members are added and removed by value', function (): void {
     $group = ['displayName' => 'Ops', 'members' => [['value' => 'a'], ['value' => 'b']]];
 
     expect(scimApply($group, ['op' => 'add', 'path' => 'members', 'value' => [['value' => 'c'], ['value' => 'a']]])['members'])
@@ -160,7 +160,7 @@ test('group members are added and removed by value', function () {
         ->and(scimApply(['displayName' => 'Empty'], ['op' => 'add', 'path' => 'members', 'value' => [['value' => 'a']]])['members'])->toBe([['value' => 'a']]);
 });
 
-test('booleans come as providers send them', function () {
+test('booleans come as providers send them', function (): void {
     expect(Scim::bool('False'))->toBeFalse()
         ->and(Scim::bool('TRUE', false))->toBeTrue()
         ->and(Scim::bool(false))->toBeFalse()

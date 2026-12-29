@@ -5,12 +5,12 @@ use App\Support\Updates\PanelBackupCipher;
 use Illuminate\Support\Facades\Artisan;
 use Tests\Support\SealedBackups;
 
-afterEach(function () {
+afterEach(function (): void {
     PanelBackupDecrypt::$source = 'php://stdin';
     PanelBackupDecrypt::$target = 'php://stdout';
 });
 
-test('a backup opens with its key, whatever its size', function () {
+test('a backup opens with its key, whatever its size', function (): void {
     $made = PanelBackupCipher::makeKey();
     foreach ([0, 1, PanelBackupCipher::CHUNK - 1, PanelBackupCipher::CHUNK, PanelBackupCipher::CHUNK + 1, 3 * PanelBackupCipher::CHUNK] as $size) {
         $data = $size === 0 ? '' : random_bytes($size);
@@ -25,7 +25,7 @@ test('a backup opens with its key, whatever its size', function () {
         ->and(PanelBackupCipher::fingerprint($made['public']))->toMatch('/^[0-9a-f]{4}( [0-9a-f]{4}){3}$/');
 });
 
-test('a backup opens only whole and unchanged, and only with its own key', function () {
+test('a backup opens only whole and unchanged, and only with its own key', function (): void {
     $made = PanelBackupCipher::makeKey();
     $locked = SealedBackups::lock(random_bytes(2 * PanelBackupCipher::CHUNK + 10), $made['public']);
     $changed = $locked;
@@ -50,16 +50,16 @@ test('a backup opens only whole and unchanged, and only with its own key', funct
     expect(fn () => SealedBackups::open($full.'x', $made['key']))->toThrow(RuntimeException::class, 'The backup has more after its end, so it was changed after it was made.');
 });
 
-test('a check that stops encrypting leaves nothing that opens as a whole backup', function () {
+test('a check that stops encrypting leaves nothing that opens as a whole backup', function (): void {
     $made = PanelBackupCipher::makeKey();
     $locked = '';
     $seen = [];
 
     $stopped = null;
     try {
-        PanelBackupCipher::encrypt(SealedBackups::stream(random_bytes(PanelBackupCipher::CHUNK + 5)), function (string $piece) use (&$locked) {
+        PanelBackupCipher::encrypt(SealedBackups::stream(random_bytes(PanelBackupCipher::CHUNK + 5)), function (string $piece) use (&$locked): void {
             $locked .= $piece;
-        }, $made['public'], function (string $chunk, bool $last) use (&$seen) {
+        }, $made['public'], function (string $chunk, bool $last) use (&$seen): void {
             $seen[] = [strlen($chunk), $last];
             if ($last) {
                 throw new RuntimeException('not a whole tar');
@@ -74,7 +74,7 @@ test('a check that stops encrypting leaves nothing that opens as a whole backup'
         ->and(fn () => SealedBackups::open($locked, $made['key']))->toThrow(RuntimeException::class, 'The backup ends early: it’s incomplete.');
 });
 
-test('panel:backup-decrypt opens a backup with the key on the first line, and writes nothing else', function () {
+test('panel:backup-decrypt opens a backup with the key on the first line, and writes nothing else', function (): void {
     $made = PanelBackupCipher::makeKey();
     $data = "database.dump\0\0\0storage and env";
     $in = tempnam(sys_get_temp_dir(), 'locked');

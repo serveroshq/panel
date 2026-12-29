@@ -128,7 +128,7 @@ final class MachineClones
     /** @throws RuntimeException */
     public function switchOver(MachineMove $move, User $user): void
     {
-        $this->step(function () use ($move, $user) {
+        $this->step(function () use ($move, $user): void {
             $locked = self::lock($move);
             if ($locked->state !== 'ready') {
                 throw new RuntimeException(self::say('Only a move that’s ready can switch over.'));
@@ -160,7 +160,7 @@ final class MachineClones
      */
     public function rollBack(MachineMove $move, User $user): void
     {
-        $this->step(function () use ($move, $user) {
+        $this->step(function () use ($move, $user): void {
             $locked = self::lock($move);
             if (! in_array($locked->state, ['switching', 'switched', 'failed'], true) || $locked->round !== 2) {
                 throw new RuntimeException(self::say('This move can’t be rolled back.'));
@@ -179,7 +179,7 @@ final class MachineClones
     /** @throws RuntimeException */
     public function finish(MachineMove $move, User $user): void
     {
-        $this->step(function () use ($move, $user) {
+        $this->step(function () use ($move, $user): void {
             $locked = self::lock($move);
             if ($locked->state !== 'switched') {
                 throw new RuntimeException(self::say('Only a move that has switched over can be finished.'));
@@ -198,7 +198,7 @@ final class MachineClones
      */
     public function cancel(MachineMove $move, User $user): void
     {
-        $this->step(function () use ($move, $user) {
+        $this->step(function () use ($move, $user): void {
             $locked = self::lock($move);
             if (! in_array($locked->state, ['copying', 'ready', 'failed'], true) || $locked->round !== 1) {
                 throw new RuntimeException(self::say('A move that has started switching over is rolled back instead.'));
@@ -222,7 +222,7 @@ final class MachineClones
     /** @throws RuntimeException */
     public function retry(MachineMove $move, User $user): void
     {
-        $this->step(function () use ($move, $user) {
+        $this->step(function () use ($move, $user): void {
             $locked = self::lock($move);
             if ($locked->state !== 'failed') {
                 throw new RuntimeException(self::say('Only a move that failed can be tried again.'));
@@ -348,7 +348,7 @@ final class MachineClones
 
     private function advance(MachineMove $move): void
     {
-        $this->step(function () use ($move) {
+        $this->step(function () use ($move): void {
             $move = MachineMove::query()->lockForUpdate()->find($move->id);
             if ($move === null || ! $move->whole() || $move->clone === null) {
                 return;
@@ -822,7 +822,7 @@ final class MachineClones
     {
         $id = $machine->id;
         $workspace = $machine->workspace_id;
-        DB::afterCommit(function () use ($id, $workspace) {
+        DB::afterCommit(function () use ($id, $workspace): void {
             if (! app(CloudflareDns::class)->connected($workspace)) {
                 return;
             }
@@ -837,7 +837,7 @@ final class MachineClones
     private static function resend(Machine ...$machines): void
     {
         $ids = array_map(fn (Machine $m) => $m->id, $machines);
-        DB::afterCommit(function () use ($ids) {
+        DB::afterCommit(function () use ($ids): void {
             foreach ($ids as $id) {
                 ResendMachineSettings::dispatch($id)->delay(now()->addSeconds(5));
             }

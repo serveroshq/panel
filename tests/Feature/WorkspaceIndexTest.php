@@ -5,7 +5,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('the workspaces page lists only your workspaces with counts and your role', function () {
+test('the workspaces page lists only your workspaces with counts and your role', function (): void {
     $user = User::factory()->create();
     $mine = Workspace::factory()->create(['owner_id' => $user->id, 'name' => 'Acme', 'slug' => 'acme']);
     Machine::factory()->for($mine)->count(2)->create();
@@ -28,6 +28,6 @@ test('the workspaces page lists only your workspaces with counts and your role',
             ->where('workspaces.1.role', 'Viewer'));
 });
 
-test('guests cannot see the workspaces page', function () {
+test('guests cannot see the workspaces page', function (): void {
     $this->get(route('workspaces.index'))->assertRedirect();
 });

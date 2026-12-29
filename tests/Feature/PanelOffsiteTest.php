@@ -21,7 +21,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeS3Bucket;
 use Tests\Support\SealedBackups;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.install.docker', true);
     config(['serveros.edition' => 'self-hosted']);
     app()->forgetInstance(Entitlements::class);
@@ -56,7 +56,7 @@ function settingsPage(Workspace $workspace): string
     return $workspace->url().'/settings/panel-backups';
 }
 
-test('only the install’s admin can make or confirm a recovery key', function () {
+test('only the install’s admin can make or confirm a recovery key', function (): void {
     $workspace = Workspace::factory()->create();
     $admin = User::factory()->create();
     $workspace->members()->attach($admin, ['role' => 'admin']);
@@ -76,7 +76,7 @@ function sessionsHold(string $needle): bool
     return DB::table('sessions')->pluck('payload')->contains(fn ($payload) => str_contains((string) base64_decode((string) $payload), $needle));
 }
 
-test('a new recovery key is used only once it’s pasted back, and is never kept', function () {
+test('a new recovery key is used only once it’s pasted back, and is never kept', function (): void {
     // Tests keep sessions in memory; here they're saved, so the check below can find a key in one.
     config(['session.driver' => 'database']);
     $workspace = Workspace::factory()->create();
@@ -135,7 +135,7 @@ test('a new recovery key is used only once it’s pasted back, and is never kept
     expect(sessionsHold(substr($next, strlen('serveros-backup-key-1-'))))->toBeTrue();
 });
 
-test('a key is only switched to while it’s still the one pending, and only from JSON', function () {
+test('a key is only switched to while it’s still the one pending, and only from JSON', function (): void {
     $workspace = Workspace::factory()->create();
     $first = base64_encode(str_repeat("\x01", 32));
     $second = base64_encode(str_repeat("\x02", 32));
@@ -157,7 +157,7 @@ test('a key is only switched to while it’s still the one pending, and only fro
     expect(PanelBackups::offsite()['pending_key'])->toBe($first);
 });
 
-test('backups only go to a destination in a workspace the install’s admin owns', function () {
+test('backups only go to a destination in a workspace the install’s admin owns', function (): void {
     $own = Workspace::factory()->create();
     $other = Workspace::factory()->create();
     $choose = fn (BackupDestination $destination) => DB::table('install_identity')->where('id', 1)->update(['backup_destination_id' => $destination->id]);
@@ -174,7 +174,7 @@ test('backups only go to a destination in a workspace the install’s admin owns
     expect(PanelBackups::offsite()['destination']?->is($theirs))->toBeTrue();
 });
 
-test('a damaged key shows as no key, and the settings still open', function () {
+test('a damaged key shows as no key, and the settings still open', function (): void {
     $workspace = Workspace::factory()->create();
     DB::table('install_identity')->where('id', 1)->update(['backup_public_key' => 'damaged', 'backup_public_key_pending' => base64_encode('short')]);
 
@@ -182,7 +182,7 @@ test('a damaged key shows as no key, and the settings still open', function () {
         ->assertInertia(fn (Assert $page) => $page->where('panelBackups.offsite.key', null)->where('panelBackups.offsite.pendingKey', null));
 });
 
-test('a backup goes up encrypted, in parts once it’s big, and only this install’s oldest are removed once it’s whole', function () {
+test('a backup goes up encrypted, in parts once it’s big, and only this install’s oldest are removed once it’s whole', function (): void {
     $bucket = FakeS3Bucket::fake();
     $made = PanelBackupCipher::makeKey();
     $settings = offsiteDestination(Workspace::factory()->create(), prefix: 'team')->settings;
@@ -228,7 +228,7 @@ test('a backup goes up encrypted, in parts once it’s big, and only this instal
         ->and($bucket->objects)->toHaveCount(5);
 });
 
-test('a backup that ends early is never sent, so it can’t replace a good one', function () {
+test('a backup that ends early is never sent, so it can’t replace a good one', function (): void {
     $bucket = FakeS3Bucket::fake();
     $made = PanelBackupCipher::makeKey();
     $settings = offsiteDestination(Workspace::factory()->create())->settings;
@@ -253,7 +253,7 @@ test('a backup that ends early is never sent, so it can’t replace a good one',
         ->and(collect($bucket->requests)->filter(fn ($r) => $r === 'PUT /backups/serveros-panel/install-1/20261203-031700.tar.enc'))->toBeEmpty();
 });
 
-test('a tar is whole only once every file and then its end arrived', function () {
+test('a tar is whole only once every file and then its end arrived', function (): void {
     $tar = SealedBackups::tar($dump = random_bytes(2048).str_repeat("\0", 100 * 1024));
     $whole = fn (string $bytes): bool => tap(new WholeTar, fn (WholeTar $check) => array_map($check->add(...), str_split($bytes, 1000)))->whole();
 
@@ -268,7 +268,7 @@ test('a tar is whole only once every file and then its end arrived', function ()
         ->and($whole(str_repeat('not a tar', 512)))->toBeFalse();
 });
 
-test('finishing an upload is tried again, so the parts already sent aren’t wasted', function () {
+test('finishing an upload is tried again, so the parts already sent aren’t wasted', function (): void {
     $bucket = FakeS3Bucket::fake();
     $made = PanelBackupCipher::makeKey();
     $offsite = new PanelOffsite(app(HostResolver::class), 64 * 1024);
@@ -285,7 +285,7 @@ test('finishing an upload is tried again, so the parts already sent aren’t was
         ->and($puts->count())->toBe($puts->unique()->count());
 });
 
-test('starting an upload is tried again, like each part', function () {
+test('starting an upload is tried again, like each part', function (): void {
     $bucket = FakeS3Bucket::fake();
     $made = PanelBackupCipher::makeKey();
     $offsite = new PanelOffsite(app(HostResolver::class), 64 * 1024);
@@ -299,7 +299,7 @@ test('starting an upload is tried again, like each part', function () {
         ->and(collect($bucket->requests)->filter(fn ($r) => str_starts_with($r, 'DELETE')))->toBeEmpty();
 });
 
-test('an upload that finished while its answer was lost counts as sent, and isn’t called off', function () {
+test('an upload that finished while its answer was lost counts as sent, and isn’t called off', function (): void {
     $bucket = FakeS3Bucket::fake();
     $made = PanelBackupCipher::makeKey();
     $settings = offsiteDestination(Workspace::factory()->create())->settings;
@@ -346,7 +346,7 @@ test('an upload that finished while its answer was lost counts as sent, and isn�
     }
 });
 
-test('discarding a backup is tried again, so one passing error doesn’t leave it there', function () {
+test('discarding a backup is tried again, so one passing error doesn’t leave it there', function (): void {
     $bucket = FakeS3Bucket::fake();
     $key = 'backups/serveros-panel/install-1/20261203-031700.tar.enc';
     $bucket->objects = [$key => 'a backup'];
@@ -357,7 +357,7 @@ test('discarding a backup is tried again, so one passing error doesn’t leave i
         ->and($bucket->requests)->toBe(["DELETE /{$key}", "DELETE /{$key}"]);
 });
 
-test('a backup that doesn’t get there removes nothing, and a part that fails, however it fails, calls the upload off', function () {
+test('a backup that doesn’t get there removes nothing, and a part that fails, however it fails, calls the upload off', function (): void {
     $bucket = FakeS3Bucket::fake();
     $made = PanelBackupCipher::makeKey();
     $settings = offsiteDestination(Workspace::factory()->create())->settings;
@@ -380,7 +380,7 @@ test('a backup that doesn’t get there removes nothing, and a part that fails, 
         ->toThrow(RuntimeException::class, '../etc isn’t a backup’s name.');
 });
 
-test('a backup that was sent is discarded alone, and every other object stays', function () {
+test('a backup that was sent is discarded alone, and every other object stays', function (): void {
     $bucket = FakeS3Bucket::fake();
     $made = PanelBackupCipher::makeKey();
     $settings = offsiteDestination(Workspace::factory()->create(), prefix: 'team')->settings;
@@ -410,7 +410,7 @@ test('a backup that was sent is discarded alone, and every other object stays', 
         ->and(SealedBackups::open($bucket->objects['team/serveros-panel/install-1/20261202-031700.tar.enc'], $made['key']))->toBe($kept);
 });
 
-test('discarding a backup that isn’t there removes nothing and isn’t an error', function () {
+test('discarding a backup that isn’t there removes nothing and isn’t an error', function (): void {
     $bucket = FakeS3Bucket::fake();
     $settings = offsiteDestination(Workspace::factory()->create())->settings;
     $bucket->objects = [
@@ -429,7 +429,7 @@ test('discarding a backup that isn’t there removes nothing and isn’t an erro
     expect($bucket->objects)->toBe($before);
 });
 
-test('a backup is only discarded by its own name, and the bucket’s errors are said, not swallowed', function () {
+test('a backup is only discarded by its own name, and the bucket’s errors are said, not swallowed', function (): void {
     $bucket = FakeS3Bucket::fake();
     $settings = offsiteDestination(Workspace::factory()->create())->settings;
     $key = 'backups/serveros-panel/install-1/20261203-031700.tar.enc';

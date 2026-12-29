@@ -2,7 +2,7 @@
 
 use App\Models\User;
 
-test('it finds the account whatever the case of the email, and makes it an admin', function () {
+test('it finds the account whatever the case of the email, and makes it an admin', function (): void {
     $user = User::factory()->withTwoFactor()->create(['email' => 'Ops@Example.com']);
 
     $this->artisan('admin:grant', ['email' => '  OPS@example.COM '])
@@ -12,7 +12,7 @@ test('it finds the account whatever the case of the email, and makes it an admin
     expect($user->fresh()->is_admin)->toBeTrue();
 });
 
-test('--revoke takes admin away', function () {
+test('--revoke takes admin away', function (): void {
     $user = User::factory()->admin()->create(['email' => 'ops@example.com']);
 
     $this->artisan('admin:grant', ['email' => 'ops@example.com', '--revoke' => true])
@@ -22,7 +22,7 @@ test('--revoke takes admin away', function () {
     expect($user->fresh()->is_admin)->toBeFalse();
 });
 
-test('an email with no account is an error, and nobody changes', function () {
+test('an email with no account is an error, and nobody changes', function (): void {
     $user = User::factory()->create(['email' => 'ops@example.com']);
 
     $this->artisan('admin:grant', ['email' => 'Nobody@Example.com'])
@@ -32,7 +32,7 @@ test('an email with no account is an error, and nobody changes', function () {
     expect($user->fresh()->is_admin)->toBeFalse();
 });
 
-test('it warns that an unverified email can’t open the admin pages yet', function () {
+test('it warns that an unverified email can’t open the admin pages yet', function (): void {
     $user = User::factory()->unverified()->withTwoFactor()->create(['email' => 'ops@example.com']);
 
     $this->artisan('admin:grant', ['email' => 'ops@example.com'])
@@ -42,7 +42,7 @@ test('it warns that an unverified email can’t open the admin pages yet', funct
     expect($user->fresh()->is_admin)->toBeTrue();
 });
 
-test('it warns that an account without two-factor can’t open the admin pages yet', function () {
+test('it warns that an account without two-factor can’t open the admin pages yet', function (): void {
     $user = User::factory()->create(['email' => 'ops@example.com']);
 
     $this->artisan('admin:grant', ['email' => 'ops@example.com'])

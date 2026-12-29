@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('mcp.groups', [ImportTools::class]);
     app()->instance(HostResolver::class, new class extends HostResolver
     {
@@ -32,7 +32,7 @@ beforeEach(function () {
     });
 });
 
-test('an agent reads Dokploy through its API and sees what would move, without secrets', function () {
+test('an agent reads Dokploy through its API and sees what would move, without secrets', function (): void {
     Http::fake([
         'dokploy.example.com/api/project.all*' => Http::response([[
             'projectId' => 'prj_blog', 'name' => 'Blog',
@@ -73,7 +73,7 @@ test('an agent reads Dokploy through its API and sees what would move, without s
         ->assertJsonPath('data.preview.rows.0.target', 'blog-db');
 });
 
-test('importing takes a key that may change things and an admin, and stays in its workspace', function () {
+test('importing takes a key that may change things and an admin, and stays in its workspace', function (): void {
     $workspace = Workspace::factory()->create();
 
     $readOnly = mcpCall($workspace, mcpKey($workspace, scopes: [Scopes::READ]), 'import_from_dokploy', ['url' => 'https://dokploy.example.com', 'api_key' => 'k']);
@@ -93,7 +93,7 @@ test('importing takes a key that may change things and an admin, and stays in it
     expect($bad['error'])->toBeTrue()->and(Import::query()->where('workspace_id', $workspace->id)->count())->toBe(0);
 });
 
-test('the import tool says it calls outside, and an agent can’t start a second read while one runs', function () {
+test('the import tool says it calls outside, and an agent can’t start a second read while one runs', function (): void {
     expect(app(ImportFromDokploy::class)->openWorld())->toBeTrue();
 
     $workspace = Workspace::factory()->create();
@@ -104,7 +104,7 @@ test('the import tool says it calls outside, and an agent can’t start a second
         ->and(Import::query()->count())->toBe(1);
 });
 
-test('an agent moves a read import, and only with a machine', function () {
+test('an agent moves a read import, and only with a machine', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -131,7 +131,7 @@ test('an agent moves a read import, and only with a machine', function () {
         ->and(mcpCall($workspace, $key, 'get_import', ['import' => $import->id])['data']['moves']['redis:r1']['state'])->toBe('deploying');
 });
 
-test('an agent moves a Compose app only with a key that may run commands', function () {
+test('an agent moves a Compose app only with a key that may run commands', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -158,7 +158,7 @@ test('an agent moves a Compose app only with a key that may run commands', funct
         ->and($commands['data']['moves']['compose:c1']['state'])->toBe('deploying');
 });
 
-test('an agent is told an import is already moving, rather than queuing a move that does nothing', function () {
+test('an agent is told an import is already moving, rather than queuing a move that does nothing', function (): void {
     Queue::fake();
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -178,7 +178,7 @@ test('an agent is told an import is already moving, rather than queuing a move t
     Queue::assertNothingPushed();
 });
 
-test('an agent is told to read an import again once what it read is cleared', function () {
+test('an agent is told to read an import again once what it read is cleared', function (): void {
     Queue::fake();
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
@@ -191,7 +191,7 @@ test('an agent is told to read an import again once what it read is cleared', fu
     Queue::assertNothingPushed();
 });
 
-test('a Compose app that turns ready after a write-only agent moved the import is left for the page', function () {
+test('a Compose app that turns ready after a write-only agent moved the import is left for the page', function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -233,7 +233,7 @@ test('a Compose app that turns ready after a write-only agent moved the import i
     Queue::assertPushed(MoveImportJob::class, fn (MoveImportJob $pushed) => $pushed->compose === true);
 });
 
-test('an agent reads an import again with a new key, from the address it was read from', function () {
+test('an agent reads an import again with a new key, from the address it was read from', function (): void {
     $answers = fn (string $name) => [
         'dokploy.example.com/api/project.all*' => Http::response([[
             'projectId' => 'prj_blog', 'name' => 'Blog',
@@ -265,7 +265,7 @@ test('an agent reads an import again with a new key, from the address it was rea
     expect(mcpCall($other, mcpKey($other), 'import_from_dokploy', ['import' => $import->id, 'api_key' => 'dk_2'])['text'])->toContain("No import #{$import->id} in this workspace");
 });
 
-test('an agent reads an import again only from its own address, and not while a read runs', function () {
+test('an agent reads an import again only from its own address, and not while a read runs', function (): void {
     $workspace = Workspace::factory()->create();
     $key = mcpKey($workspace);
     $import = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com', 'status' => Import::READY]);
@@ -277,7 +277,7 @@ test('an agent reads an import again only from its own address, and not while a 
         ->and($import->fresh())->status->toBe(Import::READY)->credentials->toBeNull();
 });
 
-test('an agent copies an import’s data only once something has moved', function () {
+test('an agent copies an import’s data only once something has moved', function (): void {
     config()->set('imports.dokploy.copy', true);
     $workspace = Workspace::factory()->create();
     $import = Import::query()->forceCreate(['workspace_id' => $workspace->id, 'platform' => 'dokploy', 'source' => 'api', 'label' => 'https://dokploy.example.com', 'status' => Import::READY,

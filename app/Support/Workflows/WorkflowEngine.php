@@ -120,7 +120,7 @@ class WorkflowEngine
 
     public function advance(WorkflowRun $run): void
     {
-        DB::transaction(function () use ($run) {
+        DB::transaction(function () use ($run): void {
             /** @var WorkflowRun $locked */
             $locked = WorkflowRun::query()->lockForUpdate()->findOrFail($run->id);
             $run->setRawAttributes($locked->getAttributes(), true);
@@ -180,7 +180,7 @@ class WorkflowEngine
             return;
         }
 
-        DB::transaction(function () use ($run, $job) {
+        DB::transaction(function () use ($run, $job): void {
             $locked = WorkflowRun::query()->lockForUpdate()->findOrFail($run->id);
             $run->setRawAttributes($locked->getAttributes(), true);
             $step = $run->steps[$job->workflow_node] ?? null;
@@ -254,7 +254,7 @@ class WorkflowEngine
             ->where('started_at', '<=', now()->subSeconds(5))
             ->limit(200)
             ->get()
-            ->each(function (WorkflowRun $run) use (&$moved) {
+            ->each(function (WorkflowRun $run) use (&$moved): void {
                 $changed = false;
                 foreach ($run->steps as $id => $step) {
                     $node = $this->node($run, $id);
@@ -811,7 +811,7 @@ class WorkflowEngine
             $result = ['state' => 'failed', 'phase' => null, 'message' => self::failure($e, 'Something went wrong opening the pull request. It’s been logged; run the workflow again.')];
         }
 
-        DB::transaction(function () use ($run, $node, $nodeId, $result) {
+        DB::transaction(function () use ($run, $node, $nodeId, $result): void {
             $locked = WorkflowRun::query()->lockForUpdate()->findOrFail($run->id);
             $run->setRawAttributes($locked->getAttributes(), true);
             $step = $run->steps[$nodeId] ?? null;

@@ -209,7 +209,7 @@ final class PackageRollouts
         if (! in_array($rollout->state, PackageRollout::OPEN, true)) {
             return;
         }
-        DB::transaction(function () use ($rollout) {
+        DB::transaction(function () use ($rollout): void {
             $rollout->forceFill(['state' => 'cancelled', 'finished_at' => now()])->save();
             $rollout->targets()->where('state', 'pending')->update(['state' => 'skipped', 'outcome' => 'Cancelled before its turn.', 'finished_at' => now()]);
         });
@@ -223,7 +223,7 @@ final class PackageRollouts
             ->where(fn ($q) => $q->where('state', 'running')
                 ->orWhere(fn ($q) => $q->where('state', 'pending')->where(fn ($q) => $q->whereNull('scheduled_for')->orWhere('scheduled_for', '<=', now()))))
             ->orderBy('id')
-            ->each(function (PackageRollout $rollout) use (&$count) {
+            ->each(function (PackageRollout $rollout) use (&$count): void {
                 $this->advance($rollout);
                 $count++;
             });

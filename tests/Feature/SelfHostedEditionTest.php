@@ -32,7 +32,7 @@ function selfHostedUrl(Workspace $workspace, string $path = ''): string
     return $workspace->url().'/'.$path;
 }
 
-test('serveros.com is not self-hosted unless the edition says so', function () {
+test('serveros.com is not self-hosted unless the edition says so', function (): void {
     expect(Edition::selfHosted())->toBeFalse()
         ->and(app(Entitlements::class))->not->toBeInstanceOf(SelfHostedEntitlements::class);
 
@@ -41,7 +41,7 @@ test('serveros.com is not self-hosted unless the edition says so', function () {
     expect(Edition::selfHosted())->toBeTrue();
 });
 
-test('a self-hosted install opens on creating its first account, then on signing in, then on the dashboard', function () {
+test('a self-hosted install opens on creating its first account, then on signing in, then on the dashboard', function (): void {
     selfHostedInstall();
 
     $this->get('/')->assertRedirect(route('register'));
@@ -51,7 +51,7 @@ test('a self-hosted install opens on creating its first account, then on signing
     $this->actingAs($user)->get('/')->assertRedirect(route('dashboard'));
 });
 
-test('signing up on serveros.com starts the trial and asks for the email to be checked', function () {
+test('signing up on serveros.com starts the trial and asks for the email to be checked', function (): void {
     $this->post(route('register.store'), [
         'name' => 'Ada Lovelace',
         'email' => 'ada@example.com',
@@ -68,7 +68,7 @@ test('signing up on serveros.com starts the trial and asks for the email to be c
         ->and($workspace->billingSummary())->not->toHaveKey('selfHosted');
 });
 
-test('the first account on a self-hosted install is its verified owner, with a workspace that has no trial', function () {
+test('the first account on a self-hosted install is its verified owner, with a workspace that has no trial', function (): void {
     selfHostedInstall();
 
     $this->post(route('register.store'), [
@@ -99,7 +99,7 @@ test('the first account on a self-hosted install is its verified owner, with a w
     expect(User::query()->where('email', 'grace@example.com')->firstOrFail()->hasVerifiedEmail())->toBeFalse();
 });
 
-test('the sign-up page offers no trial on a self-hosted install', function () {
+test('the sign-up page offers no trial on a self-hosted install', function (): void {
     $this->get(route('register'))->assertInertia(fn (Assert $page) => $page
         ->component('auth/Register')
         ->missing('selfHosted'));
@@ -111,7 +111,7 @@ test('the sign-up page offers no trial on a self-hosted install', function () {
         ->where('selfHosted', true));
 });
 
-test('only the first workspace someone owns on a self-hosted install starts with the welcome flow', function () {
+test('only the first workspace someone owns on a self-hosted install starts with the welcome flow', function (): void {
     selfHostedInstall();
     $user = User::factory()->create();
 
@@ -124,7 +124,7 @@ test('only the first workspace someone owns on a self-hosted install starts with
         ->and(CreateWorkspace::getsTrial($user->fresh()))->toBeFalse();
 });
 
-test('the welcome flow has no plan step on a self-hosted install', function () {
+test('the welcome flow has no plan step on a self-hosted install', function (): void {
     $workspace = Workspace::factory()->welcoming()->create();
 
     $this->actingAs($workspace->owner)->get(selfHostedUrl($workspace, 'welcome'))
@@ -180,7 +180,7 @@ function cardAlwaysNeeded(): void
     });
 }
 
-test('skipping the welcome flow on a fresh self-hosted install opens the dashboard for good, whatever a card check says', function () {
+test('skipping the welcome flow on a fresh self-hosted install opens the dashboard for good, whatever a card check says', function (): void {
     selfHostedInstall();
     cardAlwaysNeeded();
     $this->withoutVite();
@@ -209,7 +209,7 @@ test('skipping the welcome flow on a fresh self-hosted install opens the dashboa
     $this->actingAs($owner)->get(selfHostedUrl($workspace, 'welcome'))->assertRedirect(rtrim(selfHostedUrl($workspace), '/'));
 });
 
-test('on serveros.com a trial that needs a card still can’t skip the welcome flow', function () {
+test('on serveros.com a trial that needs a card still can’t skip the welcome flow', function (): void {
     cardAlwaysNeeded();
     $workspace = Workspace::factory()->welcoming()->create();
 
@@ -220,7 +220,7 @@ test('on serveros.com a trial that needs a card still can’t skip the welcome f
     expect($workspace->fresh()->onboarded_at)->toBeNull();
 });
 
-test('the dashboard asks for no plan on a self-hosted install', function () {
+test('the dashboard asks for no plan on a self-hosted install', function (): void {
     $workspace = Workspace::factory()->create();
     $guideGroups = fn () => collect(SetupGuide::for($workspace, $workspace->owner)['groups'] ?? [])->pluck('key')->all();
     $pageGroups = fn () => collect($this->actingAs($workspace->owner)->get(selfHostedUrl($workspace, 'setup'))->viewData('page')['props']['guide']['groups'])->pluck('key')->all();
@@ -247,7 +247,7 @@ test('the dashboard asks for no plan on a self-hosted install', function () {
     expect($guideGroups())->not->toContain('plan')->toContain('connect');
 });
 
-test('the panel itself never loads Seline, even in production with a token: only a package can, through a head tag', function () {
+test('the panel itself never loads Seline, even in production with a token: only a package can, through a head tag', function (): void {
     app()->instance('env', 'production');
     config()->set('services.seline.token', 'abc123');
     app()->instance(Extensions::class, new Extensions);
@@ -256,7 +256,7 @@ test('the panel itself never loads Seline, even in production with a token: only
     expect(file_get_contents(resource_path('views/app.blade.php')))->not->toContain('seline');
 });
 
-test('on serveros.com any subdomain may get a certificate, as before', function () {
+test('on serveros.com any subdomain may get a certificate, as before', function (): void {
     $ask = fn (string $domain) => $this->call('GET', '/api/internal/tls-check', ['domain' => $domain], [], [], ['REMOTE_ADDR' => '127.0.0.1'])->status();
     $ours = config('app.domain');
 
@@ -266,7 +266,7 @@ test('on serveros.com any subdomain may get a certificate, as before', function 
         ->and($ask('evil.test'))->toBe(404);
 });
 
-test('a self-hosted install only gets certificates for the names it serves', function () {
+test('a self-hosted install only gets certificates for the names it serves', function (): void {
     selfHostedInstall();
     $ask = fn (string $domain, string $ip = '127.0.0.1') => $this->call('GET', '/api/internal/tls-check', ['domain' => $domain], [], [], ['REMOTE_ADDR' => $ip])->status();
     $ours = config('app.domain');
@@ -292,7 +292,7 @@ test('a self-hosted install only gets certificates for the names it serves', fun
     expect($ask("status.{$ours}"))->toBe(200);
 });
 
-test('only one sign-up can be a self-hosted install’s first, verified owner', function () {
+test('only one sign-up can be a self-hosted install’s first, verified owner', function (): void {
     selfHostedInstall();
     $signUp = fn (string $email) => $this->post(route('register.store'), [
         'name' => 'Someone',
@@ -315,7 +315,7 @@ test('only one sign-up can be a self-hosted install’s first, verified owner', 
         ->and(User::query()->where('email', 'second@example.com')->firstOrFail()->hasVerifiedEmail())->toBeFalse();
 });
 
-test('the first-owner lock is only taken on a self-hosted install with no accounts yet', function () {
+test('the first-owner lock is only taken on a self-hosted install with no accounts yet', function (): void {
     Cache::partialMock()->shouldNotReceive('lock');
 
     $this->post(route('register.store'), [

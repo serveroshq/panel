@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('workspace_status_pages', function (Blueprint $table) {
+        Schema::table('workspace_status_pages', function (Blueprint $table): void {
             $table->json('monitors')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('workspace_status_pages', function (Blueprint $table) {
+        Schema::table('workspace_status_pages', function (Blueprint $table): void {
             $table->dropColumn('monitors');
         });
     }

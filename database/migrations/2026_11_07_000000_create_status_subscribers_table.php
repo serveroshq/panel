@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('status_subscribers', function (Blueprint $table) {
+        Schema::create('status_subscribers', function (Blueprint $table): void {
             $table->id();
             $table->morphs('subscribable');
             $table->string('email');

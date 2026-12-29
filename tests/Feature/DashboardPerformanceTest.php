@@ -92,7 +92,7 @@ function seedDashboardFleet(Workspace $workspace, int $count, bool $withScans = 
     }
 }
 
-test('machines index runs a constant number of queries regardless of machine count', function () {
+test('machines index runs a constant number of queries regardless of machine count', function (): void {
     CustomDomains::map();
     $small = Workspace::factory()->create();
     seedDashboardFleet($small, 1);
@@ -106,7 +106,7 @@ test('machines index runs a constant number of queries regardless of machine cou
     expect($largeQueries)->toBe($smallQueries);
 });
 
-test('workspace home runs a constant number of queries regardless of machine count', function () {
+test('workspace home runs a constant number of queries regardless of machine count', function (): void {
     CustomDomains::map();
     $small = Workspace::factory()->create();
     seedDashboardFleet($small, 1);
@@ -120,7 +120,7 @@ test('workspace home runs a constant number of queries regardless of machine cou
     expect($largeQueries)->toBe($smallQueries);
 });
 
-test('services index runs a constant number of queries regardless of machine count', function () {
+test('services index runs a constant number of queries regardless of machine count', function (): void {
     CustomDomains::map();
     $small = Workspace::factory()->create();
     seedDashboardFleet($small, 1);
@@ -134,7 +134,7 @@ test('services index runs a constant number of queries regardless of machine cou
     expect($largeQueries)->toBe($smallQueries);
 });
 
-test('machines index runs a constant number of queries even when machines have no package scans', function () {
+test('machines index runs a constant number of queries even when machines have no package scans', function (): void {
     CustomDomains::map();
     $small = Workspace::factory()->create();
     seedDashboardFleet($small, 1, withScans: false);
@@ -148,7 +148,7 @@ test('machines index runs a constant number of queries even when machines have n
     expect($largeQueries)->toBe($smallQueries);
 });
 
-test('workspace role lookups see changes made through another instance', function () {
+test('workspace role lookups see changes made through another instance', function (): void {
     $workspace = Workspace::factory()->create();
     $member = User::factory()->create();
 

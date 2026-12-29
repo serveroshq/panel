@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('app_elastic_nodes', function (Blueprint $table) {
+        Schema::create('app_elastic_nodes', function (Blueprint $table): void {
             $table->id();
             // Kept (machine_id null) when the app's machine goes while its
             // cloud server can't be deleted yet, so the retry isn't lost.

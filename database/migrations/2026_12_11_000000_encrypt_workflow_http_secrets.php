@@ -22,7 +22,7 @@ return new class extends Migration
     private function each(callable $change): void
     {
         foreach (['workflows', 'workflow_runs'] as $table) {
-            DB::table($table)->select(['id', 'graph'])->orderBy('id')->chunkById(200, function ($rows) use ($table, $change) {
+            DB::table($table)->select(['id', 'graph'])->orderBy('id')->chunkById(200, function ($rows) use ($table, $change): void {
                 foreach ($rows as $row) {
                     $graph = json_decode((string) $row->graph, true);
                     if (! is_array($graph)) {

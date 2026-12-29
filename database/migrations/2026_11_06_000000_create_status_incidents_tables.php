@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('status_incidents', function (Blueprint $table) {
+        Schema::create('status_incidents', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->nullable()->constrained()->cascadeOnDelete();
@@ -23,7 +23,7 @@ return new class extends Migration
             $table->index(['workspace_id', 'resolved_at']);
         });
 
-        Schema::create('status_incident_updates', function (Blueprint $table) {
+        Schema::create('status_incident_updates', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('status_incident_id')->constrained()->cascadeOnDelete();
             $table->string('state', 20);

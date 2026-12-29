@@ -48,7 +48,7 @@ function isWholeTar(string $bytes): bool
     return $tar->whole();
 }
 
-test('a pax header gives the size of the file after it, as for one of 8 GiB or more', function () {
+test('a pax header gives the size of the file after it, as for one of 8 GiB or more', function (): void {
     $data = tarData();
     $pax = fn (string $size) => paxHeader(paxRecord('path', 'database.dump').paxRecord('size', $size));
     // A size too big for the header leaves 0 there; the pax header has the real one.
@@ -65,7 +65,7 @@ test('a pax header gives the size of the file after it, as for one of 8 GiB or m
         ->and(isWholeTar(paxHeader('').tarEntry('database.dump', '0', $data).tarEnd()))->toBeTrue();
 });
 
-test('a pax header that can’t be read turns the tar down, even when the file’s own size is right', function () {
+test('a pax header that can’t be read turns the tar down, even when the file’s own size is right', function (): void {
     $file = tarEntry('database.dump', '0', tarData());
     $comment = function (int $length): string {
         for ($n = $length - 20; strlen($record = paxRecord('comment', str_repeat('a', $n))) < $length; $n++);
@@ -84,7 +84,7 @@ test('a pax header that can’t be read turns the tar down, even when the file�
     }
 });
 
-test('a base-256 size, as GNU tar writes for 8 GiB or more, is read', function () {
+test('a base-256 size, as GNU tar writes for 8 GiB or more, is read', function (): void {
     $data = tarData();
     $base256 = fn (int $size) => tarHeader('database.dump', '0', "\x80\0\0\0".pack('J', $size));
 
@@ -93,7 +93,7 @@ test('a base-256 size, as GNU tar writes for 8 GiB or more, is read', function (
         ->and(isWholeTar($base256(8 * 1024 ** 3).$data.tarEnd()))->toBeFalse();
 });
 
-test('a size too big to add the padding to is turned down, not overflowed', function () {
+test('a size too big to add the padding to is turned down, not overflowed', function (): void {
     // 2^64 + 2048: cut to 64 bits, it would read as 2048.
     expect(isWholeTar(tarHeader('database.dump', '0', "\x80\0\0\x01".pack('J', 2048)).tarData().tarEnd()))->toBeFalse();
 
@@ -108,7 +108,7 @@ test('a size too big to add the padding to is turned down, not overflowed', func
     }
 });
 
-test('GNU long names and pax headers aren’t counted as files', function () {
+test('GNU long names and pax headers aren’t counted as files', function (): void {
     $longName = tarEntry('././@LongLink', 'L', str_repeat('a/', 80)."database.dump\0");
     $pax = paxHeader(paxRecord('path', 'database.dump'));
     // A size in a global header is ignored.

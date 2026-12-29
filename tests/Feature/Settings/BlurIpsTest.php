@@ -3,7 +3,7 @@
 use App\Models\User;
 use App\Models\Workspace;
 
-test('IP addresses show by default, and blurring them can be turned on and off', function () {
+test('IP addresses show by default, and blurring them can be turned on and off', function (): void {
     $user = User::factory()->create();
     expect($user->refresh()->blur_ips)->toBeFalse();
 
@@ -21,7 +21,7 @@ test('IP addresses show by default, and blurring them can be turned on and off',
     expect($user->refresh()->blur_ips)->toBeFalse();
 });
 
-test('every page knows whether to blur, so it applies in every workspace', function () {
+test('every page knows whether to blur, so it applies in every workspace', function (): void {
     $user = User::factory()->create();
     $user->forceFill(['blur_ips' => true])->save();
     $workspace = Workspace::factory()->create();
@@ -35,7 +35,7 @@ test('every page knows whether to blur, so it applies in every workspace', funct
             ->where('auth.user.blur_ips', true));
 });
 
-test('only on or off is accepted', function () {
+test('only on or off is accepted', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -45,7 +45,7 @@ test('only on or off is accepted', function () {
     expect($user->refresh()->blur_ips)->toBeFalse();
 });
 
-test('guests cannot change it', function () {
+test('guests cannot change it', function (): void {
     $this->put('/settings/profile/blur-ips', ['blur' => true])
         ->assertRedirect();
 });

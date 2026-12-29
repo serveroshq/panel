@@ -9,7 +9,7 @@ use App\Support\Integrations\Servers\CloudServers;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeHetzner;
 
-test('Resize is offered for a machine on a cloud server, and not for one added by hand', function () {
+test('Resize is offered for a machine on a cloud server, and not for one added by hand', function (): void {
     FakeHetzner::install()->server(42, 'web-1', '198.51.100.7');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $cloud = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'ip_address' => '198.51.100.7']);

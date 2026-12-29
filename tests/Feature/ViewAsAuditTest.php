@@ -46,7 +46,7 @@ function viewAsSetup(): array
     return [$boss, $workspace, $machine, $workspace->url().'/machines/'.$machine->id.'/services/docker:abc123def456/actions'];
 }
 
-test('a View as is kept from start to the way back', function () {
+test('a View as is kept from start to the way back', function (): void {
     // Frozen to the second, so the 5 minutes below are exactly 300 seconds.
     // A real clock can tick past a second boundary between the two requests,
     // and minutes() rounds 301 seconds up to 6.
@@ -74,7 +74,7 @@ test('a View as is kept from start to the way back', function () {
     expect(Activity::query()->count())->toBe(0);
 });
 
-test('a restart while viewing as someone reads as ServerOS Support to them, and names the admin to us', function () {
+test('a restart while viewing as someone reads as ServerOS Support to them, and names the admin to us', function (): void {
     [$boss, $workspace, $machine, $actions] = viewAsSetup();
     $sam = $workspace->owner;
 
@@ -115,7 +115,7 @@ test('a restart while viewing as someone reads as ServerOS Support to them, and 
     expect($csv)->toContain('ServerOS Support')->not->toContain('Boss')->not->toContain('boss@serveros.com');
 });
 
-test('what Sam does themselves is still theirs', function () {
+test('what Sam does themselves is still theirs', function (): void {
     [, $workspace, , $actions] = viewAsSetup();
 
     $this->actingAs($workspace->owner)->postJson($actions, ['action' => 'restart'])->assertAccepted();
@@ -128,7 +128,7 @@ test('what Sam does themselves is still theirs', function () {
         ->and(AdminAction::query()->count())->toBe(0);
 });
 
-test('signing out while viewing as someone ends the session', function () {
+test('signing out while viewing as someone ends the session', function (): void {
     [$boss, $workspace] = viewAsSetup();
 
     $this->actingAs($boss)->post(viewAsUrl($workspace->owner), ['reason' => 'Checking billing']);
@@ -138,7 +138,7 @@ test('signing out while viewing as someone ends the session', function () {
         ->and(AdminAction::query()->where('action', 'user.impersonation_ended')->count())->toBe(1);
 });
 
-test('a View as whose admin is deleted ends as revoked, and the end still names them', function () {
+test('a View as whose admin is deleted ends as revoked, and the end still names them', function (): void {
     [$boss, $workspace] = viewAsSetup();
     $this->actingAs($boss)->post(viewAsUrl($workspace->owner), ['reason' => 'Helping']);
     $boss->delete();
@@ -153,7 +153,7 @@ test('a View as whose admin is deleted ends as revoked, and the end still names 
         ->and($end->impersonation_session_id)->toBe($session->id);
 });
 
-test('starting a View as leaves the person’s language alone', function () {
+test('starting a View as leaves the person’s language alone', function (): void {
     [$boss, $workspace] = viewAsSetup();
     $workspace->owner->forceFill(['locale' => 'en'])->save();
 
@@ -163,7 +163,7 @@ test('starting a View as leaves the person’s language alone', function () {
     expect($workspace->owner->fresh()->locale)->toBe('en');
 });
 
-test('a secret in a page’s address is not kept with the pages opened', function () {
+test('a secret in a page’s address is not kept with the pages opened', function (): void {
     [$boss, $workspace] = viewAsSetup();
     WorkspaceInvitation::factory()->for(Workspace::factory()->create())->withToken('plain-invitation-token')->create();
     $this->actingAs($boss)->post(viewAsUrl($workspace->owner), ['reason' => 'Helping']);
@@ -173,7 +173,7 @@ test('a secret in a page’s address is not kept with the pages opened', functio
     expect(ImpersonationView::query()->where('route', 'invitations.show')->sole()->parameters)->toBe(['token' => '…']);
 });
 
-test('View as sessions are never edited or deleted from the app', function () {
+test('View as sessions are never edited or deleted from the app', function (): void {
     [$boss, $workspace] = viewAsSetup();
     $this->actingAs($boss)->post(viewAsUrl($workspace->owner), ['reason' => 'Helping']);
     $session = ImpersonationSession::query()->sole();
@@ -182,7 +182,7 @@ test('View as sessions are never edited or deleted from the app', function () {
         ->and(fn () => $session->delete())->toThrow(LogicException::class);
 });
 
-test('a View as that goes quiet is closed as of when it was last used', function () {
+test('a View as that goes quiet is closed as of when it was last used', function (): void {
     [$boss, $workspace] = viewAsSetup();
 
     $this->actingAs($boss)->post(viewAsUrl($workspace->owner), ['reason' => 'Checking billing']);
@@ -198,7 +198,7 @@ test('a View as that goes quiet is closed as of when it was last used', function
         ->and(AdminAction::query()->where('action', 'user.impersonation_ended')->sole()->meta['how'])->toBe('expired');
 });
 
-test('pages opened while viewing as someone are noted by route, once a minute each', function () {
+test('pages opened while viewing as someone are noted by route, once a minute each', function (): void {
     [$boss, $workspace, $machine] = viewAsSetup();
 
     $this->actingAs($boss)->post(viewAsUrl($workspace->owner), ['reason' => 'Checking billing']);
@@ -218,7 +218,7 @@ test('pages opened while viewing as someone are noted by route, once a minute ea
     expect(ImpersonationView::query()->count())->toBe(3);
 });
 
-test('someone who left is still named in the activity', function () {
+test('someone who left is still named in the activity', function (): void {
     [, $workspace, , $actions] = viewAsSetup();
     $ada = User::factory()->create(['name' => 'Ada']);
     $workspace->members()->attach($ada, ['role' => 'admin']);
@@ -230,7 +230,7 @@ test('someone who left is still named in the activity', function () {
         ->assertInertia(fn (Assert $p) => $p->where('entries.0.user.name', 'Ada')->where('entries.0.leads', false));
 });
 
-test('an entry nobody did keeps the IP and browser of whoever set it off out of the workspace', function () {
+test('an entry nobody did keeps the IP and browser of whoever set it off out of the workspace', function (): void {
     [$boss, $workspace] = viewAsSetup();
     $workspace->forceFill(['plan' => null])->save();
     Route::post('test/extend-trial/{id}', function (int $id) {
@@ -253,7 +253,7 @@ test('an entry nobody did keeps the IP and browser of whoever set it off out of 
     expect($csv)->not->toContain('203.0.113.9')->not->toContain('Chrome/155.0');
 });
 
-test('an admin who loses their access while viewing as someone is signed out, and nothing more is theirs', function () {
+test('an admin who loses their access while viewing as someone is signed out, and nothing more is theirs', function (): void {
     [$boss, $workspace, , $actions] = viewAsSetup();
 
     $this->actingAs($boss)->post(viewAsUrl($workspace->owner), ['reason' => 'Their deploy fails']);
@@ -267,7 +267,7 @@ test('an admin who loses their access while viewing as someone is signed out, an
         ->and(DaemonJob::query()->count())->toBe(0);
 });
 
-test('the end of a View as is noted even when the account was deleted meanwhile', function () {
+test('the end of a View as is noted even when the account was deleted meanwhile', function (): void {
     [$boss, $workspace] = viewAsSetup();
     $sam = $workspace->owner;
 
@@ -281,7 +281,7 @@ test('the end of a View as is noted even when the account was deleted meanwhile'
         ->and($ended->meta)->toMatchArray(['as' => 'Sam', 'how' => 'returned']);
 });
 
-test('an invitation sent while viewing as someone comes from ServerOS Support', function () {
+test('an invitation sent while viewing as someone comes from ServerOS Support', function (): void {
     [$boss, $workspace] = viewAsSetup();
     Notification::fake();
 
@@ -298,7 +298,7 @@ test('an invitation sent while viewing as someone comes from ServerOS Support', 
     });
 });
 
-test('staff history is kept two years, and a session something is still credited to stays', function () {
+test('staff history is kept two years, and a session something is still credited to stays', function (): void {
     [$boss, $workspace, $machine] = viewAsSetup();
     $sam = $workspace->owner;
     $session = fn () => ImpersonationSession::query()->create([
@@ -329,7 +329,7 @@ test('staff history is kept two years, and a session something is still credited
         ->and(DaemonJob::query()->sole()->startedByName())->toBe('ServerOS Support');
 });
 
-test('the admin log reads in English whatever language the admin browses in', function () {
+test('the admin log reads in English whatever language the admin browses in', function (): void {
     [$boss, $workspace] = viewAsSetup();
     $sam = $workspace->owner;
     $was = $workspace->name;

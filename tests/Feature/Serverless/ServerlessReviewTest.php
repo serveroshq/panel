@@ -35,7 +35,7 @@ use Illuminate\Testing\TestResponse;
 
 const SLR_COMMIT = 'abcdefabcdefabcdefabcdefabcdefabcdefabcd';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serverless.enabled', true);
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -68,7 +68,7 @@ function slrXml(string $body, int $status = 200, array $headers = []): PromiseIn
     return Http::response($body, $status, ['Content-Type' => 'text/xml', ...$headers]);
 }
 
-test('a build that finishes while its job is still being sent still goes live', function () {
+test('a build that finishes while its job is still being sent still goes live', function (): void {
     [, $app] = slrApp('cloudflare', 'static', ['script' => 'x', 'account_id' => 'acc-one']);
     $app->forceFill(['slug' => 'x'])->save();
     // The machine answers before the gateway does: the report lands inside the dispatch.
@@ -90,7 +90,7 @@ test('a build that finishes while its job is still being sent still goes live', 
         ->and($app->refresh()->live_deployment_id)->toBe($deployment->id);
 });
 
-test('an older build that finishes after a newer deploy went live keeps its version but not the live spot', function () {
+test('an older build that finishes after a newer deploy went live keeps its version but not the live spot', function (): void {
     [, $app] = slrApp('aws', 'nextjs', ['bucket' => 'b', 'region' => 'eu-west-2', 'function_name' => 'serveros-shop', 'function_url' => 'https://u.lambda-url.eu-west-2.on.aws/', 'distribution_id' => 'E1', 'distribution_domain' => 'd.cloudfront.net']);
     $newer = $app->deployments()->create(['number' => 5, 'state' => 'succeeded', 'trigger' => 'manual', 'version' => '5']);
     $app->forceFill(['live_deployment_id' => $newer->id])->save();
@@ -111,7 +111,7 @@ test('an older build that finishes after a newer deploy went live keeps its vers
     Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), '/aliases'));
 });
 
-test('on Cloudflare, an older build that finishes last puts the newer live version back', function () {
+test('on Cloudflare, an older build that finishes last puts the newer live version back', function (): void {
     [, $app] = slrApp('cloudflare', 'static', ['script' => 'shop', 'account_id' => 'acc-one']);
     $app->forceFill(['slug' => 'shop'])->save();
     $newer = $app->deployments()->create(['number' => 3, 'state' => 'succeeded', 'trigger' => 'manual', 'version' => 'ver-new']);
@@ -126,7 +126,7 @@ test('on Cloudflare, an older build that finishes last puts the newer live versi
         ->and($older->refresh()->version)->toBe('ver-old');
 });
 
-test('deploy numbers keep counting past rollbacks', function () {
+test('deploy numbers keep counting past rollbacks', function (): void {
     [$workspace, $app] = slrApp('cloudflare', 'static', ['script' => 'shop', 'account_id' => 'acc-one']);
     $app->forceFill(['slug' => 'shop'])->save();
     $one = $app->deployments()->create(['number' => 1, 'state' => 'succeeded', 'trigger' => 'manual', 'version' => 'v1']);
@@ -140,7 +140,7 @@ test('deploy numbers keep counting past rollbacks', function () {
     expect([$back->number, $next->number])->toBe([3, 4]);
 });
 
-test('Lambda runs the Node.js version the app builds with', function () {
+test('Lambda runs the Node.js version the app builds with', function (): void {
     [, $app] = slrApp('aws', 'nextjs', ['bucket' => 'b', 'region' => 'eu-west-2', 'function_name' => 'serveros-shop', 'function_url' => 'https://u.lambda-url.eu-west-2.on.aws/', 'distribution_id' => 'E1']);
     $app->forceFill(['node_version' => '24'])->save();
     $deployment = $app->deployments()->create(['number' => 1, 'state' => ServerlessDeployment::ACTIVATING, 'trigger' => 'manual', 'output' => ['key' => 'releases/1/server.zip']]);
@@ -157,21 +157,21 @@ test('Lambda runs the Node.js version the app builds with', function () {
     Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/configuration') && $r->method() === 'PUT' && $r['Runtime'] === 'nodejs24.x');
 });
 
-test('a monorepo’s nested standalone server is found before it’s checked for', function () {
+test('a monorepo’s nested standalone server is found before it’s checked for', function (): void {
     $step = AwsLambda::DEPLOY_STEP;
 
     expect(strpos($step, 'SERVER_DIR="$STANDALONE/$APP_PATH"'))->toBeLessThan(strpos($step, '[ -f "$SERVER_DIR/server.js" ] || fail'))
         ->and($step)->not->toContain('[ -f .next/standalone/server.js ]');
 });
 
-test('a Next.js app on Cloudflare builds with its own build command, then OpenNext without building again', function () {
+test('a Next.js app on Cloudflare builds with its own build command, then OpenNext without building again', function (): void {
     $app = new ServerlessApp(['name' => 'Shop', 'slug' => 'shop', 'framework' => 'nextjs', 'provider' => 'cloudflare', 'build_command' => 'pnpm codegen && pnpm build']);
     $script = BuildScript::for($app, new ServerlessDeployment(['number' => 1]), new BuildPlan(deploy: CloudflareWorkers::deployStep($app)));
 
     expect($script)->toContain("pnpm codegen && pnpm build\nsay \"Building with OpenNext\"\nnpx opennextjs-cloudflare build --skipNextBuild");
 });
 
-test('every static deploy puts the bucket policy back, so one that failed recovers', function () {
+test('every static deploy puts the bucket policy back, so one that failed recovers', function (): void {
     [, $app] = slrApp('aws', 'static', ['bucket' => 'bkt', 'region' => 'eu-west-2', 'distribution_id' => 'E1', 'distribution_arn' => 'arn:aws:cloudfront::111111111111:distribution/E1', 'oac_id' => 'O1']);
     $config = CloudFrontConfig::staticSite('r', 'c', 'bkt', 'eu-west-2', '/releases/1/site', 'O1', false, false);
     $deployment = $app->deployments()->create(['number' => 2, 'state' => ServerlessDeployment::ACTIVATING, 'trigger' => 'manual', 'output' => ['prefix' => 'releases/2/site/']]);
@@ -184,7 +184,7 @@ test('every static deploy puts the bucket policy back, so one that failed recove
     Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'bkt.s3.eu-west-2.amazonaws.com/?policy') && str_contains($r->body(), 'distribution/E1'));
 });
 
-test('removing a domain that’s still waiting replaces the certificate request, and old requests are deleted', function () {
+test('removing a domain that’s still waiting replaces the certificate request, and old requests are deleted', function (): void {
     [$workspace, $app] = slrApp('aws', 'static', ['bucket' => 'b', 'region' => 'eu-west-2', 'distribution_id' => 'E1', 'distribution_domain' => 'd.cloudfront.net', 'pending_certificate_arn' => 'arn:cert-both']);
     $keep = $app->domains()->create(['hostname' => 'shop.acme.dev', 'state' => 'pending']);
     $drop = $app->domains()->create(['hostname' => 'old.acme.dev', 'state' => 'pending']);
@@ -214,7 +214,7 @@ test('removing a domain that’s still waiting replaces the certificate request,
         ->and($keep->refresh()->state)->toBe('pending');
 });
 
-test('removing the last domain still gets its certificate deleted', function () {
+test('removing the last domain still gets its certificate deleted', function (): void {
     [$workspace, $app] = slrApp('aws', 'static', ['bucket' => 'b', 'region' => 'eu-west-2', 'distribution_id' => 'E1', 'certificate_arn' => 'arn:cert-in-use']);
     $only = $app->domains()->create(['hostname' => 'shop.acme.dev', 'state' => 'active']);
     $config = CloudFrontConfig::withDomains(CloudFrontConfig::staticSite('r', 'c', 'b', 'eu-west-2', '/releases/1/site', 'O1', false, false), ['shop.acme.dev'], 'arn:cert-in-use');
@@ -239,7 +239,7 @@ test('removing the last domain still gets its certificate deleted', function () 
         ->and($app->resource('certificate_arn'))->toBeNull();
 });
 
-test('a name waiting on DNS in one workspace doesn’t keep it from another; a live one does', function () {
+test('a name waiting on DNS in one workspace doesn’t keep it from another; a live one does', function (): void {
     [, $squatter] = slrApp('aws', 'static', ['bucket' => 'b', 'region' => 'eu-west-2']);
     $squatter->domains()->create(['hostname' => 'shop.acme.dev', 'state' => 'pending']);
     [$owner, $real] = slrApp('cloudflare', 'static', ['script' => 'site', 'account_id' => 'acc-one']);
@@ -258,7 +258,7 @@ test('a name waiting on DNS in one workspace doesn’t keep it from another; a l
         ->assertSessionHasErrors(['hostname' => 'shop.acme.dev is live on another serverless app.']);
 });
 
-test('an app’s account can only change to one that reaches the same Cloudflare account once it has made something', function () {
+test('an app’s account can only change to one that reaches the same Cloudflare account once it has made something', function (): void {
     [$workspace, $app, $integration] = slrApp('cloudflare', 'static', ['script' => 'shop', 'account_id' => 'acc-one']);
     $other = Integration::query()->create(['workspace_id' => $workspace->id, 'provider' => 'cloudflare', 'label' => 'Other', 'credentials' => ['token' => 'cf-other-token-0000000000000000'], 'fingerprint' => Str::random(32), 'meta' => ['account_id' => 'acc-two'], 'status' => 'connected']);
     $same = Integration::query()->create(['workspace_id' => $workspace->id, 'provider' => 'cloudflare', 'label' => 'Same', 'credentials' => ['token' => 'cf-same-token-00000000000000000'], 'fingerprint' => Str::random(32), 'meta' => ['account_id' => 'acc-one'], 'status' => 'connected']);
@@ -271,7 +271,7 @@ test('an app’s account can only change to one that reaches the same Cloudflare
     expect($app->refresh()->integration_id)->toBe($same->id);
 });
 
-test('builds whose machine stopped reporting, or whose report was missed, are settled', function () {
+test('builds whose machine stopped reporting, or whose report was missed, are settled', function (): void {
     [, $app] = slrApp('cloudflare', 'static', ['script' => 'shop', 'account_id' => 'acc-one']);
     $machine = $app->builder;
     $lost = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'serverless_build', 'state' => 'running', 'command' => ['timeout_secs' => 60, 'job' => []]]);
@@ -288,7 +288,7 @@ test('builds whose machine stopped reporting, or whose report was missed, are se
         ->and($two->error)->toBe('The build exited with code 2.');
 });
 
-test('cancelling a deploy reads as a cancel in Activity', function () {
+test('cancelling a deploy reads as a cancel in Activity', function (): void {
     [$workspace, $app] = slrApp('cloudflare', 'static', ['script' => 'shop', 'account_id' => 'acc-one']);
     $deployment = $app->deployments()->create(['number' => 1, 'state' => 'queued', 'trigger' => 'manual']);
 
@@ -298,7 +298,7 @@ test('cancelling a deploy reads as a cancel in Activity', function () {
     expect(ActivityLine::sentence($entry))->toContain('cancelled a deploy of');
 });
 
-test('with serverless turned off, its AI tools aren’t listed and the API answers 404', function () {
+test('with serverless turned off, its AI tools aren’t listed and the API answers 404', function (): void {
     [$workspace] = slrApp('cloudflare', 'static');
     config()->set('serverless.enabled', false);
     $key = mcpKey($workspace);
@@ -309,13 +309,13 @@ test('with serverless turned off, its AI tools aren’t listed and the API answe
     $this->withHeader('Authorization', "Bearer {$api}")->getJson('/api/v1/serverless-apps')->assertNotFound();
 });
 
-describe('reading what a GitHub repository is', function () {
+describe('reading what a GitHub repository is', function (): void {
     function slrDetect(Workspace $workspace, string $repo = 'https://github.com/acme/shop', string $base = ''): TestResponse
     {
         return test()->actingAs($workspace->owner)->getJson($workspace->url().'/serverless/detect?'.http_build_query(['repo' => $repo, 'branch' => 'main', 'baseDir' => $base]));
     }
 
-    test('Next.js, a static site generator, plain HTML and an unreadable repository', function () {
+    test('Next.js, a static site generator, plain HTML and an unreadable repository', function (): void {
         $workspace = Workspace::factory()->create();
         Http::fake([
             'api.github.com/repos/acme/next/contents/package.json*' => Http::response('{"dependencies":{"next":"16.4.5","react":"19.2.0"}}'),
@@ -333,7 +333,7 @@ describe('reading what a GitHub repository is', function () {
         Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'gitlab.com'));
     });
 
-    test('a private repository is read with the workspace’s GitHub App', function () {
+    test('a private repository is read with the workspace’s GitHub App', function (): void {
         $workspace = Workspace::factory()->create();
         $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
         openssl_pkey_export($key, $pem);
@@ -349,7 +349,7 @@ describe('reading what a GitHub repository is', function () {
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/contents/package.json') && $r->hasHeader('Authorization', 'Bearer ghs_private_read'));
     });
 
-    test('only people who can manage machines can ask', function () {
+    test('only people who can manage machines can ask', function (): void {
         $workspace = Workspace::factory()->create();
         $viewer = User::factory()->create();
         $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -358,7 +358,7 @@ describe('reading what a GitHub repository is', function () {
     });
 });
 
-test('Lambda runs the Node.js the build used, even when the setting changed while it built', function () {
+test('Lambda runs the Node.js the build used, even when the setting changed while it built', function (): void {
     [, $app] = slrApp('aws', 'nextjs', ['bucket' => 'b', 'region' => 'eu-west-2', 'function_name' => 'serveros-shop', 'function_url' => 'https://u.lambda-url.eu-west-2.on.aws/', 'distribution_id' => 'E1']);
     $app->forceFill(['node_version' => '24'])->save();
     $deployment = $app->deployments()->create(['number' => 1, 'state' => ServerlessDeployment::ACTIVATING, 'trigger' => 'manual', 'output' => ['key' => 'releases/1/server.zip', 'node' => '20']]);
@@ -375,7 +375,7 @@ test('Lambda runs the Node.js the build used, even when the setting changed whil
     Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/configuration') && $r->method() === 'PUT' && $r['Runtime'] === 'nodejs20.x');
 });
 
-test('an app removed while CloudFront still holds its certificate stays until the certificate is deleted', function () {
+test('an app removed while CloudFront still holds its certificate stays until the certificate is deleted', function (): void {
     Queue::fake();
     [, $app] = slrApp('aws', 'static', ['bucket' => 'b', 'region' => 'eu-west-2', 'certificate_arn' => 'arn:cert']);
     $inUse = true;

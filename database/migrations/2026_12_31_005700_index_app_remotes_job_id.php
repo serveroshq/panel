@@ -12,14 +12,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('app_remotes', function (Blueprint $table) {
+        Schema::table('app_remotes', function (Blueprint $table): void {
             $table->index('job_id');
         });
     }
 
     public function down(): void
     {
-        Schema::table('app_remotes', function (Blueprint $table) {
+        Schema::table('app_remotes', function (Blueprint $table): void {
             $table->dropIndex(['job_id']);
         });
     }

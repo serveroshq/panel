@@ -24,7 +24,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 const TUNNEL_READY = 'http://cloudflared:20241/ready';
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->freezeTime();
     config(['serveros.edition' => 'self-hosted', 'app.url' => 'https://panel.example.com', 'daemon.install_ready' => true, 'daemon.gateway_host' => 'panel.example.com:8443', 'daemon.gateway_probe_host' => null, 'serveros.tunnel' => null]);
     app()->forgetInstance(Entitlements::class);
@@ -85,7 +85,7 @@ function healthUrl(Workspace $workspace): string
     return $workspace->url().'/settings/general';
 }
 
-test('only the install’s admins see the panel’s health', function () {
+test('only the install’s admins see the panel’s health', function (): void {
     $workspace = Workspace::factory()->create();
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'admin']);
@@ -117,7 +117,7 @@ test('only the install’s admins see the panel’s health', function () {
         ->assertInertia(fn (Assert $page) => $page->where('panelHealth', null));
 });
 
-test('the certificate is read once an hour, not on every visit', function () {
+test('the certificate is read once an hour, not on every visit', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->get(healthUrl($workspace))->assertOk();
@@ -129,7 +129,7 @@ test('the certificate is read once an hour, not on every visit', function () {
     expect($this->certs->asked)->toHaveCount(2);
 });
 
-test('a certificate with fewer than 14 days left warns the admins once a day', function () {
+test('a certificate with fewer than 14 days left warns the admins once a day', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->create();
     $this->certs->answer = ['expiresAt' => now()->addDays(9)->addHour()->getTimestamp(), 'issuer' => 'Let’s Encrypt'];
@@ -148,7 +148,7 @@ test('a certificate with fewer than 14 days left warns the admins once a day', f
     expect(Activity::query()->where('action', 'panel.certificate_expiring')->count())->toBe(2);
 });
 
-test('an expired certificate says so', function () {
+test('an expired certificate says so', function (): void {
     $this->certs->answer = ['expiresAt' => now()->subDay()->getTimestamp(), 'issuer' => 'Let’s Encrypt'];
     Workspace::factory()->create();
 
@@ -159,7 +159,7 @@ test('an expired certificate says so', function () {
         ->toBe('panel.example.com has an expired HTTPS certificate');
 });
 
-test('a healthy certificate, Caddy’s short local one or none at all doesn’t warn', function (?array $answer, string $status) {
+test('a healthy certificate, Caddy’s short local one or none at all doesn’t warn', function (?array $answer, string $status): void {
     Workspace::factory()->create();
     $this->certs->answer = $answer;
 
@@ -173,14 +173,14 @@ test('a healthy certificate, Caddy’s short local one or none at all doesn’t 
     'unreachable' => [null, 'unreachable'],
 ]);
 
-test('a panel on plain http has no certificate to read', function () {
+test('a panel on plain http has no certificate to read', function (): void {
     config(['app.url' => 'http://panel.example.com']);
 
     expect(PanelHealth::certificate(fresh: true)['status'])->toBe('plain')
         ->and($this->certs->asked)->toBe([]);
 });
 
-test('behind a Cloudflare Tunnel, Cloudflare does HTTPS and cloudflared says whether it’s connected', function () {
+test('behind a Cloudflare Tunnel, Cloudflare does HTTPS and cloudflared says whether it’s connected', function (): void {
     config(['serveros.tunnel' => 'cloudflare', 'daemon.gateway_host' => 'gateway.example.com:9443']);
     $workspace = Workspace::factory()->create();
     Http::fake([TUNNEL_READY => Http::response(['status' => 200, 'readyConnections' => 4, 'connectorId' => 'a54c7280'])]);
@@ -197,7 +197,7 @@ test('behind a Cloudflare Tunnel, Cloudflare does HTTPS and cloudflared says whe
     Http::assertSentCount(1);
 });
 
-test('a tunnel with no connections is down, and an unreachable cloudflared is unknown', function () {
+test('a tunnel with no connections is down, and an unreachable cloudflared is unknown', function (): void {
     config(['serveros.tunnel' => 'cloudflare']);
 
     // What cloudflared answers while it can't reach Cloudflare.
@@ -213,7 +213,7 @@ test('a tunnel with no connections is down, and an unreachable cloudflared is un
     expect(PanelHealth::tunnel(fresh: true)['status'])->toBe('unknown');
 });
 
-test('the check runs every hour on self-hosted installs only', function () {
+test('the check runs every hour on self-hosted installs only', function (): void {
     $scheduled = fn () => collect(app(Schedule::class)->events())
         ->filter(fn ($event) => str_contains((string) $event->command, 'panel:check-health'));
 
@@ -226,7 +226,7 @@ test('the check runs every hour on self-hosted installs only', function () {
         ->and($scheduled()->first()->expression)->toBe('47 * * * *');
 });
 
-test('each host warning reaches only install admins once a day, even with an expiring certificate', function () {
+test('each host warning reaches only install admins once a day, even with an expiring certificate', function (): void {
     $owner = Workspace::factory()->create();
     $admin = Workspace::factory()->create(['owner_id' => User::factory()->create(['is_admin' => true])]);
     $other = Workspace::factory()->create();
@@ -265,7 +265,7 @@ test('each host warning reaches only install admins once a day, even with an exp
     }
 });
 
-test('a live worker and scheduler do not warn, including when disk usage is unavailable', function (?int $percent) {
+test('a live worker and scheduler do not warn, including when disk usage is unavailable', function (?int $percent): void {
     Workspace::factory()->create();
     config(['queue.default' => 'database']);
     $this->disk->percent = $percent;
@@ -277,7 +277,7 @@ test('a live worker and scheduler do not warn, including when disk usage is unav
         ->and(Activity::query()->whereLike('action', 'panel.%')->exists())->toBeFalse();
 })->with([89, null]);
 
-test('minute ticks leave one pending queue heartbeat while the worker is stopped', function () {
+test('minute ticks leave one pending queue heartbeat while the worker is stopped', function (): void {
     config(['queue.default' => 'database']);
     $events = fn () => collect(app(Schedule::class)->events())->where('description', 'queue-heartbeat');
     expect($events())->toBeEmpty();
@@ -293,7 +293,7 @@ test('minute ticks leave one pending queue heartbeat while the worker is stopped
     expect(json_decode(DB::table('jobs')->sole()->payload, true)['displayName'])->toBe(RecordQueueHeartbeat::class);
 });
 
-test('a cleared queue gets a new heartbeat before the worker would count as stopped', function () {
+test('a cleared queue gets a new heartbeat before the worker would count as stopped', function (): void {
     config(['queue.default' => 'database']);
     require base_path('routes/console.php');
     $job = collect(app(Schedule::class)->events())->where('description', 'queue-heartbeat')->sole();
@@ -309,7 +309,7 @@ test('a cleared queue gets a new heartbeat before the worker would count as stop
     expect(DB::table('jobs')->count())->toBe(1);
 });
 
-test('queues without a worker skip probes and ignore stale worker heartbeats', function (string $connection) {
+test('queues without a worker skip probes and ignore stale worker heartbeats', function (string $connection): void {
     config(['queue.default' => $connection, 'queue.connections.failover.connections' => ['sync', 'database']]);
     Workspace::factory()->create();
     Heartbeat::Worker->record();
@@ -323,7 +323,7 @@ test('queues without a worker skip probes and ignore stale worker heartbeats', f
     expect(Activity::query()->where('action', 'panel.worker_stopped')->exists())->toBeFalse();
 })->with(['sync', 'deferred', 'background', 'failover']);
 
-test('prefetching General returns scheduler health without warning admins', function () {
+test('prefetching General returns scheduler health without warning admins', function (): void {
     $owner = Workspace::factory()->create();
     $this->travel(1)->hour();
     $this->actingAs($owner->owner)->get(healthUrl($owner), ['Purpose' => 'prefetch'])
@@ -334,7 +334,7 @@ test('prefetching General returns scheduler health without warning admins', func
     expect(Activity::query()->where('action', 'panel.scheduler_stopped')->count())->toBe(1);
 });
 
-test('a busy worker gets 45 minutes and is only assessed while the scheduler is running', function () {
+test('a busy worker gets 45 minutes and is only assessed while the scheduler is running', function (): void {
     Workspace::factory()->create();
     config(['queue.default' => 'failover']);
     (new RecordQueueHeartbeat)->handle();
@@ -357,7 +357,7 @@ test('a busy worker gets 45 minutes and is only assessed while the scheduler is 
     $this->artisan('panel:check-health')->assertSuccessful();
 });
 
-test('a worker that never processes its first heartbeat is detected after 45 minutes', function () {
+test('a worker that never processes its first heartbeat is detected after 45 minutes', function (): void {
     Workspace::factory()->create();
     config(['queue.default' => 'failover']);
     require base_path('routes/console.php');
@@ -373,7 +373,7 @@ test('a worker that never processes its first heartbeat is detected after 45 min
     expect(Activity::query()->whereLike('action', 'panel.%')->sole()->action)->toBe('panel.worker_stopped');
 });
 
-test('idle workers check the scheduler once every five minutes across workers', function () {
+test('idle workers check the scheduler once every five minutes across workers', function (): void {
     $owner = Workspace::factory()->create();
     $this->travel(1)->hour();
     event(new Looping('database', 'default'));
@@ -390,7 +390,7 @@ test('idle workers check the scheduler once every five minutes across workers', 
     expect($warnings->pluck('workspace_id')->all())->toEqualCanonicalizing([$owner->id, $admin->id]);
 });
 
-test('hosted workers skip the scheduler check', function () {
+test('hosted workers skip the scheduler check', function (): void {
     Workspace::factory()->create();
     config(['serveros.edition' => 'cloud']);
     $this->travel(1)->hour();
@@ -400,11 +400,11 @@ test('hosted workers skip the scheduler check', function () {
         ->and(Activity::query()->where('action', 'panel.scheduler_stopped')->exists())->toBeFalse();
 });
 
-test('only workspaces whose warning failed get a retry', function () {
+test('only workspaces whose warning failed get a retry', function (): void {
     $owner = Workspace::factory()->create();
     $admin = Workspace::factory()->create(['owner_id' => User::factory()->create(['is_admin' => true])]);
     $fail = true;
-    Activity::creating(function (Activity $activity) use ($admin, &$fail) {
+    Activity::creating(function (Activity $activity) use ($admin, &$fail): void {
         if ($fail && $activity->workspace_id === $admin->id) {
             $fail = false;
             throw new RuntimeException('Activity insert failed');
@@ -419,7 +419,7 @@ test('only workspaces whose warning failed get a retry', function () {
     expect($warnings->pluck('workspace_id')->all())->toEqualCanonicalizing([$owner->id, $admin->id]);
 });
 
-test('a restart gives a worker time to send its first heartbeat even if monitoring started earlier', function () {
+test('a restart gives a worker time to send its first heartbeat even if monitoring started earlier', function (): void {
     config(['queue.default' => 'database']);
     Heartbeat::Worker->startMonitoring();
     $this->travel(1)->hour();
@@ -437,7 +437,7 @@ test('a restart gives a worker time to send its first heartbeat even if monitori
     }
 });
 
-test('visiting General warns once about a stopped scheduler even without the hourly check', function () {
+test('visiting General warns once about a stopped scheduler even without the hourly check', function (): void {
     $owner = Workspace::factory()->create();
     $this->travel(1)->hour();
     $this->actingAs($owner->owner)->get(healthUrl($owner))->assertOk();
@@ -447,7 +447,7 @@ test('visiting General warns once about a stopped scheduler even without the hou
     expect(Activity::query()->where('action', 'panel.scheduler_stopped')->count())->toBe(1);
 });
 
-test('a restart gives the scheduler three minutes even with an old cached heartbeat', function (bool $missing) {
+test('a restart gives the scheduler three minutes even with an old cached heartbeat', function (bool $missing): void {
     Workspace::factory()->create();
     if ($missing) {
         Cache::forget(Heartbeat::Scheduler->value);
@@ -471,7 +471,7 @@ test('a restart gives the scheduler three minutes even with an old cached heartb
     }
 })->with([true, false]);
 
-test('checking before setup does not consume the daily warning', function () {
+test('checking before setup does not consume the daily warning', function (): void {
     $this->disk->percent = 95;
     $this->artisan('panel:check-health')->assertFailed();
 
@@ -480,7 +480,7 @@ test('checking before setup does not consume the daily warning', function () {
     expect(Activity::query()->where('action', 'panel.disk_full')->sole()->workspace_id)->toBe($workspace->id);
 });
 
-test('hosted installs skip panel warnings even on a manual run', function () {
+test('hosted installs skip panel warnings even on a manual run', function (): void {
     Workspace::factory()->create();
     config(['serveros.edition' => 'cloud']);
     $this->disk->percent = 99;
@@ -491,11 +491,11 @@ test('hosted installs skip panel warnings even on a manual run', function () {
         ->and(Activity::query()->whereLike('action', 'panel.%')->exists())->toBeFalse();
 });
 
-test('the old scheduler heartbeat key still names the scheduler’s heartbeat, for code outside this repo', function () {
+test('the old scheduler heartbeat key still names the scheduler’s heartbeat, for code outside this repo', function (): void {
     expect(SchedulerHeartbeat::KEY)->toBe(Heartbeat::Scheduler->value);
 });
 
-test('the gateway uses the advertised name for TLS and the configured probe address for the connection', function (string $address, int $port, ?string $override) {
+test('the gateway uses the advertised name for TLS and the configured probe address for the connection', function (string $address, int $port, ?string $override): void {
     config(['daemon.gateway_host' => $address, 'daemon.gateway_probe_host' => $override]);
 
     $this->artisan('panel:check-health')->assertSuccessful();
@@ -511,7 +511,7 @@ test('the gateway uses the advertised name for TLS and the configured probe addr
     'bound to an IPv6 address' => ['gateway.example.com:8443', 8443, '2001:db8::10'],
 ]);
 
-test('the certificate check connects to an IPv6 address in brackets, so its colons aren’t read as the port', function (string $host, string $address) {
+test('the certificate check connects to an IPv6 address in brackets, so its colons aren’t read as the port', function (string $host, string $address): void {
     expect(TlsCertificates::address($host, 8443))->toBe($address);
 })->with([
     ['2001:db8::10', 'ssl://[2001:db8::10]:8443'],
@@ -520,7 +520,7 @@ test('the certificate check connects to an IPv6 address in brackets, so its colo
     ['host.docker.internal', 'ssl://host.docker.internal:8443'],
 ]);
 
-test('disabled enrollment skips gateway checks and hides even a cached outage', function () {
+test('disabled enrollment skips gateway checks and hides even a cached outage', function (): void {
     $workspace = Workspace::factory()->create();
     $this->certs->gateway = null;
     expect(PanelHealth::gateway(fresh: true)['status'])->toBe('unreachable');
@@ -535,7 +535,7 @@ test('disabled enrollment skips gateway checks and hides even a cached outage', 
         ->and(Activity::query()->where('action', 'panel.gateway_unreachable')->exists())->toBeFalse();
 });
 
-test('settings waits for the scheduled gateway check without opening a connection', function () {
+test('settings waits for the scheduled gateway check without opening a connection', function (): void {
     config(['app.url' => 'http://panel.example.com']);
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->get(healthUrl($workspace))
@@ -548,7 +548,7 @@ test('settings waits for the scheduled gateway check without opening a connectio
     expect($this->certs->asked)->toBe([['panel.example.com', 8443]]);
 });
 
-test('an expired local certificate warns for the gateway only', function () {
+test('an expired local certificate warns for the gateway only', function (): void {
     Workspace::factory()->create();
     $this->certs->answer = $this->certs->gateway = ['expiresAt' => now()->subMinute()->getTimestamp(), 'issuer' => 'Caddy Local Authority'];
 
@@ -559,7 +559,7 @@ test('an expired local certificate warns for the gateway only', function () {
         ->and(Activity::query()->sole()->action)->toBe('panel.gateway_certificate_expiring');
 });
 
-test('the gateway is checked even when the panel uses plain HTTP', function () {
+test('the gateway is checked even when the panel uses plain HTTP', function (): void {
     config(['app.url' => 'http://panel.example.com', 'daemon.gateway_host' => 'panel.example.com:8443']);
     $this->certs->gateway = ['expiresAt' => now()->addHours(8)->getTimestamp(), 'issuer' => 'Caddy Local Authority'];
 
@@ -568,7 +568,7 @@ test('the gateway is checked even when the panel uses plain HTTP', function () {
         ->and($this->certs->asked)->toBe([['panel.example.com', 8443]]);
 });
 
-test('gateway problems warn only install admins once a day and fail the check', function (?int $days, string $status, string $sentence) {
+test('gateway problems warn only install admins once a day and fail the check', function (?int $days, string $status, string $sentence): void {
     $workspace = Workspace::factory()->create();
     Workspace::factory()->create();
     $this->artisan('panel:check-health')->assertSuccessful();
@@ -601,7 +601,7 @@ test('gateway problems warn only install admins once a day and fail the check', 
     [null, 'unreachable', 'is unreachable from the panel'],
 ]);
 
-test('a panel warning does not hide a gateway outage on the same host', function () {
+test('a panel warning does not hide a gateway outage on the same host', function (): void {
     Workspace::factory()->create();
     $this->certs->answer = ['expiresAt' => now()->addDay()->getTimestamp(), 'issuer' => 'Let’s Encrypt'];
     $this->certs->gateway = null;
@@ -610,7 +610,7 @@ test('a panel warning does not hide a gateway outage on the same host', function
     expect(Activity::query()->pluck('action')->all())->toContain('panel.certificate_expiring', 'panel.gateway_unreachable');
 });
 
-test('gateway results belong to the configured target', function (string $setting, string $value) {
+test('gateway results belong to the configured target', function (string $setting, string $value): void {
     PanelHealth::gateway(fresh: true);
     expect(PanelHealth::gateway()['status'])->toBe('ok');
 
@@ -622,7 +622,7 @@ test('gateway results belong to the configured target', function (string $settin
     ['daemon.gateway_probe_host', 'host.docker.internal'],
 ]);
 
-test('gateway names match the leaf certificate', function (string $host, string $cn, ?string $san, bool $matches) {
+test('gateway names match the leaf certificate', function (string $host, string $cn, ?string $san, bool $matches): void {
     $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
     $csr = openssl_csr_new(['commonName' => $cn], $key);
     $config = tempnam(sys_get_temp_dir(), 'gateway');

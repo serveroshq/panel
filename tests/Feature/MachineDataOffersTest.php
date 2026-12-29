@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     Http::fake(['127.0.0.1:8090/*' => Http::response(['ok' => true])]);
@@ -57,7 +57,7 @@ function offerLines(Machine $machine, ?string $service = null): int
         ->when($service !== null, fn ($q) => $q->where('service', $service))->count();
 }
 
-test('skip globs match service names the way the daemon does', function () {
+test('skip globs match service names the way the daemon does', function (): void {
     expect(LogSkipRules::matchesService('ptero-*', 'ptero-abc'))->toBeTrue()
         ->and(LogSkipRules::matchesService('Wings', '/wings'))->toBeTrue()
         ->and(LogSkipRules::matchesService('nginx', 'nginx.service'))->toBeTrue()
@@ -67,7 +67,7 @@ test('skip globs match service names the way the daemon does', function () {
         ->and(LogSkipRules::matchesService('*', ''))->toBeTrue();
 });
 
-test('adding service skip rules offers the matching services and their line counts', function () {
+test('adding service skip rules offers the matching services and their line counts', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = offerMachine($workspace);
     offerLogs($machine, 'ptero-1', 30);
@@ -89,7 +89,7 @@ test('adding service skip rules offers the matching services and their line coun
         ]);
 });
 
-test('only newly added globs count, and unchanged or removed rules offer nothing', function () {
+test('only newly added globs count, and unchanged or removed rules offer nothing', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = offerMachine($workspace);
     $machine->forceFill(['log_skip' => ['services' => ['wings'], 'patterns' => []]])->save();
@@ -108,7 +108,7 @@ test('only newly added globs count, and unchanged or removed rules offer nothing
         ->assertInertiaFlashMissing('logSkipOffer');
 });
 
-test('a new line pattern only says past matches stay', function () {
+test('a new line pattern only says past matches stay', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = offerMachine($workspace);
     offerLogs($machine, 'shop', 5);
@@ -120,7 +120,7 @@ test('a new line pattern only says past matches stay', function () {
     expect(offerLines($machine))->toBe(5);
 });
 
-test('deleting skipped services removes only their lines and counts on that machine', function () {
+test('deleting skipped services removes only their lines and counts on that machine', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $web = offerMachine($workspace, 'web-1');
     $db = offerMachine($workspace, 'db-1');
@@ -157,7 +157,7 @@ test('deleting skipped services removes only their lines and counts on that mach
     expect(MachineDataEraser::status($web))->toMatchArray(['state' => 'done', 'kinds' => ['logs'], 'counts' => ['logs' => 38], 'services' => ['ptero-1', 'wings']]);
 });
 
-test('deleting one skipped service log line uses a singular toast', function () {
+test('deleting one skipped service log line uses a singular toast', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = offerMachine($workspace);
     $machine->forceFill(['log_skip' => ['services' => ['wings'], 'patterns' => []]])->save();
@@ -170,7 +170,7 @@ test('deleting one skipped service log line uses a singular toast', function () 
         ->assertInertiaFlash('toast.message', 'Deleted 1 line from skipped services on web-1.');
 });
 
-test('services the machine doesn’t skip can’t be deleted this way', function () {
+test('services the machine doesn’t skip can’t be deleted this way', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = offerMachine($workspace);
     offerLogs($machine, 'nginx', 5);
@@ -183,7 +183,7 @@ test('services the machine doesn’t skip can’t be deleted this way', function
         ->and(Activity::query()->where('action', 'machine.data_clear')->exists())->toBeFalse();
 });
 
-test('a workspace with its own log store has skipped services deleted there, buffered lines too', function () {
+test('a workspace with its own log store has skipped services deleted there, buffered lines too', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
     ownLogStore($workspace);
     $machine = offerMachine($workspace);
@@ -209,7 +209,7 @@ test('a workspace with its own log store has skipped services deleted there, buf
         ->and(Activity::query()->where('action', 'machine.data_clear')->sole()->meta)->toBe(['logs' => 7, 'skipped_services' => 1]);
 });
 
-test('deleting skipped services past the limit runs in the background', function () {
+test('deleting skipped services past the limit runs in the background', function (): void {
     Queue::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = offerMachine($workspace);
@@ -232,7 +232,7 @@ test('deleting skipped services past the limit runs in the background', function
         ->and(MachineDataEraser::status($machine))->toMatchArray(['state' => 'done', 'counts' => ['logs' => 10], 'services' => ['wings']]);
 });
 
-test('turning logs off in a policy can delete what its machines already sent, when asked', function () {
+test('turning logs off in a policy can delete what its machines already sent, when asked', function (): void {
     Queue::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = offerMachine($workspace);
@@ -257,7 +257,7 @@ test('turning logs off in a policy can delete what its machines already sent, wh
     expect(Queue::pushed(ClearMachineData::class))->toHaveCount(2);
 });
 
-test('only people who manage machines can delete skipped services’ logs', function () {
+test('only people who manage machines can delete skipped services’ logs', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = offerMachine($workspace);
     $machine->forceFill(['log_skip' => ['services' => ['wings'], 'patterns' => []]])->save();
@@ -276,7 +276,7 @@ test('only people who manage machines can delete skipped services’ logs', func
         ->and(offerLines($theirs))->toBe(4);
 });
 
-test('forFeature knows what the log switches offer', function () {
+test('forFeature knows what the log switches offer', function (): void {
     expect(MachineDataEraser::forFeature('log_skip'))->toBe(['logs'])
         ->and(MachineDataEraser::forFeature('ip_masking'))->toBe(['logs']);
 });

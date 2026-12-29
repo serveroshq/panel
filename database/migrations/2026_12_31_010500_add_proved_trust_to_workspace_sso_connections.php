@@ -12,14 +12,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('workspace_sso_connections', function (Blueprint $table) {
+        Schema::table('workspace_sso_connections', function (Blueprint $table): void {
             $table->json('proved_trust')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('workspace_sso_connections', function (Blueprint $table) {
+        Schema::table('workspace_sso_connections', function (Blueprint $table): void {
             $table->dropColumn('proved_trust');
         });
     }

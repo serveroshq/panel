@@ -12,7 +12,7 @@ class DemoMachinesSeeder extends Seeder
 {
     public function run(): void
     {
-        Workspace::doesntHave('machines')->each(function (Workspace $workspace) {
+        Workspace::doesntHave('machines')->each(function (Workspace $workspace): void {
             if ($workspace->plan !== Plan::Business) {
                 $workspace->choosePlan(Plan::Business, $workspace->billing_interval ?? BillingInterval::Monthly);
             }

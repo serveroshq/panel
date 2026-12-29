@@ -4,7 +4,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Support\Facades\Route;
 
-test('admin on the dashboard host goes to the main domain, path and query kept', function () {
+test('admin on the dashboard host goes to the main domain, path and query kept', function (): void {
     Route::middleware(['web', 'auth', 'verified', 'can:viewAdmin'])->get('admin/test-page', fn () => 'Admin');
     $admin = User::factory()->admin()->create();
     $workspace = Workspace::factory()->create();
@@ -15,7 +15,7 @@ test('admin on the dashboard host goes to the main domain, path and query kept',
     $this->actingAs($admin)->get(rtrim(config('app.url'), '/').'/admin/test-page')->assertOk();
 });
 
-test('leaving View as works from the workspace being viewed', function () {
+test('leaving View as works from the workspace being viewed', function (): void {
     $admin = User::factory()->admin()->create();
     $workspace = Workspace::factory()->create();
     $sam = $workspace->owner;

@@ -32,7 +32,7 @@ function deployJobUpdate(Machine $machine, string $id, array $payload): void
     ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('a deploy the person stopped waiting on still records how it really ended', function () {
+test('a deploy the person stopped waiting on still records how it really ended', function (): void {
     [$workspace, $machine] = jobsMachine();
     $job = DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'user_id' => $workspace->owner_id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'running', 'log' => ['building'],
@@ -57,7 +57,7 @@ test('a deploy the person stopped waiting on still records how it really ended',
     expect($job->fresh()->state)->toBe('succeeded');
 });
 
-test('a deploy that’s quiet but within its timeout keeps the app busy, so a retry waits', function () {
+test('a deploy that’s quiet but within its timeout keeps the app busy, so a retry waits', function (): void {
     [$workspace, $machine] = jobsMachine();
     $spec = ['type' => 'deploy', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('a', 40)];
     $failed = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'failed', 'command' => ['job' => $spec]]);
@@ -73,7 +73,7 @@ test('a deploy that’s quiet but within its timeout keeps the app busy, so a re
     $this->actingAs($workspace->owner)->postJson($workspace->url()."/machines/{$machine->id}/jobs/{$failed->id}/retry")->assertAccepted();
 });
 
-test('Docker is installed from the dashboard on a daemon that can, and a deploy says so when it’s missing', function () {
+test('Docker is installed from the dashboard on a daemon that can, and a deploy says so when it’s missing', function (): void {
     [$workspace, $machine] = jobsMachine(docker: false);
     $base = $workspace->url()."/machines/{$machine->id}";
 
@@ -95,7 +95,7 @@ test('Docker is installed from the dashboard on a daemon that can, and a deploy 
     $this->actingAs($workspace->owner)->getJson($base.'/docker/'.$job->id)->assertJsonPath('installed', true)->assertJsonPath('version', '27.3.1');
 });
 
-test('an older daemon can’t install Docker, and the deploy keeps saying how to by hand', function () {
+test('an older daemon can’t install Docker, and the deploy keeps saying how to by hand', function (): void {
     [$workspace, $machine] = jobsMachine('0.1.1-pre.49', docker: false);
     $base = $workspace->url()."/machines/{$machine->id}";
 

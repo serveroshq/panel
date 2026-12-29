@@ -12,7 +12,7 @@ use App\Support\Deploys\SiteSwitches;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
@@ -50,7 +50,7 @@ function finishSiteJob(Machine $machine): void
     siteJobs($machine)->each(fn (DaemonJob $job) => $job->forceFill(['state' => 'succeeded'])->save());
 }
 
-test('a maintenance page goes up at once, without a redeploy', function () {
+test('a maintenance page goes up at once, without a redeploy', function (): void {
     [$workspace, $machine, $base] = siteApp();
 
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/site", ['maintenance' => true])
@@ -70,7 +70,7 @@ test('a maintenance page goes up at once, without a redeploy', function () {
     expect(siteJobs($machine)->last()->command['job']['options'])->toBe(['maintenance' => false, 'www_redirect' => false, 'maintenance_html' => '<h1>Back at 5</h1>']);
 });
 
-test('the password only ever leaves as a hash and is never shown', function () {
+test('the password only ever leaves as a hash and is never shown', function (): void {
     [$workspace, $machine, $base] = siteApp();
 
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/site", ['password_protect' => true])
@@ -100,7 +100,7 @@ test('the password only ever leaves as a hash and is never shown', function () {
         ->and($machine->fresh()->app_settings['shop']['site']['hash'])->toBeNull();
 });
 
-test('redirects only take plain paths and addresses', function () {
+test('redirects only take plain paths and addresses', function (): void {
     [$workspace, $machine, $base] = siteApp();
     $url = $base."/machines/{$machine->id}/apps/shop/site";
 
@@ -131,7 +131,7 @@ test('redirects only take plain paths and addresses', function () {
     ]);
 });
 
-test('site switches need a domain, a new enough daemon and one change at a time', function () {
+test('site switches need a domain, a new enough daemon and one change at a time', function (): void {
     [$workspace, $machine, $base] = siteApp([]);
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/site", ['maintenance' => true])
         ->assertStatus(422)->assertJsonValidationErrors('domain');
@@ -149,7 +149,7 @@ test('site switches need a domain, a new enough daemon and one change at a time'
         ->assertStatus(422)->assertJsonValidationErrors('site');
 });
 
-test('only people who manage machines can change a site', function () {
+test('only people who manage machines can change a site', function (): void {
     [$workspace, $machine, $base] = siteApp();
     $viewer = User::factory()->create();
     $workspace->members()->attach($viewer, ['role' => 'viewer']);
@@ -158,7 +158,7 @@ test('only people who manage machines can change a site', function () {
     expect(siteJobs($machine))->toHaveCount(0);
 });
 
-test('the app page shows the switches and the www name, never the hash', function () {
+test('the app page shows the switches and the www name, never the hash', function (): void {
     [$workspace, $machine, $base] = siteApp(['www.example.com']);
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/site", ['www_redirect' => true, 'password_protect' => true, 'password' => 'correct horse'])->assertStatus(202);
 
@@ -168,7 +168,7 @@ test('the app page shows the switches and the www name, never the hash', functio
         ->and(json_encode($props))->not->toContain('$2y$');
 });
 
-test('update_site_settings sets the switches through MCP', function () {
+test('update_site_settings sets the switches through MCP', function (): void {
     [$workspace, $machine] = siteApp();
     $key = mcpKey($workspace);
 
@@ -205,7 +205,7 @@ function siteNeighbour(Machine $machine, string $app, array $domains = [], bool 
     }
 }
 
-test('a path on an app’s domain goes to another app on the machine', function () {
+test('a path on an app’s domain goes to another app on the machine', function (): void {
     config()->set('daemon.site_paths_since', '0.1.1-pre.68');
     [$workspace, $machine, $base] = siteApp(daemon: '0.1.1-pre.68');
     siteNeighbour($machine, 'docs');
@@ -242,7 +242,7 @@ test('a path on an app’s domain goes to another app on the machine', function 
     expect(siteJobs($machine)->last()->command['job']['options'])->not->toHaveKey('paths');
 });
 
-test('a path only goes to another app that is live, on a daemon that can', function () {
+test('a path only goes to another app that is live, on a daemon that can', function (): void {
     config()->set('daemon.site_paths_since', '0.1.1-pre.68');
     [$workspace, $machine, $base] = siteApp(daemon: '0.1.1-pre.68');
     siteNeighbour($machine, 'docs');
@@ -266,7 +266,7 @@ test('a path only goes to another app that is live, on a daemon that can', funct
         ->and(SiteSwitches::props($machine->fresh(), 'shop', ['shop.example.com']))->toMatchArray(['pathsSupported' => false, 'pathApps' => []]);
 });
 
-test('a path to an app that has gone since never stops the site’s other changes', function () {
+test('a path to an app that has gone since never stops the site’s other changes', function (): void {
     config()->set('daemon.site_paths_since', '0.1.1-pre.68');
     [$workspace, $machine, $base] = siteApp(daemon: '0.1.1-pre.68');
     $machine->forceFill(['app_settings' => ['shop' => ['site' => ['paths' => [['path' => '/docs', 'app' => 'gone', 'strip' => false]]]]]])->save();
@@ -276,7 +276,7 @@ test('a path to an app that has gone since never stops the site’s other change
         ->assertStatus(202)->assertJsonCount(1, 'site.paths');
 });
 
-test('update_site_settings sends a path to another app through MCP', function () {
+test('update_site_settings sends a path to another app through MCP', function (): void {
     config()->set('daemon.site_paths_since', '0.1.1-pre.68');
     [$workspace, $machine] = siteApp(daemon: '0.1.1-pre.68');
     siteNeighbour($machine, 'docs');

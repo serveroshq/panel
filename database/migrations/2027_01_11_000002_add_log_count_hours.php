@@ -27,14 +27,14 @@ return new class extends Migration
             if ($postgres) {
                 DB::statement('create index concurrently if not exists log_counts_minute_index on log_counts (minute)');
             } else {
-                Schema::table('log_counts', function (Blueprint $table) {
+                Schema::table('log_counts', function (Blueprint $table): void {
                     $table->index('minute');
                 });
             }
         }
 
         if (! Schema::hasTable('log_count_hours')) {
-            Schema::create('log_count_hours', function (Blueprint $table) use ($postgres) {
+            Schema::create('log_count_hours', function (Blueprint $table) use ($postgres): void {
                 $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
                 $table->bigInteger('hour');
                 $table->string('service', 200);
@@ -58,7 +58,7 @@ return new class extends Migration
         Schema::dropIfExists('log_count_hours');
 
         if (Schema::hasIndex('log_counts', 'log_counts_minute_index')) {
-            Schema::table('log_counts', function (Blueprint $table) {
+            Schema::table('log_counts', function (Blueprint $table): void {
                 $table->dropIndex('log_counts_minute_index');
             });
         }

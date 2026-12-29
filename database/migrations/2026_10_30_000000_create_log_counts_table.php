@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('log_counts', function (Blueprint $table) {
+        Schema::create('log_counts', function (Blueprint $table): void {
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
             $table->bigInteger('minute');
             $table->string('service', 200);

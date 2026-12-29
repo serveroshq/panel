@@ -578,7 +578,7 @@ final class ElasticNodes
         }
 
         Machine::query()->whereNotNull('app_settings')->select(['id', 'app_settings'])
-            ->lazyById(200)->each(function (Machine $machine) use (&$targets) {
+            ->lazyById(200)->each(function (Machine $machine) use (&$targets): void {
                 $settings = $machine->app_settings ?? [];
                 foreach ($settings as $app => $cfg) {
                     if (($cfg['scaling']['elastic']['enabled'] ?? false) === true) {

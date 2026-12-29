@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FakeOpenBao;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     config()->set('serveros.coming_soon', false);
     config()->set('daemon.commands_enabled', true);
@@ -97,7 +97,7 @@ function pathsSent(): array
         ->all();
 }
 
-test('an allowed path matches whole segments, case by case, and data/ the way references read it', function (array $allowed, string $path, bool $allows, int $kv = 2) {
+test('an allowed path matches whole segments, case by case, and data/ the way references read it', function (array $allowed, string $path, bool $allows, int $kv = 2): void {
     $account = pathsAccount(Workspace::factory()->create(), $allowed, kv: $kv);
 
     expect(SecretReferences::allows($account, $path))->toBe($allows);
@@ -118,7 +118,7 @@ test('an allowed path matches whole segments, case by case, and data/ the way re
     'no list allows any' => [[], 'secret/infra/root', true],
 ]);
 
-test('allowed paths are saved without extra slashes, and . or .., wildcards or another mount are refused', function () {
+test('allowed paths are saved without extra slashes, and . or .., wildcards or another mount are refused', function (): void {
     $workspace = Workspace::factory()->create();
     $account = pathsAccount($workspace);
     $url = $workspace->url('/integrations/'.$account->id.'/openbao-paths');
@@ -138,7 +138,7 @@ test('allowed paths are saved without extra slashes, and . or .., wildcards or a
     expect(SecretReferences::allowedPaths($account->refresh()))->toBe([]);
 });
 
-test('only people who manage settings change the paths, and the account page shows them', function () {
+test('only people who manage settings change the paths, and the account page shows them', function (): void {
     $workspace = Workspace::factory()->create();
     $account = pathsAccount($workspace, ['secret/apps']);
     $member = User::factory()->create();
@@ -152,7 +152,7 @@ test('only people who manage settings change the paths, and the account page sho
         ->assertInertia(fn (Assert $page) => $page->where('openBaoPaths', ['paths' => ['secret/apps'], 'stale' => [], 'mount' => 'secret', 'kv' => 2]));
 });
 
-test('a setting outside the allowed paths is refused as it is saved, in the dashboard and over MCP', function () {
+test('a setting outside the allowed paths is refused as it is saved, in the dashboard and over MCP', function (): void {
     pathsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     pathsAccount($workspace, ['secret/apps']);
@@ -179,13 +179,13 @@ test('a setting outside the allowed paths is refused as it is saved, in the dash
     expect(pathsSent())->toHaveCount(1);
 });
 
-test('a setting saved before the list was narrowed is refused as it is deployed, before any token is minted, with no value in the message', function () {
+test('a setting saved before the list was narrowed is refused as it is deployed, before any token is minted, with no value in the message', function (): void {
     $bao = pathsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = pathsAccount($workspace);
     $machine = pathsApp($workspace, ['ROOT_KEY' => 'bao://secret/infra/root#KEY', 'DB_PASSWORD' => 'bao://secret/apps/shop#DB_PASSWORD']);
     $logged = [];
-    Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$logged) {
+    Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$logged): void {
         $logged[] = $e->message.json_encode($e->context);
     });
     $account->forceFill(['settings' => ['paths' => ['secret/apps']]])->save();
@@ -208,7 +208,7 @@ test('a setting saved before the list was narrowed is refused as it is deployed,
         ->and(pathsSent()[0]['secrets']['wraps'])->toHaveCount(2);
 });
 
-test('with no list, any path the sign-in can read is saved and deployed as before', function () {
+test('with no list, any path the sign-in can read is saved and deployed as before', function (): void {
     $bao = pathsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     pathsAccount($workspace);
@@ -220,7 +220,7 @@ test('with no list, any path the sign-in can read is saved and deployed as befor
         ->and($bao->called())->toBe(['GET secret/metadata/infra/root', 'GET secret/data/infra/root']);
 });
 
-test('on a version 2 mount a path is saved without data/, so both spellings are one entry', function (array $typed, array $saved, string $inside, string $outside, int $kv = 2) {
+test('on a version 2 mount a path is saved without data/, so both spellings are one entry', function (array $typed, array $saved, string $inside, string $outside, int $kv = 2): void {
     $workspace = Workspace::factory()->create();
     $account = pathsAccount($workspace, kv: $kv);
 
@@ -238,7 +238,7 @@ test('on a version 2 mount a path is saved without data/, so both spellings are 
     'version 1 keeps data/ as typed' => [['secret/apps', 'secret/data/apps'], ['secret/apps', 'secret/data/apps'], 'secret/data/apps/shop', 'secret/web/shop', 1],
 ]);
 
-test('paths saved before the mount was changed allow nothing, are marked, and do not stop the list being saved', function () {
+test('paths saved before the mount was changed allow nothing, are marked, and do not stop the list being saved', function (): void {
     pathsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = pathsAccount($workspace, ['secret/apps']);
@@ -266,7 +266,7 @@ test('paths saved before the mount was changed allow nothing, are marked, and do
         ->and(SecretReferences::stalePaths($account))->toBe([]);
 });
 
-test('with no OpenBao connected, a setting that starts with bao:// is saved and deployed as plain text', function () {
+test('with no OpenBao connected, a setting that starts with bao:// is saved and deployed as plain text', function (): void {
     $bao = pathsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = pathsApp($workspace);
@@ -277,7 +277,7 @@ test('with no OpenBao connected, a setting that starts with bao:// is saved and 
         ->and($bao->calls)->toBe([]);
 });
 
-test('a reference in quotes is refused as it is saved', function () {
+test('a reference in quotes is refused as it is saved', function (): void {
     pathsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     pathsAccount($workspace);
@@ -289,7 +289,7 @@ test('a reference in quotes is refused as it is saved', function () {
     expect(pathsSent())->toBe([]);
 });
 
-test('saving the paths keeps what a secrets check wrote after the account was loaded', function () {
+test('saving the paths keeps what a secrets check wrote after the account was loaded', function (): void {
     $workspace = Workspace::factory()->create();
     $account = pathsAccount($workspace, ['secret/apps']);
     $apps = ['1:shop' => ['machine' => 1, 'service' => 'shop', 'job' => null, 'versions' => ['secret/apps/shop' => 3], 'newer' => ['secret/apps/shop' => 4]]];
@@ -297,7 +297,7 @@ test('saving the paths keeps what a secrets check wrote after the account was lo
     // Right after the request loads the account, and outside the save's lock, a check notes a newer secret.
     $level = DB::transactionLevel();
     $written = false;
-    Integration::retrieved(function (Integration $loaded) use ($account, $apps, $level, &$written) {
+    Integration::retrieved(function (Integration $loaded) use ($account, $apps, $level, &$written): void {
         if ($written || $loaded->id !== $account->id || DB::transactionLevel() !== $level) {
             return;
         }
@@ -311,7 +311,7 @@ test('saving the paths keeps what a secrets check wrote after the account was lo
         ->and($account->refresh()->settings)->toBe(['paths' => ['secret/apps', 'secret/web'], 'apps' => $apps]);
 });
 
-test('a reference to a path longer than machines take is refused as it is saved', function () {
+test('a reference to a path longer than machines take is refused as it is saved', function (): void {
     pathsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     pathsAccount($workspace);

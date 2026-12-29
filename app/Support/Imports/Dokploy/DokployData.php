@@ -96,7 +96,7 @@ final class DokployData
             // as it was read: a claim renews updated_at, so of two that read it, one wins.
             $stale = self::stale($item);
             $claimed = ImportItem::query()->whereKey($item->id)
-                ->where(function ($q) use ($item, $stale) {
+                ->where(function ($q) use ($item, $stale): void {
                     $q->whereNull('data_state')->orWhereNotIn('data_state', self::BUSY);
                     if ($stale) {
                         $q->orWhere(fn ($q) => $q

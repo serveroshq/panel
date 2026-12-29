@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('maintenance_windows', function (Blueprint $table) {
+        Schema::create('maintenance_windows', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('machine_id')->constrained()->cascadeOnDelete();
@@ -30,14 +30,14 @@ return new class extends Migration
             $table->index(['machine_id', 'state']);
         });
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->timestamp('connected_at')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropColumn('connected_at');
         });
         Schema::dropIfExists('maintenance_windows');

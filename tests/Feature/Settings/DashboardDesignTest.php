@@ -3,7 +3,7 @@
 use App\Models\User;
 use App\Models\Workspace;
 
-test('the classic dashboard is the default, and anyone can swap to the new one and back', function () {
+test('the classic dashboard is the default, and anyone can swap to the new one and back', function (): void {
     $user = User::factory()->create();
     expect($user->dashboard_design)->toBeNull();
 
@@ -21,7 +21,7 @@ test('the classic dashboard is the default, and anyone can swap to the new one a
     expect($user->refresh()->dashboard_design)->toBeNull();
 });
 
-test('only the known designs are accepted', function () {
+test('only the known designs are accepted', function (): void {
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -31,12 +31,12 @@ test('only the known designs are accepted', function () {
     expect($user->refresh()->dashboard_design)->toBeNull();
 });
 
-test('guests cannot change it', function () {
+test('guests cannot change it', function (): void {
     $this->put('/settings/appearance/dashboard', ['design' => 'new'])
         ->assertRedirect();
 });
 
-test('the dashboard knows which design to draw', function () {
+test('the dashboard knows which design to draw', function (): void {
     $user = User::factory()->create(['dashboard_design' => 'new']);
     $workspace = Workspace::factory()->create();
     $workspace->members()->attach($user, ['role' => 'owner']);
@@ -49,7 +49,7 @@ test('the dashboard knows which design to draw', function () {
             ->where('auth.user.dashboard_design', 'new'));
 });
 
-test('the new dashboard wears the website’s colours and has a boot screen, and the classic one does not', function () {
+test('the new dashboard wears the website’s colours and has a boot screen, and the classic one does not', function (): void {
     $workspace = Workspace::factory()->create();
     $new = User::factory()->create(['dashboard_design' => 'new']);
     $classic = User::factory()->create();
@@ -67,7 +67,7 @@ test('the new dashboard wears the website’s colours and has a boot screen, and
         ->assertDontSee('id="boot"', false);
 });
 
-test('new accounts start on the new dashboard, and older ones stay on the classic one until they switch', function () {
+test('new accounts start on the new dashboard, and older ones stay on the classic one until they switch', function (): void {
     $older = User::factory()->create();
 
     $this->post(route('register.store'), [

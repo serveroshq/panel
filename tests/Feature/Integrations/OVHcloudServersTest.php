@@ -69,11 +69,11 @@ function ovhProject(string $rest = ''): string
     return 'cloud/project/'.FakeOVHcloud::PROJECT.$rest;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
 });
 
-test('connecting OVHcloud signs every call on OVHcloud’s clock, picks the only project and links instances and dedicated servers by address', function () {
+test('connecting OVHcloud signs every call on OVHcloud’s clock, picks the only project and links instances and dedicated servers by address', function (): void {
     $ovh = FakeOVHcloud::install()
         ->instance(FakeOVHcloud::id(1), 'web-1', '198.51.100.7')
         ->instance(FakeOVHcloud::id(2), 'v6-only', null, '2001:db8:77::5')
@@ -157,7 +157,7 @@ test('connecting OVHcloud signs every call on OVHcloud’s clock, picks the only
         ->assertInertia(fn (Assert $page) => $page->where('cloudServer.can', ['servers']));
 });
 
-test('a dedicated server is only read: restart, resize, snapshots and delete aren’t offered', function () {
+test('a dedicated server is only read: restart, resize, snapshots and delete aren’t offered', function (): void {
     $ovh = FakeOVHcloud::install()->dedicatedServer('ns3012345.ip-51-68-1.eu', '51.68.1.2', 'gra2', 'poweroff');
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $metal = Machine::factory()->for($workspace)->create(['name' => 'metal-1', 'ip_address' => '51.68.1.2']);
@@ -174,7 +174,7 @@ test('a dedicated server is only read: restart, resize, snapshots and delete are
     expect($ovh->called())->toBe([]);
 });
 
-test('keys that can’t read dedicated servers still connect, with only the project’s instances', function () {
+test('keys that can’t read dedicated servers still connect, with only the project’s instances', function (): void {
     $ovh = FakeOVHcloud::install()->instance(FakeOVHcloud::id(1), 'web-1', '198.51.100.7')->dedicatedServer('ns1.ip-51-68-1.eu', '51.68.1.2');
     $ovh->denied = ['GET dedicated/server', 'GET dedicated/server/*'];
     $workspace = Workspace::factory()->create();
@@ -185,7 +185,7 @@ test('keys that can’t read dedicated servers still connect, with only the proj
         ->and(IntegrationServer::query()->pluck('server_id')->all())->toBe([FakeOVHcloud::id(1)]);
 });
 
-test('keys OVHcloud turns down are never saved, and each refusal lands on the field to fix', function () {
+test('keys OVHcloud turns down are never saved, and each refusal lands on the field to fix', function (): void {
     $ovh = FakeOVHcloud::install();
     $workspace = Workspace::factory()->create();
 
@@ -221,7 +221,7 @@ test('keys OVHcloud turns down are never saved, and each refusal lands on the fi
     expect(Integration::query()->count())->toBe(2);
 });
 
-test('the endpoint picks the API: OVHcloud US is signed against its own address', function () {
+test('the endpoint picks the API: OVHcloud US is signed against its own address', function (): void {
     $ovh = FakeOVHcloud::install();
     $workspace = Workspace::factory()->create();
 
@@ -231,7 +231,7 @@ test('the endpoint picks the API: OVHcloud US is signed against its own address'
         ->and(Integration::query()->sole()->meta['endpoint'])->toBe('ovh-us');
 });
 
-test('a clock OVHcloud says is off is read again on the next call', function () {
+test('a clock OVHcloud says is off is read again on the next call', function (): void {
     [$workspace, $machine, $integration, $ovh, $id] = ovhLinkedMachine();
     $ovh->failNext('POST', ovhProject("/instance/{$id}/reboot"), 400, ['errorCode' => 'QUERY_TIME_OUT', 'message' => 'Query out of time', 'class' => 'Client::BadRequest']);
     $reads = $ovh->clockReads;
@@ -243,7 +243,7 @@ test('a clock OVHcloud says is off is read again on the next call', function () 
     expect($ovh->clockReads)->toBe($reads + 1);
 });
 
-test('making an instance looks up the flavor and image in its region, sends cloud-init that installs ServerOS, and links it when it joins', function () {
+test('making an instance looks up the flavor and image in its region, sends cloud-init that installs ServerOS, and links it when it joins', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $ovh = FakeOVHcloud::install();
@@ -301,7 +301,7 @@ test('making an instance looks up the flavor and image in its region, sends clou
         ->and($operation->fresh()->state)->toBe('done');
 });
 
-test('types are still offered without prices when the catalogue can’t be read, and a refused instance gives its join token back', function () {
+test('types are still offered without prices when the catalogue can’t be read, and a refused instance gives its join token back', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([AdvanceIntegrationOperation::class]);
     $ovh = FakeOVHcloud::install();
@@ -323,7 +323,7 @@ test('types are still offered without prices when the catalogue can’t be read,
         ->and(IntegrationOperation::query()->count())->toBe(0);
 });
 
-test('a classic instance is offered models with a disk at least as big, and the resize is followed until it lands', function () {
+test('a classic instance is offered models with a disk at least as big, and the resize is followed until it lands', function (): void {
     [$workspace, $machine, $integration, $ovh, $id] = ovhLinkedMachine();
 
     $types = $this->actingAs($workspace->owner)->getJson(ovhUrl($machine, '/types'))->assertOk();
@@ -348,7 +348,7 @@ test('a classic instance is offered models with a disk at least as big, and the 
     expect(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_resize')->sole()))->toBe($workspace->owner->name.' started resizing web-1 from b2-7 to b2-15');
 });
 
-test('a flex instance can move to any other flex model, smaller ones too, but not to a classic one', function () {
+test('a flex instance can move to any other flex model, smaller ones too, but not to a classic one', function (): void {
     [$workspace, $machine] = ovhLinkedMachine('b2-15-flex');
 
     $types = $this->actingAs($workspace->owner)->getJson(ovhUrl($machine, '/types'))->assertOk();
@@ -356,7 +356,7 @@ test('a flex instance can move to any other flex model, smaller ones too, but no
     $this->actingAs($workspace->owner)->postJson(ovhUrl($machine, '/resize'), ['type' => 'b2-15'])->assertJsonValidationErrors('type');
 });
 
-test('when OVHcloud turns a resize down, it fails with the reason and the instance keeps its model', function () {
+test('when OVHcloud turns a resize down, it fails with the reason and the instance keeps its model', function (): void {
     [$workspace, $machine, $integration, $ovh, $id] = ovhLinkedMachine();
     $ovh->failNext('POST', ovhProject("/instance/{$id}/resize"), 400, ['errorCode' => 'BAD_REQUEST', 'message' => 'Instance is locked by another operation', 'class' => 'Client::BadRequest']);
 
@@ -369,7 +369,7 @@ test('when OVHcloud turns a resize down, it fails with the reason and the instan
         ->and($ovh->instances[$id]['flavorId'])->toBe(FakeOVHcloud::flavorId('GRA11', 'b2-7'));
 });
 
-test('restart is a soft reboot, power cycle a hard one, and both need permission', function () {
+test('restart is a soft reboot, power cycle a hard one, and both need permission', function (): void {
     [$workspace, $machine, $integration, $ovh, $id] = ovhLinkedMachine();
 
     $this->actingAs($workspace->owner)->postJson(ovhUrl($machine, '/reboot'))->assertOk()
@@ -389,7 +389,7 @@ test('restart is a soft reboot, power cycle a hard one, and both need permission
     $this->actingAs($workspace->owner)->postJson(ovhUrl($other, '/reboot'))->assertNotFound();
 });
 
-test('snapshots are the instance’s own, newest first, and can be taken and deleted once ready', function () {
+test('snapshots are the instance’s own, newest first, and can be taken and deleted once ready', function (): void {
     [$workspace, $machine, $integration, $ovh, $id] = ovhLinkedMachine();
     $older = FakeOVHcloud::flavorId('snapshot', 'older');
     $newer = FakeOVHcloud::flavorId('snapshot', 'newer');
@@ -419,7 +419,7 @@ test('snapshots are the instance’s own, newest first, and can be taken and del
         ->and(Activity::query()->orderBy('id')->pluck('action')->all())->toBe(['machine.snapshot_create', 'machine.snapshot_delete']);
 });
 
-test('deleting the server deletes the instance and can keep the machine', function () {
+test('deleting the server deletes the instance and can keep the machine', function (): void {
     [$workspace, $machine, $integration, $ovh, $id] = ovhLinkedMachine();
 
     $this->actingAs($workspace->owner)->delete(ovhUrl($machine, ''), ['confirm' => 'web-2'])->assertSessionHasErrors('confirm');
@@ -432,7 +432,7 @@ test('deleting the server deletes the instance and can keep the machine', functi
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_delete')->sole()))->toBe($workspace->owner->name.' deleted the server of web-1 at OVHcloud, and kept the machine');
 });
 
-test('busy OVHcloud reads are tried again with a fresh signature, but a POST is never sent twice after a server error', function () {
+test('busy OVHcloud reads are tried again with a fresh signature, but a POST is never sent twice after a server error', function (): void {
     [$workspace, $machine, $integration, $ovh, $id] = ovhLinkedMachine();
 
     $ovh->failNext('GET', ovhProject('/instance'), 503);
@@ -447,7 +447,7 @@ test('busy OVHcloud reads are tried again with a fresh signature, but a POST is 
     expect($ovh->called('POST'))->toBe(['POST '.ovhProject("/instance/{$id}/reboot")]);
 });
 
-test('the signature covers the exact URL with its query and the exact body', function () {
+test('the signature covers the exact URL with its query and the exact body', function (): void {
     expect(OVHcloudClient::signature('secret', 'consumer', 'post', 'https://eu.api.ovh.com/1.0/cloud/project/p/instance', '{"name":"web-1"}', 1700000000))
         ->toBe('$1$'.sha1('secret+consumer+POST+https://eu.api.ovh.com/1.0/cloud/project/p/instance+{"name":"web-1"}+1700000000'));
 

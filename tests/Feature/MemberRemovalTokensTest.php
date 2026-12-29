@@ -15,7 +15,7 @@ function removalJoin(Workspace $workspace, string $role = 'admin'): User
     return $user;
 }
 
-test('removing someone revokes their keys and app connections for that workspace only', function () {
+test('removing someone revokes their keys and app connections for that workspace only', function (): void {
     $workspace = Workspace::factory()->create();
     $other = Workspace::factory()->create();
     $sam = removalJoin($workspace);
@@ -36,7 +36,7 @@ test('removing someone revokes their keys and app connections for that workspace
     $this->withHeaders(['Authorization' => "Bearer {$apiSecret}"])->getJson('/api/v1/machines')->assertUnauthorized();
 });
 
-test('remove_member over MCP revokes their access and keeps them from walking back in', function () {
+test('remove_member over MCP revokes their access and keeps them from walking back in', function (): void {
     config()->set('mcp.groups', [TeamTools::class]);
     $workspace = Workspace::factory()->create();
     $sam = removalJoin($workspace);

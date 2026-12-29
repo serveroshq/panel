@@ -4,7 +4,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use App\Models\Workspace;
 
-test('an open dashboard can ask which build is live', function () {
+test('an open dashboard can ask which build is live', function (): void {
     $workspace = Workspace::factory()->create();
     $url = $workspace->url().'/panel-version';
 

@@ -73,7 +73,7 @@ class MachineMove extends Model
     {
         // The unique active_from lets the database refuse a second move
         // from a machine, even when two starts race past every check.
-        static::saving(function (MachineMove $move) {
+        static::saving(function (MachineMove $move): void {
             $move->active_from = $move->isActive() ? $move->from_machine_id : null;
             // The tunnel's token is kept only while the move may still need it.
             if (! $move->isActive()) {

@@ -5,7 +5,7 @@ use Symfony\Component\Process\Process;
 
 // The copy button under an Ask AI code block is front-end only and the repo has no Vue or
 // browser test setup, so its logic (showAnswer, createCodeCopier) is tested in node on jsdom.
-it('adds copy buttons only to plain code blocks, without editing sanitised HTML, and copies them as written', function () {
+it('adds copy buttons only to plain code blocks, without editing sanitised HTML, and copies them as written', function (): void {
     if ((new ExecutableFinder)->find('node') === null) {
         $this->markTestSkipped('Needs node.');
     }

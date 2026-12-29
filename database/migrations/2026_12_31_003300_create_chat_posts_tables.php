@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         // Each alert ServerOS posted to the workspace's Telegram chat or Discord channel, so its buttons know what they act on and the recovery can edit it.
-        Schema::create('chat_posts', function (Blueprint $table) {
+        Schema::create('chat_posts', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('integration_id')->nullable()->constrained()->cascadeOnDelete();
@@ -30,7 +30,7 @@ return new class extends Migration
         });
 
         // A Telegram or Discord account a workspace member linked to themselves with a one-time code.
-        Schema::create('chat_identities', function (Blueprint $table) {
+        Schema::create('chat_identities', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -44,7 +44,7 @@ return new class extends Migration
         });
 
         // The workspace's Telegram bot as ServerOS set it up: the webhook's own address and secret (encrypted), and whether Telegram took it.
-        Schema::create('telegram_bots', function (Blueprint $table) {
+        Schema::create('telegram_bots', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->unique()->constrained()->cascadeOnDelete();
             $table->uuid('hook')->unique();

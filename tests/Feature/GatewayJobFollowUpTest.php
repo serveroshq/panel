@@ -26,7 +26,7 @@ function followUpJob(): array
     return [$machine, $job];
 }
 
-test('a finished job’s follow-up goes out when the whole report is taken', function () {
+test('a finished job’s follow-up goes out when the whole report is taken', function (): void {
     [$machine, $job] = followUpJob();
 
     $this->withHeaders(['X-Gateway-Secret' => 'test-gateway-secret'])->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', ['envelopes' => [
@@ -37,7 +37,7 @@ test('a finished job’s follow-up goes out when the whole report is taken', fun
         ->and(DaemonJob::query()->where('kind', 'discover')->count())->toBe(1);
 });
 
-test('a finished job’s follow-up still goes out when something later in the same report is refused', function () {
+test('a finished job’s follow-up still goes out when something later in the same report is refused', function (): void {
     [$machine, $job] = followUpJob();
 
     // The job is saved as done before the inventory is refused, and the machine doesn't send a report the panel turned down

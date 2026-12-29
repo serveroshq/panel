@@ -6,7 +6,7 @@ use App\Support\WorkspaceSlugs;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as Router;
 
-test('every fixed first path segment on the dashboard host is a reserved workspace slug', function () {
+test('every fixed first path segment on the dashboard host is a reserved workspace slug', function (): void {
     $taken = collect(Router::getRoutes()->getRoutes())
         ->filter(fn (Route $route) => in_array($route->getDomain(), [null, Dashboard::host()], true) && ! str_starts_with($route->uri(), '{'))
         ->map(fn (Route $route) => explode('/', $route->uri(), 2)[0])
@@ -17,11 +17,11 @@ test('every fixed first path segment on the dashboard host is a reserved workspa
     expect($taken->diff(WorkspaceSlugs::RESERVED)->values()->all())->toBe([]);
 });
 
-test('reserved words can’t be taken as a workspace slug', function (string $slug) {
+test('reserved words can’t be taken as a workspace slug', function (string $slug): void {
     expect(app(WorkspaceSlugs::class)->problemWith($slug))->toBe('That name is reserved.');
 })->with(['cloud', 'login', 'dashboard', 'settings', 'api', 'oauth', 'invitations', 'themes']);
 
-test('fixed pages win over a workspace with a reserved slug', function () {
+test('fixed pages win over a workspace with a reserved slug', function (): void {
     $workspace = Workspace::factory()->create();
     $workspace->forceFill(['slug' => 'workspaces'])->save();
 
@@ -31,7 +31,7 @@ test('fixed pages win over a workspace with a reserved slug', function () {
     expect(route('workspace.home', ['workspace' => 'acme']))->toBe(Dashboard::url('acme'));
 });
 
-test('the slug check lists workspaces whose slug is now reserved', function () {
+test('the slug check lists workspaces whose slug is now reserved', function (): void {
     Workspace::factory()->create(['slug' => 'fine-one']);
     Workspace::factory()->create()->forceFill(['slug' => 'cloud'])->save();
     Workspace::factory()->create()->forceFill(['slug' => 'oauth'])->save();
@@ -43,7 +43,7 @@ test('the slug check lists workspaces whose slug is now reserved', function () {
         ->assertFailed();
 });
 
-test('the slug check passes when no slug collides', function () {
+test('the slug check passes when no slug collides', function (): void {
     Workspace::factory()->create(['slug' => 'fine-one']);
 
     $this->artisan('workspaces:reserved-slugs')->assertSuccessful();

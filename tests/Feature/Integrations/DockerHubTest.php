@@ -29,7 +29,7 @@ const HUB_OLD = 'sha256:'.'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a
 const HUB_NEW = 'sha256:'.'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2';
 const HUB_EDGE = 'sha256:'.'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3';
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     Cache::flush();
     config()->set('app.url', 'https://panel.example.com');
@@ -132,9 +132,9 @@ function hubDeploy(Workspace $workspace, Machine $machine, array $data = []): Te
 function hubProps(TestResponse $page): array
 {
     $props = [];
-    $page->assertOk()->assertInertia(function (Assert $p) use (&$props) {
+    $page->assertOk()->assertInertia(function (Assert $p) use (&$props): void {
         $props = $p->toArray()['props'];
-        $p->loadDeferredProps(function (Assert $reload) use (&$props) {
+        $p->loadDeferredProps(function (Assert $reload) use (&$props): void {
             $props = [...$props, ...$reload->toArray()['props']];
         });
     });
@@ -151,7 +151,7 @@ function hubPush(string $url, string $repository = 'acme/web', string $tag = 'la
     ]);
 }
 
-test('connecting Docker Hub checks the token, counts the repositories and keeps the token encrypted', function () {
+test('connecting Docker Hub checks the token, counts the repositories and keeps the token encrypted', function (): void {
     $hub = hubFake();
     $workspace = Workspace::factory()->create();
 
@@ -180,7 +180,7 @@ test('connecting Docker Hub checks the token, counts the repositories and keeps 
         ->assertSessionHasErrors(['credentials.token' => 'Docker Hub is connected already. Disconnect it first to connect another account.']);
 });
 
-test('a token Docker Hub turns down, or an organization it can’t see, is never saved', function () {
+test('a token Docker Hub turns down, or an organization it can’t see, is never saved', function (): void {
     hubFake();
     $workspace = Workspace::factory()->create();
 
@@ -192,7 +192,7 @@ test('a token Docker Hub turns down, or an organization it can’t see, is never
         ->and($workspace->containerRegistries()->count())->toBe(0);
 });
 
-test('connecting makes the docker.io registry login, or takes over the one for the same user, and disconnecting removes it', function () {
+test('connecting makes the docker.io registry login, or takes over the one for the same user, and disconnecting removes it', function (): void {
     hubFake();
     $workspace = Workspace::factory()->create();
     $workspace->containerRegistries()->create(['host' => 'docker.io', 'username' => 'liam', 'password' => 'an-old-password']);
@@ -217,7 +217,7 @@ test('connecting makes the docker.io registry login, or takes over the one for t
         ->and(Activity::query()->where('action', 'registry.remove')->exists())->toBeTrue();
 });
 
-test('a registry login for another Docker Hub user is kept until someone picks this account for pulls', function () {
+test('a registry login for another Docker Hub user is kept until someone picks this account for pulls', function (): void {
     hubFake();
     $workspace = Workspace::factory()->create();
     $workspace->containerRegistries()->create(['host' => 'docker.io', 'username' => 'ci-bot', 'password' => 'bot-password']);
@@ -236,7 +236,7 @@ test('a registry login for another Docker Hub user is kept until someone picks t
     expect($login->fresh())->username->toBe('liam')->password->toBe(FakeDockerHub::TOKEN)->integration_id->toBe($account->id);
 });
 
-test('only people who manage machines connect Docker Hub or list its repositories', function () {
+test('only people who manage machines connect Docker Hub or list its repositories', function (): void {
     hubFake();
     $workspace = Workspace::factory()->create();
     $viewer = hubMember($workspace, 'viewer');
@@ -247,7 +247,7 @@ test('only people who manage machines connect Docker Hub or list its repositorie
     $this->actingAs($viewer)->getJson($workspace->url('/docker-hub/tags?repository=acme/web'))->assertForbidden();
 });
 
-test('the deploy dialog lists the account’s and its organizations’ repositories, and each one’s tags with push dates and sizes', function () {
+test('the deploy dialog lists the account’s and its organizations’ repositories, and each one’s tags with push dates and sizes', function (): void {
     $hub = hubFake();
     $workspace = Workspace::factory()->create();
 
@@ -268,7 +268,7 @@ test('the deploy dialog lists the account’s and its organizations’ repositor
     expect($hub->called('hub.docker.com'))->not->toContain('GET namespaces/other/repositories/secret/tags');
 });
 
-test('a tag deploys as an app: a Dockerfile pinned to the tag’s digest, the settings step’s port, health, domain and env, and the login sent but never stored', function () {
+test('a tag deploys as an app: a Dockerfile pinned to the tag’s digest, the settings step’s port, health, domain and env, and the login sent but never stored', function (): void {
     hubFake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = hubAccount($workspace);
@@ -304,7 +304,7 @@ test('a tag deploys as an app: a Dockerfile pinned to the tag’s digest, the se
     hubDeploy($workspace, $machine, ['port' => null])->assertJsonValidationErrors('port');
 });
 
-test('redeploying on push gives the app its own webhook address, since Docker Hub’s API can’t add one, and a push of its tag redeploys it with the new digest', function () {
+test('redeploying on push gives the app its own webhook address, since Docker Hub’s API can’t add one, and a push of its tag redeploys it with the new digest', function (): void {
     $hub = hubFake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     hubAccount($workspace);
@@ -358,7 +358,7 @@ test('redeploying on push gives the app its own webhook address, since Docker Hu
     hubPush($url)->assertNotFound();
 });
 
-test('deliveries to one app’s webhook are limited to a few a minute', function () {
+test('deliveries to one app’s webhook are limited to a few a minute', function (): void {
     hubFake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     hubAccount($workspace);
@@ -373,7 +373,7 @@ test('deliveries to one app’s webhook are limited to a few a minute', function
     hubPush($url)->assertStatus(429);
 });
 
-test('only an app deployed from a Docker Hub image, with the account connected, can redeploy on push', function () {
+test('only an app deployed from a Docker Hub image, with the account connected, can redeploy on push', function (): void {
     hubFake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = hubAccount($workspace);
@@ -391,7 +391,7 @@ test('only an app deployed from a Docker Hub image, with the account connected, 
     expect($git->fresh()->state)->toBe('succeeded');
 });
 
-test('disconnecting stops every app redeploying on push and their webhook addresses stop working', function () {
+test('disconnecting stops every app redeploying on push and their webhook addresses stop working', function (): void {
     hubFake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = hubAccount($workspace);
@@ -413,7 +413,7 @@ test('disconnecting stops every app redeploying on push and their webhook addres
     hubPush($url)->assertNotFound();
 });
 
-test('the app page says when the tag has a newer image than the app runs, and Update now redeploys onto it', function () {
+test('the app page says when the tag has a newer image than the app runs, and Update now redeploys onto it', function (): void {
     $hub = hubFake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     hubAccount($workspace);
@@ -435,7 +435,7 @@ test('the app page says when the tag has a newer image than the app runs, and Up
     expect(hubProps($this->actingAs($workspace->owner)->get($page))['dockerHub']['updating'])->toBe($job);
 });
 
-test('the image update checks see an app deployed from an image as behind its tag, and updating it from Updates redeploys it', function () {
+test('the image update checks see an app deployed from an image as behind its tag, and updating it from Updates redeploys it', function (): void {
     $hub = hubFake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     hubAccount($workspace);
@@ -459,7 +459,7 @@ test('the image update checks see an app deployed from an image as behind its ta
         ->and(ImageUpdates::updating(ContainerImage::query()->sole())?->id)->toBe($deploy->id);
 });
 
-test('the Integrations page offers to connect Docker Hub, and its row says what works', function () {
+test('the Integrations page offers to connect Docker Hub, and its row says what works', function (): void {
     hubFake();
     $workspace = Workspace::factory()->create();
 

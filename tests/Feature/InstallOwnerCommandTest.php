@@ -25,7 +25,7 @@ function pipeInPassword(string $password): void
     app()->instance(PasswordInput::class, new PasswordInput($stream));
 }
 
-test('it makes the owner and their first workspace, and the web installer is finished', function () {
+test('it makes the owner and their first workspace, and the web installer is finished', function (): void {
     selfHostedForOwnerCommand();
     app(SetupCode::class)->current();
     pipeInPassword('Correct-Horse-9-Battery');
@@ -48,7 +48,7 @@ test('it makes the owner and their first workspace, and the web installer is fin
         ->and(app(SetupCode::class)->pending())->toBeFalse();
 });
 
-test('the owner can sign in with that password straight away', function () {
+test('the owner can sign in with that password straight away', function (): void {
     selfHostedForOwnerCommand();
     pipeInPassword('Correct-Horse-9-Battery');
     $this->artisan('install:owner', ['--email' => 'sam@example.com', '--name' => 'Sam Rivers'])->assertExitCode(0);
@@ -58,7 +58,7 @@ test('the owner can sign in with that password straight away', function () {
     $this->assertAuthenticatedAs(User::query()->sole());
 });
 
-test('--workspace names the first workspace', function () {
+test('--workspace names the first workspace', function (): void {
     selfHostedForOwnerCommand();
     pipeInPassword('Correct-Horse-9-Battery');
 
@@ -68,7 +68,7 @@ test('--workspace names the first workspace', function () {
     expect(Workspace::query()->sole())->name->toBe('Acme Hosting')->slug->toBe('acme-hosting');
 });
 
-test('the line ending echo adds is not part of the password', function () {
+test('the line ending echo adds is not part of the password', function (): void {
     selfHostedForOwnerCommand();
     pipeInPassword("Correct-Horse-9-Battery\n");
 
@@ -77,7 +77,7 @@ test('the line ending echo adds is not part of the password', function () {
     expect(Hash::check('Correct-Horse-9-Battery', User::query()->sole()->password))->toBeTrue();
 });
 
-test('a password the panel would refuse exits 2 and makes nobody', function (string $password) {
+test('a password the panel would refuse exits 2 and makes nobody', function (string $password): void {
     selfHostedForOwnerCommand();
     Password::defaults(fn () => Password::min(12)->mixedCase()->numbers()->symbols());
     pipeInPassword($password);
@@ -94,7 +94,7 @@ test('a password the panel would refuse exits 2 and makes nobody', function (str
     'longer than 128' => [str_repeat('Aa1-', 40)],
 ]);
 
-test('an install with an owner exits 3 and changes nothing', function () {
+test('an install with an owner exits 3 and changes nothing', function (): void {
     selfHostedForOwnerCommand();
     $owner = User::factory()->create(['email' => 'first@example.com']);
     $before = $owner->password;
@@ -107,7 +107,7 @@ test('an install with an owner exits 3 and changes nothing', function () {
         ->and($owner->fresh()->password)->toBe($before);
 });
 
-test('running it a second time exits 3', function () {
+test('running it a second time exits 3', function (): void {
     selfHostedForOwnerCommand();
     pipeInPassword('Correct-Horse-9-Battery');
     $this->artisan('install:owner', ['--email' => 'sam@example.com', '--name' => 'Sam Rivers'])->assertExitCode(0);
@@ -118,7 +118,7 @@ test('running it a second time exits 3', function () {
     expect(Hash::check('Correct-Horse-9-Battery', User::query()->sole()->password))->toBeTrue();
 });
 
-test('a missing or bad email or name exits 1, not 2', function (array $options) {
+test('a missing or bad email or name exits 1, not 2', function (array $options): void {
     selfHostedForOwnerCommand();
     pipeInPassword('Correct-Horse-9-Battery');
 
@@ -132,7 +132,7 @@ test('a missing or bad email or name exits 1, not 2', function (array $options) 
     'a web address for a name' => [['--email' => 'sam@example.com', '--name' => 'www.example.com']],
 ]);
 
-test('serveros.com is never set up this way', function () {
+test('serveros.com is never set up this way', function (): void {
     pipeInPassword('Correct-Horse-9-Battery');
 
     $this->artisan('install:owner', ['--email' => 'sam@example.com', '--name' => 'Sam Rivers'])->assertExitCode(1);

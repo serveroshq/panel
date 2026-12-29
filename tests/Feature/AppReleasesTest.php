@@ -48,7 +48,7 @@ function shopInventory(Machine $machine, string $oldStatus, string $newStatus = 
     ])->save();
 }
 
-test('a deployed app has one page that stays put across versions', function () {
+test('a deployed app has one page that stays put across versions', function (): void {
     [$workspace, $machine, $base] = shopMachine();
 
     $this->actingAs($workspace->owner)->get("{$base}/machines/{$machine->id}/services/app:shop")
@@ -74,7 +74,7 @@ test('a deployed app has one page that stays put across versions', function () {
     Http::assertSent(fn ($r) => str_ends_with($r->url(), '/commands') && $r['command']['job']['service'] === 'docker:222222222222');
 });
 
-test('the version a deploy stops is not an outage', function () {
+test('the version a deploy stops is not an outage', function (): void {
     Notification::fake();
     [$workspace, $machine] = shopMachine();
     $watch = fn () => app(MachineWatcher::class)->run();
@@ -89,7 +89,7 @@ test('the version a deploy stops is not an outage', function () {
     expect($watch())->toBe(1);
 });
 
-test('needs attention items can be marked as read until they happen again', function () {
+test('needs attention items can be marked as read until they happen again', function (): void {
     Notification::fake();
     [$workspace, $machine, $base] = shopMachine();
     $watch = fn () => app(MachineWatcher::class)->run();
@@ -117,7 +117,7 @@ test('needs attention items can be marked as read until they happen again', func
     expect(collect($issues($workspace->owner))->pluck('id'))->toContain($down['id']);
 });
 
-test('services can be given names of their own, which outlive a redeploy', function () {
+test('services can be given names of their own, which outlive a redeploy', function (): void {
     [$workspace, $machine, $base] = shopMachine();
 
     $this->actingAs($workspace->owner)->put("{$base}/machines/{$machine->id}/services/app:shop/label", ['label' => 'Online shop'])->assertRedirect();
@@ -138,7 +138,7 @@ test('services can be given names of their own, which outlive a redeploy', funct
     $this->actingAs($viewer)->put("{$base}/machines/{$machine->id}/services/app:shop/label", ['label' => 'x'])->assertForbidden();
 });
 
-test('services and machines can have icons of their own', function () {
+test('services and machines can have icons of their own', function (): void {
     Storage::fake('public');
     [$workspace, $machine, $base] = shopMachine();
 

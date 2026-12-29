@@ -15,7 +15,7 @@ use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as ProviderUser;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     foreach (['google', 'github'] as $provider) {
         config()->set("services.{$provider}.client_id", 'id');
@@ -41,19 +41,19 @@ function returnsFrom(string $provider, ProviderUser $user): void
     Socialite::swap($socialite);
 }
 
-test('the buttons only show for providers with keys', function () {
+test('the buttons only show for providers with keys', function (): void {
     config()->set('services.github.client_id', null);
 
     $this->get(route('login'))->assertInertia(fn ($page) => $page->where('oauthProviders', ['google']));
 });
 
-test('a provider without keys is turned away', function () {
+test('a provider without keys is turned away', function (): void {
     config()->set('services.github.client_id', null);
 
     $this->get('/auth/github/redirect')->assertRedirect(route('login'));
 });
 
-test('a new person gets an account and a workspace', function () {
+test('a new person gets an account and a workspace', function (): void {
     returnsFrom('google', providerUser('ada@example.com'));
 
     $this->get('/auth/google/callback')->assertRedirect();
@@ -67,7 +67,7 @@ test('a new person gets an account and a workspace', function () {
         ->and($user->dashboard_design)->toBe('new');
 });
 
-test('an existing account with the same email is linked, then found by the link', function () {
+test('an existing account with the same email is linked, then found by the link', function (): void {
     $user = User::factory()->create(['email' => 'Ada@Example.com']);
     returnsFrom('github', providerUser('ada@example.com', id: '42'));
 
@@ -84,7 +84,7 @@ test('an existing account with the same email is linked, then found by the link'
     expect(User::count())->toBe(1);
 });
 
-test('an unverified Google email is refused', function () {
+test('an unverified Google email is refused', function (): void {
     returnsFrom('google', providerUser('ada@example.com', verified: false));
 
     $this->get('/auth/google/callback')->assertRedirect(route('login'))->assertSessionHas('oauth_error');
@@ -93,7 +93,7 @@ test('an unverified Google email is refused', function () {
     expect(User::count())->toBe(0);
 });
 
-test('two-factor accounts still get the code prompt', function () {
+test('two-factor accounts still get the code prompt', function (): void {
     $user = User::factory()->create(['email' => 'ada@example.com']);
     $user->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     returnsFrom('google', providerUser('ada@example.com'));
@@ -105,7 +105,7 @@ test('two-factor accounts still get the code prompt', function () {
     $this->assertGuest();
 });
 
-test('suspended accounts are turned away', function () {
+test('suspended accounts are turned away', function (): void {
     User::factory()->create(['email' => 'ada@example.com'])->forceFill(['suspended_at' => now()])->save();
     returnsFrom('google', providerUser('ada@example.com'));
 
@@ -113,7 +113,7 @@ test('suspended accounts are turned away', function () {
     $this->assertGuest();
 });
 
-test('their Google or GitHub picture becomes their profile picture', function () {
+test('their Google or GitHub picture becomes their profile picture', function (): void {
     Storage::fake('public');
     Http::fake(['lh3.googleusercontent.com/*' => Http::response('png-bytes', 200, ['Content-Type' => 'image/png'])]);
     returnsFrom('google', providerUser('ada@example.com', avatar: 'https://lh3.googleusercontent.com/a/abc=s96-c'));
@@ -126,7 +126,7 @@ test('their Google or GitHub picture becomes their profile picture', function ()
     Http::assertSent(fn ($request) => $request->url() === 'https://lh3.googleusercontent.com/a/abc=s256-c');
 });
 
-test('a picture they chose is kept, and other hosts are never fetched', function () {
+test('a picture they chose is kept, and other hosts are never fetched', function (): void {
     Storage::fake('public');
     Http::fake();
     $user = User::factory()->create(['email' => 'ada@example.com']);
@@ -145,7 +145,7 @@ test('a picture they chose is kept, and other hosts are never fetched', function
     Http::assertNothingSent();
 });
 
-test('a picture that fails to download doesn\'t stop the sign-in', function () {
+test('a picture that fails to download doesn\'t stop the sign-in', function (): void {
     Storage::fake('public');
     Http::fake(['*' => Http::response('nope', 500)]);
     returnsFrom('github', providerUser('ada@example.com', avatar: 'https://avatars.githubusercontent.com/u/1?v=4'));
@@ -156,7 +156,7 @@ test('a picture that fails to download doesn\'t stop the sign-in', function () {
     expect(User::firstOrFail()->avatar_path)->toBeNull();
 });
 
-test('a callback without a code is a retry, and only a failed exchange with one is reported', function () {
+test('a callback without a code is a retry, and only a failed exchange with one is reported', function (): void {
     $driver = Mockery::mock(Provider::class);
     $driver->shouldReceive('user')->andThrow(new RuntimeException('token exchange failed'));
     $socialite = Mockery::mock(Factory::class);
@@ -172,7 +172,7 @@ test('a callback without a code is a retry, and only a failed exchange with one 
     $this->assertGuest();
 });
 
-test('an account whose email was never confirmed isn’t linked or confirmed by a social sign-in', function () {
+test('an account whose email was never confirmed isn’t linked or confirmed by a social sign-in', function (): void {
     $squatter = User::factory()->unverified()->create(['email' => 'Ada@Example.com']);
     returnsFrom('google', providerUser('ada@example.com'));
 
@@ -184,7 +184,7 @@ test('an account whose email was never confirmed isn’t linked or confirmed by 
         ->and(User::count())->toBe(1);
 });
 
-test('on an invite-only self-hosted panel, a social sign-in only makes an account for someone invited', function () {
+test('on an invite-only self-hosted panel, a social sign-in only makes an account for someone invited', function (): void {
     config(['serveros.edition' => 'self-hosted', 'serveros.sign_ups' => 'closed']);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
     $workspace = Workspace::factory()->create();
@@ -200,7 +200,7 @@ test('on an invite-only self-hosted panel, a social sign-in only makes an accoun
     $this->assertAuthenticatedAs(User::query()->where('email', 'grace@example.com')->sole());
 });
 
-test('on an invite-only self-hosted panel, Google sign-in still lets in people from a domain a workspace lets join', function () {
+test('on an invite-only self-hosted panel, Google sign-in still lets in people from a domain a workspace lets join', function (): void {
     config(['serveros.edition' => 'self-hosted', 'serveros.sign_ups' => 'closed']);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
     $workspace = Workspace::factory()->create();
@@ -257,7 +257,7 @@ function googleCredential(array $claims = [], ?string $kid = 'test-key'): string
     ], googleKeys()['private'], 'RS256', $kid);
 }
 
-test('the login page gets the Google client id only when Google and its button are set up', function () {
+test('the login page gets the Google client id only when Google and its button are set up', function (): void {
     $this->get(route('login'))->assertInertia(fn ($page) => $page->where('googleClientId', 'id'));
 
     config()->set('services.google.identity_button', false);
@@ -268,12 +268,12 @@ test('the login page gets the Google client id only when Google and its button a
     $this->get(route('login'))->assertInertia(fn ($page) => $page->where('googleClientId', null));
 });
 
-test('the Google button stays off the sign-in page on a workspace address, which Google has no origin for', function () {
+test('the Google button stays off the sign-in page on a workspace address, which Google has no origin for', function (): void {
     $this->get('https://acme.'.config('app.domain').'/login')->assertInertia(fn ($page) => $page->where('googleClientId', null));
     $this->get('https://'.config('app.domain').'/login')->assertInertia(fn ($page) => $page->where('googleClientId', 'id'));
 });
 
-test('a Google credential is refused while the button is off', function () {
+test('a Google credential is refused while the button is off', function (): void {
     config()->set('services.google.identity_button', false);
 
     $this->post('/auth/google/credential', ['credential' => googleCredential()])
@@ -284,7 +284,7 @@ test('a Google credential is refused while the button is off', function () {
     expect(User::count())->toBe(0);
 });
 
-test('a Google credential signs a new person in and makes their account', function () {
+test('a Google credential signs a new person in and makes their account', function (): void {
     $this->post('/auth/google/credential', ['credential' => googleCredential()])->assertRedirect();
 
     $user = User::where('email', 'ada@example.com')->firstOrFail();
@@ -294,7 +294,7 @@ test('a Google credential signs a new person in and makes their account', functi
         ->and($user->socialAccounts()->where('provider', 'google')->value('provider_id'))->toBe('123');
 });
 
-test('a Google credential finds the account the redirect sign-in made', function () {
+test('a Google credential finds the account the redirect sign-in made', function (): void {
     returnsFrom('google', providerUser('ada@example.com'));
     $this->get('/auth/google/callback');
     $user = User::where('email', 'ada@example.com')->firstOrFail();
@@ -306,7 +306,7 @@ test('a Google credential finds the account the redirect sign-in made', function
     expect(User::count())->toBe(1)->and(SocialAccount::count())->toBe(1);
 });
 
-test('a Google credential made for another app is refused', function () {
+test('a Google credential made for another app is refused', function (): void {
     $this->post('/auth/google/credential', ['credential' => googleCredential(['aud' => 'someone-else'])])
         ->assertRedirect(route('login'))
         ->assertSessionHas('oauth_error');
@@ -315,7 +315,7 @@ test('a Google credential made for another app is refused', function () {
     expect(User::count())->toBe(0);
 });
 
-test('an expired, unsigned, wrongly issued or unverified Google credential is refused', function (Closure $credential) {
+test('an expired, unsigned, wrongly issued or unverified Google credential is refused', function (Closure $credential): void {
     $this->post('/auth/google/credential', ['credential' => $credential()])
         ->assertRedirect(route('login'))
         ->assertSessionHas('oauth_error');
@@ -342,7 +342,7 @@ test('an expired, unsigned, wrongly issued or unverified Google credential is re
     'not a token' => [fn () => 'nope'],
 ]);
 
-test('a Google credential still gets the two-factor prompt', function () {
+test('a Google credential still gets the two-factor prompt', function (): void {
     $user = User::factory()->withTwoFactor()->create(['email' => 'ada@example.com']);
 
     $this->post('/auth/google/credential', ['credential' => googleCredential()])->assertRedirect(route('two-factor.login'));
@@ -350,6 +350,6 @@ test('a Google credential still gets the two-factor prompt', function () {
     $this->assertGuest();
 });
 
-test('GitHub has no credential sign-in', function () {
+test('GitHub has no credential sign-in', function (): void {
     $this->post('/auth/github/credential', ['credential' => 'x'])->assertNotFound();
 });

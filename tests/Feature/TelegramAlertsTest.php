@@ -20,7 +20,7 @@ function telegramWorkspace(array $attributes = []): Workspace
     return Workspace::factory()->onPlan(Plan::Pro)->for(User::factory()->create(), 'owner')->create(['name' => 'Acme', ...$attributes]);
 }
 
-test('a Telegram chat is saved from the alerts dialog with its token encrypted and never sent back', function () {
+test('a Telegram chat is saved from the alerts dialog with its token encrypted and never sent back', function (): void {
     $this->withoutVite();
     $workspace = telegramWorkspace();
     $url = $workspace->url().'/monitor-alerts';
@@ -42,7 +42,7 @@ test('a Telegram chat is saved from the alerts dialog with its token encrypted a
     expect($settings->getContent())->not->toContain('AAHdqTcv');
 });
 
-test('the token can be left out to keep it, a bad chat id is turned down, and an empty chat removes Telegram', function () {
+test('the token can be left out to keep it, a bad chat id is turned down, and an empty chat removes Telegram', function (): void {
     $workspace = telegramWorkspace();
     $url = $workspace->url().'/monitor-alerts';
     $owner = $workspace->owner;
@@ -64,7 +64,7 @@ test('the token can be left out to keep it, a bad chat id is turned down, and an
     expect($workspace->fresh())->alert_telegram_chat->toBeNull()->alert_telegram_token->toBeNull();
 });
 
-test('alerts go to the Telegram chat, except kinds switched off', function () {
+test('alerts go to the Telegram chat, except kinds switched off', function (): void {
     Notification::fake();
     Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
     $workspace = telegramWorkspace(['alert_telegram_chat' => '-1001234567890', 'alert_telegram_token' => TELEGRAM_TOKEN, 'alert_muted' => ['services']]);
@@ -80,7 +80,7 @@ test('alerts go to the Telegram chat, except kinds switched off', function () {
         && str_starts_with($r['text'], 'db couldn’t be backed up: Disk full. https://acme.test/backups'));
 });
 
-test('a Telegram failure is logged without the token', function () {
+test('a Telegram failure is logged without the token', function (): void {
     Notification::fake();
     Http::fake(fn () => throw new ConnectionException('cURL error 6 for https://api.telegram.org/bot'.TELEGRAM_TOKEN.'/sendMessage'));
     Log::spy();
@@ -93,7 +93,7 @@ test('a Telegram failure is logged without the token', function () {
         && ! str_contains(json_encode($context), 'AAHdqTcv'));
 });
 
-test('a test message goes to the chat typed in, with the saved token when none is typed', function () {
+test('a test message goes to the chat typed in, with the saved token when none is typed', function (): void {
     Http::fake(fn (HttpRequest $r) => match ($r['chat_id']) {
         '-1' => Http::response(['ok' => true]),
         '-2' => Http::response(['ok' => false, 'error_code' => 400, 'description' => 'Bad Request: chat not found'], 400),
@@ -115,7 +115,7 @@ test('a test message goes to the chat typed in, with the saved token when none i
     $this->actingAs($viewer)->postJson($url, ['channel' => 'telegram', 'telegram_chat' => '-1'])->assertForbidden();
 });
 
-test('MCP sets Telegram, never answers with the token, and sends a test to it', function () {
+test('MCP sets Telegram, never answers with the token, and sends a test to it', function (): void {
     config()->set('mcp.groups', [MonitorTools::class]);
     Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
     $workspace = telegramWorkspace();

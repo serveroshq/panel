@@ -8,7 +8,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\FakeS3Bucket;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config(['serveros.edition' => 'self-hosted']);
     app()->instance(HostResolver::class, new class extends HostResolver
     {
@@ -34,7 +34,7 @@ function signedAsSent(Request $request): string
     return S3Bucket::sign(['region' => 'auto', 'access_key' => 'test-access', 'secret_key' => 'test-secret'], $sent->getMethod(), $sent->getHeaderLine('Host'), $sent->getUri()->getPath(), $query, $sent->getHeaderLine('x-amz-content-sha256'), $sent->getHeaderLine('x-amz-date'))['Authorization'];
 }
 
-test('listing and other S3 requests are signed the AWS way', function () {
+test('listing and other S3 requests are signed the AWS way', function (): void {
     // The "GET Bucket (List Objects)" example in AWS's Signature Version 4 docs.
     $headers = S3Bucket::sign(
         ['region' => 'us-east-1', 'access_key' => 'AKIAIOSFODNN7EXAMPLE', 'secret_key' => 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'],
@@ -52,7 +52,7 @@ test('listing and other S3 requests are signed the AWS way', function () {
         ->toBe(S3Bucket::sign(['region' => 'us-east-1', 'access_key' => 'a', 'secret_key' => 's'], 'PUT', 'h', '/k', [], hash('sha256', 'body'), '20130524T000000Z'));
 });
 
-test('objects go in, in parts, are listed and removed, under the destination’s prefix', function () {
+test('objects go in, in parts, are listed and removed, under the destination’s prefix', function (): void {
     $fake = FakeS3Bucket::fake();
     $bucket = new S3Bucket(bucketSettings(), app(HostResolver::class));
 
@@ -71,7 +71,7 @@ test('objects go in, in parts, are listed and removed, under the destination’s
     expect(array_keys($fake->objects))->toBe(['team/a/two.bin']);
 });
 
-test('a path-style bucket has its name in the path', function () {
+test('a path-style bucket has its name in the path', function (): void {
     $fake = FakeS3Bucket::fake();
     $bucket = new S3Bucket(bucketSettings(pathStyle: true), app(HostResolver::class));
 
@@ -81,7 +81,7 @@ test('a path-style bucket has its name in the path', function () {
     expect($fake->requests)->toBe(['PUT /panel-test/team/x', 'GET /panel-test?list-type=2&prefix=team%2F']);
 });
 
-test('the storage’s errors come back in words, a 200 with an error included', function () {
+test('the storage’s errors come back in words, a 200 with an error included', function (): void {
     $fake = FakeS3Bucket::fake();
     $bucket = new S3Bucket(bucketSettings(), app(HostResolver::class));
 
@@ -98,7 +98,7 @@ test('the storage’s errors come back in words, a 200 with an error included', 
     expect(end($fake->requests))->toBe('DELETE /team/x?uploadId=upload-9');
 });
 
-test('an endpoint that can’t be looked up is refused before anything is sent', function () {
+test('an endpoint that can’t be looked up is refused before anything is sent', function (): void {
     $fake = FakeS3Bucket::fake();
     $bucket = new S3Bucket(bucketSettings(endpoint: 'nowhere.example.com'), app(HostResolver::class));
 
@@ -106,7 +106,7 @@ test('an endpoint that can’t be looked up is refused before anything is sent',
         ->and($fake->requests)->toBe([]);
 });
 
-test('an endpoint with its own port signs the Host that is sent, and is reached on that port', function (bool $pathStyle, string $host) {
+test('an endpoint with its own port signs the Host that is sent, and is reached on that port', function (bool $pathStyle, string $host): void {
     $sent = [];
     Http::fake(function (Request $request, array $options) use (&$sent) {
         $sent[] = [$request, $options];
@@ -129,7 +129,7 @@ test('an endpoint with its own port signs the Host that is sent, and is reached 
     'path-style' => [true, 'storage.example.com'],
 ]);
 
-test('an endpoint typed with :443 is saved without it, so its requests sign the Host that is sent', function () {
+test('an endpoint typed with :443 is saved without it, so its requests sign the Host that is sent', function (): void {
     Http::fake(['*' => Http::response('')]);
     $data = app(BackupDestinations::class)->s3([
         'name' => 'Panel', 'endpoint' => 'https://storage.example.com:443/', 'region' => 'auto', 'bucket' => 'panel-test',
@@ -142,7 +142,7 @@ test('an endpoint typed with :443 is saved without it, so its requests sign the 
         ->and($sent[0]->header('Authorization')[0])->toBe(signedAsSent($sent[0]));
 });
 
-test('an object’s size is read from the list, for its exact key only', function () {
+test('an object’s size is read from the list, for its exact key only', function (): void {
     $fake = FakeS3Bucket::fake();
     $bucket = new S3Bucket(bucketSettings(), app(HostResolver::class));
     $fake->objects = ['team/a.tar.enc.old' => 'a longer one', 'team/a&b.tar.enc' => 'four', 'team/c.tar.enc' => ''];
@@ -153,7 +153,7 @@ test('an object’s size is read from the list, for its exact key only', functio
         ->and($fake->requests[0])->toBe('GET /?list-type=2&prefix=team%2Fa.tar.enc');
 });
 
-test('listing follows continuation tokens, and stops if the storage sends one it sent before', function () {
+test('listing follows continuation tokens, and stops if the storage sends one it sent before', function (): void {
     $fake = FakeS3Bucket::fake();
     $bucket = new S3Bucket(bucketSettings(), app(HostResolver::class));
     $page = fn (string $keys, ?string $next) => Http::response('<ListBucketResult><IsTruncated>'.($next === null ? 'false' : 'true').'</IsTruncated>'.$keys

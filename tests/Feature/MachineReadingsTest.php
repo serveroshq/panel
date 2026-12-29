@@ -42,7 +42,7 @@ function diskSample(string $mount, int $used, int $free): array
     return ['mount' => $mount, 'used_bytes' => $used, 'free_bytes' => $free, 'inodes_used' => 0, 'inodes_free' => 0, 'read_bytes' => 0, 'write_bytes' => 0];
 }
 
-test('a machine that stopped reporting shows no current readings, only when and what it last read', function () {
+test('a machine that stopped reporting shows no current readings, only when and what it last read', function (): void {
     $this->travelTo(readingsNow());
     $workspace = Workspace::factory()->create();
     $machine = reportingMachine($workspace, 'old-box', Carbon::parse('2026-10-19 13:28:01', 'UTC'));
@@ -89,7 +89,7 @@ test('a machine that stopped reporting shows no current readings, only when and 
             ->etc());
 });
 
-test('a reporting machine shows its readings as they are, with no last reading line', function () {
+test('a reporting machine shows its readings as they are, with no last reading line', function (): void {
     $this->travelTo(readingsNow());
     $workspace = Workspace::factory()->create();
     $machine = reportingMachine($workspace, 'web-1', readingsNow()->copy()->subSeconds(20), ['telemetry_ts' => readingsNow()->getTimestamp() - 20]);
@@ -109,7 +109,7 @@ test('a reporting machine shows its readings as they are, with no last reading l
             ->etc());
 });
 
-test('home leaves machines that stopped reporting out of average CPU and the busiest', function () {
+test('home leaves machines that stopped reporting out of average CPU and the busiest', function (): void {
     $this->travelTo(readingsNow());
     $workspace = Workspace::factory()->create(['onboarded_at' => now()]);
     reportingMachine($workspace, 'old-box', Carbon::parse('2026-10-19 13:28:01', 'UTC'));
@@ -124,7 +124,7 @@ test('home leaves machines that stopped reporting out of average CPU and the bus
             ->etc());
 });
 
-test('disks count each filesystem once, by device, without the files Docker mounts one by one', function () {
+test('disks count each filesystem once, by device, without the files Docker mounts one by one', function (): void {
     $this->travelTo(readingsNow());
     $workspace = Workspace::factory()->create();
     $used = 42_619_461_632;
@@ -171,7 +171,7 @@ test('disks count each filesystem once, by device, without the files Docker moun
     ]);
 });
 
-test('without facts, disks with the same used and total bytes count once under the clearest mount', function () {
+test('without facts, disks with the same used and total bytes count once under the clearest mount', function (): void {
     expect(MachineDisks::clean([
         ['mount' => '/etc/hosts', 'used' => 40 << 30, 'total' => 400 << 30],
         ['mount' => '/var/lib/docker/volumes', 'used' => 40 << 30, 'total' => 400 << 30],
@@ -184,7 +184,7 @@ test('without facts, disks with the same used and total bytes count once under t
     ]);
 });
 
-test('telemetry stores each filesystem once, using the facts sent with it', function () {
+test('telemetry stores each filesystem once, using the facts sent with it', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $machine = Machine::factory()->create();
     $machine->forceFill(['uid' => (string) Str::uuid()])->save();

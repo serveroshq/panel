@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('project_environments', function (Blueprint $table) {
+        Schema::create('project_environments', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->string('name', 40);
@@ -21,7 +21,7 @@ return new class extends Migration
             $table->unique(['project_id', 'name']);
         });
 
-        Schema::table('project_nodes', function (Blueprint $table) {
+        Schema::table('project_nodes', function (Blueprint $table): void {
             $table->foreignId('environment_id')->nullable()->after('project_id')->constrained('project_environments')->cascadeOnDelete();
             $table->foreignId('origin_id')->nullable()->after('template')->constrained('project_nodes')->nullOnDelete();
             $table->string('data_state', 12)->nullable()->after('origin_id');
@@ -44,7 +44,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('project_nodes', function (Blueprint $table) {
+        Schema::table('project_nodes', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('origin_id');
             $table->dropConstrainedForeignId('environment_id');
             $table->dropColumn(['data_state', 'data_error', 'data_job_id', 'data_at']);

@@ -30,7 +30,7 @@ function homeDestination(Workspace $workspace, string $name, string $endpoint): 
     return $destination;
 }
 
-test('a new workspace gets the empty home, with the setup steps left to the setup guide', function () {
+test('a new workspace gets the empty home, with the setup steps left to the setup guide', function (): void {
     $workspace = Workspace::factory()->create();
     app(Extensions::class)->setUpgradeLink(new UpgradeLink(label: 'Billing', route: 'workspace.settings.general'));
 
@@ -51,7 +51,7 @@ test('a new workspace gets the empty home, with the setup steps left to the setu
             ->has('issues', 0));
 });
 
-test('the overview counts machines online, services running, monitor uptime and the CPU of those reporting', function () {
+test('the overview counts machines online, services running, monitor uptime and the CPU of those reporting', function (): void {
     $workspace = Workspace::factory()->create();
     $service = fn (string $key, string $status) => ['key' => $key, 'name' => $key, 'kind' => 'app', 'manager' => 'docker', 'status' => $status, 'ports' => []];
     $machine = Machine::factory()->for($workspace)->create(['cpu_percent' => 30, 'services_count' => 3]);
@@ -83,7 +83,7 @@ test('the overview counts machines online, services running, monitor uptime and 
         ]));
 });
 
-test('the busiest five machines by CPU are shown, leaving out machines that went quiet', function () {
+test('the busiest five machines by CPU are shown, leaving out machines that went quiet', function (): void {
     $workspace = Workspace::factory()->create();
     foreach (['a' => 10, 'b' => 86, 'c' => 71, 'd' => 34, 'e' => 22, 'f' => 18] as $name => $cpu) {
         Machine::factory()->for($workspace)->create(['name' => $name, 'cpu_percent' => $cpu]);
@@ -98,7 +98,7 @@ test('the busiest five machines by CPU are shown, leaving out machines that went
         ]));
 });
 
-test('what needs a look is listed worst first, each with a short line about it', function () {
+test('what needs a look is listed worst first, each with a short line about it', function (): void {
     $workspace = Workspace::factory()->create();
     $connected = fn (array $attrs) => tap(Machine::factory()->for($workspace)->create(['environment' => 'production', 'last_backup_at' => now()]))
         ->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), ...$attrs])->save();
@@ -137,7 +137,7 @@ test('what needs a look is listed worst first, each with a short line about it',
             ->where('overview.offline', ['gone']));
 });
 
-test('the worst vulnerable package is drawn with the machines it is on, and asks for a look when it is serious', function () {
+test('the worst vulnerable package is drawn with the machines it is on, and asks for a look when it is serious', function (): void {
     $workspace = Workspace::factory()->create();
     [$web, $api, $db, $worker] = collect(['web-1', 'api-1', 'db-1', 'worker-1'])->map(fn ($name) => Machine::factory()->for($workspace)->create(['name' => $name]))->all();
     $critical = Vulnerability::query()->create(['cve' => 'CVE-2026-1', 'severity' => 'critical', 'exploited' => true]);
@@ -171,7 +171,7 @@ test('the worst vulnerable package is drawn with the machines it is on, and asks
         ->where('issues.0.dismissible', false));
 });
 
-test('with no known vulnerabilities the security card follows the update waiting on the most machines, without asking for a look', function () {
+test('with no known vulnerabilities the security card follows the update waiting on the most machines, without asking for a look', function (): void {
     $workspace = Workspace::factory()->create();
     [$a, $b] = Machine::factory()->for($workspace)->count(2)->create()->all();
     foreach ([[$a, 'curl'], [$b, 'curl'], [$a, 'zlib']] as [$machine, $name]) {
@@ -187,7 +187,7 @@ test('with no known vulnerabilities the security card follows the update waiting
         ->has('issues', 0));
 });
 
-test('the backups card counts what is covered, puts failures first and names where backups go', function () {
+test('the backups card counts what is covered, puts failures first and names where backups go', function (): void {
     $this->freezeTime();
     $workspace = Workspace::factory()->create();
     $r2 = homeDestination($workspace, 'R2', 'https://acc123.r2.cloudflarestorage.com');
@@ -198,7 +198,7 @@ test('the backups card counts what is covered, puts failures first and names whe
     $db = $machine('db-1', $r2);
     $machine('web-1', $b2, 'weekly');
     $machine('staging-1', null, 'off');
-    $backup = fn (Machine $m, string $state, string $trigger, $at) => tap(new Backup(['service' => 'docker:a', 'service_name' => 'a', 'trigger' => $trigger, 'state' => $state]), function (Backup $b) use ($m, $at) {
+    $backup = fn (Machine $m, string $state, string $trigger, $at) => tap(new Backup(['service' => 'docker:a', 'service_name' => 'a', 'trigger' => $trigger, 'state' => $state]), function (Backup $b) use ($m, $at): void {
         $b->machine_id = $m->id;
         $b->created_at = $at;
         $b->save();
@@ -225,7 +225,7 @@ test('the backups card counts what is covered, puts failures first and names whe
         ]));
 });
 
-test('fixes waiting for approval ask for a look', function () {
+test('fixes waiting for approval ask for a look', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
     $fix = AgentFix::query()->create(['workspace_id' => $workspace->id, 'machine_id' => $machine->id, 'state' => 'needs_approval', 'title' => 'nginx is stale']);
@@ -238,7 +238,7 @@ test('fixes waiting for approval ask for a look', function () {
         ->where('issues.0.dismissible', false));
 });
 
-test('telemetry keeps real disks and how full the fullest one is', function () {
+test('telemetry keeps real disks and how full the fullest one is', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $machine = Machine::factory()->create();
     $machine->forceFill(['uid' => (string) Str::uuid()])->save();
@@ -254,7 +254,7 @@ test('telemetry keeps real disks and how full the fullest one is', function () {
         ->and(array_column($machine->disks, 'mount'))->toBe(['/data', '/']);
 });
 
-test('the setup guide can be skipped and resumed per person', function () {
+test('the setup guide can be skipped and resumed per person', function (): void {
     $workspace = Workspace::factory()->create();
     $teammate = User::factory()->create();
     $workspace->members()->attach($teammate, ['role' => 'admin']);
@@ -278,7 +278,7 @@ test('the setup guide can be skipped and resumed per person', function () {
         ->assertInertia(fn (Assert $page) => $page->where('hidden', false));
 });
 
-test('outsiders cannot skip a workspace setup guide', function () {
+test('outsiders cannot skip a workspace setup guide', function (): void {
     $workspace = Workspace::factory()->create();
 
     $this->actingAs(User::factory()->create())

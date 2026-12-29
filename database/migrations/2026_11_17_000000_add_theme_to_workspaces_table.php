@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->text('theme_css')->nullable();
             $table->text('theme_draft_css')->nullable();
             $table->foreignId('theme_draft_user_id')->nullable()->constrained('users')->nullOnDelete();
@@ -18,7 +18,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('theme_draft_user_id');
             $table->dropColumn(['theme_css', 'theme_draft_css', 'theme_published_at']);
         });

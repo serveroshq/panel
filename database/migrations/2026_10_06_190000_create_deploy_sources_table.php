@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('deploy_sources', function (Blueprint $table) {
+        Schema::create('deploy_sources', function (Blueprint $table): void {
             $table->id();
             $table->string('token', 64)->unique();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();

@@ -120,7 +120,7 @@ function remoteRow(Machine $node): ?AppRemote
     return AppRemote::query()->where('node_machine_id', $node->id)->first();
 }
 
-test('copies go to the machine with the most room, and are added to the proxy only once that machine offers them', function () {
+test('copies go to the machine with the most room, and are added to the proxy only once that machine offers them', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'project' => $project, 'url' => $url, 'live' => $live] = nodesSetup();
 
     $this->actingAs($workspace->owner)->putJson($url, ['mode' => 'manual', 'replicas' => 3, 'nodes' => [$b->id]])->assertOk();
@@ -158,7 +158,7 @@ test('copies go to the machine with the most room, and are added to the proxy on
         ->and(AppScaling::total($web->fresh(), 'shop'))->toBe(3);
 });
 
-test('copies the proxy never took are not counted as serving: they’re taken out again, then stopped', function () {
+test('copies the proxy never took are not counted as serving: they’re taken out again, then stopped', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b] = nodesSetup();
 
     app(AppNodes::class)->setTarget($web, 'shop', $b, 1, $workspace->owner);
@@ -176,7 +176,7 @@ test('copies the proxy never took are not counted as serving: they’re taken ou
         ->and(AppScaling::total($web->fresh(), 'shop'))->toBe(1);
 });
 
-test('fewer copies on a machine are taken out of the proxy before they stop, and 0 removes the machine', function () {
+test('fewer copies on a machine are taken out of the proxy before they stop, and 0 removes the machine', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'project' => $project, 'live' => $live] = nodesSetup();
     $prefix = $project->prefix();
     AppRemote::query()->forceCreate(['machine_id' => $web->id, 'service' => 'shop', 'node_machine_id' => $b->id, 'commit' => NODES_COMMIT, 'release_id' => $live->id,
@@ -202,7 +202,7 @@ test('fewer copies on a machine are taken out of the proxy before they stop, and
         ->and(collect(nodeCommands('network'))->last(fn ($c) => $c['machine'] === $b->uid)['job']['expose'])->toBe([]);
 });
 
-test('a new version on the app’s machine is followed on the others without a gap: start beside, offer, swap, retire', function () {
+test('a new version on the app’s machine is followed on the others without a gap: start beside, offer, swap, retire', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'project' => $project, 'live' => $live] = nodesSetup();
     $prefix = $project->prefix();
     AppRemote::query()->forceCreate(['machine_id' => $web->id, 'service' => 'shop', 'node_machine_id' => $b->id, 'commit' => NODES_COMMIT, 'release_id' => $live->id,
@@ -237,7 +237,7 @@ test('a new version on the app’s machine is followed on the others without a g
         ->and(collect(nodeCommands('network'))->last(fn ($c) => $c['machine'] === $b->uid)['job']['expose'])->toBe([['port' => 23500, 'target' => '127.0.0.1:23500']]);
 });
 
-test('a machine that fails a step, or stops reporting, is taken out of the proxy and the log says why', function () {
+test('a machine that fails a step, or stops reporting, is taken out of the proxy and the log says why', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'project' => $project, 'live' => $live] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id, $c->id]]);
     $prefix = $project->prefix();
@@ -266,7 +266,7 @@ test('a machine that fails a step, or stops reporting, is taken out of the proxy
         ->and(AppScaling::total($web->fresh(), 'shop'))->toBe(1);
 });
 
-test('machines outside the app’s project, or with an old daemon, are refused, as is an app in no project', function () {
+test('machines outside the app’s project, or with an old daemon, are refused, as is an app in no project', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'url' => $url, 'live' => $live] = nodesSetup();
     $other = Machine::factory()->for($workspace)->create(['name' => 'elsewhere']);
 
@@ -282,7 +282,7 @@ test('machines outside the app’s project, or with an old daemon, are refused, 
     expect(nodeCommands('deploy'))->toBe([]);
 });
 
-test('the autoscaler counts every machine’s copies, their CPU together, and spills over to the machine with room', function () {
+test('the autoscaler counts every machine’s copies, their CPU together, and spills over to the machine with room', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live] = nodesSetup();
     $settings = $web->app_settings;
     $settings['shop']['scaling'] = ['mode' => 'auto', 'min' => 1, 'max' => 8, 'cpu_target' => 60, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id, $c->id]];
@@ -291,7 +291,7 @@ test('the autoscaler counts every machine’s copies, their CPU together, and sp
         'replicas' => 1, 'target' => 1, 'ports' => [23001], 'state' => 'serving']);
 
     // One copy on each of web and b, each at 120% of its CPU.
-    $seed = function (Machine $machine, string $key, string $name, float $cpu) {
+    $seed = function (Machine $machine, string $key, string $name, float $cpu): void {
         $machine->forceFill(['inventory' => ['services' => [['key' => $key, 'name' => $name, 'kind' => 'app', 'status' => 'running', 'details' => []]]],
             'service_stats' => [$key => ['cpu' => $cpu, 'memUsed' => 200 * 1024 * 1024]]])->save();
         $rows = [];
@@ -326,7 +326,7 @@ test('the autoscaler counts every machine’s copies, their CPU together, and sp
     expect(app(Autoscaler::class)->decide($web->fresh(), 'shop')['reason']->english())->toBe('Holding steady: the last change is still being made.');
 });
 
-test('copies started elsewhere that fail after their job succeeded count as a failed scale up', function () {
+test('copies started elsewhere that fail after their job succeeded count as a failed scale up', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     scaleShop($web, ['mode' => 'auto', 'min' => 1, 'max' => 8, 'cpu_target' => 60, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
     liveContainer($web);
@@ -351,7 +351,7 @@ test('copies started elsewhere that fail after their job succeeded count as a fa
         ->toEndWith('Holding steady: the last scale-up failed, so it waits 2 minutes before trying again.');
 });
 
-test('a copy that stopped on the app’s own machine is started again there, counting the copies elsewhere', function () {
+test('a copy that stopped on the app’s own machine is started again there, counting the copies elsewhere', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     scaleShop($web, ['mode' => 'auto', 'min' => 1, 'max' => 8, 'cpu_target' => 60, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
     servingRow($web, $b, $live, [23001, 23002]);
@@ -367,7 +367,7 @@ test('a copy that stopped on the app’s own machine is started again there, cou
     expect(collect(nodeCommands('scale'))->map(fn ($c) => [$c['machine'], $c['job']['replicas']])->all())->toBe([[$web->uid, 2]]);
 });
 
-test('the Scaling tab lists the project’s other machines and what runs on each', function () {
+test('the Scaling tab lists the project’s other machines and what runs on each', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'url' => $url, 'live' => $live] = nodesSetup();
     AppRemote::query()->forceCreate(['machine_id' => $web->id, 'service' => 'shop', 'node_machine_id' => $b->id, 'commit' => NODES_COMMIT, 'release_id' => $live->id,
         'replicas' => 2, 'target' => 2, 'ports' => [23001, 23002], 'state' => 'serving']);
@@ -382,7 +382,7 @@ test('the Scaling tab lists the project’s other machines and what runs on each
         ]);
 });
 
-test('a step that can’t go on stops waiting: a failed network job, or a job that never answers', function () {
+test('a step that can’t go on stops waiting: a failed network job, or a job that never answers', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id, $c->id]]);
     $nodes = app(AppNodes::class);
@@ -406,7 +406,7 @@ test('a step that can’t go on stops waiting: a failed network job, or a job th
         ->and(AppScaling::changing($web, 'shop'))->toBeFalse();
 });
 
-test('more copies on a machine that runs an older version start beside it and swap, never stopping what’s sent requests', function () {
+test('more copies on a machine that runs an older version start beside it and swap, never stopping what’s sent requests', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b] = nodesSetup();
     AppRemote::query()->forceCreate(['machine_id' => $web->id, 'service' => 'shop', 'node_machine_id' => $b->id, 'commit' => 'cccccccccccccccccccccccccccccccccccccccc',
         'release_id' => (string) Str::uuid(), 'replicas' => 1, 'target' => 1, 'ports' => [23001], 'state' => 'serving']);
@@ -417,7 +417,7 @@ test('more copies on a machine that runs an older version start beside it and sw
         ->and(remoteRow($b)->state)->toBe('rolling');
 });
 
-test('a machine running its own app of the same name, or an app machine with an old daemon, is refused', function () {
+test('a machine running its own app of the same name, or an app machine with an old daemon, is refused', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'url' => $url] = nodesSetup();
     DaemonJob::query()->create([
         'id' => (string) Str::uuid(), 'machine_id' => $b->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'succeeded', 'log' => [],
@@ -432,7 +432,7 @@ test('a machine running its own app of the same name, or an app machine with an 
     expect(nodeCommands('deploy'))->toBe([]);
 });
 
-test('stopping or removing the app stops its copies on other machines', function () {
+test('stopping or removing the app stops its copies on other machines', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     AppRemote::query()->forceCreate(['machine_id' => $web->id, 'service' => 'shop', 'node_machine_id' => $b->id, 'commit' => NODES_COMMIT, 'release_id' => $live->id,
         'replicas' => 2, 'target' => 2, 'ports' => [23001, 23002], 'state' => 'serving']);
@@ -491,7 +491,7 @@ function lastUpstreams(): array
     return collect(nodeCommands('upstreams'))->last()['job']['remote'] ?? [];
 }
 
-test('a machine moved to another workspace takes no copies with it, and leaves none of its own behind', function () {
+test('a machine moved to another workspace takes no copies with it, and leaves none of its own behind', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'project' => $project, 'live' => $live] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id, $c->id]]);
     servingRow($web, $b, $live);
@@ -522,7 +522,7 @@ test('a machine moved to another workspace takes no copies with it, and leaves n
     expect(AppRemote::query()->count())->toBe(0);
 });
 
-test('copies on a machine that’s in another workspace now are never sent the next version', function () {
+test('copies on a machine that’s in another workspace now are never sent the next version', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     $b->forceFill(['workspace_id' => Workspace::factory()->create()->id])->save();
@@ -534,7 +534,7 @@ test('copies on a machine that’s in another workspace now are never sent the n
         ->and(fn () => app(AppNodes::class)->setTarget($web, 'shop', $b->fresh(), 1, $workspace->owner))->toThrow(RuntimeException::class, 'worker-b is in another workspace.');
 });
 
-test('an app that stops being safe to copy has its copies taken away at its next deploy, not updated', function (array $spec, ?array $schedules) {
+test('an app that stops being safe to copy has its copies taken away at its next deploy, not updated', function (array $spec, ?array $schedules): void {
     ['web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     if ($schedules !== null) {
@@ -558,7 +558,7 @@ test('an app that stops being safe to copy has its copies taken away at its next
     'a schedule' => [[], [['id' => 'nightly', 'command' => 'php artisan report', 'cron' => '0 3 * * *']]],
 ]);
 
-test('every way of stopping or removing the app stops its copies elsewhere and clears its proxy', function (string $how) {
+test('every way of stopping or removing the app stops its copies elsewhere and clears its proxy', function (string $how): void {
     config()->set('mcp.groups', [ServiceTools::class]);
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'project' => $project, 'live' => $live] = nodesSetup();
     liveContainer($web);
@@ -602,7 +602,7 @@ test('every way of stopping or removing the app stops its copies elsewhere and c
         ->and(stoppedOn($b))->toBeTrue();
 })->with(['stopping it', 'removing it', 'stop_service', 'remove_service', 'removing its environment', 'removing it from the project', 'removing the project', 'deleting its machine']);
 
-test('removing the app however it was removed stops its copies elsewhere, with its scaling and log', function () {
+test('removing the app however it was removed stops its copies elsewhere, with its scaling and log', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     scaleShop($web, ['mode' => 'manual', 'replicas' => 2, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
@@ -622,7 +622,7 @@ test('removing the app however it was removed stops its copies elsewhere, with i
         ->and(AppScalingEvent::query()->count())->toBe(0);
 });
 
-test('stopping the app leaves its copies elsewhere alone when the stop can’t be sent', function () {
+test('stopping the app leaves its copies elsewhere alone when the stop can’t be sent', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     scaleShop($web, ['mode' => 'manual', 'replicas' => 2, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
@@ -636,7 +636,7 @@ test('stopping the app leaves its copies elsewhere alone when the stop can’t b
         ->and(AppScaling::stoppedByHand($web->fresh(), 'shop'))->toBeFalse();
 });
 
-test('deleting a machine with copies takes them out of the app’s proxy, and no machine picks it any more', function () {
+test('deleting a machine with copies takes them out of the app’s proxy, and no machine picks it any more', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'project' => $project, 'live' => $live] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id, $c->id]]);
     servingRow($web, $b, $live);
@@ -651,7 +651,7 @@ test('deleting a machine with copies takes them out of the app’s proxy, and no
         ->and($web->fresh()->app_settings['shop']['scaling']['nodes'])->toBe([$c->id]);
 });
 
-test('an app stopped by hand stays stopped: the autoscaler starts no copies until it’s started or deployed again', function () {
+test('an app stopped by hand stays stopped: the autoscaler starts no copies until it’s started or deployed again', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     scaleShop($web, ['mode' => 'auto', 'min' => 3, 'max' => 6, 'cpu_target' => 60, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
@@ -677,7 +677,7 @@ test('an app stopped by hand stays stopped: the autoscaler starts no copies unti
     expect(AppScaling::stoppedByHand($web->fresh(), 'shop'))->toBeFalse();
 });
 
-test('copies are stopped without a plan, but none are started', function () {
+test('copies are stopped without a plan, but none are started', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     $workspace->forceFill(['plan' => null, 'billing_interval' => null, 'trial_ends_at' => now()->subDay()])->save();
@@ -689,7 +689,7 @@ test('copies are stopped without a plan, but none are started', function () {
         ->and(fn () => app(AppNodes::class)->setTarget($web->fresh(), 'shop', $c->fresh(), 1, $workspace->owner))->toThrow(RuntimeException::class, 'Deploys need a plan');
 });
 
-test('copies elsewhere are drained to fewer without a plan, but not added to', function () {
+test('copies elsewhere are drained to fewer without a plan, but not added to', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live, [23001, 23002]);
     $workspace->forceFill(['plan' => null, 'billing_interval' => null, 'trial_ends_at' => now()->subDay()])->save();
@@ -706,7 +706,7 @@ test('copies elsewhere are drained to fewer without a plan, but not added to', f
         ->and(DaemonJobQueue::needsPlan($b->fresh(), 'scale', ['type' => 'scale', 'service' => 'other', 'replicas' => 0, 'elsewhere' => true]))->toBeNull();
 });
 
-test('a lost machine leaves the proxy once the app’s machine can be told, and stays tracked until it says so', function () {
+test('a lost machine leaves the proxy once the app’s machine can be told, and stays tracked until it says so', function (): void {
     ['web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     $b->forceFill(['last_seen_at' => now()->subMinutes(5)])->save();
@@ -735,7 +735,7 @@ test('a lost machine leaves the proxy once the app’s machine can be told, and 
     expect(nodeCommands('upstreams'))->toHaveCount(2);
 });
 
-test('copies the proxy may still send to keep running until it says it stopped, however often that takes', function () {
+test('copies the proxy may still send to keep running until it says it stopped, however often that takes', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     servingRow($web, $c, $live, [24001]);
@@ -758,7 +758,7 @@ test('copies the proxy may still send to keep running until it says it stopped, 
         ->and(stoppedOn($b))->toBeTrue();
 });
 
-test('one list goes to the proxy at a time, and a change made meanwhile goes once it’s done', function () {
+test('one list goes to the proxy at a time, and a change made meanwhile goes once it’s done', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'project' => $project, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live, [23001, 23002]);
     servingRow($web, $c, $live, [24001]);
@@ -780,7 +780,7 @@ test('one list goes to the proxy at a time, and a change made meanwhile goes onc
     expect(stoppedOn($c))->toBeTrue();
 });
 
-test('copies taken away while a list is on its way to the proxy go with the next one', function (string $how) {
+test('copies taken away while a list is on its way to the proxy go with the next one', function (string $how): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'project' => $project, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live, [23001, 23002]);
     servingRow($web, $c, $live, [24001]);
@@ -805,7 +805,7 @@ test('copies taken away while a list is on its way to the proxy go with the next
         ->and(lastUpstreams())->toBe(["{$prefix}.3:23001"]);
 })->with(['its machine is deleted', 'its machine moves away']);
 
-test('a list that never finishes is sent again with what changed while it was on its way', function () {
+test('a list that never finishes is sent again with what changed while it was on its way', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'project' => $project, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     servingRow($web, $c, $live, [24001]);
@@ -827,7 +827,7 @@ test('a list that never finishes is sent again with what changed while it was on
     expect(nodeCommands('upstreams'))->toHaveCount(2);
 });
 
-test('moving copies to another machine starts the new ones before the old ones go', function () {
+test('moving copies to another machine starts the new ones before the old ones go', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'project' => $project, 'live' => $live, 'url' => $url] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
     servingRow($web, $b, $live, [23001, 23002]);
@@ -849,7 +849,7 @@ test('moving copies to another machine starts the new ones before the old ones g
         ->and(lastUpstreams())->toBe(["{$prefix}.4:24001", "{$prefix}.4:24002"]);
 });
 
-test('copies waiting for their replacements are kept when those don’t start', function () {
+test('copies waiting for their replacements are kept when those don’t start', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live, 'url' => $url] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
     servingRow($web, $b, $live, [23001, 23002]);
@@ -861,7 +861,7 @@ test('copies waiting for their replacements are kept when those don’t start', 
         ->and(nodeCommands('upstreams'))->toBe([]);
 });
 
-test('copies waiting for their replacements are kept when those take longer than the wait allows', function () {
+test('copies waiting for their replacements are kept when those take longer than the wait allows', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live, 'url' => $url] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
     servingRow($web, $b, $live, [23001, 23002]);
@@ -883,7 +883,7 @@ test('copies waiting for their replacements are kept when those take longer than
         ->and(nodeCommands('upstreams'))->toBe([]);
 });
 
-test('a machine lost before copies began waiting for their replacements doesn’t keep them', function () {
+test('a machine lost before copies began waiting for their replacements doesn’t keep them', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live, 'url' => $url, 'project' => $project] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
     servingRow($web, $b, $live, [23001, 23002]);
@@ -909,7 +909,7 @@ test('a machine lost before copies began waiting for their replacements doesn’
         ->and(remoteRow($b)->state)->toBe('removing');
 });
 
-test('copies kept after their replacements didn’t start follow a deploy made while they waited', function () {
+test('copies kept after their replacements didn’t start follow a deploy made while they waited', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live, 'url' => $url] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
     servingRow($web, $b, $live, [23001, 23002]);
@@ -924,7 +924,7 @@ test('copies kept after their replacements didn’t start follow a deploy made w
         ->and(collect(nodeCommands('deploy'))->where('machine', $b->uid)->last()['job'])->toMatchArray(['commit' => NODES_NEXT, 'keep_previous' => true, 'replicas' => 2]);
 });
 
-test('copies that failed or were lost are no longer started where the proxy may still list them', function () {
+test('copies that failed or were lost are no longer started where the proxy may still list them', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     $nodes = app(AppNodes::class);
@@ -948,7 +948,7 @@ test('copies that failed or were lost are no longer started where the proxy may 
         ->and(remoteRow($b)->state)->toBe('starting');
 });
 
-test('copies that failed or were lost on a machine no longer picked are forgotten once the proxy is told', function () {
+test('copies that failed or were lost on a machine no longer picked are forgotten once the proxy is told', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$c->id]]);
     servingRow($web, $b, $live)->forceFill(['state' => 'failed', 'replicas' => 0, 'ports' => []])->save();
@@ -974,7 +974,7 @@ test('copies that failed or were lost on a machine no longer picked are forgotte
         ->and(stoppedOn($b))->toBeTrue();
 });
 
-test('two apps of the same name from different machines never share a machine for copies', function () {
+test('two apps of the same name from different machines never share a machine for copies', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'url' => $url] = nodesSetup();
     // c runs an app called shop of its own, with copies on b.
     AppRemote::query()->forceCreate(['machine_id' => $c->id, 'service' => 'shop', 'node_machine_id' => $b->id, 'replicas' => 1, 'target' => 1, 'ports' => [25001], 'state' => 'serving']);
@@ -989,7 +989,7 @@ test('two apps of the same name from different machines never share a machine fo
     expect(AppScaling::plan($web->fresh(), 'shop', 3)['nodes'])->not->toHaveKey($b->id);
 });
 
-test('the Scaling tab says why a machine can’t be picked, and lists one picked before that can’t be any more', function () {
+test('the Scaling tab says why a machine can’t be picked, and lists one picked before that can’t be any more', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'project' => $project, 'url' => $url] = nodesSetup();
     scaleShop($web, ['mode' => 'manual', 'replicas' => 1, 'user_id' => $workspace->owner_id, 'nodes' => [$c->id]]);
     $b->forceFill(['daemon_version' => '0.1.1-pre.54'])->save();
@@ -1004,7 +1004,7 @@ test('the Scaling tab says why a machine can’t be picked, and lists one picked
     expect(AppScaling::setting($web->fresh(), 'shop')['nodes'])->toBe([]);
 });
 
-test('a copy missing from some of the CPU readings counts at its last one, not as missing', function () {
+test('a copy missing from some of the CPU readings counts at its last one, not as missing', function (): void {
     ['web' => $web, 'b' => $b, 'c' => $c, 'live' => $live] = nodesSetup();
     liveContainer($web);
     $name = 'serveros-shop-'.substr(NODES_COMMIT, 0, 12);
@@ -1036,7 +1036,7 @@ test('a copy missing from some of the CPU readings counts at its last one, not a
         ->and(Autoscaler::utilization($web, 'shop', $groups, $now - 200))->toEqual(25.0);
 });
 
-test('a project’s network takes only machines its own apps run copies on', function () {
+test('a project’s network takes only machines its own apps run copies on', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'project' => $project, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     // web runs an app of another project too.
@@ -1048,7 +1048,7 @@ test('a project’s network takes only machines its own apps run copies on', fun
         ->and(ProjectNetwork::copyMachines($blog)->all())->toBe([]);
 });
 
-test('changing only the machines it may use is logged, with their names', function () {
+test('changing only the machines it may use is logged, with their names', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'url' => $url] = nodesSetup();
 
     $this->actingAs($workspace->owner)->putJson($url, ['mode' => 'manual', 'replicas' => 1, 'nodes' => [$b->id]])->assertOk();
@@ -1079,7 +1079,7 @@ function copiesOn(Machine $node, int $copies = 2, ?int $running = null, int $ago
     return $deploy;
 }
 
-test('a copy can’t be stopped, removed or deployed from its own machine’s side: that names the app’s machine', function (string $how) {
+test('a copy can’t be stopped, removed or deployed from its own machine’s side: that names the app’s machine', function (string $how): void {
     config()->set('mcp.groups', [ServiceTools::class]);
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live, [23001, 23002]);
@@ -1109,7 +1109,7 @@ test('a copy can’t be stopped, removed or deployed from its own machine’s si
     expect(stoppedOn($b))->toBeTrue();
 })->with(['stopping it on the page', 'removing it on the page', 'stop_service', 'remove_service', 'deploying it there', 'trying its deploy again']);
 
-test('a machine marked lost that reports again gets its copies back, by hand or on auto', function (array $scaling) {
+test('a machine marked lost that reports again gets its copies back, by hand or on auto', function (array $scaling): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     $web->forceFill(['inventory_scanned_at' => now()])->save();
@@ -1149,7 +1149,7 @@ test('a machine marked lost that reports again gets its copies back, by hand or 
     'on auto' => [['mode' => 'auto', 'min' => 1, 'max' => 3, 'cpu_target' => 60]],
 ]);
 
-test('copies that stop on a machine that keeps reporting are started again there, three times in half an hour', function () {
+test('copies that stop on a machine that keeps reporting are started again there, three times in half an hour', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
@@ -1184,7 +1184,7 @@ test('copies that stop on a machine that keeps reporting are started again there
         ->and($decision['reason']->english())->toBe('Holding steady: copies on worker-b stopped again after being started 3 times in 30 minutes. Check the app’s logs there.');
 });
 
-test('when the panel hears from no machine it’s the one that’s late: nothing is marked lost until every machine had time to report again', function () {
+test('when the panel hears from no machine it’s the one that’s late: nothing is marked lost until every machine had time to report again', function (): void {
     ['web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     Machine::query()->update(['last_seen_at' => now()->subMinutes(5)]);
@@ -1205,7 +1205,7 @@ test('when the panel hears from no machine it’s the one that’s late: nothing
         ->and(remoteRow($b)->state)->toBe('lost');
 });
 
-test('a small install that really loses most of its machines isn’t held: other workspaces’ machines don’t count either', function () {
+test('a small install that really loses most of its machines isn’t held: other workspaces’ machines don’t count either', function (): void {
     ['web' => $web, 'b' => $b, 'c' => $c, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     servingRow($web, $c, $live, [24001]);
@@ -1248,7 +1248,7 @@ function rollbackTo(Machine $web, string $commit, ?string $container): DaemonJob
     return $rollback;
 }
 
-test('a rollback gives the copies the very release it started again, not the newest deploy of its commit', function () {
+test('a rollback gives the copies the very release it started again, not the newest deploy of its commit', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     $name = 'serveros-shop-'.substr(NODES_COMMIT, 0, 12);
     $good = entryDeploy($web, NODES_COMMIT, $name, ['APP_ENV' => 'good'], 50);
@@ -1270,7 +1270,7 @@ test('a rollback gives the copies the very release it started again, not the new
     expect(AppNodes::restoredBy($older)?->id)->toBe($short->id);
 });
 
-test('a rollback to a release no deploy matches takes the copies away and says why', function () {
+test('a rollback to a release no deploy matches takes the copies away and says why', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'project' => $project, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
 
@@ -1284,7 +1284,7 @@ test('a rollback to a release no deploy matches takes the copies away and says w
     expect(stoppedOn($b))->toBeTrue();
 });
 
-test('with copies elsewhere off, the minute’s checks read nothing and the Scaling tab lists no other machines', function () {
+test('with copies elsewhere off, the minute’s checks read nothing and the Scaling tab lists no other machines', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live, 'url' => $url] = nodesSetup();
     liveContainer($web);
     scaleShop($web, ['mode' => 'manual', 'replicas' => 2, 'user_id' => $workspace->owner_id]);
@@ -1293,7 +1293,7 @@ test('with copies elsewhere off, the minute’s checks read nothing and the Scal
     config()->set('daemon.multi_server_since', null);
 
     $read = [];
-    DB::listen(function ($query) use (&$read) {
+    DB::listen(function ($query) use (&$read): void {
         $read[] = $query->sql;
     });
     expect(app(AppNodes::class)->checkNodes())->toBe(0)
@@ -1309,10 +1309,10 @@ test('with copies elsewhere off, the minute’s checks read nothing and the Scal
     expect(nodeCommands())->toBe([]);
 });
 
-test('the minute’s checks read lists by machine, and nothing at all without copies elsewhere', function () {
+test('the minute’s checks read lists by machine, and nothing at all without copies elsewhere', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     $read = [];
-    DB::listen(function ($query) use (&$read) {
+    DB::listen(function ($query) use (&$read): void {
         $read[] = $query->sql;
     });
     app(AppNodes::class)->checkNodes();
@@ -1326,7 +1326,7 @@ test('the minute’s checks read lists by machine, and nothing at all without co
         ->and($lists->every(fn (string $sql) => str_contains($sql, '"machine_id" in')))->toBeTrue();
 });
 
-test('a step waits for another one of the same app, and the autoscaler holding the app’s scaling lock still changes copies', function () {
+test('a step waits for another one of the same app, and the autoscaler holding the app’s scaling lock still changes copies', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     $nodes = app(AppNodes::class);
     AppNodes::$lockWait = 0;
@@ -1351,7 +1351,7 @@ test('a step waits for another one of the same app, and the autoscaler holding t
     $scaling->release();
 });
 
-test('a machine that moves sends its copies’ jobs only once the move is committed', function () {
+test('a machine that moves sends its copies’ jobs only once the move is committed', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'c' => $c, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     servingRow($web, $c, $live, [24001]);
@@ -1359,7 +1359,7 @@ test('a machine that moves sends its copies’ jobs only once the move is commit
 
     // Rolled back: nothing goes.
     try {
-        DB::transaction(function () use ($b, $other, $workspace) {
+        DB::transaction(function () use ($b, $other, $workspace): void {
             app(MoveMachines::class)->move(collect([$b->fresh()]), $other, $workspace->owner);
             throw new RuntimeException('changed my mind');
         });
@@ -1368,7 +1368,7 @@ test('a machine that moves sends its copies’ jobs only once the move is commit
     expect(nodeCommands())->toBe([])
         ->and(remoteRow($b)->state)->toBe('serving');
 
-    DB::transaction(function () use ($b, $other, $workspace) {
+    DB::transaction(function () use ($b, $other, $workspace): void {
         app(MoveMachines::class)->move(collect([$b->fresh()]), $other, $workspace->owner);
         expect(nodeCommands('upstreams'))->toBe([]);
     });
@@ -1376,7 +1376,7 @@ test('a machine that moves sends its copies’ jobs only once the move is commit
         ->and(remoteRow($b)->state)->toBe('removing');
 });
 
-test('stopping or starting the app keeps a settings save made meanwhile, and notes nothing while it isn’t scaled', function () {
+test('stopping or starting the app keeps a settings save made meanwhile, and notes nothing while it isn’t scaled', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'live' => $live] = nodesSetup();
     liveContainer($web);
     scaleShop($web, ['mode' => 'manual', 'replicas' => 2, 'user_id' => $workspace->owner_id]);
@@ -1424,7 +1424,7 @@ test('stopping or starting the app keeps a settings save made meanwhile, and not
         ->and($writes)->toBeEmpty();
 });
 
-test('removing the app clears the note that it was stopped by hand', function () {
+test('removing the app clears the note that it was stopped by hand', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'live' => $live] = nodesSetup();
     liveContainer($web);
     scaleShop($web, ['mode' => 'manual', 'replicas' => 2, 'user_id' => $workspace->owner_id]);
@@ -1440,7 +1440,7 @@ test('removing the app clears the note that it was stopped by hand', function ()
         ->and($web->fresh()->app_settings['shop']['limits'])->toEqual(['cpus' => 1.0, 'memory_mb' => 512]);
 });
 
-test('a copies step that throws never stops what follows a finished deploy', function () {
+test('a copies step that throws never stops what follows a finished deploy', function (): void {
     ['workspace' => $workspace, 'web' => $web] = nodesSetup();
     $calls = (object) ['copies' => 0, 'release' => 0];
     app()->instance(AppNodes::class, new class($calls)
@@ -1478,7 +1478,7 @@ test('a copies step that throws never stops what follows a finished deploy', fun
         ->and($calls->release)->toBe(1);
 });
 
-test('a finished job never waits long on an app’s lock: the step goes to the queue', function () {
+test('a finished job never waits long on an app’s lock: the step goes to the queue', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b] = nodesSetup();
     $nodes = app(AppNodes::class);
     $nodes->setTarget($web, 'shop', $b, 1, $workspace->owner);
@@ -1503,12 +1503,12 @@ test('a finished job never waits long on an app’s lock: the step goes to the q
     expect(remoteRow($b)->state)->toBe('exposing');
 });
 
-test('copies that failed on a machine still picked are started again, waiting longer each time, then it holds', function () {
+test('copies that failed on a machine still picked are started again, waiting longer each time, then it holds', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     scaleShop($web, ['mode' => 'manual', 'replicas' => 3, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
     servingRow($web, $b, $live, [23001, 23002])->forceFill(['state' => 'failed', 'replicas' => 0, 'ports' => [], 'failed_at' => now(), 'error' => 'wg not found'])->save();
-    $reporting = function () use ($web, $b) {
+    $reporting = function () use ($web, $b): void {
         Machine::query()->whereKey([$web->id, $b->id])->update(['last_seen_at' => now()]);
     };
 
@@ -1552,7 +1552,7 @@ test('copies that failed on a machine still picked are started again, waiting lo
         ->toBe(['action' => 'hold', 'reason' => 'Holding steady: copies on worker-b failed again after being started 3 times in 30 minutes. Check the failed jobs and the app’s logs there.']);
 });
 
-test('a lost machine that reports again when the app isn’t short has its copies there stopped, and its memory counts as free meanwhile', function () {
+test('a lost machine that reports again when the app isn’t short has its copies there stopped, and its memory counts as free meanwhile', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     $web->forceFill(['inventory_scanned_at' => now()])->save();
@@ -1580,7 +1580,7 @@ test('a lost machine that reports again when the app isn’t short has its copie
     expect(remoteRow($b))->toBeNull();
 });
 
-test('on auto, a machine back from being lost gets only the copies CPU needs', function () {
+test('on auto, a machine back from being lost gets only the copies CPU needs', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     $web->forceFill(['inventory_scanned_at' => now()])->save();
@@ -1599,7 +1599,7 @@ test('on auto, a machine back from being lost gets only the copies CPU needs', f
         ->and(collect(nodeCommands('deploy'))->last()['job']['replicas'])->toBe(1);
 });
 
-test('a copy’s own page has no Scaling tab: it names the app and machine it’s a copy of', function () {
+test('a copy’s own page has no Scaling tab: it names the app and machine it’s a copy of', function (): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     servingRow($web, $b, $live, [23001, 23002]);
@@ -1611,18 +1611,18 @@ test('a copy’s own page has no Scaling tab: it names the app and machine it’
         ->assertInertia(fn ($page) => $page->where('deploy.copyOf', null));
 });
 
-test('finished jobs find the copies waiting on them through an index', function () {
+test('finished jobs find the copies waiting on them through an index', function (): void {
     expect(collect(Schema::getIndexes('app_remotes'))->contains(fn (array $index) => $index['columns'] === ['job_id']))->toBeTrue();
 });
 
-test('on auto, a scale up starts no copies on a machine whose copies failed until its wait is over, and counts it as a start there', function (array $scaling, float $cpu) {
+test('on auto, a scale up starts no copies on a machine whose copies failed until its wait is over, and counts it as a start there', function (array $scaling, float $cpu): void {
     ['workspace' => $workspace, 'web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     liveContainer($web);
     // web has no room: only b could take copies.
     $web->forceFill(['inventory_scanned_at' => now(), 'memory_used_mb' => 3600])->save();
     scaleShop($web, [...$scaling, 'user_id' => $workspace->owner_id, 'nodes' => [$b->id]]);
     servingRow($web, $b, $live, [23001, 23002])->forceFill(['state' => 'failed', 'replicas' => 0, 'ports' => [], 'failed_at' => now(), 'error' => 'wg not found'])->save();
-    $reporting = function () use ($web, $b, $cpu) {
+    $reporting = function () use ($web, $b, $cpu): void {
         Machine::query()->whereKey([$web->id, $b->id])->update(['last_seen_at' => now()]);
         $samples = [];
         for ($ago = 0; $ago <= 120; $ago += 15) {
@@ -1667,7 +1667,7 @@ function reportIn(Machine $machine): void
     test()->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', ['envelopes' => [['v' => 1, 'kind' => 'heartbeat', 'payload' => ['daemon_version' => $machine->daemon_version]]]], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('after the panel heard from no machine, every machine gets LOST_AFTER from when reports came back, not from the last check', function () {
+test('after the panel heard from no machine, every machine gets LOST_AFTER from when reports came back, not from the last check', function (): void {
     ['web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     reportIn($web);
@@ -1682,7 +1682,7 @@ test('after the panel heard from no machine, every machine gets LOST_AFTER from 
     $this->travel(59)->seconds();
     reportIn($web);
     $this->travel(1)->seconds();
-    $reporting = function (int $seconds) use ($web) {
+    $reporting = function (int $seconds) use ($web): void {
         for ($s = 0; $s < $seconds; $s += 30) {
             $this->travel(min(30, $seconds - $s))->seconds();
             reportIn($web);
@@ -1699,13 +1699,13 @@ test('after the panel heard from no machine, every machine gets LOST_AFTER from 
         ->and(remoteRow($b)->state)->toBe('lost');
 });
 
-test('when the panel and its checks were down together, every machine gets LOST_AFTER once it’s back', function (bool $gateway) {
+test('when the panel and its checks were down together, every machine gets LOST_AFTER once it’s back', function (bool $gateway): void {
     ['web' => $web, 'b' => $b, 'live' => $live] = nodesSetup();
     servingRow($web, $b, $live);
     reportIn($web);
     reportIn($b);
     app(AppNodes::class)->checkNodes();
-    $report = function () use ($web, $gateway) {
+    $report = function () use ($web, $gateway): void {
         if ($gateway) {
             reportIn($web);
         } else {
@@ -1713,7 +1713,7 @@ test('when the panel and its checks were down together, every machine gets LOST_
             $web->forceFill(['last_seen_at' => now()])->save();
         }
     };
-    $reporting = function (int $seconds) use ($report) {
+    $reporting = function (int $seconds) use ($report): void {
         for ($s = 0; $s < $seconds; $s += 30) {
             $this->travel(min(30, $seconds - $s))->seconds();
             $report();

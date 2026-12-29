@@ -7,7 +7,7 @@ use App\Models\WorkspaceLogStore;
 use App\Support\Logs\LogQuota;
 use App\Support\Logs\LogStore;
 
-test('a workspace with its own store reads and writes there, others use ours', function () {
+test('a workspace with its own store reads and writes there, others use ours', function (): void {
     $ours = Workspace::factory()->onPlan(Plan::Business)->create();
     $theirs = Workspace::factory()->onPlan(Plan::Business)->create();
     $machine = Machine::factory()->for($theirs)->create();
@@ -22,7 +22,7 @@ test('a workspace with its own store reads and writes there, others use ours', f
         ->and(LogStore::entries($ours)->count())->toBe(0);
 });
 
-test('a workspace off Scale writes to ours again, daily limit and all, until it’s back', function () {
+test('a workspace off Scale writes to ours again, daily limit and all, until it’s back', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     ownLogStore($workspace);
 
@@ -35,7 +35,7 @@ test('a workspace off Scale writes to ours again, daily limit and all, until it�
     expect(LogStore::isExternal($workspace->fresh()))->toBeTrue();
 });
 
-test('a failed connection is explained in plain words', function (string $driver, string $expected) {
+test('a failed connection is explained in plain words', function (string $driver, string $expected): void {
     $store = new WorkspaceLogStore(['host' => 'db.example.com', 'port' => 5432, 'database' => 'logs', 'username' => 'serveros']);
 
     expect(LogStore::explain(new RuntimeException($driver), $store))->toContain($expected);

@@ -74,7 +74,7 @@ function rollbackCommands(): array
         ->all();
 }
 
-test('deploys snapshot data first unless the app has it turned off', function () {
+test('deploys snapshot data first unless the app has it turned off', function (): void {
     [$workspace, $machine, $base] = rollbackSetup();
     $queue = app(DaemonJobQueue::class);
 
@@ -94,7 +94,7 @@ test('deploys snapshot data first unless the app has it turned off', function ()
     $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/nope/settings", ['snapshot_before' => false])->assertNotFound();
 });
 
-test('a deploy’s snapshots show in the backups history once', function () {
+test('a deploy’s snapshots show in the backups history once', function (): void {
     [, $machine] = rollbackSetup();
     BackupRunner::recordPreDeploy(DaemonJob::query()->where('kind', 'deploy')->latest('created_at')->first()->load('machine'));
 
@@ -103,7 +103,7 @@ test('a deploy’s snapshots show in the backups history once', function () {
         ->service_name->toBe('serveros-shop-aaaaaaaaaaaa')->bytes->toBe(2048)->state->toBe('succeeded');
 });
 
-test('the versions list says which is live and which can take their data back', function () {
+test('the versions list says which is live and which can take their data back', function (): void {
     [, $machine] = rollbackSetup();
 
     $versions = AppVersions::for($machine, 'shop');
@@ -113,7 +113,7 @@ test('the versions list says which is live and which can take their data back', 
         ->and($versions[0]['restore'])->toBe([]);
 });
 
-test('rolling back needs the name typed, and sends the snapshot when data goes too', function () {
+test('rolling back needs the name typed, and sends the snapshot when data goes too', function (): void {
     [$workspace, $machine, $base] = rollbackSetup();
     $url = $base."/machines/{$machine->id}/apps/shop/rollback";
 
@@ -130,14 +130,14 @@ test('rolling back needs the name typed, and sends the snapshot when data goes t
         ->and(Activity::query()->where('action', 'service.rollback')->count())->toBe(2);
 });
 
-test('without a snapshot, only the code can go back', function () {
+test('without a snapshot, only the code can go back', function (): void {
     [$workspace, $machine, $base] = rollbackSetup(snapshot: false);
 
     $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/apps/shop/rollback", ['commit' => ROLLBACK_OLD, 'confirm' => 'shop', 'with_data' => true])
         ->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'no snapshot of its data'));
 });
 
-test('a finished rollback makes the old version live, and its restore can be undone', function () {
+test('a finished rollback makes the old version live, and its restore can be undone', function (): void {
     [$workspace, $machine] = rollbackSetup();
     $job = app(AppVersions::class)->rollback($machine, $workspace->owner, 'shop', ROLLBACK_OLD, true);
     $job->forceFill(['state' => 'succeeded', 'result' => ['commit' => ROLLBACK_OLD, 'restored' => [
@@ -150,7 +150,7 @@ test('a finished rollback makes the old version live, and its restore can be und
         ->and(Backup::query()->where('trigger', 'pre-restore')->sole())->snapshot->toBe('1760009999-prerestore')->service_name->toBe('serveros-shop-aaaaaaaaaaaa');
 });
 
-test('a rollback that puts data back is sent the number of backups to keep, once the daemon takes one', function () {
+test('a rollback that puts data back is sent the number of backups to keep, once the daemon takes one', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine] = rollbackSetup();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.60', 'backup_keep' => 14])->save();
@@ -167,7 +167,7 @@ test('a rollback that puts data back is sent the number of backups to keep, once
         ->and($older)->not->toHaveKey('keep');
 });
 
-test('a rollback queued before keeping more never offers the backups its restore pruned', function () {
+test('a rollback queued before keeping more never offers the backups its restore pruned', function (): void {
     config()->set('daemon.backup_keep_since', '0.1.1-pre.60');
     [$workspace, $machine] = rollbackSetup();
     $machine->forceFill(['daemon_version' => '0.1.1-pre.60', 'backup_keep' => 2])->save();
@@ -196,7 +196,7 @@ test('a rollback queued before keeping more never offers the backups its restore
     expect(BackupRunner::keptOnMachine($machine->fresh(), 'docker:old'))->toBe([$d, $c]);
 });
 
-test('pre-deploy snapshots are kept apart from backups when working out what can be restored', function () {
+test('pre-deploy snapshots are kept apart from backups when working out what can be restored', function (): void {
     [, $machine] = rollbackSetup();
     $backup = $machine->backups()->create(['service' => 'docker:old', 'service_name' => 'serveros-shop-aaaaaaaaaaaa', 'trigger' => 'manual', 'state' => 'succeeded']);
     $backup->forceFill(['snapshot' => 'manual-1'])->save();
@@ -210,7 +210,7 @@ test('pre-deploy snapshots are kept apart from backups when working out what can
         ->and(Backup::query()->where('snapshot', '1760000000-predeploy')->value('id'))->not->toBeIn(BackupRunner::keptOnMachine($machine, 'docker:old', true));
 });
 
-test('AI apps roll back with the name typed back', function () {
+test('AI apps roll back with the name typed back', function (): void {
     [$workspace, $machine] = rollbackSetup();
     $key = mcpKey($workspace);
 
@@ -235,7 +235,7 @@ function withDatabase(Machine $machine): void
     $machine->forceFill(['inventory' => $inventory])->save();
 }
 
-test('an app’s database is found from its settings', function () {
+test('an app’s database is found from its settings', function (): void {
     [, $machine] = rollbackSetup();
     withDatabase($machine);
     $detect = fn (array $env) => AppDatabase::detect($machine, $env)['key'] ?? null;
@@ -247,7 +247,7 @@ test('an app’s database is found from its settings', function () {
         ->and($detect(['REDIS_URL' => 'redis://127.0.0.1:6379']))->toBeNull();
 });
 
-test('deploys snapshot the app’s database too, unless it’s set to none', function () {
+test('deploys snapshot the app’s database too, unless it’s set to none', function (): void {
     [$workspace, $machine, $base] = rollbackSetup();
     withDatabase($machine);
     $queue = app(DaemonJobQueue::class);
@@ -271,7 +271,7 @@ test('deploys snapshot the app’s database too, unless it’s set to none', fun
     expect(rollbackCommands()[3])->toMatchArray(['snapshot_before' => false, 'snapshot_also' => []]);
 });
 
-test('rolling back with data puts the database back too', function () {
+test('rolling back with data puts the database back too', function (): void {
     [$workspace, $machine] = rollbackSetup(snapshot: false);
     withDatabase($machine);
     $third = rollbackDeploy($machine, 'cccccccccccc3333333333333333333333333333', [
@@ -289,7 +289,7 @@ test('rolling back with data puts the database back too', function () {
     ]);
 });
 
-test('a deploy of an uploaded zip names the file, not our git address', function () {
+test('a deploy of an uploaded zip names the file, not our git address', function (): void {
     [$workspace, $machine] = rollbackSetup();
     $source = new DeploySource;
     $source->forceFill(['token' => Str::random(48), 'workspace_id' => $workspace->id, 'filename' => 'shop.zip',
@@ -302,9 +302,9 @@ test('a deploy of an uploaded zip names the file, not our git address', function
         ->and(ActivityLine::describe($entry, false)['after'])->toBe('from shop.zip');
 });
 
-test('a Compose app rolls back by deploying the earlier version again', function () {
+test('a Compose app rolls back by deploying the earlier version again', function (): void {
     [$workspace, $machine] = rollbackSetup();
-    DaemonJob::query()->where('kind', 'deploy')->get()->each(function (DaemonJob $job) {
+    DaemonJob::query()->where('kind', 'deploy')->get()->each(function (DaemonJob $job): void {
         $job->forceFill(['command' => ['job' => [...$job->command['job'], 'compose_file' => 'compose.yaml', 'env' => ['A' => $job->command['job']['commit']]]]])->save();
     });
 
@@ -321,7 +321,7 @@ test('a Compose app rolls back by deploying the earlier version again', function
         ->and($sent['env'])->toBe(['A' => ROLLBACK_OLD]);
 });
 
-test('an app redeployed beside itself is still recognised by its container', function () {
+test('an app redeployed beside itself is still recognised by its container', function (): void {
     expect(AppReleases::parse('serveros-shop-aaaaaaaaaaaa-b'))->toBe(['app' => 'shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 1])
         ->and(AppReleases::parse('/serveros-my-shop-aaaaaaaaaaaa'))->toBe(['app' => 'my-shop', 'commit' => 'aaaaaaaaaaaa', 'copy' => 1])
         ->and(AppReleases::parse('serveros-shop-aaaaaaaaaaaa-c'))->toBeNull();

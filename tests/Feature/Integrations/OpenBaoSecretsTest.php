@@ -40,7 +40,7 @@ use Tests\Support\FakeOpenBao;
 /** When the fake OpenBao's tokens run out: its creation_time, 2026-12-06T09:00:00.123456789Z, plus the 180 seconds asked for. */
 const SECRETS_EXPIRE = 1796547780;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Sleep::fake();
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
@@ -112,7 +112,7 @@ function secretsSent(): array
         ->all();
 }
 
-test('on a version 2 mount a reference with data/ in front is the secret as written, and one without it gets data/ added', function () {
+test('on a version 2 mount a reference with data/ in front is the secret as written, and one without it gets data/ added', function (): void {
     $bao = secretsBao();
     $bao->secrets = [
         'secret/data/x' => ['KEY' => 'the-secret-x'],
@@ -130,7 +130,7 @@ test('on a version 2 mount a reference with data/ in front is the secret as writ
         ->and(array_column($sent['secrets']['wraps'], 'env'))->toBe([['A' => 'KEY', 'B' => 'KEY'], ['C' => 'KEY']]);
 });
 
-test('a setting that points at a secret is sent as a one-time token, and neither the value nor the token is kept', function () {
+test('a setting that points at a secret is sent as a one-time token, and neither the value nor the token is kept', function (): void {
     $bao = secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -163,7 +163,7 @@ test('a setting that points at a secret is sent as a one-time token, and neither
     expect(collect($bao->calls)->where('path', 'secret/data/shop')->pluck('wrap')->all())->toBe([(string) SecretReferences::WRAP_TTL]);
 });
 
-test('every hand-off is in the activity log by app, machine and secret, and on the account’s page', function () {
+test('every hand-off is in the activity log by app, machine and secret, and on the account’s page', function (): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = secretsAccount($workspace);
@@ -186,7 +186,7 @@ test('every hand-off is in the activity log by app, machine and secret, and on t
         ->and($provider->usage($account)[1])->toStartWith('Last: shop on web-1, ');
 });
 
-test('the account’s page counts apps by machine and name, with an app’s copies on other machines as that app', function () {
+test('the account’s page counts apps by machine and name, with an app’s copies on other machines as that app', function (): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = secretsAccount($workspace);
@@ -213,7 +213,7 @@ test('the account’s page counts apps by machine and name, with an app’s copi
         );
 });
 
-test('a read says what started the deploy: a push held until the one before it finished, a deploy hook, or a retry that keeps the cause', function () {
+test('a read says what started the deploy: a push held until the one before it finished, a deploy hook, or a retry that keeps the cause', function (): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -256,7 +256,7 @@ test('a read says what started the deploy: a push held until the one before it f
         ->toBe([null, 'after a push to its repository', 'from a GitLab push to its deploy hook', 'after a push to its repository']);
 });
 
-test('the hand-off is newer than the deploy’s own line, sent now, again or by a retry', function () {
+test('the hand-off is newer than the deploy’s own line, sent now, again or by a retry', function (): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -272,7 +272,7 @@ test('the hand-off is newer than the deploy’s own line, sent now, again or by 
     expect($actions)->toBe(['service.deploy', 'secret.read', 'service.deploy', 'secret.read', 'service.deploy', 'secret.read']);
 });
 
-test('a line names a few settings and secrets, then how many more, in the log and in its export', function () {
+test('a line names a few settings and secrets, then how many more, in the log and in its export', function (): void {
     $names = array_map(fn (int $n) => "SETTING_{$n}", range(1, 12));
     $read = (new Activity)->forceFill(['action' => 'secret.read', 'subject' => 'shop', 'meta' => ['account' => 'bao.example.com', 'secrets' => ['secret/a', 'secret/b'], 'settings' => $names]]);
     $few = (new Activity)->forceFill(['action' => 'secret.read', 'subject' => 'shop', 'meta' => ['secrets' => ['secret/a'], 'settings' => array_slice($names, 0, 5)]]);
@@ -288,7 +288,7 @@ test('a line names a few settings and secrets, then how many more, in the log an
     expect(ActivityLine::describe($read, true)['after'])->toContain('SETTING_5 und 7 weitere');
 });
 
-test('a held push released by someone else’s cancel is recorded apart from that request', function () {
+test('a held push released by someone else’s cancel is recorded apart from that request', function (): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -312,7 +312,7 @@ test('a held push released by someone else’s cancel is recorded apart from tha
         ->and($read->impersonation_session_id)->toBeNull();
 });
 
-test('a read for a copy on another machine, an import or another trigger says so', function (string $trigger, string $cause) {
+test('a read for a copy on another machine, an import or another trigger says so', function (string $trigger, string $cause): void {
     $read = (new Activity)->forceFill(['action' => 'secret.read', 'subject' => 'shop', 'meta' => ['account' => 'bao.example.com', 'secrets' => ['secret/shop'], 'settings' => ['DB_PASSWORD'], 'trigger' => $trigger]]);
 
     expect(ActivityLine::describe($read, true)['after'])->toBe('DB_PASSWORD from secret/shop (OpenBao at bao.example.com), '.$cause);
@@ -324,7 +324,7 @@ test('a read for a copy on another machine, an import or another trigger says so
     'anything else' => ['something_new', 'after something new'],
 ]);
 
-test('an account still at an http address isn’t asked, and keeps what was seen before', function () {
+test('an account still at an http address isn’t asked, and keeps what was seen before', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -359,7 +359,7 @@ test('an account still at an http address isn’t asked, and keeps what was seen
         ->and(ActivityLine::describe($said, true)['after'])->toBe('(secret/shop). Its address uses http, so nothing signs in to it, and a change to them isn’t noticed until it’s moved to https.');
 });
 
-test('a check that can’t sign in says why by its reason, never in OpenBao’s words', function () {
+test('a check that can’t sign in says why by its reason, never in OpenBao’s words', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -377,7 +377,7 @@ test('a check that can’t sign in says why by its reason, never in OpenBao’s 
         ->assertSuccessful();
 });
 
-test('a secret that changes after a deploy is noticed once per new version, and deploying again clears it', function () {
+test('a secret that changes after a deploy is noticed once per new version, and deploying again clears it', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -434,7 +434,7 @@ test('a secret that changes after a deploy is noticed once per new version, and 
         ->and($account->setting('apps')[$machine->id.':shop']['versions'])->toBe(['secret/shop' => 5]);
 });
 
-test('a deploy that reports finished before the gateway has answered still keeps its versions', function () {
+test('a deploy that reports finished before the gateway has answered still keeps its versions', function (): void {
     $bao = FakeOpenBao::install();
     $bao->secrets = ['secret/data/shop' => ['DB_PASSWORD' => 'fake-db-password']];
     $bao->versions = ['secret/metadata/shop' => 3];
@@ -461,7 +461,7 @@ test('a deploy that reports finished before the gateway has answered still keeps
         ->and($account->refresh()->setting('apps'))->toBe([$machine->id.':shop' => ['machine' => $machine->id, 'service' => 'shop', 'job' => $job->id, 'versions' => ['secret/shop' => 3], 'newer' => []]]);
 });
 
-test('a deploy the machine reported on is kept, with its read and versions, when the gateway’s answer is lost', function (string $reported, string $state, ?array $kept) {
+test('a deploy the machine reported on is kept, with its read and versions, when the gateway’s answer is lost', function (string $reported, string $state, ?array $kept): void {
     $bao = FakeOpenBao::install();
     $bao->secrets = ['secret/data/shop' => ['DB_PASSWORD' => 'fake-db-password']];
     $bao->versions = ['secret/metadata/shop' => 3];
@@ -496,7 +496,7 @@ function gatewayFails(string $class, string $message): Closure
     return fn (HttpRequest $request) => Create::rejectionFor(new $class($message, $request->toPsrRequest()));
 }
 
-test('a deploy that may have reached the gateway stays queued with its read, and the machine’s later report keeps its versions', function (string $class, string $message) {
+test('a deploy that may have reached the gateway stays queued with its read, and the machine’s later report keeps its versions', function (string $class, string $message): void {
     $bao = FakeOpenBao::install();
     [$bao->secrets, $bao->versions] = [['secret/data/shop' => ['DB_PASSWORD' => 'fake-db-password']], ['secret/metadata/shop' => 3]];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -523,7 +523,7 @@ test('a deploy that may have reached the gateway stays queued with its read, and
     'reset after sending' => [NetworkException::class, 'cURL error 56: Recv failure: Connection reset by peer'],
 ]);
 
-test('a deploy whose request couldn’t go out is still refused, since the machine never got it', function (string $class, string $message) {
+test('a deploy whose request couldn’t go out is still refused, since the machine never got it', function (string $class, string $message): void {
     FakeOpenBao::install()->secrets = ['secret/data/shop' => ['DB_PASSWORD' => 'fake-db-password']];
     Http::fake(['127.0.0.1:8090/*/control' => Http::response(['ok' => true]), '127.0.0.1:8090/*/commands' => gatewayFails($class, $message)]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -540,7 +540,7 @@ test('a deploy whose request couldn’t go out is still refused, since the machi
     'no connection in time' => [ConnectTimeoutException::class, 'cURL error 28: Connection timed out after 5001 milliseconds'],
 ]);
 
-test('a gateway that redirects the job is never followed, and the job is refused for the answer it gave', function () {
+test('a gateway that redirects the job is never followed, and the job is refused for the answer it gave', function (): void {
     FakeOpenBao::install()->secrets = ['secret/data/shop' => ['DB_PASSWORD' => 'fake-db-password']];
     // The gateway read the job and answered 307; the place it points to can't be reached.
     Http::fake([
@@ -557,7 +557,7 @@ test('a gateway that redirects the job is never followed, and the job is refused
         ->and(DaemonJob::query()->sole()->state)->toBe('refused');
 });
 
-test('a deploy whose versions can’t be kept is still reported as finished, and the rest of the report runs', function () {
+test('a deploy whose versions can’t be kept is still reported as finished, and the rest of the report runs', function (): void {
     secretsBao()->versions = ['secret/metadata/shop' => 3];
     Exceptions::fake();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -578,7 +578,7 @@ test('a deploy whose versions can’t be kept is still reported as finished, and
         ->and($account->refresh()->setting('apps'))->toBeEmpty();
 });
 
-test('a secret named data/x is watched at its own metadata, not the one of the secret x', function () {
+test('a secret named data/x is watched at its own metadata, not the one of the secret x', function (): void {
     $bao = secretsBao();
     $bao->secrets = ['secret/data/x' => ['KEY' => 'the-secret-x'], 'secret/data/data/x' => ['KEY' => 'the-secret-data-x']];
     $bao->versions = ['secret/metadata/x' => 1, 'secret/metadata/data/x' => 7];
@@ -604,14 +604,14 @@ test('a secret named data/x is watched at its own metadata, not the one of the s
         ->and($account->refresh()->setting('apps')[$machine->id.':shop']['newer'])->toBe(['secret/data/data/x' => 8]);
 });
 
-test('a secret deleted and made again is noticed, though its versions start at 1 again', function () {
+test('a secret deleted and made again is noticed, though its versions start at 1 again', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 5];
     $bao->created = ['secret/metadata/shop' => '2026-12-01T10:00:00Z'];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = secretsAccount($workspace);
     $machine = secretsMachine($workspace);
-    $deploy = fn (): DaemonJob => tap(secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']), function (DaemonJob $job) {
+    $deploy = fn (): DaemonJob => tap(secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']), function (DaemonJob $job): void {
         $job->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
         SecretRotation::deployed($job);
     });
@@ -631,7 +631,7 @@ test('a secret deleted and made again is noticed, though its versions start at 1
         ->and($account->setting('apps')[$machine->id.':shop'])->toMatchArray(['versions' => ['secret/shop' => 1], 'created' => ['secret/shop' => '2026-12-02T10:00:00Z']]);
 });
 
-test('creation times are compared as times, not as text', function (string $kept, string $now, bool $changed) {
+test('creation times are compared as times, not as text', function (string $kept, string $now, bool $changed): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 5];
     $bao->created = ['secret/metadata/shop' => $kept];
@@ -656,7 +656,7 @@ test('creation times are compared as times, not as text', function (string $kept
     'made again later, sorting first as text' => ['2026-12-01T10:00:00.9+01:00', '2026-12-01T09:30:00.1Z', true],
 ]);
 
-test('a secret whose newest version can’t be read is said once, saying why, not as a change, and watched again once it can', function (Closure $remove, Closure $restore, string $reason, string $why) {
+test('a secret whose newest version can’t be read is said once, saying why, not as a change, and watched again once it can', function (Closure $remove, Closure $restore, string $reason, string $why): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -692,13 +692,13 @@ test('a secret whose newest version can’t be read is said once, saying why, no
     'metadata with no version' => [fn (FakeOpenBao $bao) => $bao->versions['secret/metadata/shop'] = 0, fn (FakeOpenBao $bao) => $bao->versions['secret/metadata/shop'] = 3, 'missing', 'The secret no longer exists, so deploying it again fails until it’s made again.'],
 ]);
 
-test('an entry from before it said why reads as a deleted version', function () {
+test('an entry from before it said why reads as a deleted version', function (): void {
     $said = (new Activity)->forceFill(['action' => 'secret.unreadable', 'subject' => 'shop', 'meta' => ['account' => 'bao.example.com', 'secrets' => ['secret/shop']]]);
 
     expect(ActivityLine::describe($said, true)['after'])->toBe('(secret/shop). Its newest version was deleted, so deploying it again fails until there is one to read.');
 });
 
-test('secrets of one app that can’t be read for different reasons get an entry for each reason', function () {
+test('secrets of one app that can’t be read for different reasons get an entry for each reason', function (): void {
     $bao = secretsBao();
     $bao->secrets['secret/data/mail'] = ['KEY' => 'value-the-panel-never-sees'];
     $bao->versions = ['secret/metadata/shop' => 3, 'secret/metadata/mail' => 2];
@@ -717,7 +717,7 @@ test('secrets of one app that can’t be read for different reasons get an entry
         ->toBe([['destroyed', ['secret/shop']], ['missing', ['secret/mail']]]);
 });
 
-test('a version said as deleted that is then destroyed gets a second entry, saying so, and nothing more after that', function () {
+test('a version said as deleted that is then destroyed gets a second entry, saying so, and nothing more after that', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -742,7 +742,7 @@ test('a version said as deleted that is then destroyed gets a second entry, sayi
         ->and($account->refresh()->setting('apps')[$machine->id.':shop']['gone'])->toBe(['secret/shop' => ['version' => 3, 'reason' => 'destroyed']]);
 });
 
-test('a version kept as unreadable before the reason was kept takes the reason without a second entry, and a new version is said', function () {
+test('a version kept as unreadable before the reason was kept takes the reason without a second entry, and a new version is said', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -767,7 +767,7 @@ test('a version kept as unreadable before the reason was kept takes the reason w
     expect(Activity::query()->where('action', 'secret.unreadable')->sole()->meta)->toMatchArray(['secrets' => ['secret/shop'], 'reason' => 'destroyed']);
 });
 
-test('metadata the sign-in can’t read, or a deletion set for later, says nothing and changes nothing', function (Closure $arrange) {
+test('metadata the sign-in can’t read, or a deletion set for later, says nothing and changes nothing', function (Closure $arrange): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -788,7 +788,7 @@ test('metadata the sign-in can’t read, or a deletion set for later, says nothi
     'deleted later' => [fn (FakeOpenBao $bao) => $bao->deleted['secret/metadata/shop'] = now()->addDay()->toRfc3339String()],
 ]);
 
-test('a secret deployed apps read that can’t be checked any more is said once a day for the account', function (Closure $arrange) {
+test('a secret deployed apps read that can’t be checked any more is said once a day for the account', function (Closure $arrange): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -816,7 +816,7 @@ test('a secret deployed apps read that can’t be checked any more is said once 
     'OpenBao not answering' => [fn (FakeOpenBao $bao) => $bao->hanging = ['secret/metadata/shop']],
 ]);
 
-test('a secret.unchecked waits for two checks in a row that couldn’t read the secret, and a read in between starts over', function () {
+test('a secret.unchecked waits for two checks in a row that couldn’t read the secret, and a read in between starts over', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -846,7 +846,7 @@ test('a secret.unchecked waits for two checks in a row that couldn’t read the 
         ->and(Activity::query()->where('action', 'secret.unchecked')->sole()->meta['secrets'])->toBe(['secret/shop']);
 });
 
-test('a secret.unchecked that can’t be written doesn’t stop the check, and the next check says it', function () {
+test('a secret.unchecked that can’t be written doesn’t stop the check, and the next check says it', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -868,7 +868,7 @@ test('a secret.unchecked that can’t be written doesn’t stop the check, and t
     expect(Activity::query()->where('action', 'secret.unchecked')->sole()->meta['secrets'])->toBe(['secret/shop']);
 });
 
-test('a check that missed a secret never undoes the read of a check that started later and was applied before it finished', function () {
+test('a check that missed a secret never undoes the read of a check that started later and was applied before it finished', function (): void {
     $bao = secretsBao();
     $bao->secrets['secret/data/mail'] = ['KEY' => 'value-the-panel-never-sees'];
     $bao->versions = ['secret/metadata/shop' => 3, 'secret/metadata/mail' => 2];
@@ -884,7 +884,7 @@ test('a check that missed a secret never undoes the read of a check that started
     $bao->unreadable = ['secret/metadata/shop'];
     $bao->versions['secret/metadata/mail'] = 3;
     $second = false;
-    Activity::created(function (Activity $activity) use ($bao, &$second) {
+    Activity::created(function (Activity $activity) use ($bao, &$second): void {
         if ($activity->action === 'secret.changed' && ! $second) {
             $second = true;
             $bao->unreadable = [];
@@ -904,7 +904,7 @@ test('a check that missed a secret never undoes the read of a check that started
     expect(Activity::query()->where('action', 'secret.unchecked')->sole()->meta['secrets'])->toBe(['secret/shop']);
 });
 
-test('an older look at a secret applied after a newer one, by two checks at once, changes nothing', function () {
+test('an older look at a secret applied after a newer one, by two checks at once, changes nothing', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -916,7 +916,7 @@ test('an older look at a secret applied after a newer one, by two checks at once
 
     // One check reads version 4; before it writes, version 5 is out and a second check reads and writes that.
     $bao->versions['secret/metadata/shop'] = 4;
-    $bao->whileReadingVersion = function () use ($bao) {
+    $bao->whileReadingVersion = function () use ($bao): void {
         $bao->whileReadingVersion = null;
         $bao->versions['secret/metadata/shop'] = 5;
         test()->artisan('secrets:check')->assertSuccessful();
@@ -928,7 +928,7 @@ test('an older look at a secret applied after a newer one, by two checks at once
         ->and(Activity::query()->where('action', 'secret.changed')->count())->toBe(1);
 });
 
-test('a check applied after one that started later counts the apps that one kept', function () {
+test('a check applied after one that started later counts the apps that one kept', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -939,7 +939,7 @@ test('a check applied after one that started later counts the apps that one kept
     SecretRotation::deployed($job);
 
     // Before the first check writes, a second one reads version 4 and keeps it as newer.
-    $bao->whileReadingVersion = function () use ($bao) {
+    $bao->whileReadingVersion = function () use ($bao): void {
         $bao->whileReadingVersion = null;
         $bao->versions['secret/metadata/shop'] = 4;
         test()->artisan('secrets:check')->assertSuccessful();
@@ -949,7 +949,7 @@ test('a check applied after one that started later counts the apps that one kept
         ->and(SecretRotation::waiting($account->refresh()))->toHaveCount(1);
 });
 
-test('an older answer that a secret was deleted, applied after a newer one that it was undeleted, changes nothing', function () {
+test('an older answer that a secret was deleted, applied after a newer one that it was undeleted, changes nothing', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -961,7 +961,7 @@ test('an older answer that a secret was deleted, applied after a newer one that 
 
     // One check reads version 3 as deleted; before it writes, it's undeleted and a second check reads and writes that.
     $bao->deleted['secret/metadata/shop'] = '2026-12-01T10:00:00Z';
-    $bao->whileReadingVersion = function () use ($bao) {
+    $bao->whileReadingVersion = function () use ($bao): void {
         $bao->whileReadingVersion = null;
         $bao->deleted = [];
         test()->artisan('secrets:check')->assertSuccessful();
@@ -972,20 +972,20 @@ test('an older answer that a secret was deleted, applied after a newer one that 
         ->and(Activity::query()->where('action', 'secret.unreadable')->exists())->toBeFalse();
 });
 
-test('metadata read before a deploy of the app finished never undoes what that deploy kept', function () {
+test('metadata read before a deploy of the app finished never undoes what that deploy kept', function (): void {
     $bao = secretsBao();
     [$bao->versions, $bao->created] = [['secret/metadata/shop' => 5], ['secret/metadata/shop' => '2026-12-01T10:00:00Z']];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $account = secretsAccount($workspace);
     $machine = secretsMachine($workspace);
-    $deploy = fn (): DaemonJob => tap(secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']), function (DaemonJob $job) {
+    $deploy = fn (): DaemonJob => tap(secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']), function (DaemonJob $job): void {
         $job->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
         SecretRotation::deployed($job);
     });
     $deploy();
 
     // The check reads the old metadata; then the secret is made again and the app deployed with it, before the check writes.
-    $bao->whileReadingVersion = function () use ($bao, $deploy, &$newer) {
+    $bao->whileReadingVersion = function () use ($bao, $deploy, &$newer): void {
         $bao->whileReadingVersion = null;
         [$bao->versions, $bao->created] = [['secret/metadata/shop' => 1], ['secret/metadata/shop' => '2026-12-02T10:00:00Z']];
         $newer = $deploy();
@@ -996,7 +996,7 @@ test('metadata read before a deploy of the app finished never undoes what that d
         ->and(Activity::query()->where('action', 'secret.changed')->exists())->toBeFalse();
 });
 
-test('a deploy that failed changes nothing, and a newer one without secrets takes the app off the list', function () {
+test('a deploy that failed changes nothing, and a newer one without secrets takes the app off the list', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1022,7 +1022,7 @@ test('a deploy that failed changes nothing, and a newer one without secrets take
         ->and(Activity::query()->where('action', 'secret.changed')->exists())->toBeFalse();
 });
 
-test('a newer deploy that reads from another OpenBao takes the app off the first one’s list', function () {
+test('a newer deploy that reads from another OpenBao takes the app off the first one’s list', function (): void {
     $bao = secretsBao();
     $bao->secrets['kv/data/shop'] = ['DB_PASSWORD' => 'value-the-panel-never-sees'];
     $bao->versions = ['secret/metadata/shop' => 3, 'kv/metadata/shop' => 7];
@@ -1044,7 +1044,7 @@ test('a newer deploy that reads from another OpenBao takes the app off the first
         ->and(Activity::query()->where('action', 'secret.changed')->exists())->toBeFalse();
 });
 
-test('a deploy that finishes while a check is asking OpenBao is kept', function () {
+test('a deploy that finishes while a check is asking OpenBao is kept', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1057,7 +1057,7 @@ test('a deploy that finishes while a check is asking OpenBao is kept', function 
     $bao->versions['secret/metadata/shop'] = 4;
     $newer = $deploy();
     $newerId = $newer->id;
-    $bao->whileReadingVersion = function () use (&$newer) {
+    $bao->whileReadingVersion = function () use (&$newer): void {
         if ($newer !== null) {
             SecretRotation::deployed($newer);
             $newer = null;
@@ -1072,7 +1072,7 @@ test('a deploy that finishes while a check is asking OpenBao is kept', function 
         ->and(Activity::query()->where('action', 'secret.changed')->exists())->toBeFalse();
 });
 
-test('a newer deploy clears an entry an older one writes just after the newer one read the accounts', function () {
+test('a newer deploy clears an entry an older one writes just after the newer one read the accounts', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1086,7 +1086,7 @@ test('a newer deploy clears an entry an older one writes just after the newer on
 
     // The older deploy decided before the newer one finished, and its write commits right after the newer one read the accounts.
     $committed = false;
-    Integration::retrieved(function (Integration $loaded) use ($account, $entry, &$committed) {
+    Integration::retrieved(function (Integration $loaded) use ($account, $entry, &$committed): void {
         if (! $committed && $loaded->id === $account->id) {
             $committed = true;
             DB::table('integrations')->where('id', $account->id)->update(['settings' => json_encode(['apps' => $entry])]);
@@ -1098,7 +1098,7 @@ test('a newer deploy clears an entry an older one writes just after the newer on
         ->and($account->refresh()->setting('apps'))->toBe([]);
 });
 
-test('an older deploy that reports after a newer one, even while that one is deciding, never changes what the newer one kept', function (array $env, ?array $kept) {
+test('an older deploy that reports after a newer one, even while that one is deciding, never changes what the newer one kept', function (array $env, ?array $kept): void {
     $bao = secretsBao();
     $bao->secrets['secret/data/web'] = ['DB_PASSWORD' => 'fake-web-password'];
     $bao->versions = ['secret/metadata/shop' => 3, 'secret/metadata/web' => 5];
@@ -1112,7 +1112,7 @@ test('an older deploy that reports after a newer one, even while that one is dec
 
     // The older deploy's report lands right after the newer one read the accounts, and again once it's done.
     $pending = $older;
-    Integration::retrieved(function () use (&$pending) {
+    Integration::retrieved(function () use (&$pending): void {
         if ($pending !== null) {
             $job = $pending;
             $pending = null;
@@ -1129,7 +1129,7 @@ test('an older deploy that reports after a newer one, even while that one is dec
     'a newer deploy with another secret' => [['DB_PASSWORD' => 'bao://secret/web#DB_PASSWORD'], ['secret/web' => 5]],
 ]);
 
-test('the same deploy reported twice keeps what was noted since the first time', function () {
+test('the same deploy reported twice keeps what was noted since the first time', function (): void {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1146,7 +1146,7 @@ test('the same deploy reported twice keeps what was noted since the first time',
     expect($account->refresh()->setting('apps'))->toBe($noted);
 });
 
-test('a deploy that is refused leaves no read in the activity log', function () {
+test('a deploy that is refused leaves no read in the activity log', function (): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -1156,7 +1156,7 @@ test('a deploy that is refused leaves no read in the activity log', function () 
     expect(Activity::query()->where('action', 'secret.read')->exists())->toBeFalse();
 });
 
-test('a deploy the gateway turns down leaves no read in the activity log', function () {
+test('a deploy the gateway turns down leaves no read in the activity log', function (): void {
     FakeOpenBao::install()->secrets = ['secret/data/shop' => ['DB_PASSWORD' => 'value-the-panel-never-sees']];
     Http::fake(['127.0.0.1:8090/*/control' => Http::response(['ok' => true]), '127.0.0.1:8090/*/commands' => Http::response(['error' => 'busy'], 500)]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1168,7 +1168,7 @@ test('a deploy the gateway turns down leaves no read in the activity log', funct
         ->and(Activity::query()->where('action', 'secret.read')->exists())->toBeFalse();
 });
 
-test('an AppRole account signs in for the wrapped reads in its namespace, then gives its token back', function () {
+test('an AppRole account signs in for the wrapped reads in its namespace, then gives its token back', function (): void {
     $bao = secretsBao();
     $bao->secrets = ['apps/shop/db' => ['password' => 'value-the-panel-never-sees'], 'apps/shop/mail' => ['key' => 'value-the-panel-never-sees']];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1188,7 +1188,7 @@ test('an AppRole account signs in for the wrapped reads in its namespace, then g
         ->and(json_encode($sent))->not->toContain(FakeOpenBao::LOGIN_TOKEN)->not->toContain(FakeOpenBao::SECRET_ID);
 });
 
-test('a deploy without references is sent as before, and OpenBao isn’t asked anything', function () {
+test('a deploy without references is sent as before, and OpenBao isn’t asked anything', function (): void {
     $bao = secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -1201,7 +1201,7 @@ test('a deploy without references is sent as before, and OpenBao isn’t asked a
         ->and($bao->calls)->toBe([]);
 });
 
-test('a deploy that can’t get its secrets is refused with the reason, and nothing is sent', function (Closure $arrange, array $env, string $message) {
+test('a deploy that can’t get its secrets is refused with the reason, and nothing is sent', function (Closure $arrange, array $env, string $message): void {
     $bao = secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $arranged = $arrange($workspace, $bao);
@@ -1217,7 +1217,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
         ->and(secretsSent())->toBe([]);
 })->with([
     'a daemon that can’t fetch secrets yet' => [
-        fn (Workspace $w) => tap(secretsMachine($w, deploySecrets: false), function () use ($w) {
+        fn (Workspace $w) => tap(secretsMachine($w, deploySecrets: false), function () use ($w): void {
             // No first release named, so the refusal can’t tell the daemon from the gateway.
             config()->set('daemon.deploy_secrets_since', null);
             secretsAccount($w);
@@ -1276,7 +1276,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
         'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com). It has no secret at secret/data/missing, which API_KEY points at.',
     ],
     'a newest version that was deleted' => [
-        function (Workspace $w, FakeOpenBao $bao) {
+        function (Workspace $w, FakeOpenBao $bao): void {
             secretsAccount($w);
             [$bao->versions, $bao->deleted] = [['secret/metadata/shop' => 3], ['secret/metadata/shop' => '2026-12-01T10:00:00Z']];
         },
@@ -1284,7 +1284,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
         'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com). The newest version of secret/data/shop (version 3) was deleted or destroyed, so DB_PASSWORD can’t be read. Undelete it or write a new version, then deploy again.',
     ],
     'a newest version with a deletion time that isn’t one' => [
-        function (Workspace $w, FakeOpenBao $bao) {
+        function (Workspace $w, FakeOpenBao $bao): void {
             secretsAccount($w);
             [$bao->versions, $bao->deleted] = [['secret/metadata/shop' => 3], ['secret/metadata/shop' => 'not a time']];
         },
@@ -1292,7 +1292,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
         'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com). The newest version of secret/data/shop (version 3) was deleted or destroyed, so DB_PASSWORD can’t be read. Undelete it or write a new version, then deploy again.',
     ],
     'a newest version that was destroyed' => [
-        function (Workspace $w, FakeOpenBao $bao) {
+        function (Workspace $w, FakeOpenBao $bao): void {
             secretsAccount($w);
             [$bao->versions, $bao->destroyed] = [['secret/metadata/shop' => 3], ['secret/metadata/shop']];
         },
@@ -1300,7 +1300,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
         'The secrets for this deploy couldn’t be fetched from OpenBao (bao.example.com). The newest version of secret/data/shop (version 3) was deleted or destroyed, so DB_PASSWORD can’t be read. Undelete it or write a new version, then deploy again.',
     ],
     'a secret the sign-in can’t read' => [
-        function (Workspace $w, FakeOpenBao $bao) {
+        function (Workspace $w, FakeOpenBao $bao): void {
             secretsAccount($w);
             $bao->unreadable = ['secret/data/shop'];
         },
@@ -1319,7 +1319,7 @@ test('a deploy that can’t get its secrets is refused with the reason, and noth
     ],
 ]);
 
-test('a retried deploy asks for fresh tokens', function () {
+test('a retried deploy asks for fresh tokens', function (): void {
     $bao = secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -1333,7 +1333,7 @@ test('a retried deploy asks for fresh tokens', function () {
         ->and($bao->wrapped)->toHaveCount(2);
 });
 
-test('each token says when it runs out, from OpenBao’s creation time and ttl, and is sent without one OpenBao didn’t date', function (?string $created, ?int $expires) {
+test('each token says when it runs out, from OpenBao’s creation time and ttl, and is sent without one OpenBao didn’t date', function (?string $created, ?int $expires): void {
     $bao = secretsBao();
     $bao->wrapCreated = $created;
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1349,7 +1349,7 @@ test('each token says when it runs out, from OpenBao’s creation time and ttl, 
     'not a time' => ['soon', null],
 ]);
 
-test('a daemon says in its hello whether deploys can carry secrets, and one that leaves it out is never sent them', function () {
+test('a daemon says in its hello whether deploys can carry secrets, and one that leaves it out is never sent them', function (): void {
     config()->set('daemon.deploy_secrets_since', null);
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1374,7 +1374,7 @@ test('a daemon says in its hello whether deploys can carry secrets, and one that
         ->and(secretsSent())->toHaveCount(1);
 });
 
-test('a daemon that says in its hello it checks where a token was made is sent each token’s path, and one that leaves it out isn’t', function () {
+test('a daemon that says in its hello it checks where a token was made is sent each token’s path, and one that leaves it out isn’t', function (): void {
     $bao = secretsBao();
     $bao->secrets['secret/data/apps/web'] = ['KEY' => 'the-web-key'];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1413,7 +1413,7 @@ test('a daemon that says in its hello it checks where a token was made is sent e
     expect(array_map(fn (array $wrap) => array_key_exists('path', $wrap), secretsSent()[3]['secrets']['wraps']))->toBe([false, false]);
 });
 
-test('a machine that isn’t sent secrets is told which side to update, once the first daemon release that says so is known', function (?string $since, string $version, string $message) {
+test('a machine that isn’t sent secrets is told which side to update, once the first daemon release that says so is known', function (?string $since, string $version, string $message): void {
     secretsBao();
     config()->set('daemon.deploy_secrets_since', $since);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1434,7 +1434,7 @@ test('a machine that isn’t sent secrets is told which side to update, once the
     'no release known to say it yet' => [null, '0.1.1-pre.61', 'This machine’s daemon, or the gateway between it and ServerOS, is too old to fetch secrets from OpenBao. Update whichever is older, then deploy again.'],
 ]);
 
-test('unless told otherwise, the panel takes v0.1.1-pre.59 as the first daemon release that says deploy_secrets', function (string $version, string $message) {
+test('unless told otherwise, the panel takes v0.1.1-pre.59 as the first daemon release that says deploy_secrets', function (string $version, string $message): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -1447,7 +1447,7 @@ test('unless told otherwise, the panel takes v0.1.1-pre.59 as the first daemon r
     'that release' => ['v0.1.1-pre.59', 'This machine’s daemon can fetch secrets from OpenBao, but the gateway between it and ServerOS is older and leaves that out. Update the gateway, then deploy again.'],
 ]);
 
-test('a token turned down with time left is in the activity log by app, machine and setting, never said to be used, and other events are left alone', function () {
+test('a token turned down with time left is in the activity log by app, machine and setting, never said to be used, and other events are left alone', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = secretsMachine($workspace);
     $event = fn (string $kind) => ['v' => 1, 'kind' => 'event', 'payload' => [
@@ -1480,7 +1480,7 @@ function secretTokenEvent(Machine $machine, string $kind, array $data = [], stri
     ]]]], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
 }
 
-test('a token made for another path, or by sys/wrapping/wrap, is in the activity log with the path and why, never said to be used', function () {
+test('a token made for another path, or by sys/wrapping/wrap, is in the activity log with the path and why, never said to be used', function (): void {
     $machine = secretsMachine(Workspace::factory()->onPlan(Plan::Pro)->create());
 
     secretTokenEvent($machine, 'secret_token_mismatch', ['path' => 'secret/data/shop', 'reason' => 'other_path']);
@@ -1499,7 +1499,7 @@ test('a token made for another path, or by sys/wrapping/wrap, is in the activity
         ->and(ActivityLine::describe($wrap, true)['after'])->toBe('(API_KEY from OpenBao at bao.example.com:8200): its one-time token was made with sys/wrapping/wrap, which wraps whatever it is given, so it wasn’t unwrapped. Have an OpenBao operator look for its wrap in the audit log.');
 });
 
-test('a mismatch keeps only a path the panel could have sent and a reason it knows, and nothing else the daemon adds', function (array $data, array $kept) {
+test('a mismatch keeps only a path the panel could have sent and a reason it knows, and nothing else the daemon adds', function (array $data, array $kept): void {
     $machine = secretsMachine(Workspace::factory()->onPlan(Plan::Pro)->create());
 
     SecretReferences::tokenMismatch($machine, ['kind' => 'secret_token_mismatch', 'service' => 'shop', 'data' => [
@@ -1519,7 +1519,7 @@ test('a mismatch keeps only a path the panel could have sent and a reason it kno
     'neither is text' => [['reason' => ['other_path'], 'path' => ['secret/data/shop']], []],
 ]);
 
-test('a path as long as the daemon takes is kept', function () {
+test('a path as long as the daemon takes is kept', function (): void {
     $machine = secretsMachine(Workspace::factory()->onPlan(Plan::Pro)->create());
     $path = 'secret/data/'.str_repeat('a', 500);
 
@@ -1529,7 +1529,7 @@ test('a path as long as the daemon takes is kept', function () {
         ->and(Activity::query()->sole()->meta['path'])->toBe($path);
 });
 
-test('a token OpenBao turned down with no time left is in the activity log as invalid or unavailable, never said to be used', function () {
+test('a token OpenBao turned down with no time left is in the activity log as invalid or unavailable, never said to be used', function (): void {
     $machine = secretsMachine(Workspace::factory()->onPlan(Plan::Pro)->create());
 
     secretTokenEvent($machine, 'secret_token_invalid', ['path' => 'secret/data/shop', 'reason' => 'other_path']);
@@ -1545,7 +1545,7 @@ test('a token OpenBao turned down with no time left is in the activity log as in
         ]);
 });
 
-test('each kind of token event gets one entry per app and machine every 5 minutes, and a few names the panel can’t name', function (string $kind, string $action) {
+test('each kind of token event gets one entry per app and machine every 5 minutes, and a few names the panel can’t name', function (string $kind, string $action): void {
     $machine = secretsMachine(Workspace::factory()->onPlan(Plan::Pro)->create());
     DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'failed', 'log' => [], 'command' => ['job' => ['type' => 'deploy', 'service' => 'shop']]]);
     $entries = fn () => Activity::query()->where('action', $action)->orderBy('id')->pluck('subject')->all();
@@ -1568,7 +1568,7 @@ test('each kind of token event gets one entry per app and machine every 5 minute
     'invalid or unavailable' => ['secret_token_invalid', 'secret.token_invalid'],
 ]);
 
-test('a machine can’t fill the activity log by changing the app it names: only a few names the panel never deployed there get an entry', function () {
+test('a machine can’t fill the activity log by changing the app it names: only a few names the panel never deployed there get an entry', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = secretsMachine($workspace);
     $other = secretsMachine($workspace);
@@ -1598,7 +1598,7 @@ test('a machine can’t fill the activity log by changing the app it names: only
     expect(Activity::query()->orderBy('id')->pluck('subject')->all())->toBe(['made-up-0', 'made-up-1', 'made-up-2', 'made-up-3', 'made-up-4', 'shop', 'blog', 'blog', 'made-up-5']);
 });
 
-test('two apps the panel can’t name each get an entry from the same machine within 5 minutes', function () {
+test('two apps the panel can’t name each get an entry from the same machine within 5 minutes', function (): void {
     $machine = secretsMachine(Workspace::factory()->onPlan(Plan::Pro)->create());
     $used = fn (string $service) => SecretReferences::tokenUsed($machine, ['kind' => 'secret_token_used', 'service' => $service, 'data' => ['host' => 'bao.example.com:8200', 'settings' => 'DB_PASSWORD']]);
 
@@ -1609,7 +1609,7 @@ test('two apps the panel can’t name each get an entry from the same machine wi
     expect(Activity::query()->orderBy('id')->pluck('subject')->all())->toBe(['shop', 'blog']);
 });
 
-test('an app’s database is never found from a setting that points at a secret', function () {
+test('an app’s database is never found from a setting that points at a secret', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = secretsMachine($workspace);
     $machine->forceFill(['inventory' => ['services' => [['key' => 'docker:pg', 'name' => 'secret', 'kind' => 'database', 'ports' => [5432], 'details' => ['managed' => 'true', 'backup' => 'pg_dumpall']]]]])->save();
@@ -1619,7 +1619,7 @@ test('an app’s database is never found from a setting that points at a secret'
         ->and(AppDatabase::detect($machine, ['DATABASE_URL' => 'postgres://app:pw@secret:5432/app'])['key'] ?? null)->toBe('docker:pg');
 });
 
-test('a build is never given a reference, only the running app its value', function () {
+test('a build is never given a reference, only the running app its value', function (): void {
     $bao = secretsBao();
     $bao->secrets['secret/data/shop']['site'] = 'value-the-panel-never-sees';
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1644,12 +1644,12 @@ test('a build is never given a reference, only the running app its value', funct
     expect(json_decode(collect(Http::recorded())->map(fn (array $pair) => $pair[0])->filter(fn (HttpRequest $request) => str_ends_with($request->url(), '/commands'))->last()->body())->command->job->build->args)->toEqual((object) []);
 });
 
-test('a namespace longer than machines take is refused when connecting', function () {
+test('a namespace longer than machines take is refused when connecting', function (): void {
     expect(fn () => (new OpenBaoProvider)->verify(['url' => 'https://bao.example.com:8200', 'secret' => FakeOpenBao::TOKEN, 'namespace' => str_repeat('a', 257)]))
         ->toThrow(fn (IntegrationFailed $e) => expect($e->field)->toBe('namespace'));
 });
 
-test('an OpenBao that never answers holds a deploy for one short try, then it is refused', function (array $credentials, string $hangs) {
+test('an OpenBao that never answers holds a deploy for one short try, then it is refused', function (array $credentials, string $hangs): void {
     $bao = secretsBao();
     $bao->hanging = [$hangs];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1679,7 +1679,7 @@ test('an OpenBao that never answers holds a deploy for one short try, then it is
     'the AppRole sign-in' => [['role_id' => FakeOpenBao::ROLE_ID, 'secret' => FakeOpenBao::SECRET_ID, 'auth_mount' => 'approle'], 'auth/approle/login'],
 ]);
 
-test('a deploy refused as it is sent never mints a token, since tokens are asked for last', function () {
+test('a deploy refused as it is sent never mints a token, since tokens are asked for last', function (): void {
     $bao = secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -1700,7 +1700,7 @@ test('a deploy refused as it is sent never mints a token, since tokens are asked
         ->and(DaemonJob::query()->sole()->state)->toBe('refused');
 });
 
-test('a deploy whose settings are all references still sends its settings as a map', function () {
+test('a deploy whose settings are all references still sends its settings as a map', function (): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -1711,7 +1711,7 @@ test('a deploy whose settings are all references still sends its settings as a m
     expect($body)->toContain('"env":{}');
 });
 
-test('a daemon that says a token was used again and again gets one entry per app and machine every 5 minutes', function () {
+test('a daemon that says a token was used again and again gets one entry per app and machine every 5 minutes', function (): void {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = secretsMachine($workspace);
     foreach (['shop', 'blog'] as $service) {
@@ -1735,13 +1735,13 @@ test('a daemon that says a token was used again and again gets one entry per app
     expect($entries())->toBe(['shop', 'blog', 'shop']);
 });
 
-test('a proxy that drops the wrap header gets the deploy refused, and the plain value it let through is kept nowhere', function () {
+test('a proxy that drops the wrap header gets the deploy refused, and the plain value it let through is kept nowhere', function (): void {
     $bao = secretsBao();
     $bao->dropsWrapHeader = true;
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
     $logged = [];
-    Event::listen(MessageLogged::class, function (MessageLogged $message) use (&$logged) {
+    Event::listen(MessageLogged::class, function (MessageLogged $message) use (&$logged): void {
         $logged[] = $message->message.json_encode($message->context);
     });
     Exceptions::fake();
@@ -1757,7 +1757,7 @@ test('a proxy that drops the wrap header gets the deploy refused, and the plain 
     Exceptions::assertNothingReported();
 });
 
-test('a deploy reading many secrets from a slow OpenBao waits 20 seconds in all, then it is refused', function (array $credentials) {
+test('a deploy reading many secrets from a slow OpenBao waits 20 seconds in all, then it is refused', function (array $credentials): void {
     $bao = secretsBao();
     $env = [];
     foreach (range(1, 10) as $n) {
@@ -1796,7 +1796,7 @@ test('a deploy reading many secrets from a slow OpenBao waits 20 seconds in all,
     'an AppRole' => [['role_id' => FakeOpenBao::ROLE_ID, 'secret' => FakeOpenBao::SECRET_ID, 'auth_mount' => 'approle']],
 ]);
 
-test('a deploy reading many secrets inside the 20 seconds is sent, and an AppRole gives its token back', function () {
+test('a deploy reading many secrets inside the 20 seconds is sent, and an AppRole gives its token back', function (): void {
     $bao = secretsBao();
     $env = [];
     foreach (range(1, 6) as $n) {
@@ -1816,7 +1816,7 @@ test('a deploy reading many secrets inside the 20 seconds is sent, and an AppRol
         ->and(secretsSent()[0]['secrets']['wraps'])->toHaveCount(6);
 });
 
-test('with no OpenBao connected, a value that starts with bao:// is a plain value and goes as it is', function () {
+test('with no OpenBao connected, a value that starts with bao:// is a plain value and goes as it is', function (): void {
     $bao = secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = secretsMachine($workspace, deploySecrets: false);
@@ -1830,7 +1830,7 @@ test('with no OpenBao connected, a value that starts with bao:// is a plain valu
         ->and($bao->calls)->toBe([]);
 });
 
-test('a build argument that is a reference pasted in quotes is refused, not given to the build as text', function () {
+test('a build argument that is a reference pasted in quotes is refused, not given to the build as text', function (): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     secretsAccount($workspace);
@@ -1867,7 +1867,7 @@ function countingResolver(float $takes = 0): HostResolver
     return $resolver;
 }
 
-test('a deploy looks OpenBao’s host up once, however many calls it makes', function () {
+test('a deploy looks OpenBao’s host up once, however many calls it makes', function (): void {
     $bao = secretsBao();
     $bao->secrets['secret/data/web'] = ['KEY' => 'value-the-panel-never-sees'];
     $bao->secrets['secret/data/api'] = ['KEY' => 'value-the-panel-never-sees'];
@@ -1883,7 +1883,7 @@ test('a deploy looks OpenBao’s host up once, however many calls it makes', fun
         ->and(secretsSent())->toHaveCount(1);
 });
 
-test('a lookup of OpenBao’s host that ends after the deadline refuses the deploy before anything is sent', function () {
+test('a lookup of OpenBao’s host that ends after the deadline refuses the deploy before anything is sent', function (): void {
     $bao = secretsBao();
     $resolver = countingResolver(takes: OpenBaoClient::DEADLINE + 5);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -1899,7 +1899,7 @@ test('a lookup of OpenBao’s host that ends after the deadline refuses the depl
         ->and(secretsSent())->toBe([]);
 });
 
-test('no lookup of OpenBao’s host is started once the deadline has passed', function () {
+test('no lookup of OpenBao’s host is started once the deadline has passed', function (): void {
     $bao = secretsBao();
     $resolver = countingResolver();
 
@@ -1925,7 +1925,7 @@ function rotatingApp(): array
     return [$bao, $workspace, $account, $machine, $live];
 }
 
-test('the app’s page says which secret changed', function () {
+test('the app’s page says which secret changed', function (): void {
     [$bao, $workspace, , $machine] = rotatingApp();
     $machine->forceFill(['inventory' => ['scanned_at' => now()->getTimestamp(), 'complete' => true, 'listeners' => [], 'services' => [
         ['key' => 'docker:shop00000001', 'name' => 'serveros-shop-0123456789ab', 'kind' => 'container', 'manager' => 'docker', 'status' => 'running', 'ports' => [], 'confidence' => 90, 'details' => ['managed' => 'true']],
@@ -1974,7 +1974,7 @@ test('the app’s page says which secret changed', function () {
     $page()->assertInertia(fn (Assert $p) => $p->where('app.secrets.account', 'bao.example.com'));
 });
 
-test('the app’s page doesn’t look up the live release when the workspace has no OpenBao', function () {
+test('the app’s page doesn’t look up the live release when the workspace has no OpenBao', function (): void {
     secretsBao();
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = secretsMachine($workspace);

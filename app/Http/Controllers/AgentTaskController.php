@@ -213,7 +213,7 @@ class AgentTaskController extends Controller
     #[Audited]
     public function merge(Request $request, Workspace $workspace, AgentTask $task, int $run, AgentTasks $tasks): RedirectResponse
     {
-        return $this->act($request, $workspace, $task, $run, function (WorkflowRun $found) use ($task, $tasks, $request, $workspace) {
+        return $this->act($request, $workspace, $task, $run, function (WorkflowRun $found) use ($task, $tasks, $request, $workspace): void {
             $sha = $tasks->merge($task, $found, $request->user());
             Activity::record($workspace, 'agent.merge', $task->title, null, $request->user(), ['commit' => substr($sha, 0, 7)]);
         });

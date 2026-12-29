@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('import_items', function (Blueprint $table) {
+        Schema::create('import_items', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('import_id')->constrained()->cascadeOnDelete();
             $table->string('key', 160);
@@ -24,14 +24,14 @@ return new class extends Migration
             $table->unique(['import_id', 'key']);
         });
 
-        Schema::table('imports', function (Blueprint $table) {
+        Schema::table('imports', function (Blueprint $table): void {
             $table->timestamp('moved_at')->nullable()->after('read_at');
         });
     }
 
     public function down(): void
     {
-        Schema::table('imports', function (Blueprint $table) {
+        Schema::table('imports', function (Blueprint $table): void {
             $table->dropColumn('moved_at');
         });
         Schema::dropIfExists('import_items');

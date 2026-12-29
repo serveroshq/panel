@@ -34,7 +34,7 @@ function vitalsSample(int $ts, int $rx, int $tx, array $load = [0.5, 0.4, 0.3], 
     return ['ts' => $ts, 'cpu_percent' => 10, 'mem_used' => 1 << 30, 'load' => $load, 'process_count' => $processes, 'net_rx_bytes' => $rx, 'net_tx_bytes' => $tx, 'disks' => []];
 }
 
-test('telemetry keeps load, processes and the bytes each minute moved, across requests and a reboot', function () {
+test('telemetry keeps load, processes and the bytes each minute moved, across requests and a reboot', function (): void {
     $this->travelTo(vitalsNow());
     $machine = connectedMachine();
     $minute = vitalsNow()->startOfMinute()->getTimestamp() - 600;
@@ -77,7 +77,7 @@ test('telemetry keeps load, processes and the bytes each minute moved, across re
         ->and($machine->net_tx_rate)->toBe(100);
 });
 
-test('a minute sent in two parts counts every byte once and keeps the rate right', function () {
+test('a minute sent in two parts counts every byte once and keeps the rate right', function (): void {
     $this->travelTo(vitalsNow());
     $machine = connectedMachine();
     $minute = vitalsNow()->startOfMinute()->getTimestamp() - 600;
@@ -90,7 +90,7 @@ test('a minute sent in two parts counts every byte once and keeps the rate right
         ->and($machine->fresh()->net_rx_rate)->toBe(10);
 });
 
-test('an older reading sent late is kept in its minute but moves no bytes and leaves the newest values', function () {
+test('an older reading sent late is kept in its minute but moves no bytes and leaves the newest values', function (): void {
     $this->travelTo(vitalsNow());
     $machine = connectedMachine();
     $minute = vitalsNow()->startOfMinute()->getTimestamp() - 600;
@@ -108,7 +108,7 @@ test('an older reading sent late is kept in its minute but moves no bytes and le
         ->and($machine->telemetry_ts)->toBe($minute + 60);
 });
 
-test('a rate over a long gap is left out rather than shown as current', function () {
+test('a rate over a long gap is left out rather than shown as current', function (): void {
     $this->travelTo(vitalsNow());
     $machine = connectedMachine();
     $minute = vitalsNow()->startOfMinute()->getTimestamp() - 3600;
@@ -120,7 +120,7 @@ test('a rate over a long gap is left out rather than shown as current', function
         ->and($machine->fresh()->net_rx_rate)->toBeNull();
 });
 
-test('a daemon saying hello after a reboot starts the counters again', function () {
+test('a daemon saying hello after a reboot starts the counters again', function (): void {
     $this->travelTo(vitalsNow());
     $machine = connectedMachine();
     $machine->forceFill(['facts' => ['hostname' => 'box', 'boot_ts' => 1_700_000_000]])->save();
@@ -142,7 +142,7 @@ test('a daemon saying hello after a reboot starts the counters again', function 
         ->and($machine->fresh()->net_rx_bytes)->toBe(5_000);
 });
 
-test('the machine page shows the newest load, processes and network, and the month’s traffic', function () {
+test('the machine page shows the newest load, processes and network, and the month’s traffic', function (): void {
     $this->travelTo(vitalsNow());
     $machine = connectedMachine();
     $minute = vitalsNow()->startOfMinute()->getTimestamp() - 120;
@@ -166,7 +166,7 @@ test('the machine page shows the newest load, processes and network, and the mon
             ->etc());
 });
 
-test('the month’s traffic says since when only part of the month was counted', function () {
+test('the month’s traffic says since when only part of the month was counted', function (): void {
     $this->travelTo(vitalsNow());
     $workspace = Workspace::factory()->create();
     $machine = Machine::factory()->for($workspace)->create();
@@ -186,7 +186,7 @@ test('the month’s traffic says since when only part of the month was counted',
     expect(MachineSample::monthTraffic($machine))->toBe(['received' => 3_000, 'sent' => 30, 'since' => null]);
 });
 
-test('a machine with nothing reported shows no load, network, processes or traffic, and no made-up CPU', function () {
+test('a machine with nothing reported shows no load, network, processes or traffic, and no made-up CPU', function (): void {
     $this->travelTo(vitalsNow());
     $machine = connectedMachine();
     MachineSample::query()->create(['machine_id' => $machine->id, 'ts' => vitalsNow()->startOfMinute()->getTimestamp(), 'samples' => 1, 'cpu' => 12]);

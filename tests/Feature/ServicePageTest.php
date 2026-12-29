@@ -64,7 +64,7 @@ function servicePage(): array
     return [$workspace, $web, $db, $workspace->url("/machines/{$web->id}/services/app:shop")];
 }
 
-test('an app’s page shows its deploys, variables, project, database and usage from real records', function () {
+test('an app’s page shows its deploys, variables, project, database and usage from real records', function (): void {
     [$workspace, $web, $db, $url] = servicePage();
     $minute = intdiv(now()->getTimestamp(), 60) * 60;
     foreach ([[120, 600, 100.0, 300.0], [300, 1200, 200.0, 400.0]] as [$ago, $requests, $p50, $p95]) {
@@ -108,7 +108,7 @@ test('an app’s page shows its deploys, variables, project, database and usage 
     expect(json_encode($page['props']))->not->toContain('postgres://secret');
 });
 
-test('a Compose service’s stack is the rest of its Compose project, and services without sites show no traffic numbers', function () {
+test('a Compose service’s stack is the rest of its Compose project, and services without sites show no traffic numbers', function (): void {
     [$workspace, $web] = servicePage();
 
     $this->actingAs($workspace->owner)->get($workspace->url("/machines/{$web->id}/services/docker:queue0000001"))
@@ -124,7 +124,7 @@ test('a Compose service’s stack is the rest of its Compose project, and servic
             ->etc());
 });
 
-test('a service’s log lines come from the log store, across an app’s releases, newest last', function () {
+test('a service’s log lines come from the log store, across an app’s releases, newest last', function (): void {
     [$workspace, $web, $db, $url] = servicePage();
     $now = (int) (microtime(true) * 1000);
     LogIngest::store($web, ['lines' => [
@@ -170,7 +170,7 @@ test('a service’s log lines come from the log store, across an app’s release
     $this->actingAs($other->owner)->getJson($other->url("/machines/{$web->id}/services/app:shop/log-lines"))->assertNotFound();
 });
 
-test('deployed commits show their message once GitHub has told it, and nothing is asked without the app', function () {
+test('deployed commits show their message once GitHub has told it, and nothing is asked without the app', function (): void {
     [$workspace] = servicePage();
     Http::fake();
     $commit = str_repeat('b', 40);

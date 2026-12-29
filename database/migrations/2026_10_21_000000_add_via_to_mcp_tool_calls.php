@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('mcp_tool_calls', function (Blueprint $table) {
+        Schema::table('mcp_tool_calls', function (Blueprint $table): void {
             $table->string('via', 8)->default('mcp')->after('mcp_token_id');
             $table->unsignedSmallInteger('status')->nullable()->after('ok');
             $table->index(['workspace_id', 'via', 'id']);
@@ -17,7 +17,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('mcp_tool_calls', function (Blueprint $table) {
+        Schema::table('mcp_tool_calls', function (Blueprint $table): void {
             $table->dropIndex(['workspace_id', 'via', 'id']);
             $table->dropColumn(['via', 'status']);
         });

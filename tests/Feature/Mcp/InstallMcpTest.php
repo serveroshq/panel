@@ -4,7 +4,7 @@ use App\Mcp\Install\InstallChecks;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     Http::fake([
         'api.github.com/repos/serveroshq/panel/releases/latest' => Http::response([
             'tag_name' => 'v1.9.0',
@@ -67,7 +67,7 @@ $goodReport = <<<'TXT'
     public_ipv6=
     TXT;
 
-test('it introduces itself with instructions, six tools and an install prompt', function () {
+test('it introduces itself with instructions, six tools and an install prompt', function (): void {
     installMcp('initialize', ['protocolVersion' => '2025-06-18'])
         ->assertOk()
         ->assertJsonPath('result.serverInfo.name', 'serveros')
@@ -82,7 +82,7 @@ test('it introduces itself with instructions, six tools and an install prompt', 
         ->assertJsonPath('result.messages.0.content.text', fn (string $text) => str_contains($text, 'root@203.0.113.10') && str_contains($text, 'plan_install'));
 });
 
-test('the plan asks where first, then what a server install needs', function () {
+test('the plan asks where first, then what a server install needs', function (): void {
     $plan = installTool('plan_install');
     expect($plan['ready'])->toBeFalse()
         ->and(array_column($plan['questions'], 'id'))->toBe(['target'])
@@ -102,7 +102,7 @@ test('the plan asks where first, then what a server install needs', function () 
         ->and($plan['afterwards']['upgrade'])->toBe("ssh root@203.0.113.10 'sudo serveros-panel upgrade'");
 });
 
-test('a local install needs no questions past where', function () {
+test('a local install needs no questions past where', function (): void {
     $plan = installTool('plan_install', ['target' => 'local']);
 
     expect($plan['ready'])->toBeTrue()
@@ -111,7 +111,7 @@ test('a local install needs no questions past where', function () {
         ->and($plan['steps'][2]['tell_the_person'])->toContain('https://serveros.localhost');
 });
 
-test('behind a tunnel it asks for the gateway name and keeps the token out of the chat', function () {
+test('behind a tunnel it asks for the gateway name and keeps the token out of the chat', function (): void {
     $plan = installTool('plan_install', ['target' => 'this_computer', 'domain' => 'panel.example.com', 'tunnel' => true]);
     expect(array_column($plan['questions'], 'id'))->toBe(['gateway_host']);
 
@@ -121,7 +121,7 @@ test('behind a tunnel it asks for the gateway name and keeps the token out of th
         ->and($plan['notes'][0])->toContain('never paste it into the chat');
 });
 
-test('answers that could smuggle in commands are turned away', function () {
+test('answers that could smuggle in commands are turned away', function (): void {
     $plan = installTool('plan_install', ['target' => 'server', 'ssh' => 'root@host; rm -rf /', 'domain' => 'panel.example.com$(id)', 'email' => 'a@b.co`id`']);
 
     expect($plan['ready'])->toBeFalse()
@@ -129,7 +129,7 @@ test('answers that could smuggle in commands are turned away', function () {
         ->and($plan['problems'])->toHaveCount(3);
 });
 
-test('it reads the server check and says what to fix', function () use ($goodReport) {
+test('it reads the server check and says what to fix', function () use ($goodReport): void {
     $ok = installTool('check_server', ['report' => $goodReport]);
     expect($ok['status'])->toBe('ok')
         ->and($ok['can_install'])->toBeTrue()
@@ -147,7 +147,7 @@ test('it reads the server check and says what to fix', function () use ($goodRep
     expect(installTool('check_server', ['report' => 'hello'])['can_install'])->toBeFalse();
 });
 
-test('it checks DNS, the wildcard and Cloudflare’s proxy', function () {
+test('it checks DNS, the wildcard and Cloudflare’s proxy', function (): void {
     fakeInstallNetwork(dns: ['panel.example.com' => ['203.0.113.10'], '*.panel.example.com' => ['203.0.113.10']]);
     expect(installTool('check_dns', ['domain' => 'panel.example.com', 'server_ip' => '203.0.113.10'])['status'])->toBe('ok');
 
@@ -162,7 +162,7 @@ test('it checks DNS, the wildcard and Cloudflare’s proxy', function () {
         ->and($proxied['lines'][0]['text'])->toContain('Cloudflare’s proxy');
 });
 
-test('it checks ports from the internet, only on public addresses', function () {
+test('it checks ports from the internet, only on public addresses', function (): void {
     fakeInstallNetwork(ports: [80 => 'closed', 443 => 'closed', 8443 => 'blocked']);
     $ports = installTool('check_ports', ['host' => '203.0.113.10']);
     expect($ports['status'])->toBe('fail')
@@ -174,7 +174,7 @@ test('it checks ports from the internet, only on public addresses', function () 
         ->and(installTool('check_ports', ['host' => 'intranet.example.com'])['address'])->toBeNull();
 });
 
-test('it checks the finished panel', function () {
+test('it checks the finished panel', function (): void {
     fakeInstallNetwork(dns: ['panel.example.com' => ['203.0.113.10']]);
     expect(installTool('check_panel', ['domain' => 'panel.example.com'])['status'])->toBe('ok');
 
@@ -185,7 +185,7 @@ test('it checks the finished panel', function () {
         ->and($panel['lines'][1]['status'])->toBe('fail');
 });
 
-test('network checks are limited per address', function () {
+test('network checks are limited per address', function (): void {
     fakeInstallNetwork(dns: ['panel.example.com' => ['203.0.113.10']]);
     foreach (range(1, 20) as $i) {
         installMcp('tools/call', ['name' => 'check_panel', 'arguments' => ['domain' => 'panel.example.com']], '198.51.100.9');
@@ -197,7 +197,7 @@ test('network checks are limited per address', function () {
         ->assertJsonPath('result.isError', false);
 });
 
-test('it isn’t there on self-hosted panels, and answers POST only', function () {
+test('it isn’t there on self-hosted panels, and answers POST only', function (): void {
     config()->set('serveros.edition', 'self-hosted');
     expect(installMcp('initialize')->status())->toBeIn([404, 503]);
 

@@ -47,7 +47,7 @@ function postureChecks(array $report): array
     return collect($report['checks'])->keyBy('key')->all();
 }
 
-test('a hardened machine scores 100 and every check passes', function () {
+test('a hardened machine scores 100 and every check passes', function (): void {
     $machine = postureMachine(Workspace::factory()->create(), 'web-1', hardened(), [
         ['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 22, 'exe' => '/usr/sbin/sshd', 'pid' => 1],
         ['proto' => 'tcp', 'address' => '127.0.0.1', 'port' => 5432, 'exe' => '/usr/lib/postgresql/16/bin/postgres', 'pid' => 2],
@@ -61,7 +61,7 @@ test('a hardened machine scores 100 and every check passes', function () {
         ->and(collect($report['checks'])->pluck('status')->unique()->all())->toBe(['pass']);
 });
 
-test('a machine failing every check scores 0, worst first, with the details to show', function () {
+test('a machine failing every check scores 0, worst first, with the details to show', function (): void {
     $machine = postureMachine(Workspace::factory()->create(), 'db-1', [
         'ssh' => ['password_authentication' => true, 'permit_root_login' => 'yes'],
         'logins' => ['window_secs' => 3600, 'failed' => 140, 'sources' => 9, 'root' => 60, 'accepted_password' => 0],
@@ -87,14 +87,14 @@ test('a machine failing every check scores 0, worst first, with the details to s
         ->and($checks['security_updates']['params']['count'])->toBe(3);
 });
 
-test('the score is out of what was checked, so unknown checks cost nothing', function () {
+test('the score is out of what was checked, so unknown checks cost nothing', function (): void {
     $check = fn (string $severity, string $status) => ['key' => 'x', 'severity' => $severity, 'status' => $status, 'params' => []];
 
     expect(Posture::score([$check('high', 'pass'), $check('medium', 'fail'), $check('low', 'pass'), $check('high', 'unknown')]))->toBe(75)
         ->and(Posture::score([$check('low', 'unknown')]))->toBe(0);
 });
 
-test('a machine missing a high-severity report is incomplete, not graded', function () {
+test('a machine missing a high-severity report is incomplete, not graded', function (): void {
     $machine = postureMachine(Workspace::factory()->create(), 'new-1', ['ssh' => ['password_authentication' => false]]);
 
     $report = Posture::report($machine);
@@ -109,7 +109,7 @@ test('a machine missing a high-severity report is incomplete, not graded', funct
     expect(Posture::report($nothing)['state'])->toBe('waiting');
 });
 
-test('a machine that hasn’t reported for a day is stale, not graded', function () {
+test('a machine that hasn’t reported for a day is stale, not graded', function (): void {
     $machine = postureMachine(Workspace::factory()->create(), 'gone-1', hardened(), attributes: ['last_seen_at' => now()->subDays(2)]);
 
     $report = Posture::report($machine);
@@ -119,7 +119,7 @@ test('a machine that hasn’t reported for a day is stale, not graded', function
         ->and($report['grade'])->toBeNull();
 });
 
-test('values the daemon couldn’t read are unknown, not a pass', function () {
+test('values the daemon couldn’t read are unknown, not a pass', function (): void {
     $machine = postureMachine(Workspace::factory()->create(), 'odd-1', [
         'ssh' => ['password_authentication' => null, 'permit_root_login' => null],
         'logins' => null,
@@ -134,7 +134,7 @@ test('values the daemon couldn’t read are unknown, not a pass', function () {
         ->and($checks['auto_updates']['status'])->toBe('unknown');
 });
 
-test('a cleartext service the firewall blocks doesn’t fail', function () {
+test('a cleartext service the firewall blocks doesn’t fail', function (): void {
     $machine = postureMachine(Workspace::factory()->create(), 'ftp-1', hardened(), [
         ['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 21, 'exe' => '/usr/sbin/vsftpd', 'pid' => 3],
     ], ['backend' => 'ufw', 'installed' => true, 'active' => true, 'ports' => [
@@ -144,7 +144,7 @@ test('a cleartext service the firewall blocks doesn’t fail', function () {
     expect(postureChecks(Posture::report($machine))['cleartext']['status'])->toBe('pass');
 });
 
-test('root sign-in and failed sign-ins only fail when SSH accepts passwords', function () {
+test('root sign-in and failed sign-ins only fail when SSH accepts passwords', function (): void {
     $keysOnly = postureMachine(Workspace::factory()->create(), 'keys-1', [
         ...hardened(),
         'ssh' => ['password_authentication' => false, 'permit_root_login' => 'yes'],
@@ -162,7 +162,7 @@ test('root sign-in and failed sign-ins only fail when SSH accepts passwords', fu
         ->and(postureChecks(Posture::report($passwords))['sign_ins']['status'])->toBe('fail');
 });
 
-test('keyboard-interactive sign-in through PAM counts as SSH taking passwords', function () {
+test('keyboard-interactive sign-in through PAM counts as SSH taking passwords', function (): void {
     $machine = postureMachine(Workspace::factory()->create(), 'pam-1', [
         ...hardened(),
         'ssh' => ['password_authentication' => false, 'kbd_interactive_authentication' => true, 'use_pam' => true, 'permit_root_login' => 'yes'],
@@ -178,7 +178,7 @@ test('keyboard-interactive sign-in through PAM counts as SSH taking passwords', 
         ->and(postureChecks(Posture::report($noPam))['ssh_root']['status'])->toBe('pass');
 });
 
-test('a machine with security watch off says so instead of incomplete', function () {
+test('a machine with security watch off says so instead of incomplete', function (): void {
     $workspace = Workspace::factory()->create();
     $machine = postureMachine($workspace, 'quiet-1', hardened());
     MachinePolicies::defaultFor($workspace)->update(['security_watch' => false]);
@@ -191,7 +191,7 @@ test('a machine with security watch off says so instead of incomplete', function
         ->and(postureChecks($report)['firewall']['status'])->toBe('pass');
 });
 
-test('the reader turns the daemon’s security report into typed values', function () {
+test('the reader turns the daemon’s security report into typed values', function (): void {
     $machine = postureMachine(Workspace::factory()->create(), 'typed-1', [
         'ssh' => ['password_authentication' => 'yes', 'permit_root_login' => 'Prohibit-Password'],
         'logins' => ['window_secs' => 1800, 'failed' => -3, 'sources' => 'many'],
@@ -208,7 +208,7 @@ test('the reader turns the daemon’s security report into typed values', functi
         ->and($facts->autoUpdates)->toBeTrue();
 });
 
-test('an exposed database fails here exactly when the machine page warns about it', function () {
+test('an exposed database fails here exactly when the machine page warns about it', function (): void {
     $workspace = Workspace::factory()->create();
     $open = postureMachine($workspace, 'redis-1', hardened(), [
         ['proto' => 'tcp', 'address' => '0.0.0.0', 'port' => 6379, 'exe' => '/usr/bin/redis-server', 'pid' => 4],

@@ -53,12 +53,12 @@ final class ServiceClones
     public static function rules(Machine $machine): array
     {
         return [
-            'name' => ['required', 'string', 'max:63', 'regex:/^[a-z][a-z0-9-]*$/', function (string $attribute, mixed $value, \Closure $fail) use ($machine) {
+            'name' => ['required', 'string', 'max:63', 'regex:/^[a-z][a-z0-9-]*$/', function (string $attribute, mixed $value, \Closure $fail) use ($machine): void {
                 if (self::nameTaken($machine, (string) $value)) {
                     $fail('Something on this machine is already called that.');
                 }
             }],
-            'port' => ['nullable', 'integer', 'min:1024', 'max:65535', function (string $attribute, mixed $value, \Closure $fail) use ($machine) {
+            'port' => ['nullable', 'integer', 'min:1024', 'max:65535', function (string $attribute, mixed $value, \Closure $fail) use ($machine): void {
                 if (in_array((int) $value, self::usedPorts($machine), true)) {
                     $fail('Something on this machine already listens on that port.');
                 }

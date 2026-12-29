@@ -11,7 +11,7 @@ return new class extends Migration
     {
         // Workflows ServerOS keeps for its own features, like an agent task's:
         // not listed, counted, searched or editable as the workspace's own.
-        Schema::table('workflows', function (Blueprint $table) {
+        Schema::table('workflows', function (Blueprint $table): void {
             $table->boolean('internal')->default(false)->after('enabled');
         });
 
@@ -20,7 +20,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('workflows', function (Blueprint $table) {
+        Schema::table('workflows', function (Blueprint $table): void {
             $table->dropColumn('internal');
         });
     }

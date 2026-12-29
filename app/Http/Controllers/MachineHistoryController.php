@@ -80,7 +80,7 @@ class MachineHistoryController extends Controller
      */
     private static function scope(Builder $query, array $patterns): void
     {
-        $query->where(function (Builder $q) use ($patterns) {
+        $query->where(function (Builder $q) use ($patterns): void {
             foreach ($patterns as $pattern) {
                 str_ends_with($pattern, '.') || str_ends_with($pattern, '_')
                     ? $q->orWhereRaw('substr(action, 1, ?) = ?', [strlen($pattern), $pattern])

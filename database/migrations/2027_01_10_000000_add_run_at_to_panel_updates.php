@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('panel_updates', function (Blueprint $table) {
+        Schema::table('panel_updates', function (Blueprint $table): void {
             $table->timestamp('run_at')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::table('panel_updates', function (Blueprint $table) {
+        Schema::table('panel_updates', function (Blueprint $table): void {
             $table->dropColumn('run_at');
         });
     }

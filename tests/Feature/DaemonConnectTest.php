@@ -28,7 +28,7 @@ function daemonCsr(): string
     return $pem;
 }
 
-test('a manager gets a one-time expiring daemon command and a viewer cannot', function () {
+test('a manager gets a one-time expiring daemon command and a viewer cannot', function (): void {
     config()->set('daemon.install_ready', true);
     $workspace = Workspace::factory()->create();
     $viewer = User::factory()->create();
@@ -43,7 +43,7 @@ test('a manager gets a one-time expiring daemon command and a viewer cannot', fu
         ->and($enrolment->expires_at->between(now()->addMinutes(14), now()->addMinutes(16)))->toBeTrue();
 });
 
-test('daemon enrolment, gateway handshake and port inventory work together', function () {
+test('daemon enrolment, gateway handshake and port inventory work together', function (): void {
     config()->set('daemon.install_ready', true);
     config()->set('services.ntfy.topic', 'serveros-team');
     Queue::fake([SendNtfy::class]);
@@ -113,7 +113,7 @@ test('daemon enrolment, gateway handshake and port inventory work together', fun
     }
 });
 
-test('a machine keeps the name someone gave it when its daemon reconnects, and follows its hostname until then', function () {
+test('a machine keeps the name someone gave it when its daemon reconnects, and follows its hostname until then', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $machine = Machine::factory()->create(['name' => 'box-1']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'certificate_serial' => 'abc123', 'facts' => ['hostname' => 'box-1']])->save();
@@ -131,7 +131,7 @@ test('a machine keeps the name someone gave it when its daemon reconnects, and f
     expect($machine->fresh()->name)->toBe('Shop database');
 });
 
-test('a machine behind NAT on an overlay network shows the address it connects from, not its overlay address', function () {
+test('a machine behind NAT on an overlay network shows the address it connects from, not its overlay address', function (): void {
     config()->set('daemon.install_ready', true);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $dir = sys_get_temp_dir().'/serveros-ca-test-'.bin2hex(random_bytes(5));
@@ -175,7 +175,7 @@ test('a machine behind NAT on an overlay network shows the address it connects f
     }
 });
 
-test('a machine on a private network follows its new address after the network changes it', function () {
+test('a machine on a private network follows its new address after the network changes it', function (): void {
     config()->set('daemon.gateway_secret', 'test-gateway-secret');
     $machine = Machine::factory()->create(['ip_address' => '192.168.1.135']);
     $machine->forceFill(['uid' => (string) Str::uuid(), 'certificate_serial' => 'abc123'])->save();
@@ -197,7 +197,7 @@ test('a machine on a private network follows its new address after the network c
     expect($machine->fresh()->ip_address)->toBe('10.0.0.20');
 });
 
-test('a machine joining with a command staff left reads as ServerOS Support, with no IP on either row', function () {
+test('a machine joining with a command staff left reads as ServerOS Support, with no IP on either row', function (): void {
     config()->set('daemon.install_ready', true);
     Queue::fake([SendNtfy::class]);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -242,7 +242,7 @@ test('a machine joining with a command staff left reads as ServerOS Support, wit
     }
 });
 
-test('a fresh command can replace your unused ones, so they stop holding the plan’s machine places', function () {
+test('a fresh command can replace your unused ones, so they stop holding the plan’s machine places', function (): void {
     config()->set('daemon.install_ready', true);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
@@ -253,7 +253,7 @@ test('a fresh command can replace your unused ones, so they stop holding the pla
         ->and(DaemonEnrolment::query()->where('expires_at', '>', now())->count())->toBe(1);
 });
 
-test('at the machine limit, a new command takes the place of your own unused one, as after a failed install', function () {
+test('at the machine limit, a new command takes the place of your own unused one, as after a failed install', function (): void {
     config()->set('daemon.install_ready', true);
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $limit = $workspace->machineLimit();

@@ -6,7 +6,7 @@ use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as ProviderUser;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('serveros.coming_soon', false);
     foreach (['google', 'github'] as $provider) {
         config()->set("services.{$provider}.client_id", 'id');
@@ -25,7 +25,7 @@ function connectingAs(string $provider, string $id, string $email): void
     Socialite::swap($socialite);
 }
 
-test('a Google sign-up can set a password without a current one, then needs it', function () {
+test('a Google sign-up can set a password without a current one, then needs it', function (): void {
     $user = User::factory()->withoutPassword()->create();
 
     $this->actingAs($user)->get(route('security.edit'))
@@ -44,11 +44,11 @@ test('a Google sign-up can set a password without a current one, then needs it',
     ])->assertSessionHasErrors('current_password');
 });
 
-test('someone with a password still confirms it before Security', function () {
+test('someone with a password still confirms it before Security', function (): void {
     $this->actingAs(User::factory()->create())->get(route('security.edit'))->assertRedirect(route('password.confirm'));
 });
 
-test('connecting GitHub from Settings links it, and Google can then be disconnected', function () {
+test('connecting GitHub from Settings links it, and Google can then be disconnected', function (): void {
     $user = User::factory()->withoutPassword()->create();
     $user->socialAccounts()->create(['provider' => 'google', 'provider_id' => 'g-1', 'email' => $user->email]);
 
@@ -66,7 +66,7 @@ test('connecting GitHub from Settings links it, and Google can then be disconnec
     expect($user->socialAccounts()->pluck('provider')->all())->toBe(['github']);
 });
 
-test('an account already linked to someone else is not taken over', function () {
+test('an account already linked to someone else is not taken over', function (): void {
     $other = User::factory()->create();
     $other->socialAccounts()->create(['provider' => 'github', 'provider_id' => 'gh-9', 'email' => 'x@example.com']);
     $user = User::factory()->create();
@@ -79,6 +79,6 @@ test('an account already linked to someone else is not taken over', function () 
         ->and($other->socialAccounts()->count())->toBe(1);
 });
 
-test('a signed-in visit to the callback without connecting just goes to the dashboard', function () {
+test('a signed-in visit to the callback without connecting just goes to the dashboard', function (): void {
     $this->actingAs(User::factory()->create())->get('/auth/google/callback')->assertRedirect();
 });

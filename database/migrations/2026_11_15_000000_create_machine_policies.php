@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('machine_policies', function (Blueprint $table) {
+        Schema::create('machine_policies', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
             $table->string('name', 60);
@@ -24,16 +24,16 @@ return new class extends Migration
             $table->index(['workspace_id', 'is_default']);
         });
 
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->foreignId('machine_policy_id')->nullable()->constrained('machine_policies')->nullOnDelete();
             $table->boolean('policy_pending')->default(false);
         });
 
-        Schema::table('machine_groups', function (Blueprint $table) {
+        Schema::table('machine_groups', function (Blueprint $table): void {
             $table->foreignId('machine_policy_id')->nullable()->constrained('machine_policies')->nullOnDelete();
         });
 
-        Schema::table('daemon_enrolments', function (Blueprint $table) {
+        Schema::table('daemon_enrolments', function (Blueprint $table): void {
             $table->foreignId('machine_policy_id')->nullable()->constrained('machine_policies')->nullOnDelete();
             $table->foreignId('machine_group_id')->nullable()->constrained('machine_groups')->nullOnDelete();
         });
@@ -56,14 +56,14 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('daemon_enrolments', function (Blueprint $table) {
+        Schema::table('daemon_enrolments', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('machine_group_id');
             $table->dropConstrainedForeignId('machine_policy_id');
         });
-        Schema::table('machine_groups', function (Blueprint $table) {
+        Schema::table('machine_groups', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('machine_policy_id');
         });
-        Schema::table('machines', function (Blueprint $table) {
+        Schema::table('machines', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('machine_policy_id');
             $table->dropColumn('policy_pending');
         });

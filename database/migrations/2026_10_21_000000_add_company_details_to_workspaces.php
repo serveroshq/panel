@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->string('company_legal_name')->nullable();
             $table->string('company_number')->nullable();
             $table->string('company_tax_id')->nullable();
@@ -22,7 +22,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('workspaces', function (Blueprint $table) {
+        Schema::table('workspaces', function (Blueprint $table): void {
             $table->dropColumn([
                 'company_legal_name', 'company_number', 'company_tax_id', 'company_address',
                 'company_country', 'company_contact_name', 'company_contact_title', 'company_contact_email',
