@@ -35,7 +35,7 @@ final class LogVolume
 
         $byService = collect($parts)->flatten(1)
             ->groupBy(fn ($row): string => $row->workspace_id.'|'.$row->service)
-            ->map(fn ($rows): stdClass => (object) ['workspace_id' => $rows->first()->workspace_id, 'service' => $rows->first()->service, 'line_count' => $rows->sum('line_count')])
+            ->map(fn ($rows): \stdClass => (object) ['workspace_id' => $rows->first()->workspace_id, 'service' => $rows->first()->service, 'line_count' => $rows->sum('line_count')])
             ->values()
             ->groupBy('workspace_id');
 
