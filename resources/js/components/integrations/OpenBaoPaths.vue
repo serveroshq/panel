@@ -2,6 +2,7 @@
 import { useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
+import DashTray from '@/components/dash/DashTray.vue';
 import {
     Dialog,
     DialogContent,
@@ -65,37 +66,37 @@ const error = computed(
 </script>
 
 <template>
-    <section
-        class="flex flex-col gap-2 border-t-[0.5px] border-edge-tabs pt-[18px]"
-        :aria-label="$t('Allowed paths')"
+    <DashTray
+        icon="key-fill"
+        :title="$t('Allowed paths')"
+        :meta="paths.length ? String(paths.length) : null"
+        panel-class="py-0.5"
     >
-        <div class="flex items-center gap-2">
-            <h2
-                class="flex-1 text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
-            >
-                {{ $t('Allowed paths') }}
-            </h2>
+        <template #actions>
             <DashButton size="sm" :label="$t('Edit')" @click="editing = true" />
-        </div>
-        <p v-if="paths.length === 0" class="text-[12px]/4 text-fg-muted">
+        </template>
+        <p
+            v-if="paths.length === 0"
+            class="px-3.5 py-2.5 text-[12.5px]/[18px] text-fg-muted"
+        >
             {{
                 $t(
                     'Any path its sign-in can read. Anyone who can deploy can point a setting at any of those secrets.',
                 )
             }}
         </p>
-        <ul v-else class="flex flex-col gap-1">
+        <ul v-else class="flex flex-col">
             <li
                 v-for="path in paths"
                 :key="path"
-                class="flex min-w-0 items-baseline gap-2 text-[12px]/4"
+                class="flex min-w-0 items-baseline gap-2 border-t-[0.5px] border-edge-tray-panel px-3.5 py-2.5 text-[12.5px]/[18px] first:border-t-0"
             >
                 <span
                     class="truncate font-ui-mono"
                     :class="
                         stale.includes(path)
                             ? 'text-fg-muted line-through'
-                            : 'text-fg-secondary'
+                            : 'text-fg-primary'
                     "
                     >{{ path }}</span
                 >
@@ -106,7 +107,7 @@ const error = computed(
                 >
             </li>
         </ul>
-    </section>
+    </DashTray>
 
     <Dialog v-model:open="editing">
         <DialogContent

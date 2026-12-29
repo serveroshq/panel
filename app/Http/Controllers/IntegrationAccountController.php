@@ -21,6 +21,7 @@ use App\Support\Integrations\DockerHub\DockerHubProvider;
 use App\Support\Integrations\HasAccountPage;
 use App\Support\Integrations\HostsRepositories;
 use App\Support\Integrations\Incidents\AccountPage;
+use App\Support\Integrations\Incidents\DeliversEvents;
 use App\Support\Integrations\IntegrationCatalogue;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\IntegrationProviders;
@@ -35,6 +36,7 @@ use App\Support\Integrations\Servers\CloudRegions;
 use App\Support\Integrations\Servers\CloudServers;
 use App\Support\Integrations\Servers\Server;
 use App\Support\Integrations\Servers\ServerOperations;
+use App\Support\Integrations\Storage\StoresBackups;
 use App\Support\Integrations\Tailscale\TailscaleDevices;
 use App\Support\Integrations\Tailscale\TailscaleProvider;
 use Illuminate\Http\RedirectResponse;
@@ -81,6 +83,23 @@ class IntegrationAccountController extends Controller
             'dependents' => $this->dependents($integration),
             'disconnectChoices' => $provider->disconnectChoices($integration),
             'managesServers' => $provider->managesServers(),
+            // Whether the provider has panels of its own in the main column
+            // (servers, zones, projects, chat channels, ...). Without one the
+            // page moves "Used for" and "What it can do" there instead of
+            // opening on an empty column. HasAccountPage covers chat, storage,
+            // models, n8n and Grafana; DeliversEvents covers Sentry, PagerDuty
+            // and Linear (RoutesIncidents extends it); StoresBackups covers
+            // Backblaze and R2.
+            'hasOwnPanels' => $provider->managesServers()
+                || $provider instanceof CloudflareProvider
+                || $provider instanceof HostsRepositories
+                || $provider instanceof ChoosesRegions
+                || $provider instanceof TailscaleProvider
+                || $provider instanceof NetbirdProvider
+                || $provider instanceof DockerHubProvider
+                || $provider instanceof StoresBackups
+                || $provider instanceof HasAccountPage
+                || $provider instanceof DeliversEvents,
             'canMakeServers' => $provider->can(Capability::CreateServers) && (bool) config('daemon.install_ready'),
             'canImport' => (bool) config('daemon.install_ready'),
             'servers' => $provider->managesServers() ? Inertia::defer(fn () => $this->servers($integration, $clouds)) : null,

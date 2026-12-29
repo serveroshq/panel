@@ -98,6 +98,7 @@ const props = defineProps<{
     dependents: string[];
     disconnectChoices?: { key: string; label: string; detail: string }[];
     managesServers: boolean;
+    hasOwnPanels: boolean;
     canMakeServers: boolean;
     canImport: boolean;
     servers?: { list: ServerRow[]; error: string | null } | null;
@@ -137,6 +138,9 @@ const hasHooks = computed(
         props.projects?.some((project) => project.hook.state !== 'none') ??
         false,
 );
+
+const sectionTitle =
+    'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
 
 const linked = computed(
     () => props.servers?.list.filter((server) => server.machine).length ?? 0,
@@ -295,8 +299,6 @@ onMounted(() => {
 });
 onBeforeUnmount(() => clearTimeout(opsTimer));
 
-const sectionTitle =
-    'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
 const rowLabel =
     'min-w-0 flex-1 text-[13px]/5 tracking-[-0.005em] text-fg-muted';
 const fieldClass =
@@ -726,6 +728,60 @@ const fieldClass =
                         </li>
                     </ul>
                 </DashTray>
+
+                <OpenBaoPaths
+                    v-if="openBaoPaths"
+                    :paths="openBaoPaths.paths"
+                    :stale="openBaoPaths.stale"
+                    :mount="openBaoPaths.mount"
+                    :kv="openBaoPaths.kv"
+                    :integration-id="integration.id"
+                />
+
+                <template v-if="!hasOwnPanels">
+                    <section
+                        v-if="usage.length"
+                        class="flex flex-col gap-2"
+                        :aria-label="$t('Used for')"
+                    >
+                        <h2 :class="sectionTitle">{{ $t('Used for') }}</h2>
+                        <p
+                            v-for="line in usage"
+                            :key="line"
+                            class="text-[13px]/5 text-fg-tertiary"
+                        >
+                            {{ line }}
+                        </p>
+                    </section>
+
+                    <section
+                        class="flex flex-col gap-2.5"
+                        :aria-label="$t('What it can do')"
+                    >
+                        <h2 :class="sectionTitle">
+                            {{ $t('What it can do') }}
+                        </h2>
+                        <div
+                            v-for="capability in provider.capabilities"
+                            :key="capability.key"
+                            class="flex items-start gap-2"
+                        >
+                            <FilledIcon
+                                name="check"
+                                :size="14"
+                                class="mt-[3px] text-status-live"
+                            />
+                            <span class="flex min-w-0 flex-col">
+                                <span class="text-[13px]/5 text-fg-secondary">{{
+                                    capability.label
+                                }}</span>
+                                <span class="text-[12px]/4 text-fg-muted">{{
+                                    capability.description
+                                }}</span>
+                            </span>
+                        </div>
+                    </section>
+                </template>
             </div>
 
             <SideRail>
@@ -795,17 +851,8 @@ const fieldClass =
                     </div>
                 </section>
 
-                <OpenBaoPaths
-                    v-if="openBaoPaths"
-                    :paths="openBaoPaths.paths"
-                    :stale="openBaoPaths.stale"
-                    :mount="openBaoPaths.mount"
-                    :kv="openBaoPaths.kv"
-                    :integration-id="integration.id"
-                />
-
                 <section
-                    v-if="usage.length"
+                    v-if="hasOwnPanels && usage.length"
                     class="flex flex-col gap-2 border-t-[0.5px] border-edge-tabs pt-[18px]"
                     :aria-label="$t('Used for')"
                 >
@@ -820,6 +867,7 @@ const fieldClass =
                 </section>
 
                 <section
+                    v-if="hasOwnPanels"
                     class="flex flex-col gap-2.5 border-t-[0.5px] border-edge-tabs pt-[18px]"
                     :aria-label="$t('What it can do')"
                 >
