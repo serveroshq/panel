@@ -52,3 +52,4 @@ yarn-error.log
 /opencode.jsonc
 /docker/test-node/herd-ca.pem
 .vitest/
+/public/build-classic

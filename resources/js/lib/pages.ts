@@ -28,6 +28,8 @@ for (const [path, load] of Object.entries(own)) {
 
 const preloaded = new Set<string>();
 
+let lastMissing: string | null = null;
+
 const WORKSPACE_CORE_PAGES = [
     'workspace/Home',
     'workspace/Projects',
@@ -40,6 +42,13 @@ export async function resolvePanelPage(name: string): Promise<DefineComponent> {
     const load = pages[name];
 
     if (!load) {
+        // A page made since this build: only the panel's own build has it, and a full load gets that one.
+        if (name !== lastMissing) {
+            lastMissing = name;
+            queueMicrotask(() => window.location.reload());
+
+            return new Promise<never>(() => {});
+        }
         throw new Error(`Page not found: ${name}`);
     }
 

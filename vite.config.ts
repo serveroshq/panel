@@ -1,5 +1,4 @@
 import inertia from '@inertiajs/vite';
-import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import vue from '@vitejs/plugin-vue';
@@ -468,6 +467,9 @@ export default defineConfig({
             ],
             ssr: siteSsr,
             refresh: true,
+            // Classic is a second, frozen build beside the panel's own (see CLASSIC.md on this branch).
+            buildDirectory: 'build-classic',
+            hotFile: 'storage/vite-classic.hot',
             fonts: withPackageFonts([
                 webFont('Instrument Sans', [400, 500, 600]),
                 webFont('Schibsted Grotesk', [400, 500]),
@@ -524,9 +526,6 @@ export default defineConfig({
                 }
             },
         },
-        wayfinder({
-            formVariants: true,
-        }),
         ...(sentryToken
             ? [
                   sentryVitePlugin({

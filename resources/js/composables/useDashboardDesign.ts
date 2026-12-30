@@ -24,7 +24,8 @@ export function useDashboardDesign(): {
                 ? 'new'
                 : 'classic'),
     );
-    const isNew = computed(() => design.value === 'new');
+    // This whole build is the design people had until 29 December 2026: what the code calls new.
+    const isNew = computed(() => true);
 
     function setDesign(value: DashboardDesign): void {
         if (value === design.value) {
