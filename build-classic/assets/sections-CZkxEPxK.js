@@ -1,0 +1,1 @@
+var e=Symbol(`settings-sections`);export{e as t};

@@ -1,0 +1,1 @@
+function e(e){let t=Math.max(0,Math.floor(e/6e4));return{minutes:t,hours:Math.floor(t/60),days:Math.floor(t/1440)}}function t(e,t=1){let n=e.toFixed(t);return n.includes(`.`)?n.replace(/\.?0+$/,``):n}export{e as n,t};

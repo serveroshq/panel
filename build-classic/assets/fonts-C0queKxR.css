@@ -1,0 +1,181 @@
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/build-classic/assets/instrument-sans-400-normal-DRC__1Mx.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/build-classic/assets/instrument-sans-500-normal-Dk9ku72i.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/build-classic/assets/instrument-sans-600-normal-B7fBEWYG.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/build-classic/assets/schibsted-grotesk-400-normal-DPhJBilQ.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/build-classic/assets/schibsted-grotesk-500-normal-rf9C4Thp.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cabin";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/build-classic/assets/cabin-400-normal-CexE3FJz.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cabin";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/build-classic/assets/cabin-500-normal-IdFnxyia.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Mona Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/build-classic/assets/mona-sans-400-normal-CwTt76Nb.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Mona Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/build-classic/assets/mona-sans-500-normal-D4gjcAEH.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Mona Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/build-classic/assets/mona-sans-600-normal-D3kMOEdx.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/build-classic/assets/geist-400-normal-B40WzpMT.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/build-classic/assets/geist-500-normal-CTWBw9NS.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/build-classic/assets/geist-600-normal-CSETrqM2.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/build-classic/assets/geist-mono-400-normal-DTRLJnHl.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/build-classic/assets/geist-mono-500-normal-YINYabwD.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/build-classic/assets/inter-400-normal-C38fXH4l.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/build-classic/assets/inter-500-normal-Cerq10X2.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/build-classic/assets/inter-600-normal-LgqL8muc.woff2") format("woff2");
+}
+
+:root {
+  --font-instrument-sans: "Instrument Sans";
+  --font-schibsted-grotesk: "Schibsted Grotesk";
+  --font-cabin: "Cabin";
+  --font-mona-sans: "Mona Sans";
+  --font-geist: "Geist";
+  --font-geist-mono: "Geist Mono";
+  --font-inter: "Inter";
+}
+
+.font-instrument-sans {
+  font-family: var(--font-instrument-sans);
+}
+
+.font-schibsted-grotesk {
+  font-family: var(--font-schibsted-grotesk);
+}
+
+.font-cabin {
+  font-family: var(--font-cabin);
+}
+
+.font-mona-sans {
+  font-family: var(--font-mona-sans);
+}
+
+.font-geist {
+  font-family: var(--font-geist);
+}
+
+.font-geist-mono {
+  font-family: var(--font-geist-mono);
+}
+
+.font-inter {
+  font-family: var(--font-inter);
+}

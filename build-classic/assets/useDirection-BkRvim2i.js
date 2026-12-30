@@ -1,0 +1,1 @@
+import{r as e}from"./Presence-BTXjIfS6.js";import{c as t,lt as n}from"./icons~app~Index~Theme~Tags~StatusPage~Security~Profile~Members~Mcp~MachinePolicies~LogStora~ha0gkquy-Dr69ZF0s.js";function r(r){let i=e({dir:n(`ltr`)});return t(()=>r?.value||i.dir?.value||`ltr`)}export{r as t};

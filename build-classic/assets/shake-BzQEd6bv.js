@@ -1,0 +1,1 @@
+function e(e){e&&(e.classList.remove(`so-shake`),e.offsetWidth,e.classList.add(`so-shake`),e.focus())}export{e as t};

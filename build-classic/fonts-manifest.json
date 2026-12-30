@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "style": {
+    "file": "assets/fonts-C0queKxR.css",
+    "familyStyles": {
+      "instrument-sans": "@font-face {\n  font-family: \"Instrument Sans\";\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url(\"/build-classic/assets/instrument-sans-400-normal-DRC__1Mx.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Instrument Sans\";\n  font-style: normal;\n  font-weight: 500;\n  font-display: swap;\n  src: url(\"/build-classic/assets/instrument-sans-500-normal-Dk9ku72i.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Instrument Sans\";\n  font-style: normal;\n  font-weight: 600;\n  font-display: swap;\n  src: url(\"/build-classic/assets/instrument-sans-600-normal-B7fBEWYG.woff2\") format(\"woff2\");\n}\n\n.font-instrument-sans {\n  font-family: var(--font-instrument-sans);\n}",
+      "schibsted-grotesk": "@font-face {\n  font-family: \"Schibsted Grotesk\";\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url(\"/build-classic/assets/schibsted-grotesk-400-normal-DPhJBilQ.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Schibsted Grotesk\";\n  font-style: normal;\n  font-weight: 500;\n  font-display: swap;\n  src: url(\"/build-classic/assets/schibsted-grotesk-500-normal-rf9C4Thp.woff2\") format(\"woff2\");\n}\n\n.font-schibsted-grotesk {\n  font-family: var(--font-schibsted-grotesk);\n}",
+      "cabin": "@font-face {\n  font-family: \"Cabin\";\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url(\"/build-classic/assets/cabin-400-normal-CexE3FJz.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Cabin\";\n  font-style: normal;\n  font-weight: 500;\n  font-display: swap;\n  src: url(\"/build-classic/assets/cabin-500-normal-IdFnxyia.woff2\") format(\"woff2\");\n}\n\n.font-cabin {\n  font-family: var(--font-cabin);\n}",
+      "mona-sans": "@font-face {\n  font-family: \"Mona Sans\";\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url(\"/build-classic/assets/mona-sans-400-normal-CwTt76Nb.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Mona Sans\";\n  font-style: normal;\n  font-weight: 500;\n  font-display: swap;\n  src: url(\"/build-classic/assets/mona-sans-500-normal-D4gjcAEH.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Mona Sans\";\n  font-style: normal;\n  font-weight: 600;\n  font-display: swap;\n  src: url(\"/build-classic/assets/mona-sans-600-normal-D3kMOEdx.woff2\") format(\"woff2\");\n}\n\n.font-mona-sans {\n  font-family: var(--font-mona-sans);\n}",
+      "geist": "@font-face {\n  font-family: \"Geist\";\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url(\"/build-classic/assets/geist-400-normal-B40WzpMT.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Geist\";\n  font-style: normal;\n  font-weight: 500;\n  font-display: swap;\n  src: url(\"/build-classic/assets/geist-500-normal-CTWBw9NS.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Geist\";\n  font-style: normal;\n  font-weight: 600;\n  font-display: swap;\n  src: url(\"/build-classic/assets/geist-600-normal-CSETrqM2.woff2\") format(\"woff2\");\n}\n\n.font-geist {\n  font-family: var(--font-geist);\n}",
+      "geist-mono": "@font-face {\n  font-family: \"Geist Mono\";\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url(\"/build-classic/assets/geist-mono-400-normal-DTRLJnHl.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Geist Mono\";\n  font-style: normal;\n  font-weight: 500;\n  font-display: swap;\n  src: url(\"/build-classic/assets/geist-mono-500-normal-YINYabwD.woff2\") format(\"woff2\");\n}\n\n.font-geist-mono {\n  font-family: var(--font-geist-mono);\n}",
+      "inter": "@font-face {\n  font-family: \"Inter\";\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url(\"/build-classic/assets/inter-400-normal-C38fXH4l.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Inter\";\n  font-style: normal;\n  font-weight: 500;\n  font-display: swap;\n  src: url(\"/build-classic/assets/inter-500-normal-Cerq10X2.woff2\") format(\"woff2\");\n}\n\n@font-face {\n  font-family: \"Inter\";\n  font-style: normal;\n  font-weight: 600;\n  font-display: swap;\n  src: url(\"/build-classic/assets/inter-600-normal-LgqL8muc.woff2\") format(\"woff2\");\n}\n\n.font-inter {\n  font-family: var(--font-inter);\n}"
+    },
+    "variables": {
+      "instrument-sans": "--font-instrument-sans: \"Instrument Sans\";",
+      "schibsted-grotesk": "--font-schibsted-grotesk: \"Schibsted Grotesk\";",
+      "cabin": "--font-cabin: \"Cabin\";",
+      "mona-sans": "--font-mona-sans: \"Mona Sans\";",
+      "geist": "--font-geist: \"Geist\";",
+      "geist-mono": "--font-geist-mono: \"Geist Mono\";",
+      "inter": "--font-inter: \"Inter\";"
+    }
+  },
+  "preloads": [
+    {
+      "alias": "mona-sans",
+      "family": "Mona Sans",
+      "weight": 400,
+      "style": "normal",
+      "file": "assets/mona-sans-400-normal-CwTt76Nb.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": "anonymous"
+    },
+    {
+      "alias": "mona-sans",
+      "family": "Mona Sans",
+      "weight": 500,
+      "style": "normal",
+      "file": "assets/mona-sans-500-normal-D4gjcAEH.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": "anonymous"
+    },
+    {
+      "alias": "geist",
+      "family": "Geist",
+      "weight": 400,
+      "style": "normal",
+      "file": "assets/geist-400-normal-B40WzpMT.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": "anonymous"
+    },
+    {
+      "alias": "geist",
+      "family": "Geist",
+      "weight": 500,
+      "style": "normal",
+      "file": "assets/geist-500-normal-CTWBw9NS.woff2",
+      "as": "font",
+      "type": "font/woff2",
+      "crossorigin": "anonymous"
+    }
+  ],
+  "families": {
+    "instrument-sans": {
+      "family": "Instrument Sans",
+      "variable": "--font-instrument-sans",
+      "variants": {
+        "400:normal": {
+          "files": [
+            {
+              "file": "assets/instrument-sans-400-normal-DRC__1Mx.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "500:normal": {
+          "files": [
+            {
+              "file": "assets/instrument-sans-500-normal-Dk9ku72i.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "600:normal": {
+          "files": [
+            {
+              "file": "assets/instrument-sans-600-normal-B7fBEWYG.woff2",
+              "format": "woff2"
+            }
+          ]
+        }
+      }
+    },
+    "schibsted-grotesk": {
+      "family": "Schibsted Grotesk",
+      "variable": "--font-schibsted-grotesk",
+      "variants": {
+        "400:normal": {
+          "files": [
+            {
+              "file": "assets/schibsted-grotesk-400-normal-DPhJBilQ.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "500:normal": {
+          "files": [
+            {
+              "file": "assets/schibsted-grotesk-500-normal-rf9C4Thp.woff2",
+              "format": "woff2"
+            }
+          ]
+        }
+      }
+    },
+    "cabin": {
+      "family": "Cabin",
+      "variable": "--font-cabin",
+      "variants": {
+        "400:normal": {
+          "files": [
+            {
+              "file": "assets/cabin-400-normal-CexE3FJz.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "500:normal": {
+          "files": [
+            {
+              "file": "assets/cabin-500-normal-IdFnxyia.woff2",
+              "format": "woff2"
+            }
+          ]
+        }
+      }
+    },
+    "mona-sans": {
+      "family": "Mona Sans",
+      "variable": "--font-mona-sans",
+      "variants": {
+        "400:normal": {
+          "files": [
+            {
+              "file": "assets/mona-sans-400-normal-CwTt76Nb.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "500:normal": {
+          "files": [
+            {
+              "file": "assets/mona-sans-500-normal-D4gjcAEH.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "600:normal": {
+          "files": [
+            {
+              "file": "assets/mona-sans-600-normal-D3kMOEdx.woff2",
+              "format": "woff2"
+            }
+          ]
+        }
+      }
+    },
+    "geist": {
+      "family": "Geist",
+      "variable": "--font-geist",
+      "variants": {
+        "400:normal": {
+          "files": [
+            {
+              "file": "assets/geist-400-normal-B40WzpMT.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "500:normal": {
+          "files": [
+            {
+              "file": "assets/geist-500-normal-CTWBw9NS.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "600:normal": {
+          "files": [
+            {
+              "file": "assets/geist-600-normal-CSETrqM2.woff2",
+              "format": "woff2"
+            }
+          ]
+        }
+      }
+    },
+    "geist-mono": {
+      "family": "Geist Mono",
+      "variable": "--font-geist-mono",
+      "variants": {
+        "400:normal": {
+          "files": [
+            {
+              "file": "assets/geist-mono-400-normal-DTRLJnHl.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "500:normal": {
+          "files": [
+            {
+              "file": "assets/geist-mono-500-normal-YINYabwD.woff2",
+              "format": "woff2"
+            }
+          ]
+        }
+      }
+    },
+    "inter": {
+      "family": "Inter",
+      "variable": "--font-inter",
+      "variants": {
+        "400:normal": {
+          "files": [
+            {
+              "file": "assets/inter-400-normal-C38fXH4l.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "500:normal": {
+          "files": [
+            {
+              "file": "assets/inter-500-normal-Cerq10X2.woff2",
+              "format": "woff2"
+            }
+          ]
+        },
+        "600:normal": {
+          "files": [
+            {
+              "file": "assets/inter-600-normal-LgqL8muc.woff2",
+              "format": "woff2"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+import{c as e}from"./dist-CkUbxvi4.js";import{c as t}from"./icons~app~Index~Theme~Tags~StatusPage~Security~Profile~Members~Mcp~MachinePolicies~LogStora~ha0gkquy-Dr69ZF0s.js";function n(){let n=e();return t(()=>n.props.upgrade??null)}export{n as t};

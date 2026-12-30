@@ -1,0 +1,1 @@
+import{r as e}from"./i18n-BXhXmVwv.js";var t={production:e(`Production`),staging:e(`Staging`),development:e(`Development`)};e(`Machine`),e(`Environment`),e(`Provider`),e(`Services`),e(`Memory`),e(`Last backup`);export{t};

@@ -1,0 +1,1 @@
+import{c as e}from"./dist-CkUbxvi4.js";import{c as t}from"./icons~app~Index~Theme~Tags~StatusPage~Security~Profile~Members~Mcp~MachinePolicies~LogStora~ha0gkquy-Dr69ZF0s.js";import{r as n}from"./workspaceRoute-DEDBZeZy.js";function r(){return n(`/settings/license`)}function i(){let n=e();return t(()=>n.props.workspace?.billing?.selfHosted===!0)}export{i as n,r as t};

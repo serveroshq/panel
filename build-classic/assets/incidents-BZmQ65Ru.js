@@ -1,0 +1,1 @@
+async function e(e){let t=await fetch(e,{credentials:`same-origin`,headers:{Accept:`application/json`}}),n=await t.json().catch(()=>({}));if(!t.ok)throw Error(n.error??n.message??String(t.status));return n}export{e as t};
