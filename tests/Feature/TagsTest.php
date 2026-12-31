@@ -169,6 +169,7 @@ test('listing tags uses a fixed number of queries and preserves counts and membe
     $tag->machines()->attach([$web->id, $db->id]);
     $tag->projects()->attach([$shop->id, $blog->id]);
     $context = new McpContext($workspace, $workspace->owner);
+    $context->url(); // looks up the workspace's domain once, before the queries are counted
 
     DB::flushQueryLog();
     DB::enableQueryLog();
