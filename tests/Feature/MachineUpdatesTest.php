@@ -71,6 +71,16 @@ test('dnf lines read as packages too', function () {
         ->toBe(['name' => 'openssl', 'from' => null, 'to' => '1:3.0.7-28.el9', 'security' => false]);
 });
 
+test('pacman lines read as packages too', function () {
+    expect(MachineUpdatesController::package('openssl 3.5.4-1 -> 3.5.4-2', []))
+        ->toBe(['name' => 'openssl', 'from' => '3.5.4-1', 'to' => '3.5.4-2', 'security' => false]);
+});
+
+test('a held pacman package keeps its versions and isn’t mistaken for a dnf line', function () {
+    expect(MachineUpdatesController::package('openssl 3.5.4-1 -> 3.5.4-2 [ignored]', []))
+        ->toBe(['name' => 'openssl', 'from' => '3.5.4-1', 'to' => '3.5.4-2', 'security' => false]);
+});
+
 test('picking which updates to install needs a daemon that can', function () {
     [$workspace, $machine, $url] = updatesMachine();
     $pick = ['security_only' => false, 'packages' => ['openssl', 'libc6:amd64']];
