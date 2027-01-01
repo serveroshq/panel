@@ -431,6 +431,66 @@ test('Next-Identity Server needs its SMTP settings, since it only sends email ov
     Http::assertNothingSent();
 });
 
+test('OpenReply builds a pinned upstream revision and runs the web app, worker and scheduler with secrets it generates', function () {
+    [$workspace, , $url] = templateMachine();
+    $response = $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'openreply',
+        'service' => 'openreply',
+        'domain' => 'replies.example.com',
+        'port' => 3000,
+        'env' => ['EMAIL_FROM' => 'OpenReply <login@example.com>'],
+    ])->assertAccepted();
+
+    $job = sentJob();
+    $compose = Yaml::parse($job['files']['compose.yaml']);
+
+    expect($job['files']['Dockerfile'])->toMatch('#codeload\.github\.com/diwennee/openreply/tar\.gz/[a-f0-9]{40}#')
+        ->and($job['files']['Dockerfile'])->toContain('ENTRYPOINT ["openreply-env"]')
+        ->and($job['files'])->toHaveKey('env.sh')
+        ->and(array_keys($compose['services']))->toBe(['web', 'worker', 'cron', 'db', 'redis'])
+        ->and($compose['services']['web']['command'][2])->toBe('npx prisma migrate deploy && exec npm run start')
+        ->and($compose['services']['worker']['command'])->toBe(['npm', 'run', 'worker'])
+        ->and($compose['services']['cron']['command'])->toBe(['sh', 'scripts/cron.sh'])
+        ->and($compose['services']['web']['ports'])->toBe(['127.0.0.1:${PORT}:3000'])
+        ->and($job['env']['NEXTAUTH_URL'])->toBe('https://replies.example.com')
+        ->and($job['env']['NEXTAUTH_SECRET'])->toHaveLength(48)
+        ->and($job['env']['CRON_SECRET'])->toHaveLength(48)
+        ->and($job['env']['ENCRYPTION_SECRET'])->toHaveLength(64)
+        ->and($job['env']['WEBHOOK_VERIFY_TOKEN'])->toHaveLength(32)
+        ->and($job['env']['DB_PASSWORD'])->toHaveLength(24)
+        ->and($job['health']['path'])->toBe('/api/health')
+        ->and($job['domains'])->toBe(['replies.example.com'])
+        ->and(collect($response->json('generated'))->pluck('key')->all())->toBe([
+            'WEBHOOK_VERIFY_TOKEN', 'NEXTAUTH_SECRET', 'CRON_SECRET', 'ENCRYPTION_SECRET', 'DB_PASSWORD',
+        ]);
+});
+
+test('OpenReply keeps the database password out of the compose file and derives one encryption key for the web app and worker', function () {
+    [$workspace, , $url] = templateMachine();
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'openreply',
+        'service' => 'openreply',
+        'port' => 3000,
+        'env' => ['EMAIL_FROM' => 'OpenReply <login@example.com>', 'DB_PASSWORD' => 'p#ss/w@rd:x?y%z'],
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env']['DB_PASSWORD'])->toBe('p#ss/w@rd:x?y%z')
+        ->and($job['files']['compose.yaml'])->not->toContain(':${DB_PASSWORD}@')
+        ->and($job['files']['env.sh'])->toContain('encodeURIComponent(process.env.DB_PASSWORD)')
+        ->and($job['files']['env.sh'])->toContain('sha256sum | cut -c1-64');
+});
+
+test('OpenReply needs a sender address for its sign-in emails', function () {
+    [$workspace, , $url] = templateMachine();
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'openreply', 'service' => 'openreply',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['env.EMAIL_FROM']);
+
+    Http::assertNothingSent();
+});
+
 test('Supabase gets its anon and service role keys signed with the JWT secret it generates', function () {
     [$workspace, , $url] = templateMachine();
 
