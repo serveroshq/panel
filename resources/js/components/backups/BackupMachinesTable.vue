@@ -38,18 +38,22 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { brandMark } from '@/lib/brandLogos';
 import { workspacePath } from '@/lib/workspaceRoute';
+import BackupVerifyMark from './BackupVerifyMark.vue';
 import {
+    backupVerifyBadge,
     destinationKind,
     serviceKind,
     serviceLogo,
     size,
     startedAgo,
+    verifyMessage,
     when,
 } from './backups';
 import type {
     BackupMachine,
     BackupService,
     BackupState,
+    BackupVerify,
     Destination,
     Schedule,
 } from './backups';
@@ -176,8 +180,45 @@ const badges: Record<BackupState | 'never', Badge> = {
     never: { tone: 'grey', icon: CircleMinus, label: trans('Never') },
 };
 
+function checkBadge(
+    state: string | null | undefined,
+    verify: BackupVerify | null | undefined,
+): Badge | null {
+    const check = backupVerifyBadge(state, verify);
+
+    return check?.kind === 'failed'
+        ? { ...badges.failed, label: check.label }
+        : null;
+}
+
 function machineBadge(machine: BackupMachine): Badge {
-    return badges[machine.lastRun?.state ?? 'never'];
+    return (
+        checkBadge(machine.lastRun?.state, machine.lastRun?.verify) ??
+        badges[machine.lastRun?.state ?? 'never']
+    );
+}
+
+function serviceBadge(service: BackupService): Badge {
+    const last = service.last;
+
+    return (
+        checkBadge(last?.state, last?.verify) ?? badges[last?.state ?? 'never']
+    );
+}
+
+function lastBackupTitle(
+    at: string | null | undefined,
+    state: string | null | undefined,
+    verify: BackupVerify | null | undefined,
+    error?: string | null,
+): string | undefined {
+    const time = at ? new Date(at).toLocaleString() : undefined;
+    const reason = error ?? verifyMessage(state, verify);
+
+    return (
+        [time, reason].filter((part): part is string => !!part).join(' · ') ||
+        undefined
+    );
 }
 
 function serviceNames(machine: BackupMachine): string[] {
@@ -607,7 +648,7 @@ const machineHref = (id: number) => workspacePath(`/machines/${id}`);
                     >
                 </DashTd>
 
-                <DashTd class="[&>div]:max-w-[200px]">
+                <DashTd class="max-2xl:[&>div]:max-w-[200px]">
                     <TintBadge
                         :tone="machineBadge(machine).tone"
                         :icon="machineBadge(machine).icon"
@@ -618,10 +659,12 @@ const machineHref = (id: number) => workspacePath(`/machines/${id}`);
                         v-if="machine.lastRun"
                         class="truncate text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
                         :title="
-                            machine.lastRun.error ??
-                            (machine.lastRun.at
-                                ? new Date(machine.lastRun.at).toLocaleString()
-                                : undefined)
+                            lastBackupTitle(
+                                machine.lastRun.at,
+                                machine.lastRun.state,
+                                machine.lastRun.verify,
+                                machine.lastRun.error,
+                            )
                         "
                         >{{
                             machine.lastRun.state === 'running'
@@ -789,17 +832,28 @@ const machineHref = (id: number) => workspacePath(`/machines/${id}`);
                     <DashTd :height="36" />
                     <DashTd :height="36" />
                     <DashTd :height="36" />
-                    <DashTd :height="36">
+                    <DashTd :height="36" class="max-2xl:[&>div]:max-w-[200px]">
                         <template v-if="service.last">
                             <TintBadge
-                                :tone="badges[service.last.state].tone"
-                                :icon="badges[service.last.state].icon"
-                                :spin="badges[service.last.state].spin"
-                                :label="badges[service.last.state].label"
+                                :tone="serviceBadge(service).tone"
+                                :icon="serviceBadge(service).icon"
+                                :spin="serviceBadge(service).spin"
+                                :label="serviceBadge(service).label"
+                            />
+                            <BackupVerifyMark
+                                :state="service.last.state"
+                                :verify="service.last.verify"
                             />
                             <span
                                 class="truncate text-[12px]/4 text-fg-tertiary"
-                                :title="service.last.error ?? undefined"
+                                :title="
+                                    lastBackupTitle(
+                                        service.last.createdAt,
+                                        service.last.state,
+                                        service.last.verify,
+                                        service.last.error,
+                                    )
+                                "
                                 >{{
                                     service.last.state === 'running' ||
                                     service.last.state === 'queued'

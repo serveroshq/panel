@@ -9,6 +9,8 @@ import DashTh from '@/components/dash/DashTh.vue';
 import DashTr from '@/components/dash/DashTr.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import type { DashStatus } from '@/components/dash/StatusBadge.vue';
+import BackupVerifyMark from '@/components/backups/BackupVerifyMark.vue';
+import { backupVerifyBadge, verifyMessage } from '@/components/backups/backups';
 import type { MachineOverviewData } from '@/components/machines/MachineOverview.vue';
 import { bytesLabel } from '@/components/machines/machineFormat';
 import { errorMessage, failIfBad } from '@/lib/errors';
@@ -58,6 +60,16 @@ function status(state: string): { status: DashStatus; label: string } {
         return { status: 'stopped', label: trans('Cancelled') };
 
     return { status: 'deploying', label: trans('Running') };
+}
+
+type Run = MachineOverviewData['backups'][number];
+
+function badge(run: Run): { status: DashStatus; label: string } {
+    const check = backupVerifyBadge(run.state, run.verify);
+
+    return check?.kind === 'failed'
+        ? { status: 'down', label: check.label }
+        : status(run.state);
 }
 
 function csrf(): string {
@@ -174,14 +186,31 @@ async function runNow(): Promise<void> {
                     <DashTd>{{ backup.destination ?? '–' }}</DashTd>
                     <DashTd class="border-r-0!">
                         <StatusBadge
-                            :status="status(backup.state).status"
-                            :label="status(backup.state).label"
+                            :status="badge(backup).status"
+                            :label="badge(backup).label"
+                        />
+                        <BackupVerifyMark
+                            :state="backup.state"
+                            :verify="backup.verify"
                         />
                         <span
                             v-if="backup.error"
                             class="max-w-[320px] truncate text-[12px] text-fg-muted"
                             :title="backup.error"
                             >{{ backup.error }}</span
+                        >
+                        <span
+                            v-else-if="
+                                verifyMessage(backup.state, backup.verify)
+                            "
+                            class="max-w-[320px] truncate text-[12px] text-fg-muted"
+                            :title="
+                                verifyMessage(backup.state, backup.verify) ??
+                                undefined
+                            "
+                            >{{
+                                verifyMessage(backup.state, backup.verify)
+                            }}</span
                         >
                     </DashTd>
                 </DashTr>

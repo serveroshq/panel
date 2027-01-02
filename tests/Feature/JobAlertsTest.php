@@ -22,10 +22,11 @@ function alertingMachine(): array
     return [$workspace, $machine];
 }
 
-function backupFinishing(Machine $machine, string $state, ?string $error = null): Backup
+/** @param  array<string, mixed>|null  $verify */
+function backupFinishing(Machine $machine, string $state, ?string $error = null, ?array $verify = null, string $service = 'docker:db', string $serviceName = 'postgres'): Backup
 {
-    $backup = $machine->backups()->create(['service' => 'docker:db', 'service_name' => 'postgres', 'trigger' => 'scheduled', 'state' => $state]);
-    $backup->forceFill(['error' => $error, 'finished_at' => now()])->save();
+    $backup = $machine->backups()->create(['service' => $service, 'service_name' => $serviceName, 'trigger' => 'scheduled', 'state' => $state]);
+    $backup->forceFill(['error' => $error, 'finished_at' => now(), 'verify' => $verify])->save();
     app(JobAlerts::class)->backupFinished($backup);
 
     return $backup;
@@ -228,4 +229,126 @@ test('a CPU dip later in the minute the window began restarts it', function () {
     $machine->forceFill(['last_seen_at' => now()])->save();
     expect(app(MachineWatcher::class)->run())->toBe(0);
     expect(alertSubjects($workspace))->toBe([]);
+});
+
+test('a failed backup check alerts with check wording, once, and recovers on a passed check', function () {
+    [$workspace, $machine] = alertingMachine();
+
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'failed', 'method' => 'pg_restore --list', 'message' => 'The orders table is missing.']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'failed', 'method' => 'pg_restore --list', 'message' => 'The orders table is missing.']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list']);
+
+    expect(alertSubjects($workspace))->toBe([
+        'postgres on web-1: the backup’s check failed',
+        'postgres on web-1 is backing up again',
+    ]);
+    Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->bad
+        && $n->actionLabel === 'Open backups'
+        && str_ends_with($n->url, '/backups')
+        && $n->lines === ['The orders table is missing.', 'The copy may be damaged. Run a backup again from Backups.']);
+});
+
+test('a failed backup, an unchecked backup and another failure alert each time and recover', function () {
+    [$workspace, $machine] = alertingMachine();
+
+    backupFinishing($machine, 'failed', 'The bucket said 403 Forbidden.');
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'not_checked']);
+    backupFinishing($machine, 'failed', 'The bucket said 403 Forbidden.');
+
+    expect(alertSubjects($workspace))->toBe([
+        'postgres on web-1 couldn’t be backed up',
+        'postgres on web-1 is backing up again',
+        'postgres on web-1 couldn’t be backed up',
+    ]);
+});
+
+test('a failed check, an unchecked backup and another failed check alert twice with no recovery', function () {
+    [$workspace, $machine] = alertingMachine();
+
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'failed', 'method' => 'pg_restore --list', 'message' => 'The orders table is missing.']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'not_checked']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'failed', 'method' => 'pg_restore --list', 'message' => 'The orders table is missing.']);
+
+    expect(alertSubjects($workspace))->toBe([
+        'postgres on web-1: the backup’s check failed',
+        'postgres on web-1: the backup’s check failed',
+    ]);
+});
+
+test('a backup without a check stays quiet after a failed check', function () {
+    [$workspace, $machine] = alertingMachine();
+
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'failed', 'method' => 'pg_restore --list', 'message' => 'The orders table is missing.']);
+    backupFinishing($machine, 'succeeded');
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'not_checked']);
+
+    expect(alertSubjects($workspace))->toBe(['postgres on web-1: the backup’s check failed']);
+});
+
+test('a passed check recovers after an unchecked backup following a failed check', function () {
+    [$workspace, $machine] = alertingMachine();
+
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'failed', 'method' => 'pg_restore --list', 'message' => 'The orders table is missing.']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'not_checked']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list']);
+
+    expect(alertSubjects($workspace))->toBe([
+        'postgres on web-1: the backup’s check failed',
+        'postgres on web-1 is backing up again',
+    ]);
+});
+
+test('a passed check recovers once after missing and unchecked results following a failed check', function () {
+    [$workspace, $machine] = alertingMachine();
+
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'failed', 'method' => 'pg_restore --list', 'message' => 'The orders table is missing.']);
+    backupFinishing($machine, 'succeeded');
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'not_checked']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list']);
+
+    expect(alertSubjects($workspace))->toBe([
+        'postgres on web-1: the backup’s check failed',
+        'postgres on web-1 is backing up again',
+    ]);
+});
+
+test('a failed check, an unchecked backup, a real failure, an unchecked backup and a passed check alert and recover once', function () {
+    [$workspace, $machine] = alertingMachine();
+
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'failed', 'method' => 'pg_restore --list', 'message' => 'The orders table is missing.']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'not_checked']);
+    backupFinishing($machine, 'failed', 'The bucket said 403 Forbidden.');
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'not_checked']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list']);
+
+    expect(alertSubjects($workspace))->toBe([
+        'postgres on web-1: the backup’s check failed',
+        'postgres on web-1 couldn’t be backed up',
+        'postgres on web-1 is backing up again',
+    ]);
+});
+
+test('passed checks with an unchecked backup between stay quiet', function () {
+    [$workspace, $machine] = alertingMachine();
+
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'not_checked']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list']);
+
+    expect(alertSubjects($workspace))->toBe([]);
+});
+
+test('a different service’s failed check in between changes nothing', function () {
+    [$workspace, $machine] = alertingMachine();
+
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list'], service: 'docker:web', serviceName: 'nginx');
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'not_checked'], service: 'docker:web', serviceName: 'nginx');
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'failed', 'method' => 'pg_restore --list', 'message' => 'The orders table is missing.']);
+    backupFinishing($machine, 'succeeded', verify: ['outcome' => 'passed', 'method' => 'pg_restore --list'], service: 'docker:web', serviceName: 'nginx');
+
+    expect(alertSubjects($workspace))->toBe([
+        'postgres on web-1: the backup’s check failed',
+    ]);
 });

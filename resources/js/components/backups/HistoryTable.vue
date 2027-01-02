@@ -24,7 +24,8 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { workspacePath } from '@/lib/workspaceRoute';
-import { size, when } from './backups';
+import BackupVerifyMark from './BackupVerifyMark.vue';
+import { backupVerifyBadge, size, verifyMessage, when } from './backups';
 import type { BackupRow, BackupState } from './backups';
 
 const { history, canManage } = defineProps<{
@@ -58,6 +59,14 @@ const badges: Record<
         label: trans('Nothing to keep'),
     },
 };
+
+function badge(backup: BackupRow) {
+    const check = backupVerifyBadge(backup.state, backup.verify);
+
+    return check?.kind === 'failed'
+        ? { ...badges.failed, label: check.label }
+        : badges[backup.state];
+}
 
 const triggers: Record<BackupRow['trigger'], string> = {
     manual: trans('By hand'),
@@ -135,10 +144,14 @@ const serviceHref = (backup: BackupRow) =>
             </DashTd>
             <DashTd>
                 <TintBadge
-                    :tone="badges[backup.state].tone"
-                    :icon="badges[backup.state].icon"
-                    :spin="badges[backup.state].spin"
-                    :label="badges[backup.state].label"
+                    :tone="badge(backup).tone"
+                    :icon="badge(backup).icon"
+                    :spin="badge(backup).spin"
+                    :label="badge(backup).label"
+                />
+                <BackupVerifyMark
+                    :state="backup.state"
+                    :verify="backup.verify"
                 />
             </DashTd>
             <DashTd>
@@ -155,6 +168,14 @@ const serviceHref = (backup: BackupRow) =>
                     class="max-w-[250px] truncate text-[12px]/4 text-status-down"
                     :title="backup.error"
                     >{{ backup.error }}</span
+                >
+                <span
+                    v-else-if="verifyMessage(backup.state, backup.verify)"
+                    class="max-w-[250px] truncate text-[12px]/4 text-status-down"
+                    :title="
+                        verifyMessage(backup.state, backup.verify) ?? undefined
+                    "
+                    >{{ verifyMessage(backup.state, backup.verify) }}</span
                 >
                 <span
                     v-else-if="backup.removedFromDestination"
